@@ -1,0 +1,46 @@
+// === API request types ===
+
+export interface ChatRequest {
+  messages: Message[];
+  collection_id?: string;
+  stream?: boolean;
+}
+
+export interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+// === API response types ===
+
+export interface ChatResponse {
+  answer: string;
+  citations: Citation[];
+  usage: Usage;
+}
+
+export interface Citation {
+  id: string;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+export interface Usage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+// === UI state types ===
+
+export type ChatStatus = 'idle' | 'sending' | 'streaming' | 'error';
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: Citation[];
+  usage?: Usage;
+  timestamp: number;
+}
