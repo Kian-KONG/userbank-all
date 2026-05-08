@@ -29,7 +29,7 @@ const envSchema = z.object({
 
   VECTOR_STORE_API_URL: z.string(),
   VECTOR_STORE_API_KEY: z.string(),
-  VECTOR_STORE_DIMENSION: z.coerce.number().default(1536),
+  VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 });
 
 const parsed = envSchema.safeParse(process.env);

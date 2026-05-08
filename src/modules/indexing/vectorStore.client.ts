@@ -1,5 +1,5 @@
+import { QdrantClient } from '@qdrant/js-client-rest';
 import { env } from '../../config/env.js';
-import { request } from '../../plugins/httpClient.js';
 import { db, documents } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 
@@ -16,29 +16,29 @@ export interface SearchResult {
   metadata: ChunkMetadata;
 }
 
-interface PineconeUpsertRequest {
-  vectors: {
-    id: string;
-    values: number[];
-    metadata: Record<string, unknown>;
-  }[];
-  namespace?: string;
+const COLLECTION_NAME = 'documents';
+
+let client: QdrantClient | null = null;
+
+function getClient(): QdrantClient {
+  if (!client) {
+    client = new QdrantClient({
+      url: env.VECTOR_STORE_API_URL,
+      apiKey: env.VECTOR_STORE_API_KEY,
+    });
+  }
+  return client;
 }
 
-interface PineconeQueryRequest {
-  vector: number[];
-  topK: number;
-  includeMetadata: boolean;
-  namespace?: string;
-}
-
-interface PineconeQueryResponse {
-  matches: {
-    id: string;
-    score: number;
-    metadata: Record<string, unknown>;
-  }[];
-  namespace: string;
+export async function ensureCollection(): Promise<void> {
+  const qdrant = getClient();
+  const collections = await qdrant.getCollections();
+  const exists = collections.collections.some(c => c.name === COLLECTION_NAME);
+  if (!exists) {
+    await qdrant.createCollection(COLLECTION_NAME, {
+      vectors: { size: env.VECTOR_STORE_DIMENSION, distance: 'Cosine' },
+    });
+  }
 }
 
 export async function upsertVectors(
@@ -46,10 +46,12 @@ export async function upsertVectors(
   chunks: { content: string; index: number; filename: string }[],
   vectors: number[][],
 ): Promise<void> {
-  const pineconeVectors = chunks.map((chunk, i) => ({
+  const qdrant = getClient();
+
+  const points = chunks.map((chunk, i) => ({
     id: `${docId}_${chunk.index}`,
-    values: vectors[i],
-    metadata: {
+    vector: vectors[i],
+    payload: {
       text: chunk.content,
       sourceFile: chunk.filename,
       chunkIndex: chunk.index,
@@ -57,15 +59,9 @@ export async function upsertVectors(
     },
   }));
 
-  await request<PineconeUpsertRequest>(`${env.VECTOR_STORE_API_URL}/vectors/upsert`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${env.VECTOR_STORE_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      vectors: pineconeVectors,
-    } satisfies PineconeUpsertRequest),
+  await qdrant.upsert(COLLECTION_NAME, {
+    wait: true,
+    points,
   });
 
   await db.update(documents)
@@ -75,22 +71,22 @@ export async function upsertVectors(
 }
 
 export async function search(vector: number[], topK: number = 10): Promise<SearchResult[]> {
-  const { data } = await request<PineconeQueryResponse>(`${env.VECTOR_STORE_API_URL}/query`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${env.VECTOR_STORE_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      vector,
-      topK,
-      includeMetadata: true,
-    } satisfies PineconeQueryRequest),
+  const qdrant = getClient();
+
+  const results = await qdrant.search(COLLECTION_NAME, {
+    vector,
+    limit: topK,
+    with_payload: true,
   });
 
-  return data.matches.map(m => ({
-    id: m.id,
-    score: m.score,
-    metadata: m.metadata as unknown as ChunkMetadata,
+  return results.map(r => ({
+    id: r.id as string,
+    score: r.score ?? 0,
+    metadata: r.payload as unknown as ChunkMetadata,
   }));
+}
+
+export async function pingVectorStore(): Promise<void> {
+  const qdrant = getClient();
+  await qdrant.getCollection(COLLECTION_NAME);
 }

@@ -1,8 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { redis } from '../../plugins/queue.js';
 import { db } from '../../plugins/db.js';
-import { env } from '../../config/env.js';
-import { request } from '../../plugins/httpClient.js';
+import { pingVectorStore } from '../indexing/vectorStore.client.js';
 
 export async function healthRoutes(app: FastifyInstance) {
   app.get('/health', async (_request, reply) => {
@@ -23,11 +22,7 @@ export async function healthRoutes(app: FastifyInstance) {
     }
 
     try {
-      await request(`${env.VECTOR_STORE_API_URL}/describe_index_stats`, {
-        method: 'GET',
-        headers: { 'Authorization': `Bearer ${env.VECTOR_STORE_API_KEY}` },
-        timeout: 5000,
-      });
+      await pingVectorStore();
       checks.vectorStore = 'ok';
     } catch (err) {
       checks.vectorStore = `error: ${err instanceof Error ? err.message : String(err)}`;

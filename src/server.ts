@@ -2,9 +2,11 @@ import { buildApp } from './app.js';
 import { initDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
+import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 
 async function main() {
   await initDB();
+  await ensureCollection();
 
   const app = await buildApp();
 
