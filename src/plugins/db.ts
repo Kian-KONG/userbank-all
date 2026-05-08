@@ -13,6 +13,7 @@ export const documents = sqliteTable('documents', {
   filename: text('filename').notNull(),
   status: text('status', { enum: ['pending', 'processing', 'completed', 'failed'] }).notNull().default('pending'),
   chunksCount: integer('chunks_count').default(0),
+  storagePath: text('storage_path'),
   externalId: text('external_id'),
   errorMessage: text('error_message'),
   createdAt: text('created_at').notNull(),
@@ -28,18 +29,19 @@ export const tasks = sqliteTable('tasks', {
 });
 
 export async function initDB() {
-  db.run(`
+  sqlite.exec(`
     CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
       filename TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
       chunks_count INTEGER DEFAULT 0,
+      storage_path TEXT,
       external_id TEXT,
       error_message TEXT,
       created_at TEXT NOT NULL
     )
   `);
-  db.run(`
+  sqlite.exec(`
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       document_id TEXT NOT NULL REFERENCES documents(id),
@@ -49,4 +51,10 @@ export async function initDB() {
       created_at TEXT NOT NULL
     )
   `);
+
+  try {
+    sqlite.exec(`ALTER TABLE documents ADD COLUMN storage_path TEXT`);
+  } catch {
+    // column already exists — ignore
+  }
 }

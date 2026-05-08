@@ -5,6 +5,7 @@ import { parseDocument } from './mineru.client.js';
 import { splitText } from './splitter.js';
 import { embed } from './embedding.client.js';
 import { upsertVectors } from './vectorStore.client.js';
+import { uploadMarkdown } from './storage.client.js';
 import { unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -32,9 +33,13 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     await db.update(documents).set({ status: 'processing' }).where(eq(documents.id, documentId)).run();
 
-    const rawText = await parseDocument(filePath);
+    const parsed = await parseDocument(filePath);
 
-    const chunks = splitText(rawText, { chunkSize: 500, chunkOverlap: 50 });
+    const storagePath = await uploadMarkdown(documentId, parsed.markdown);
+
+    await db.update(documents).set({ storagePath }).where(eq(documents.id, documentId)).run();
+
+    const chunks = splitText(parsed.text, { chunkSize: 500, chunkOverlap: 50 });
 
     const texts = chunks.map(c => c.content);
     const vectors = await embed(texts);

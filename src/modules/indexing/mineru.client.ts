@@ -1,18 +1,23 @@
-import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { env } from '../../config/env.js';
 
 interface MineruResponse {
-  content: string;
+  markdown: string;
+  content?: string;
   [key: string]: unknown;
 }
 
-export async function parseDocument(filePath: string): Promise<string> {
-  const formData = new FormData();
-  const fileSize = await stat(filePath);
+export interface ParsedDocument {
+  markdown: string;
+  text: string;
+}
+
+export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const fileBuffer = await import('node:fs/promises').then(m => m.readFile(filePath));
   const blob = new Blob([fileBuffer], { type: 'application/octet-stream' });
   const filename = filePath.split('/').pop() || 'document';
+
+  const formData = new FormData();
   formData.append('file', blob, filename);
 
   const headers: Record<string, string> = {};
@@ -32,5 +37,20 @@ export async function parseDocument(filePath: string): Promise<string> {
   }
 
   const data = await response.json() as MineruResponse;
-  return data.content;
+  const markdown = data.markdown ?? data.content ?? '';
+  const text = stripMarkdown(markdown);
+
+  return { markdown, text };
+}
+
+function stripMarkdown(md: string): string {
+  return md
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/(\*{1,3}|_{1,3}|`{1,3}|~~)(.*?)\1/g, '$2')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/>\s+/gm, '')
+    .replace(/[-*+]\s+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }

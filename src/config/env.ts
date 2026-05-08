@@ -30,6 +30,13 @@ const envSchema = z.object({
   VECTOR_STORE_API_URL: z.string(),
   VECTOR_STORE_API_KEY: z.string(),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
+
+  MINIO_ENDPOINT: z.string().optional(),
+  MINIO_PORT: z.coerce.number().default(9000),
+  MINIO_USE_SSL: z.coerce.boolean().default(false),
+  MINIO_ACCESS_KEY: z.string().default('minioadmin'),
+  MINIO_SECRET_KEY: z.string().default('minioadmin'),
+  MINIO_BUCKET: z.string().default('rag-documents'),
 });
 
 const parsed = envSchema.safeParse(process.env);
