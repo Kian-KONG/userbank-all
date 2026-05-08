@@ -31,6 +31,8 @@ const envSchema = z.object({
   VECTOR_STORE_API_KEY: z.string(),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
+  CORS_ORIGIN: z.string().default('*'),
+
   MINIO_ENDPOINT: z.string().optional(),
   MINIO_PORT: z.coerce.number().default(9000),
   MINIO_USE_SSL: z.coerce.boolean().default(false),

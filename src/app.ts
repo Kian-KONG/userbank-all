@@ -14,9 +14,15 @@ export async function buildApp() {
     },
   });
 
+  const corsOrigin = env.CORS_ORIGIN === '*'
+    ? true
+    : env.CORS_ORIGIN.split(',').map(s => s.trim());
+
   await app.register(cors, {
-    origin: true,
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
   });
 
   await app.register(multipart, {
