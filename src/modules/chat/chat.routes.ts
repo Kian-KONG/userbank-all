@@ -8,22 +8,55 @@ export async function chatRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'question is required' });
     }
 
-    reply.raw.writeHead(200, {
+    const raw = reply.raw;
+    let destroyed = false;
+
+    raw.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
       'X-Accel-Buffering': 'no',
     });
 
+    let result: { stream: ReadableStream<string>; abort: () => void } | null = null;
+    let reader: ReadableStreamDefaultReader<string> | null = null;
+
+    const onClose = () => {
+      destroyed = true;
+      reader?.cancel().catch(() => {});
+      result?.abort();
+    };
+
+    raw.on('close', onClose);
+
     try {
-      for await (const chunk of answer(question)) {
-        reply.raw.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+      result = await answer(question);
+      reader = result.stream.getReader();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done || destroyed) break;
+
+        raw.write(`data: ${JSON.stringify({ chunk: value })}\n\n`);
+      }
+
+      if (!destroyed) {
+        raw.write('data: [DONE]\n\n');
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      reply.raw.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+      if (!destroyed) {
+        const message = err instanceof Error ? err.message : String(err);
+        try {
+          raw.write(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
+        } catch { /* ignore write errors after close */ }
+      }
     } finally {
-      reply.raw.end();
+      raw.removeListener('close', onClose);
+      result?.abort();
+      reader?.cancel().catch(() => {});
+      if (!destroyed) {
+        try { raw.end(); } catch { /* already closed */ }
+      }
     }
   });
 }
