@@ -1,4 +1,4 @@
-import type { Citation } from '../../../types/chat';
+import type { Citation } from "../../../types/chat";
 
 interface Props {
   citations: Citation[];
@@ -8,15 +8,26 @@ export function CitationsList({ citations }: Props) {
   if (citations.length === 0) return null;
 
   return (
-    <footer className="citations">
-      <h4 className="citations__title">Sources</h4>
-      <ul className="citations__list">
+    <footer className="mt-2.5 border-t border-border pt-2.5">
+      <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">
+        Sources
+      </h4>
+      <ul className="flex list-none flex-col gap-1.5">
         {citations.map((c) => (
-          <li key={c.id} className="citations__item">
-            <a href={c.url} target="_blank" rel="noopener noreferrer">
+          <li key={c.id}>
+            <a
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-primary no-underline hover:underline"
+            >
               {c.title || c.url}
             </a>
-            {c.snippet && <p className="citations__snippet">{c.snippet}</p>}
+            {c.snippet && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {c.snippet}
+              </p>
+            )}
           </li>
         ))}
       </ul>

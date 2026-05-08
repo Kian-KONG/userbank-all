@@ -1,18 +1,20 @@
-import { useChat } from '../../../hooks/useChat';
-import { ChatMessage } from './ChatMessage';
-import { ChatInput } from './ChatInput';
-import { LoadingSpinner } from '../../../components/LoadingSpinner';
-import { ErrorMessage } from '../../../components/ErrorMessage';
+import { useChat } from "../../../hooks/useChat";
+import { ChatMessage } from "./ChatMessage";
+import { ChatInput } from "./ChatInput";
+import { LoadingSpinner } from "../../../components/LoadingSpinner";
+import { ErrorMessage } from "../../../components/ErrorMessage";
 
 export function ChatContainer() {
   const { messages, status, error, send } = useChat();
-  const isSending = status === 'sending';
+  const isSending = status === "sending";
 
   return (
-    <div className="chat-container">
-      <div className="chat-container__messages">
-        {messages.length === 0 && status === 'idle' && (
-          <p className="chat-container__empty">Start a conversation.</p>
+    <div className="flex flex-1 flex-col">
+      <div className="flex-1 overflow-y-auto pb-4">
+        {messages.length === 0 && status === "idle" && (
+          <p className="mt-12 text-center text-muted-foreground">
+            Start a conversation.
+          </p>
         )}
 
         {messages.map((msg) => (
@@ -20,12 +22,12 @@ export function ChatContainer() {
         ))}
 
         {isSending && (
-          <div className="chat-container__loading">
+          <div className="py-4 text-center">
             <LoadingSpinner />
           </div>
         )}
 
-        {status === 'error' && error && <ErrorMessage message={error} />}
+        {status === "error" && error && <ErrorMessage message={error} />}
       </div>
 
       <ChatInput onSend={send} disabled={isSending} />

@@ -1,9 +1,11 @@
-import { ChatContainer } from '../features/chat/components/ChatContainer';
+import { ChatContainer } from "../features/chat/components/ChatContainer";
 
 export function ChatPage() {
   return (
-    <main className="chat-page">
-      <h1 className="chat-page__title">userbank</h1>
+    <main className="mx-auto flex min-h-dvh max-w-[720px] flex-col px-4 py-6">
+      <h1 className="mb-4 border-b border-border pb-4 text-center text-xl font-semibold">
+        userbank
+      </h1>
       <ChatContainer />
     </main>
   );

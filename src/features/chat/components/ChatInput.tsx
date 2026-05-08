@@ -1,4 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from "react";
+import { Button } from "../../../components/ui/button";
+import { Input } from "../../../components/ui/input";
+import { SendHorizonal } from "lucide-react";
 
 interface Props {
   onSend: (content: string) => void;
@@ -6,33 +9,37 @@ interface Props {
 }
 
 export function ChatInput({ onSend, disabled }: Props) {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState("");
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = value.trim();
     if (!trimmed || disabled) return;
     onSend(trimmed);
-    setValue('');
+    setValue("");
   };
 
   return (
-    <form className="chat-input" onSubmit={handleSubmit}>
-      <input
+    <form
+      onSubmit={handleSubmit}
+      className="flex items-center gap-2 border-t border-border py-3"
+    >
+      <Input
         type="text"
-        className="chat-input__field"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="Ask a question..."
         disabled={disabled}
+        className="flex-1"
       />
-      <button
+      <Button
         type="submit"
-        className="chat-input__button"
+        size="icon"
         disabled={disabled || !value.trim()}
+        aria-label="Send"
       >
-        Send
-      </button>
+        <SendHorizonal className="h-4 w-4" />
+      </Button>
     </form>
   );
 }
