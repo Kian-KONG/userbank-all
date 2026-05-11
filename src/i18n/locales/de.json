@@ -1,0 +1,77 @@
+{
+  "app": {
+    "title": "userbank",
+    "version": "userbank v0.1.0"
+  },
+  "nav": {
+    "chat": "Chat",
+    "persona": "Persona",
+    "product": "Produkt",
+    "knowledge": "Wissensbasis"
+  },
+  "chat": {
+    "pageTitle": "userbank",
+    "empty": "Starte eine Unterhaltung.",
+    "placeholder": "Stelle eine Frage...",
+    "send": "Senden",
+    "you": "Du",
+    "ai": "KI",
+    "tokens": "Tokens",
+    "sources": "Quellen"
+  },
+  "persona": {
+    "pageTitle": "Persona-Verwaltung",
+    "heading": "Personas",
+    "newButton": "Neue Persona",
+    "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
+    "form": {
+      "create": "Persona erstellen",
+      "edit": "Persona bearbeiten",
+      "name": "Name",
+      "namePlaceholder": "z.B. Recherche-Assistent",
+      "description": "Beschreibung",
+      "descriptionPlaceholder": "Wofür diese Persona gedacht ist...",
+      "systemPrompt": "System-Prompt",
+      "systemPromptPlaceholder": "Du bist ein hilfreicher Assistent...",
+      "cancel": "Abbrechen",
+      "saving": "Speichern...",
+      "update": "Aktualisieren",
+      "createBtn": "Erstellen"
+    },
+    "card": {
+      "updated": "Aktualisiert {{date}}",
+      "editAria": "{{name}} bearbeiten",
+      "deleteAria": "{{name}} löschen"
+    }
+  },
+  "product": {
+    "pageTitle": "Produkt-Chat",
+    "emptyTitle": "Produkt-Assistent",
+    "emptyDesc": "Lade Bilder oder Videos hoch und stelle Fragen zu deinen Produkten.",
+    "uploading": "Medien werden hochgeladen...",
+    "placeholder": "Frage zu einem Produkt oder Medien hochladen...",
+    "attach": "Medien anhängen",
+    "send": "Senden",
+    "removeAria": "{{name}} entfernen",
+    "you": "Du",
+    "ai": "KI",
+    "tokens": "Tokens"
+  },
+  "knowledge": {
+    "pageTitle": "Wissensbasis",
+    "emptyTitle": "Noch keine Dateien",
+    "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
+    "uploadButton": "Dateien hochladen",
+    "uploading": "Wird hochgeladen...",
+    "status": {
+      "uploading": "Hochladen",
+      "processing": "Verarbeiten",
+      "ready": "Bereit",
+      "error": "Fehler"
+    },
+    "deleteAria": "{{name}} löschen"
+  },
+  "language": {
+    "switch": "Sprache"
+  }
+}

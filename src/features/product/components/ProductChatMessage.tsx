@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { ProductChatMessage as ProductChatMessageType } from '../../../types/product';
 import { CitationsList } from '../../chat/components/CitationsList';
 import { Avatar, AvatarFallback } from '../../../components/ui/avatar';
@@ -8,12 +9,13 @@ interface Props {
 }
 
 export function ProductChatMessage({ message }: Props) {
+  const { t } = useTranslation();
   const isUser = message.role === 'user';
 
   return (
     <article className="flex gap-3 py-3">
       <Avatar className="h-8 w-8 shrink-0">
-        <AvatarFallback>{isUser ? 'You' : 'AI'}</AvatarFallback>
+        <AvatarFallback>{isUser ? t('product.you') : t('product.ai')}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
         <div
@@ -21,7 +23,6 @@ export function ProductChatMessage({ message }: Props) {
             isUser ? 'bg-indigo-50' : 'border bg-card'
           }`}
         >
-          {/* Media attachments for user messages */}
           {isUser && message.mediaAttachments && message.mediaAttachments.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-2">
               {message.mediaAttachments.map((att) => (
@@ -58,7 +59,7 @@ export function ProductChatMessage({ message }: Props) {
           {message.citations && <CitationsList citations={message.citations} />}
           {message.usage && (
             <Badge variant="secondary" className="mt-2 text-xs">
-              Tokens: {message.usage.total_tokens}
+              {t('product.tokens')}: {message.usage.total_tokens}
             </Badge>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePersona } from '../../../hooks/usePersona';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
 import { PersonaCard } from './PersonaCard';
@@ -9,6 +10,7 @@ import { Button } from '../../../components/ui/button';
 import { Plus } from 'lucide-react';
 
 export function PersonaContainer() {
+  const { t } = useTranslation();
   const { personas, loading, error, createPersona, updatePersona, deletePersona } = usePersona();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Persona | null>(null);
@@ -40,7 +42,7 @@ export function PersonaContainer() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">
-          Personas ({personas.length})
+          {t('persona.heading')} ({personas.length})
         </h2>
         <Button
           size="sm"
@@ -50,7 +52,7 @@ export function PersonaContainer() {
           }}
         >
           <Plus className="h-4 w-4" />
-          New Persona
+          {t('persona.newButton')}
         </Button>
       </div>
 
@@ -70,7 +72,7 @@ export function PersonaContainer() {
 
       {personas.length === 0 && !showForm && (
         <p className="py-12 text-center text-muted-foreground">
-          No personas yet. Create one to get started.
+          {t('persona.empty')}
         </p>
       )}
 

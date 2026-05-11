@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { MediaAttachment } from '../../../types/product';
 import { X, FileImage, Film } from 'lucide-react';
 
@@ -7,6 +8,8 @@ interface Props {
 }
 
 export function MediaPreview({ attachments, onRemove }: Props) {
+  const { t } = useTranslation();
+
   if (attachments.length === 0) return null;
 
   return (
@@ -33,7 +36,7 @@ export function MediaPreview({ attachments, onRemove }: Props) {
               type="button"
               onClick={() => onRemove(att.id)}
               className="opacity-0 group-hover:opacity-100 transition-opacity rounded-full bg-destructive text-destructive-foreground p-0.5"
-              aria-label={`Remove ${att.name}`}
+              aria-label={t('product.removeAria', { name: att.name })}
             >
               <X className="h-3.5 w-3.5" />
             </button>

@@ -1,9 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { useKnowledge } from '../../../hooks/useKnowledge';
 import { FileCard, FileCardSkeleton } from './FileCard';
 import { FileUpload } from './FileUpload';
 import { ErrorMessage } from '../../../components/ErrorMessage';
 
 export function KnowledgeContainer() {
+  const { t } = useTranslation();
   const {
     files,
     status,
@@ -41,10 +43,10 @@ export function KnowledgeContainer() {
       {!isLoading && files.length === 0 && (
         <div className="py-16 text-center">
           <p className="text-muted-foreground text-lg font-medium mb-2">
-            No files yet
+            {t('knowledge.emptyTitle')}
           </p>
           <p className="text-sm text-muted-foreground">
-            Upload documents, images, or other files to your knowledge base.
+            {t('knowledge.emptyDesc')}
           </p>
         </div>
       )}

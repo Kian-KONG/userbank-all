@@ -1,0 +1,77 @@
+{
+  "app": {
+    "title": "userbank",
+    "version": "userbank v0.1.0"
+  },
+  "nav": {
+    "chat": "Chat",
+    "persona": "Persona",
+    "product": "Product",
+    "knowledge": "Knowledge"
+  },
+  "chat": {
+    "pageTitle": "userbank",
+    "empty": "Start a conversation.",
+    "placeholder": "Ask a question...",
+    "send": "Send",
+    "you": "You",
+    "ai": "AI",
+    "tokens": "Tokens",
+    "sources": "Sources"
+  },
+  "persona": {
+    "pageTitle": "Persona Manager",
+    "heading": "Personas",
+    "newButton": "New Persona",
+    "empty": "No personas yet. Create one to get started.",
+    "form": {
+      "create": "Create Persona",
+      "edit": "Edit Persona",
+      "name": "Name",
+      "namePlaceholder": "e.g. Research Assistant",
+      "description": "Description",
+      "descriptionPlaceholder": "What this persona does...",
+      "systemPrompt": "System Prompt",
+      "systemPromptPlaceholder": "You are a helpful assistant...",
+      "cancel": "Cancel",
+      "saving": "Saving...",
+      "update": "Update",
+      "createBtn": "Create"
+    },
+    "card": {
+      "updated": "Updated {{date}}",
+      "editAria": "Edit {{name}}",
+      "deleteAria": "Delete {{name}}"
+    }
+  },
+  "product": {
+    "pageTitle": "Product Chat",
+    "emptyTitle": "Product Assistant",
+    "emptyDesc": "Upload images or videos and ask questions about your products.",
+    "uploading": "Uploading media...",
+    "placeholder": "Ask about a product or upload media...",
+    "attach": "Attach media",
+    "send": "Send",
+    "removeAria": "Remove {{name}}",
+    "you": "You",
+    "ai": "AI",
+    "tokens": "Tokens"
+  },
+  "knowledge": {
+    "pageTitle": "Knowledge Base",
+    "emptyTitle": "No files yet",
+    "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
+    "uploadButton": "Upload Files",
+    "uploading": "Uploading...",
+    "status": {
+      "uploading": "Uploading",
+      "processing": "Processing",
+      "ready": "Ready",
+      "error": "Error"
+    },
+    "deleteAria": "Delete {{name}}"
+  },
+  "language": {
+    "switch": "Language"
+  }
+}

@@ -1,19 +1,23 @@
+import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { MessageSquare, Bot, Package, Database } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-const navItems = [
-  { to: '/chat', label: 'Chat', icon: MessageSquare },
-  { to: '/persona', label: 'Persona', icon: Bot },
-  { to: '/product', label: 'Product', icon: Package },
-  { to: '/knowledge', label: 'Knowledge', icon: Database },
-];
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Sidebar() {
+  const { t } = useTranslation();
+
+  const navItems = [
+    { to: '/chat', label: t('nav.chat'), icon: MessageSquare },
+    { to: '/persona', label: t('nav.persona'), icon: Bot },
+    { to: '/product', label: t('nav.product'), icon: Package },
+    { to: '/knowledge', label: t('nav.knowledge'), icon: Database },
+  ];
+
   return (
     <aside className="w-56 border-r border-border bg-card shrink-0 flex flex-col">
       <div className="px-4 py-5 border-b border-border">
-        <h1 className="text-sm font-bold tracking-tight">userbank</h1>
+        <h1 className="text-sm font-bold tracking-tight">{t('app.title')}</h1>
       </div>
       <nav className="flex-1 px-2 py-3 space-y-0.5">
         {navItems.map(({ to, label, icon: Icon }) => (
@@ -34,8 +38,9 @@ export function Sidebar() {
           </NavLink>
         ))}
       </nav>
-      <div className="px-4 py-3 border-t border-border">
-        <p className="text-[11px] text-muted-foreground">userbank v0.1.0</p>
+      <div className="px-4 py-3 border-t border-border space-y-2">
+        <LanguageSwitcher />
+        <p className="text-[11px] text-muted-foreground">{t('app.version')}</p>
       </div>
     </aside>
   );

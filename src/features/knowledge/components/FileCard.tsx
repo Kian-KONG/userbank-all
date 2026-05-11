@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { KnowledgeFile } from '../../../types/knowledge';
 import { Card } from '../../../components/ui/card';
 import { Badge } from '../../../components/ui/badge';
@@ -10,29 +11,30 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
-const statusIcons: Record<KnowledgeFile['status'], React.ReactNode> = {
-  uploading: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
-  processing: <Loader2 className="h-4 w-4 animate-spin text-amber-500" />,
-  ready: <CheckCircle2 className="h-4 w-4 text-emerald-500" />,
-  error: <AlertCircle className="h-4 w-4 text-destructive" />,
-};
-
-const statusLabels: Record<KnowledgeFile['status'], string> = {
-  uploading: 'Uploading',
-  processing: 'Processing',
-  ready: 'Ready',
-  error: 'Error',
-};
-
-const statusVariants: Record<KnowledgeFile['status'], 'secondary' | 'default' | 'destructive'> = {
-  uploading: 'secondary',
-  processing: 'secondary',
-  ready: 'default',
-  error: 'destructive',
-};
-
 export function FileCard({ file, onDelete }: Props) {
+  const { t } = useTranslation();
   const isProcessing = file.status === 'uploading' || file.status === 'processing';
+
+  const statusIcons: Record<KnowledgeFile['status'], React.ReactNode> = {
+    uploading: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
+    processing: <Loader2 className="h-4 w-4 animate-spin text-amber-500" />,
+    ready: <CheckCircle2 className="h-4 w-4 text-emerald-500" />,
+    error: <AlertCircle className="h-4 w-4 text-destructive" />,
+  };
+
+  const statusLabels: Record<KnowledgeFile['status'], string> = {
+    uploading: t('knowledge.status.uploading'),
+    processing: t('knowledge.status.processing'),
+    ready: t('knowledge.status.ready'),
+    error: t('knowledge.status.error'),
+  };
+
+  const statusVariants: Record<KnowledgeFile['status'], 'secondary' | 'default' | 'destructive'> = {
+    uploading: 'secondary',
+    processing: 'secondary',
+    ready: 'default',
+    error: 'destructive',
+  };
 
   return (
     <Card className="flex items-center gap-4 px-4 py-3">
@@ -71,7 +73,7 @@ export function FileCard({ file, onDelete }: Props) {
         size="icon"
         disabled={isProcessing}
         onClick={() => onDelete(file.id)}
-        aria-label={`Delete ${file.name}`}
+        aria-label={t('knowledge.deleteAria', { name: file.name })}
       >
         <Trash2 className="h-4 w-4 text-destructive" />
       </Button>

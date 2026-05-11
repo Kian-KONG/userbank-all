@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
+  const { t } = useTranslation();
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [systemPrompt, setSystemPrompt] = useState(editing?.systemPrompt ?? '');
@@ -44,32 +46,32 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
     <Card>
       <form onSubmit={handleSubmit}>
         <CardHeader>
-          <CardTitle>{editing ? 'Edit Persona' : 'Create Persona'}</CardTitle>
+          <CardTitle>{editing ? t('persona.form.edit') : t('persona.form.create')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Name</label>
+            <label className="text-sm font-medium">{t('persona.form.name')}</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Research Assistant"
+              placeholder={t('persona.form.namePlaceholder')}
               required
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">Description</label>
+            <label className="text-sm font-medium">{t('persona.form.description')}</label>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="What this persona does..."
+              placeholder={t('persona.form.descriptionPlaceholder')}
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">System Prompt</label>
+            <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>
             <textarea
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
-              placeholder="You are a helpful assistant..."
+              placeholder={t('persona.form.systemPromptPlaceholder')}
               rows={5}
               required
               className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[100px]"
@@ -78,10 +80,10 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t('persona.form.cancel')}
           </Button>
           <Button type="submit" disabled={saving || !name.trim() || !systemPrompt.trim()}>
-            {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+            {saving ? t('persona.form.saving') : editing ? t('persona.form.update') : t('persona.form.createBtn')}
           </Button>
         </CardFooter>
       </form>

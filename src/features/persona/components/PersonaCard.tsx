@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { Persona } from '../../../types/persona';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '../../../components/ui/card';
 import { Badge } from '../../../components/ui/badge';
@@ -11,6 +12,8 @@ interface Props {
 }
 
 export function PersonaCard({ persona, onEdit, onDelete }: Props) {
+  const { t } = useTranslation();
+
   return (
     <Card className="flex flex-col">
       <CardHeader className="pb-3">
@@ -30,14 +33,14 @@ export function PersonaCard({ persona, onEdit, onDelete }: Props) {
       </CardContent>
       <CardFooter className="flex items-center justify-between pt-3 border-t border-border">
         <Badge variant="secondary" className="text-xs">
-          Updated {new Date(persona.updatedAt).toLocaleDateString()}
+          {t('persona.card.updated', { date: new Date(persona.updatedAt).toLocaleDateString() })}
         </Badge>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={() => onEdit(persona)}
-            aria-label={`Edit ${persona.name}`}
+            aria-label={t('persona.card.editAria', { name: persona.name })}
           >
             <Pencil className="h-4 w-4" />
           </Button>
@@ -45,7 +48,7 @@ export function PersonaCard({ persona, onEdit, onDelete }: Props) {
             variant="ghost"
             size="icon"
             onClick={() => onDelete(persona.id)}
-            aria-label={`Delete ${persona.name}`}
+            aria-label={t('persona.card.deleteAria', { name: persona.name })}
           >
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>

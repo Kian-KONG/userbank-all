@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useChat } from "../../../hooks/useChat";
 import { ChatMessage } from "./ChatMessage";
 import { ChatInput } from "./ChatInput";
@@ -5,6 +6,7 @@ import { LoadingSpinner } from "../../../components/LoadingSpinner";
 import { ErrorMessage } from "../../../components/ErrorMessage";
 
 export function ChatContainer() {
+  const { t } = useTranslation();
   const { messages, status, error, send } = useChat();
   const isSending = status === "sending";
 
@@ -13,7 +15,7 @@ export function ChatContainer() {
       <div className="flex-1 overflow-y-auto pb-4">
         {messages.length === 0 && status === "idle" && (
           <p className="mt-12 text-center text-muted-foreground">
-            Start a conversation.
+            {t('chat.empty')}
           </p>
         )}
 

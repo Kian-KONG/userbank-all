@@ -1,4 +1,5 @@
 import { useState, useRef, type FormEvent, type ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MediaAttachment } from '../../../types/product';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function ProductChatInput({ onSend, onUploadMedia, disabled }: Props) {
+  const { t } = useTranslation();
   const [value, setValue] = useState('');
   const [attachments, setAttachments] = useState<MediaAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -41,7 +43,6 @@ export function ProductChatInput({ onSend, onUploadMedia, disabled }: Props) {
     }
     setUploading(false);
 
-    // Reset input so the same file can be re-selected
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -73,7 +74,7 @@ export function ProductChatInput({ onSend, onUploadMedia, disabled }: Props) {
           size="icon"
           disabled={disabled || uploading}
           onClick={() => fileInputRef.current?.click()}
-          aria-label="Attach media"
+          aria-label={t('product.attach')}
         >
           {uploading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -85,7 +86,7 @@ export function ProductChatInput({ onSend, onUploadMedia, disabled }: Props) {
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Ask about a product or upload media..."
+          placeholder={t('product.placeholder')}
           disabled={disabled || uploading}
           className="flex-1"
         />
@@ -93,7 +94,7 @@ export function ProductChatInput({ onSend, onUploadMedia, disabled }: Props) {
           type="submit"
           size="icon"
           disabled={disabled || uploading || (!value.trim() && attachments.length === 0)}
-          aria-label="Send"
+          aria-label={t('product.send')}
         >
           <SendHorizonal className="h-4 w-4" />
         </Button>

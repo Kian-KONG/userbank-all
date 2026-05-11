@@ -1,4 +1,5 @@
 import { useRef, type ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '../../../components/ui/button';
 import { Upload, Loader2 } from 'lucide-react';
 
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function FileUpload({ onUpload, uploading, progress }: Props) {
+  const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -45,7 +47,7 @@ export function FileUpload({ onUpload, uploading, progress }: Props) {
         ) : (
           <Upload className="h-4 w-4" />
         )}
-        {uploading ? 'Uploading...' : 'Upload Files'}
+        {uploading ? t('knowledge.uploading') : t('knowledge.uploadButton')}
       </Button>
 
       {uploading && progress !== null && (

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useProductChat } from '../../../hooks/useProductChat';
 import type { MediaAttachment } from '../../../types/product';
 import { ProductChatMessage } from './ProductChatMessage';
@@ -6,6 +7,7 @@ import { LoadingSpinner } from '../../../components/LoadingSpinner';
 import { ErrorMessage } from '../../../components/ErrorMessage';
 
 export function ProductChatContainer() {
+  const { t } = useTranslation();
   const { messages, status, error, send, uploadMedia } = useProductChat();
   const isBusy = status === 'sending' || status === 'uploading';
 
@@ -19,10 +21,10 @@ export function ProductChatContainer() {
         {messages.length === 0 && status === 'idle' && (
           <div className="mt-16 text-center">
             <p className="text-muted-foreground text-lg font-medium mb-2">
-              Product Assistant
+              {t('product.emptyTitle')}
             </p>
             <p className="text-sm text-muted-foreground">
-              Upload images or videos and ask questions about your products.
+              {t('product.emptyDesc')}
             </p>
           </div>
         )}
@@ -35,7 +37,7 @@ export function ProductChatContainer() {
           <div className="py-4 text-center">
             <LoadingSpinner />
             {status === 'uploading' && (
-              <p className="text-xs text-muted-foreground mt-1">Uploading media...</p>
+              <p className="text-xs text-muted-foreground mt-1">{t('product.uploading')}</p>
             )}
           </div>
         )}
