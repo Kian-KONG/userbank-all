@@ -1,35 +1,18 @@
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse } from '../types/persona';
+import { SEED_PERSONAS, MOCK_DELAYS } from '@/constants';
 
 // In-memory mock store
 let nextId = 1;
-const personas: Persona[] = [
-  {
-    id: String(nextId++),
-    name: 'Research Assistant',
-    description: 'Deep-dive research across academic papers, technical docs, and web sources.',
-    systemPrompt: 'You are a meticulous research assistant. Always cite sources.',
-    createdAt: Date.now() - 86400000 * 7,
-    updatedAt: Date.now() - 86400000 * 3,
-  },
-  {
-    id: String(nextId++),
-    name: 'Code Reviewer',
-    description: 'Reviews code for bugs, style issues, and performance improvements.',
-    systemPrompt: 'You are a senior code reviewer. Be constructive and specific.',
-    createdAt: Date.now() - 86400000 * 5,
-    updatedAt: Date.now() - 86400000 * 2,
-  },
-  {
-    id: String(nextId++),
-    name: 'Creative Writer',
-    description: 'Generates creative prose, stories, and content drafts.',
-    systemPrompt: 'You are a creative writer with a vivid, engaging style.',
-    createdAt: Date.now() - 86400000 * 3,
-    updatedAt: Date.now() - 86400000 * 1,
-  },
-];
+const DAY = 86400000;
 
-function delay(ms = 400): Promise<void> {
+const personas: Persona[] = SEED_PERSONAS.map((seed, i) => ({
+  ...seed,
+  id: String(nextId++),
+  createdAt: Date.now() - DAY * (7 - i * 2),
+  updatedAt: Date.now() - DAY * (3 - i),
+}));
+
+function delay(ms: number = MOCK_DELAYS.DEFAULT): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
@@ -40,7 +23,7 @@ export const personaClient = {
   },
 
   async create(req: CreatePersonaRequest): Promise<Persona> {
-    await delay(600);
+    await delay(MOCK_DELAYS.LONG);
     const now = Date.now();
     const persona: Persona = {
       id: String(nextId++),
@@ -56,7 +39,7 @@ export const personaClient = {
   },
 
   async update(id: string, req: UpdatePersonaRequest): Promise<Persona> {
-    await delay(500);
+    await delay(MOCK_DELAYS.MEDIUM);
     const idx = personas.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error(`Persona ${id} not found`);
     personas[idx] = {
@@ -71,7 +54,7 @@ export const personaClient = {
   },
 
   async delete(id: string): Promise<void> {
-    await delay(400);
+    await delay(MOCK_DELAYS.DEFAULT);
     const idx = personas.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error(`Persona ${id} not found`);
     personas.splice(idx, 1);

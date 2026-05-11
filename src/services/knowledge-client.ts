@@ -3,8 +3,9 @@ import type {
   KnowledgeListResponse,
   KnowledgeUploadResponse,
 } from '../types/knowledge';
+import { MOCK_DELAYS } from '@/constants';
 
-function delay(ms = 500): Promise<void> {
+function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
@@ -13,7 +14,7 @@ const files: KnowledgeFile[] = [];
 
 export const knowledgeClient = {
   async list(): Promise<KnowledgeListResponse> {
-    await delay(400);
+    await delay(MOCK_DELAYS.DEFAULT);
     return {
       files: [...files].sort((a, b) => b.uploadedAt - a.uploadedAt),
       total: files.length,
@@ -38,7 +39,7 @@ export const knowledgeClient = {
 
     // Simulate upload progress
     for (let p = 10; p <= 100; p += 20) {
-      await delay(200);
+      await delay(MOCK_DELAYS.PROGRESS_STEP);
       onProgress?.(Math.min(p, 100));
       const idx = files.findIndex((f) => f.id === id);
       if (idx !== -1) {
@@ -47,7 +48,7 @@ export const knowledgeClient = {
     }
 
     // Simulate processing
-    await delay(600);
+    await delay(MOCK_DELAYS.PROCESSING);
     const idx = files.findIndex((f) => f.id === id);
     if (idx !== -1) {
       files[idx] = {
@@ -61,7 +62,7 @@ export const knowledgeClient = {
   },
 
   async delete(id: string): Promise<void> {
-    await delay(300);
+    await delay(MOCK_DELAYS.SHORT);
     const idx = files.findIndex((f) => f.id === id);
     if (idx === -1) throw new Error(`File ${id} not found`);
     const file = files[idx];

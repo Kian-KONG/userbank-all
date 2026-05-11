@@ -3,15 +3,16 @@ import { NavLink } from 'react-router-dom';
 import { MessageSquare, Bot, Package, Database } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ROUTES } from '@/constants';
 
 export function Sidebar() {
   const { t } = useTranslation();
 
   const navItems = [
-    { to: '/chat', label: t('nav.chat'), icon: MessageSquare },
-    { to: '/persona', label: t('nav.persona'), icon: Bot },
-    { to: '/product', label: t('nav.product'), icon: Package },
-    { to: '/knowledge', label: t('nav.knowledge'), icon: Database },
+    { to: ROUTES.CHAT, label: t('nav.chat'), icon: MessageSquare },
+    { to: ROUTES.PERSONA, label: t('nav.persona'), icon: Bot },
+    { to: ROUTES.PRODUCT, label: t('nav.product'), icon: Package },
+    { to: ROUTES.KNOWLEDGE, label: t('nav.knowledge'), icon: Database },
   ];
 
   return (
