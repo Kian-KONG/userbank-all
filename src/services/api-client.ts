@@ -1,6 +1,7 @@
 import type { ChatRequest, ChatResponse } from '../types/chat';
+import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api';
+const BASE_URL = getApiBaseUrl();
 
 class ApiClient {
   private baseUrl: string;
@@ -10,7 +11,7 @@ class ApiClient {
   }
 
   async chat(body: ChatRequest): Promise<ChatResponse> {
-    const res = await fetch(`${this.baseUrl}/chat`, {
+    const res = await fetch(`${this.baseUrl}${API_ENDPOINTS.CHAT}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

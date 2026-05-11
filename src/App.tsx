@@ -4,18 +4,19 @@ import { ChatPage } from './pages/ChatPage';
 import { PersonaPage } from './pages/PersonaPage';
 import { ProductPage } from './pages/ProductPage';
 import { KnowledgePage } from './pages/KnowledgePage';
+import { ROUTES } from '@/constants';
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/chat" element={<ChatPage />} />
-          <Route path="/persona" element={<PersonaPage />} />
-          <Route path="/product" element={<ProductPage />} />
-          <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path={ROUTES.CHAT} element={<ChatPage />} />
+          <Route path={ROUTES.PERSONA} element={<PersonaPage />} />
+          <Route path={ROUTES.PRODUCT} element={<ProductPage />} />
+          <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
         </Route>
-        <Route path="*" element={<Navigate to="/chat" replace />} />
+        <Route path="*" element={<Navigate to={ROUTES.CHAT} replace />} />
       </Routes>
     </BrowserRouter>
   );

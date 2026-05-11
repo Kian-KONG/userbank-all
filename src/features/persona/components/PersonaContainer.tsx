@@ -1,19 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePersona } from '../../../hooks/usePersona';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
+import { usePersonaStore } from '@/stores/persona';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 import { PersonaCard } from './PersonaCard';
 import { PersonaForm } from './PersonaForm';
-import { LoadingSpinner } from '../../../components/LoadingSpinner';
-import { ErrorMessage } from '../../../components/ErrorMessage';
-import { Button } from '../../../components/ui/button';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ErrorMessage } from '@/components/ErrorMessage';
+import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 
 export function PersonaContainer() {
   const { t } = useTranslation();
-  const { personas, loading, error, createPersona, updatePersona, deletePersona } = usePersona();
+  const { personas, loading, error, fetchPersonas, createPersona, updatePersona, deletePersona } = usePersonaStore();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Persona | null>(null);
+
+  useEffect(() => {
+    fetchPersonas();
+  }, [fetchPersonas]);
 
   const handleCreate = async (req: CreatePersonaRequest) => {
     await createPersona(req);

@@ -17,8 +17,8 @@ export function FileCard({ file, onDelete }: Props) {
 
   const statusIcons: Record<KnowledgeFile['status'], React.ReactNode> = {
     uploading: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
-    processing: <Loader2 className="h-4 w-4 animate-spin text-amber-500" />,
-    ready: <CheckCircle2 className="h-4 w-4 text-emerald-500" />,
+    processing: <Loader2 className="h-4 w-4 animate-spin text-foreground/60" />,
+    ready: <CheckCircle2 className="h-4 w-4 text-foreground" />,
     error: <AlertCircle className="h-4 w-4 text-destructive" />,
   };
 

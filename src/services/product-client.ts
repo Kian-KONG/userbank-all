@@ -4,8 +4,9 @@ import type {
   MediaUploadResponse,
   MediaType,
 } from '../types/product';
+import { MOCK_DELAYS } from '@/mocks/data';
 
-function delay(ms = 500): Promise<void> {
+function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
@@ -14,7 +15,7 @@ let mediaIdCounter = 1;
 // Mock media upload — accepts any File, returns a fake URL
 export const productClient = {
   async uploadMedia(file: File): Promise<MediaUploadResponse> {
-    await delay(800);
+    await delay(MOCK_DELAYS.UPLOAD);
     const ext = file.name.split('.').pop()?.toLowerCase();
     let type: MediaType = 'image';
     if (ext && ['mp4', 'mov', 'webm', 'avi'].includes(ext)) {
@@ -30,7 +31,7 @@ export const productClient = {
   },
 
   async chat(body: ProductChatRequest): Promise<ProductChatResponse> {
-    await delay(1200);
+    await delay(MOCK_DELAYS.CHAT);
 
     const lastMsg = body.messages[body.messages.length - 1];
     const hasMedia = (body.media_ids?.length ?? 0) > 0;
