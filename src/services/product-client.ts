@@ -4,7 +4,7 @@ import type {
   MediaUploadResponse,
   MediaType,
 } from '../types/product';
-import { MOCK_DELAYS } from '@/constants';
+import { MOCK_DELAYS } from '@/mocks/data';
 
 function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));

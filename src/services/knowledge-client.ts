@@ -3,7 +3,7 @@ import type {
   KnowledgeListResponse,
   KnowledgeUploadResponse,
 } from '../types/knowledge';
-import { MOCK_DELAYS } from '@/constants';
+import { MOCK_DELAYS } from '@/mocks/data';
 
 function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));

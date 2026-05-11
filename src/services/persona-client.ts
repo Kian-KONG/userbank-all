@@ -1,5 +1,5 @@
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse } from '../types/persona';
-import { SEED_PERSONAS, MOCK_DELAYS } from '@/constants';
+import { SEED_PERSONAS, MOCK_DELAYS } from '@/mocks/data';
 
 // In-memory mock store
 let nextId = 1;
