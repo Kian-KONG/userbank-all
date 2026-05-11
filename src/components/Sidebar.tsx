@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { MessageSquare, Bot, Package, Database } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ThemeToggle } from './ThemeToggle';
 import { ROUTES } from '@/constants';
 
 export function Sidebar() {
@@ -40,7 +41,10 @@ export function Sidebar() {
         ))}
       </nav>
       <div className="px-4 py-3 border-t border-border space-y-2">
-        <LanguageSwitcher />
+        <div className="flex items-center justify-between">
+          <LanguageSwitcher />
+          <ThemeToggle />
+        </div>
         <p className="text-[11px] text-muted-foreground">{t('app.version')}</p>
       </div>
     </aside>

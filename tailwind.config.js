@@ -13,9 +13,10 @@ export default {
         sans: ['"Roboto"', "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],
       },
       boxShadow: {
-        "md-1": "var(--shadow-1dp)",
-        "md-2": "var(--shadow-2dp)",
-        "md-4": "var(--shadow-4dp)",
+        "1": "var(--shadow-1)",
+        "2": "var(--shadow-2)",
+        "4": "var(--shadow-4)",
+        "8": "var(--shadow-8)",
       },
       colors: {
         border: "hsl(var(--border))",

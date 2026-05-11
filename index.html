@@ -9,6 +9,9 @@
     <title>userbank</title>
   </head>
   <body>
+    <script>
+      (function(){try{var t=localStorage.getItem("theme");"dark"===t||!("light"===t)&&matchMedia("(prefers-color-scheme:dark)").matches?document.documentElement.classList.add("dark"):document.documentElement.classList.remove("dark")}catch(e){}})();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
