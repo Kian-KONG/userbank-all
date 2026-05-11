@@ -20,8 +20,8 @@ export function ChatMessage({ message }: Props) {
       <div
         className={`max-w-full rounded-lg px-3.5 py-2.5 ${
           isUser
-            ? "bg-indigo-50"
-            : "border bg-card"
+            ? "bg-muted"
+            : "border bg-card shadow-md-1"
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.content}</p>

@@ -9,6 +9,14 @@ export default {
       screens: { "2xl": "1400px" },
     },
     extend: {
+      fontFamily: {
+        sans: ['"Roboto"', "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],
+      },
+      boxShadow: {
+        "md-1": "var(--shadow-1dp)",
+        "md-2": "var(--shadow-2dp)",
+        "md-4": "var(--shadow-4dp)",
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -46,8 +54,8 @@ export default {
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        md: "calc(var(--radius) - 1px)",
+        sm: "calc(var(--radius) - 2px)",
       },
     },
   },

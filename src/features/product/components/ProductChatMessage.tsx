@@ -20,7 +20,7 @@ export function ProductChatMessage({ message }: Props) {
       <div className="min-w-0 flex-1">
         <div
           className={`inline-block max-w-full rounded-lg px-3.5 py-2.5 ${
-            isUser ? 'bg-indigo-50' : 'border bg-card'
+            isUser ? 'bg-muted' : 'border bg-card shadow-md-1'
           }`}
         >
           {isUser && message.mediaAttachments && message.mediaAttachments.length > 0 && (
