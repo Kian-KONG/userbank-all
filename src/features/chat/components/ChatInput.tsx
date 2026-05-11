@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, type FormEvent } from "react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function ChatInput({ onSend, disabled }: Props) {
+  const { t } = useTranslation();
   const [value, setValue] = useState("");
 
   const handleSubmit = (e: FormEvent) => {
@@ -28,7 +30,7 @@ export function ChatInput({ onSend, disabled }: Props) {
         type="text"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="Ask a question..."
+        placeholder={t('chat.placeholder')}
         disabled={disabled}
         className="flex-1"
       />
@@ -36,7 +38,7 @@ export function ChatInput({ onSend, disabled }: Props) {
         type="submit"
         size="icon"
         disabled={disabled || !value.trim()}
-        aria-label="Send"
+        aria-label={t('chat.send')}
       >
         <SendHorizonal className="h-4 w-4" />
       </Button>

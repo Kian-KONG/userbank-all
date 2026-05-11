@@ -1,0 +1,77 @@
+{
+  "app": {
+    "title": "userbank",
+    "version": "userbank v0.1.0"
+  },
+  "nav": {
+    "chat": "对话",
+    "persona": "人格",
+    "product": "产品",
+    "knowledge": "知识库"
+  },
+  "chat": {
+    "pageTitle": "userbank",
+    "empty": "开始对话。",
+    "placeholder": "输入问题...",
+    "send": "发送",
+    "you": "你",
+    "ai": "AI",
+    "tokens": "Token",
+    "sources": "来源"
+  },
+  "persona": {
+    "pageTitle": "人格管理",
+    "heading": "人格",
+    "newButton": "新建人格",
+    "empty": "暂无角色人格，创建一个开始使用。",
+    "form": {
+      "create": "创建人格",
+      "edit": "编辑人格",
+      "name": "名称",
+      "namePlaceholder": "如：研究助理",
+      "description": "描述",
+      "descriptionPlaceholder": "这个角色人格的用途...",
+      "systemPrompt": "系统提示词",
+      "systemPromptPlaceholder": "你是一个有帮助的助手...",
+      "cancel": "取消",
+      "saving": "保存中...",
+      "update": "更新",
+      "createBtn": "创建"
+    },
+    "card": {
+      "updated": "更新于 {{date}}",
+      "editAria": "编辑 {{name}}",
+      "deleteAria": "删除 {{name}}"
+    }
+  },
+  "product": {
+    "pageTitle": "产品对话",
+    "emptyTitle": "产品助手",
+    "emptyDesc": "上传图片或视频，询问关于产品的问题。",
+    "uploading": "正在上传媒体...",
+    "placeholder": "询问产品信息或上传媒体...",
+    "attach": "添加媒体",
+    "send": "发送",
+    "removeAria": "移除 {{name}}",
+    "you": "你",
+    "ai": "AI",
+    "tokens": "Token"
+  },
+  "knowledge": {
+    "pageTitle": "知识库",
+    "emptyTitle": "暂无文件",
+    "emptyDesc": "上传文档、图片或其他文件到知识库。",
+    "uploadButton": "上传文件",
+    "uploading": "上传中...",
+    "status": {
+      "uploading": "上传中",
+      "processing": "处理中",
+      "ready": "就绪",
+      "error": "错误"
+    },
+    "deleteAria": "删除 {{name}}"
+  },
+  "language": {
+    "switch": "语言"
+  }
+}

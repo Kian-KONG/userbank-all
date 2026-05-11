@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { Citation } from "../../../types/chat";
 
 interface Props {
@@ -5,12 +6,14 @@ interface Props {
 }
 
 export function CitationsList({ citations }: Props) {
+  const { t } = useTranslation();
+
   if (citations.length === 0) return null;
 
   return (
     <footer className="mt-2.5 border-t border-border pt-2.5">
       <h4 className="mb-1.5 text-xs font-semibold text-muted-foreground">
-        Sources
+        {t('chat.sources')}
       </h4>
       <ul className="flex list-none flex-col gap-1.5">
         {citations.map((c) => (
