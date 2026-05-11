@@ -1,0 +1,36 @@
+// === Knowledge file entity ===
+
+export interface KnowledgeFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+  status: KnowledgeFileStatus;
+  uploadedAt: number;
+  summary?: string;
+}
+
+export type KnowledgeFileStatus = 'uploading' | 'processing' | 'ready' | 'error';
+
+// === API request types ===
+
+export interface UploadKnowledgeRequest {
+  file: File;
+  collection_id?: string;
+}
+
+// === API response types ===
+
+export interface KnowledgeListResponse {
+  files: KnowledgeFile[];
+  total: number;
+}
+
+export interface KnowledgeUploadResponse {
+  file: KnowledgeFile;
+}
+
+// === UI state types ===
+
+export type KnowledgeStatus = 'idle' | 'uploading' | 'loading' | 'error';

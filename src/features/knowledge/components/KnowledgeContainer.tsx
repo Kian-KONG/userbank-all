@@ -1,0 +1,63 @@
+import { useKnowledge } from '../../../hooks/useKnowledge';
+import { FileCard, FileCardSkeleton } from './FileCard';
+import { FileUpload } from './FileUpload';
+import { ErrorMessage } from '../../../components/ErrorMessage';
+
+export function KnowledgeContainer() {
+  const {
+    files,
+    status,
+    error,
+    uploadProgress,
+    uploadFile,
+    deleteFile,
+  } = useKnowledge();
+
+  const isLoading = status === 'loading';
+  const isUploading = status === 'uploading';
+
+  const handleUpload = async (file: File) => {
+    await uploadFile(file);
+  };
+
+  return (
+    <div className="space-y-6">
+      {error && <ErrorMessage message={error} />}
+
+      <FileUpload
+        onUpload={handleUpload}
+        uploading={isUploading}
+        progress={uploadProgress}
+      />
+
+      {isLoading && (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <FileCardSkeleton key={i} />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && files.length === 0 && (
+        <div className="py-16 text-center">
+          <p className="text-muted-foreground text-lg font-medium mb-2">
+            No files yet
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Upload documents, images, or other files to your knowledge base.
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {files.map((file) => (
+          <FileCard
+            key={file.id}
+            file={file}
+            onDelete={deleteFile}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
