@@ -1,14 +1,14 @@
 import { useTranslation } from 'react-i18next';
-import { useProductChat } from '../../../hooks/useProductChat';
-import type { MediaAttachment } from '../../../types/product';
+import { useProductChatStore } from '@/stores/product';
+import type { MediaAttachment } from '@/types/product';
 import { ProductChatMessage } from './ProductChatMessage';
 import { ProductChatInput } from './ProductChatInput';
-import { LoadingSpinner } from '../../../components/LoadingSpinner';
-import { ErrorMessage } from '../../../components/ErrorMessage';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 export function ProductChatContainer() {
   const { t } = useTranslation();
-  const { messages, status, error, send, uploadMedia } = useProductChat();
+  const { messages, status, error, send, uploadMedia } = useProductChatStore();
   const isBusy = status === 'sending' || status === 'uploading';
 
   const handleSend = (content: string, media: MediaAttachment[]) => {

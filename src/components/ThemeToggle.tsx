@@ -1,8 +1,8 @@
 import { Sun, Moon } from 'lucide-react';
-import { useTheme } from './ThemeProvider';
+import { useThemeStore } from '@/stores/theme';
 
 export function ThemeToggle() {
-  const { theme, toggle } = useTheme();
+  const { theme, toggle } = useThemeStore();
 
   return (
     <button

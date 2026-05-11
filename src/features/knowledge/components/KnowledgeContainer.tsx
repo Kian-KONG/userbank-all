@@ -1,22 +1,19 @@
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useKnowledge } from '../../../hooks/useKnowledge';
+import { useKnowledgeStore } from '@/stores/knowledge';
 import { FileCard, FileCardSkeleton } from './FileCard';
 import { FileUpload } from './FileUpload';
-import { ErrorMessage } from '../../../components/ErrorMessage';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 export function KnowledgeContainer() {
   const { t } = useTranslation();
-  const {
-    files,
-    status,
-    error,
-    uploadProgress,
-    uploadFile,
-    deleteFile,
-  } = useKnowledge();
-
+  const { files, status, error, uploadProgress, fetchFiles, uploadFile, deleteFile } = useKnowledgeStore();
   const isLoading = status === 'loading';
   const isUploading = status === 'uploading';
+
+  useEffect(() => {
+    fetchFiles();
+  }, [fetchFiles]);
 
   const handleUpload = async (file: File) => {
     await uploadFile(file);
@@ -53,11 +50,7 @@ export function KnowledgeContainer() {
 
       <div className="space-y-2">
         {files.map((file) => (
-          <FileCard
-            key={file.id}
-            file={file}
-            onDelete={deleteFile}
-          />
+          <FileCard key={file.id} file={file} onDelete={deleteFile} />
         ))}
       </div>
     </div>
