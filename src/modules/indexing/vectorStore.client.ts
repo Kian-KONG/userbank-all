@@ -18,6 +18,14 @@ export interface SearchResult {
 
 const COLLECTION_NAME = 'documents';
 
+function hashToInt(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  }
+  return hash >>> 0;
+}
+
 let client: QdrantClient | null = null;
 
 function getClient(): QdrantClient {
@@ -49,7 +57,7 @@ export async function upsertVectors(
   const qdrant = getClient();
 
   const points = chunks.map((chunk, i) => ({
-    id: `${docId}_${chunk.index}`,
+    id: hashToInt(docId + '_' + chunk.index),
     vector: vectors[i],
     payload: {
       text: chunk.content,

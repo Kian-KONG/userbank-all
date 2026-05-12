@@ -19,6 +19,11 @@ interface IndexJobData {
 async function processIndexJob(job: Job<IndexJobData>) {
   const { documentId, filename, filePath } = job.data;
 
+  const doc = db.select().from(documents).where(eq(documents.id, documentId)).get();
+  if (!doc) {
+    return;
+  }
+
   const taskId = randomUUID();
   const now = new Date().toISOString();
 
@@ -56,18 +61,23 @@ async function processIndexJob(job: Job<IndexJobData>) {
     await db.update(tasks).set({ status: 'completed' }).where(eq(tasks.id, taskId)).run();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    await db.update(documents).set({ status: 'failed', errorMessage: message }).where(eq(documents.id, documentId)).run();
-    await db.update(tasks).set({ status: 'failed', errorMessage: message }).where(eq(tasks.id, taskId)).run();
+    const attempts = job.opts.attempts ?? 1;
+    const made = job.attemptsMade;
+    if (made >= attempts) {
+      await db.update(documents).set({ status: 'failed', errorMessage: message }).where(eq(documents.id, documentId)).run();
+      await db.update(tasks).set({ status: 'failed', errorMessage: message }).where(eq(tasks.id, taskId)).run();
+      await unlink(filePath).catch(() => {});
+    }
     throw err;
-  } finally {
-    await unlink(filePath).catch(() => {});
   }
+
+  await unlink(filePath).catch(() => {});
 }
 
 export function startIndexingWorker() {
   const worker = createWorker(processIndexJob);
   worker.on('failed', (job, err) => {
-    console.error(`Job ${job?.id} failed:`, err.message);
+    console.error(`Job ${job?.id} failed:`, err?.message ?? String(err));
   });
   return worker;
 }
