@@ -252,9 +252,11 @@ export async function buildStructuredContext(
   }).join('');
 
   // Add root wrapper with anchor index
-  const anchorIndex = sections.map((_, i) =>
-    `  <anchor section="${i}" tag="${getSectionTag(sections[i])}" />`
-  ).join('\n');
+  const anchorIndex = sections.map((_, i) => {
+    const tag = getSectionTag(sections[i]);
+    const meta = extractAnchorMeta(sections[i], tag);
+    return `  <anchor section="${i}" tag="${tag}"${meta} />`;
+  }).join('\n');
 
   const final = wrapSection('context', { tokens: String(totalTokens) },
     `<anchors>\n${anchorIndex}\n</anchors>\n` + formatted
@@ -266,6 +268,27 @@ export async function buildStructuredContext(
 function getSectionTag(section: string): string {
   const match = section.match(/^<(\w+)/);
   return match ? match[1] : 'unknown';
+}
+
+function extractAnchorMeta(section: string, tag: string): string {
+  if (tag === 'knowledge_base') {
+    // Extract document IDs and chunk counts for quick reference
+    const docMatches = section.match(/<document\s+id="([^"]+)"\s+title="([^"]+)"\s+chunks="(\d+)"/g);
+    if (docMatches) {
+      const docs = docMatches.map(m => {
+        const id = m.match(/id="([^"]+)"/)?.[1]?.slice(0, 8) ?? '?';
+        const title = m.match(/title="([^"]+)"/)?.[1] ?? '?';
+        const chunks = m.match(/chunks="(\d+)"/)?.[1] ?? '?';
+        return `${id}(${title}, ${chunks}chunks)`;
+      });
+      return ` docs="${docs.join('; ')}"`;
+    }
+  }
+  if (tag === 'conversation_history') {
+    const turns = section.match(/turns="(\d+)"/)?.[1];
+    if (turns) return ` turns="${turns}"`;
+  }
+  return '';
 }
 
 // ─── Simplified non-structured format (for LLM that doesn't need XML) ───

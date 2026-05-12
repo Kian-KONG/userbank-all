@@ -5,6 +5,12 @@ import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 import { redis } from './plugins/queue.js';
 
+// Load skills at startup to register them
+import './modules/skills/persona-distiller.js';
+import './modules/skills/rag-strategy.js';
+import './modules/skills/memory-extractor.js';
+import './modules/skills/rag-trigger.js';
+
 async function main() {
   await initDB();
   await ensureCollection();
