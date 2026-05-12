@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { db, documents } from '../../plugins/db.js';
+import { db, documents, tasks } from '../../plugins/db.js';
 import { indexingQueue } from '../../plugins/queue.js';
 import { eq } from 'drizzle-orm';
+import { deleteMarkdown } from '../indexing/storage.client.js';
 
 export interface UploadResult {
   taskId: string;
@@ -15,6 +16,34 @@ export interface StatusResult {
   chunksCount: number | null;
   errorMessage: string | null;
   createdAt: string;
+}
+
+export interface DocumentRow {
+  id: string;
+  filename: string;
+  status: string;
+  chunksCount: number | null;
+  storagePath: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+export async function listDocuments(): Promise<DocumentRow[]> {
+  return db.select().from(documents).all() as DocumentRow[];
+}
+
+export async function deleteDocument(id: string): Promise<boolean> {
+  const doc = db.select().from(documents).where(eq(documents.id, id)).get();
+  if (!doc) return false;
+
+  await db.delete(tasks).where(eq(tasks.documentId, id));
+  await db.delete(documents).where(eq(documents.id, id));
+
+  if (doc.storagePath) {
+    await deleteMarkdown(id).catch(() => {});
+  }
+
+  return true;
 }
 
 export async function uploadDocument(filename: string, filePath: string): Promise<UploadResult> {
