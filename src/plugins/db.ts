@@ -7,6 +7,7 @@ const sqlite = new Database(env.DATABASE_URL);
 sqlite.pragma('journal_mode = WAL');
 
 export const db: BetterSQLite3Database = drizzle(sqlite);
+export const pingDB = () => sqlite.prepare('SELECT 1').get();
 
 export const documents = sqliteTable('documents', {
   id: text('id').primaryKey(),
@@ -29,8 +30,10 @@ export const tasks = sqliteTable('tasks', {
 });
 
 export async function initDB() {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS documents (
+  // Use Drizzle schema as single source of truth — run CREATE TABLE IF NOT EXISTS
+  // for both tables to handle fresh installs and column additions
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
       filename TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
@@ -39,22 +42,25 @@ export async function initDB() {
       external_id TEXT,
       error_message TEXT,
       created_at TEXT NOT NULL
-    )
-  `);
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS tasks (
+    )`,
+    `CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
       document_id TEXT NOT NULL REFERENCES documents(id),
       type TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
       error_message TEXT,
       created_at TEXT NOT NULL
-    )
-  `);
+    )`,
+  ];
 
+  for (const stmt of stmts) {
+    sqlite.exec(stmt);
+  }
+
+  // Lazy migration: add storage_path column if missing
   try {
     sqlite.exec(`ALTER TABLE documents ADD COLUMN storage_path TEXT`);
-  } catch {
-    // column already exists — ignore
+  } catch (err: any) {
+    if (!err?.message?.includes('duplicate column')) throw err;
   }
 }

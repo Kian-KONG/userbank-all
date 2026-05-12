@@ -14,6 +14,7 @@ const envSchema = z.object({
 
   MINERU_API_URL: z.string(),
   MINERU_API_KEY: z.string().optional(),
+  MINERU_MODE: z.enum(['auto', 'agent', 'precision']).default('auto'),
 
   EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
   EMBEDDING_API_KEY: z.string(),
@@ -35,7 +36,7 @@ const envSchema = z.object({
 
   MINIO_ENDPOINT: z.string().optional(),
   MINIO_PORT: z.coerce.number().default(9000),
-  MINIO_USE_SSL: z.coerce.boolean().default(false),
+  MINIO_USE_SSL: z.preprocess(val => val === 'true' || val === true, z.boolean()).default(false),
   MINIO_ACCESS_KEY: z.string().default('minioadmin'),
   MINIO_SECRET_KEY: z.string().default('minioadmin'),
   MINIO_BUCKET: z.string().default('rag-documents'),

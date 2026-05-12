@@ -29,19 +29,18 @@ export async function request<T = any>(
     retries = MAX_RETRIES,
   } = options;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
-
   let lastError: Error | null = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error(`Request timeout after ${timeout}ms`)), timeout);
+
     try {
       const response = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
-        },
+        headers: body instanceof FormData
+          ? { ...headers }
+          : { 'Content-Type': 'application/json', ...headers },
         body,
         signal: controller.signal,
       });
@@ -60,11 +59,13 @@ export async function request<T = any>(
 
       return { ok: true, status: response.status, data };
     } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
+      lastError = err instanceof Error ? err : new Error(String(err), { cause: err });
       if (attempt < retries) {
         const delay = Math.min(1000 * 2 ** attempt, 8000);
         await new Promise(r => setTimeout(r, delay));
       }
+    } finally {
+      clearTimeout(timer);
     }
   }
 
