@@ -29,10 +29,7 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
   function finalize() {
     if (cleanup) return;
     cleanup = true;
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    if (timer) { clearTimeout(timer); timer = null; }
     try { reader?.releaseLock(); } catch { /* already released */ }
   }
 
@@ -78,8 +75,8 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
 
           for (const line of lines) {
             const trimmed = line.trim();
-            if (!trimmed || !trimmed.startsWith('data: ')) continue;
-            const jsonStr = trimmed.slice(6);
+            if (!trimmed || !trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
             if (jsonStr === '[DONE]') {
               controller.close();
               return;
@@ -88,11 +85,11 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
             try {
               const parsed = JSON.parse(jsonStr) as LLMChunk;
               const content = parsed.choices?.[0]?.delta?.content;
-              if (content && content.trim().length > 0) {
+              if (content) {
                 controller.enqueue(content);
               }
             } catch {
-              // skip malformed lines
+              // skip unparseable lines (malformed JSON, comments, etc.)
             }
           }
         }

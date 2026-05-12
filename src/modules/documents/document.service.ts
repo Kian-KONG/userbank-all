@@ -21,16 +21,16 @@ export async function uploadDocument(filename: string, filePath: string): Promis
   const documentId = randomUUID();
   const now = new Date().toISOString();
 
+  await indexingQueue.add('index-document', { documentId, filename, filePath }, {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
+  });
+
   await db.insert(documents).values({
     id: documentId,
     filename,
     status: 'pending',
     createdAt: now,
-  });
-
-  await indexingQueue.add('index-document', { documentId, filename, filePath }, {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2000 },
   });
 
   return { taskId: documentId, message: 'Document queued for indexing' };

@@ -88,9 +88,9 @@ export async function search(vector: number[], topK: number = 10): Promise<Searc
   });
 
   return results.map(r => ({
-    id: r.id as string,
+    id: String(r.id ?? ''),
     score: r.score ?? 0,
-    metadata: r.payload as unknown as ChunkMetadata,
+    metadata: (r.payload ?? {}) as unknown as ChunkMetadata,
   }));
 }
 

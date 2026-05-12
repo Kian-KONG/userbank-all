@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { redis } from '../../plugins/queue.js';
-import { db } from '../../plugins/db.js';
+import { pingDB } from '../../plugins/db.js';
 import { pingVectorStore } from '../indexing/vectorStore.client.js';
 
 export async function healthRoutes(app: FastifyInstance) {
@@ -11,26 +11,30 @@ export async function healthRoutes(app: FastifyInstance) {
       await redis.ping();
       checks.redis = 'ok';
     } catch (err) {
-      checks.redis = `error: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = err instanceof Error ? err.message : String(err);
+      app.log.warn({ err: msg }, 'Redis health check failed');
+      checks.redis = `error: ${msg}`;
     }
 
     try {
-      db.run('SELECT 1');
+      pingDB();
       checks.database = 'ok';
     } catch (err) {
-      checks.database = `error: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = err instanceof Error ? err.message : String(err);
+      app.log.warn({ err: msg }, 'Database health check failed');
+      checks.database = `error: ${msg}`;
     }
 
     try {
       await pingVectorStore();
       checks.vectorStore = 'ok';
     } catch (err) {
-      checks.vectorStore = `error: ${err instanceof Error ? err.message : String(err)}`;
+      const msg = err instanceof Error ? err.message : String(err);
+      app.log.warn({ err: msg }, 'Vector store health check failed');
+      checks.vectorStore = `error: ${msg}`;
     }
 
     const allOk = Object.values(checks).every(v => v === 'ok');
-    const statusCode = allOk ? 200 : 503;
-
-    reply.code(statusCode).send({ status: allOk ? 'healthy' : 'degraded', checks });
+    reply.code(allOk ? 200 : 503).send({ status: allOk ? 'healthy' : 'degraded', checks });
   });
 }

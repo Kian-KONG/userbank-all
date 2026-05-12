@@ -21,7 +21,8 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
   const doc = db.select().from(documents).where(eq(documents.id, documentId)).get();
   if (!doc) {
-    return;
+    await unlink(filePath).catch(() => {});
+    throw new Error(`Document ${documentId} not found — stale job discarded`);
   }
 
   const taskId = randomUUID();

@@ -1,7 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { env } from '../../config/env.js';
-
-// --- Agent API (v1) types ---
+import { request } from '../../plugins/httpClient.js';
 
 interface AgentCreateResponse {
   code: number;
@@ -14,14 +13,12 @@ interface AgentResultResponse {
   msg: string;
   data: {
     task_id: string;
-    state: string; // waiting-file | uploading | pending | running | done | failed
+    state: string;
     markdown_url?: string;
     err_msg?: string;
     err_code?: number;
   };
 }
-
-// --- Precision API (v4) types ---
 
 interface V4CreateResponse {
   code: number;
@@ -52,7 +49,7 @@ export interface ParsedDocument {
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLL_TIME_MS = 300_000;
-const AGENT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const AGENT_MAX_BYTES = 10 * 1024 * 1024;
 
 const BASE_URL = env.MINERU_API_URL.replace(/\/$/, '');
 
@@ -60,26 +57,17 @@ function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function authHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (env.MINERU_API_KEY) {
-    headers['Authorization'] = `Bearer ${env.MINERU_API_KEY}`;
-  }
-  return headers;
-}
+const authHeaders = (): Record<string, string> =>
+  env.MINERU_API_KEY ? { Authorization: `Bearer ${env.MINERU_API_KEY}` } : {};
 
-// --- Main entry point (auto-selects API based on file size) ---
+// --- Main entry point ---
 
 export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const fileStats = await stat(filePath);
   const filename = filePath.split('/').pop() || 'document';
 
-  if (env.MINERU_MODE === 'agent') {
-    return await parseViaAgent(filePath, filename);
-  }
-  if (env.MINERU_MODE === 'precision') {
-    return await parseViaV4(filePath, filename);
-  }
+  if (env.MINERU_MODE === 'agent') return parseViaAgent(filePath, filename);
+  if (env.MINERU_MODE === 'precision') return parseViaV4(filePath, filename);
 
   if (fileStats.size <= AGENT_MAX_BYTES) {
     try {
@@ -91,153 +79,118 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
     }
   }
 
-  return await parseViaV4(filePath, filename);
+  return parseViaV4(filePath, filename);
 }
 
-// --- Agent API (v1) — small files ≤10MB / ≤20 pages, no token needed ---
+// --- Shared upload + poll helpers ---
+
+async function uploadFile(filePath: string, fileUrl: string): Promise<void> {
+  const fileBuffer = await readFile(filePath);
+  const res = await fetch(fileUrl, { method: 'PUT', body: fileBuffer });
+  if (res.status !== 200) {
+    throw new Error(`File upload to MinerU failed: HTTP ${res.status}`);
+  }
+}
+
+async function pollForResult<T>(
+  pollUrl: string,
+  headers: Record<string, string>,
+  label: string,
+  extract: (data: any) => { done: boolean; result?: T; failed?: string },
+): Promise<T> {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < MAX_POLL_TIME_MS) {
+    await sleep(POLL_INTERVAL_MS);
+
+    const { data } = await request<any>(pollUrl, { headers, retries: 1 });
+
+    if (data.code !== 0) {
+      throw new Error(`${label} poll failed: ${data.msg}`);
+    }
+
+    const { done, result, failed } = extract(data);
+    if (done && result !== undefined) return result;
+    if (failed) throw new Error(`${label} parsing failed: ${failed}`);
+  }
+
+  throw new Error(`${label} parsing timed out`);
+}
+
+// --- Agent API (v1) ---
 
 async function parseViaAgent(filePath: string, filename: string): Promise<ParsedDocument> {
-  const createUrl = `${BASE_URL}/api/v1/agent/parse/file`;
-  const createBody = JSON.stringify({ file_name: filename });
+  const { data } = await request<AgentCreateResponse>(
+    `${BASE_URL}/api/v1/agent/parse/file`,
+    { method: 'POST', body: JSON.stringify({ file_name: filename }) },
+  );
 
-  const createRes = await fetch(createUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: createBody,
-  });
+  if (data.code !== 0) throw new Error(`Agent create failed: ${data.msg}`);
 
-  if (!createRes.ok) {
-    const text = await createRes.text();
-    throw new Error(`Agent create error: ${createRes.status} ${text}`);
-  }
+  const { task_id, file_url } = data.data;
+  await uploadFile(filePath, file_url);
 
-  const createData = (await createRes.json()) as AgentCreateResponse;
-  if (createData.code !== 0) {
-    throw new Error(`Agent create failed: ${createData.msg}`);
-  }
+  const markdown = await pollForResult<string>(
+    `${BASE_URL}/api/v1/agent/parse/${task_id}`,
+    {},
+    'Agent',
+    (data: AgentResultResponse) => {
+      const { state, markdown_url, err_msg } = data.data;
+      if (state === 'done' && markdown_url) return { done: true, result: markdown_url };
+      if (state === 'failed') return { done: true, failed: err_msg || 'unknown error' };
+      return { done: false };
+    },
+  );
 
-  const { task_id, file_url } = createData.data;
+  // markdown is actually a URL - download it
+  const mdRes = await fetch(markdown);
+  if (!mdRes.ok) throw new Error(`Agent markdown download error: ${mdRes.status}`);
+  const mdText = await mdRes.text();
 
-  const fileBuffer = await readFile(filePath);
-  const putRes = await fetch(file_url, { method: 'PUT', body: fileBuffer });
-  if (putRes.status !== 200) {
-    throw new Error(`Agent file upload error: HTTP ${putRes.status}`);
-  }
-
-  const markdown = await pollAgent(task_id);
-  const text = stripMarkdown(markdown);
-
-  return { markdown, text };
+  return { markdown: mdText, text: stripMarkdown(mdText) };
 }
 
-async function pollAgent(taskId: string): Promise<string> {
-  const pollUrl = `${BASE_URL}/api/v1/agent/parse/${taskId}`;
-  const startedAt = Date.now();
-
-  while (Date.now() - startedAt < MAX_POLL_TIME_MS) {
-    await sleep(POLL_INTERVAL_MS);
-
-    const res = await fetch(pollUrl);
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Agent poll error: ${res.status} ${text}`);
-    }
-
-    const data = (await res.json()) as AgentResultResponse;
-    if (data.code !== 0) {
-      throw new Error(`Agent poll failed: ${data.msg}`);
-    }
-
-    const { state, markdown_url, err_msg } = data.data;
-
-    if (state === 'done' && markdown_url) {
-      const mdRes = await fetch(markdown_url);
-      if (!mdRes.ok) {
-        throw new Error(`Agent markdown download error: ${mdRes.status}`);
-      }
-      return await mdRes.text();
-    }
-
-    if (state === 'failed') {
-      throw new Error(`Agent parsing failed: ${err_msg || 'unknown error'}`);
-    }
-  }
-
-  throw new Error('Agent parsing timed out');
-}
-
-// --- Precision API (v4) — large files ≤200MB / ≤200 pages, token required ---
+// --- Precision API (v4) ---
 
 async function parseViaV4(filePath: string, filename: string): Promise<ParsedDocument> {
-  const createUrl = `${BASE_URL}/api/v4/file-urls/batch`;
-  const headers = authHeaders();
+  const headers = { 'Content-Type': 'application/json', ...authHeaders() };
 
-  const createBody = JSON.stringify({
-    files: [{ name: filename }],
-    model_version: 'vlm',
-  });
+  const { data } = await request<V4CreateResponse>(
+    `${BASE_URL}/api/v4/file-urls/batch`,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ files: [{ name: filename }], model_version: 'vlm' }),
+    },
+  );
 
-  const createRes = await fetch(createUrl, { method: 'POST', headers, body: createBody });
-  if (!createRes.ok) {
-    const text = await createRes.text();
-    throw new Error(`V4 batch create error: ${createRes.status} ${text}`);
-  }
+  if (data.code !== 0) throw new Error(`V4 batch create failed: ${data.msg}`);
 
-  const createData = (await createRes.json()) as V4CreateResponse;
-  if (createData.code !== 0) {
-    throw new Error(`V4 batch create failed: ${createData.msg}`);
-  }
+  const { batch_id, file_urls } = data.data;
+  await uploadFile(filePath, file_urls[0]);
 
-  const { batch_id, file_urls } = createData.data;
+  const zipUrl = await pollForResult<string>(
+    `${BASE_URL}/api/v4/extract-results/batch/${batch_id}`,
+    headers,
+    'V4',
+    (data: V4ResultResponse) => {
+      const file = data.data.extract_result[0];
+      if (file.state === 'done' && file.full_zip_url) return { done: true, result: file.full_zip_url };
+      if (file.state === 'failed') return { done: true, failed: file.err_msg || 'unknown error' };
+      return { done: false };
+    },
+  );
 
-  const fileBuffer = await readFile(filePath);
-  const putRes = await fetch(file_urls[0], { method: 'PUT', body: fileBuffer });
-  if (putRes.status !== 200) {
-    throw new Error(`V4 file upload error: HTTP ${putRes.status}`);
-  }
+  const zipRes = await fetch(zipUrl);
+  if (!zipRes.ok) throw new Error(`V4 zip download error: ${zipRes.status}`);
 
-  const markdown = await pollV4(batch_id, headers);
-  const text = stripMarkdown(markdown);
+  const zipBuffer = Buffer.from(await zipRes.arrayBuffer());
+  const markdown = await extractMarkdownFromZip(zipBuffer);
 
-  return { markdown, text };
+  return { markdown, text: stripMarkdown(markdown) };
 }
 
-async function pollV4(batchId: string, headers: Record<string, string>): Promise<string> {
-  const pollUrl = `${BASE_URL}/api/v4/extract-results/batch/${batchId}`;
-  const startedAt = Date.now();
-
-  while (Date.now() - startedAt < MAX_POLL_TIME_MS) {
-    await sleep(POLL_INTERVAL_MS);
-
-    const res = await fetch(pollUrl, { headers });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`V4 poll error: ${res.status} ${text}`);
-    }
-
-    const data = (await res.json()) as V4ResultResponse;
-    if (data.code !== 0) {
-      throw new Error(`V4 poll failed: ${data.msg}`);
-    }
-
-    const fileResult = data.data.extract_result[0];
-    if (fileResult.state === 'done' && fileResult.full_zip_url) {
-      const zipRes = await fetch(fileResult.full_zip_url);
-      if (!zipRes.ok) {
-        throw new Error(`V4 zip download error: ${zipRes.status}`);
-      }
-
-      const zipBuffer = Buffer.from(await zipRes.arrayBuffer());
-      return await extractMarkdownFromZip(zipBuffer);
-    }
-
-    if (fileResult.state === 'failed') {
-      throw new Error(`V4 parsing failed: ${fileResult.err_msg || 'unknown error'}`);
-    }
-  }
-
-  throw new Error('V4 parsing timed out');
-}
+// --- Zip extraction ---
 
 async function extractMarkdownFromZip(zipBuffer: Buffer): Promise<string> {
   const AdmZip = (await import('adm-zip')).default;
