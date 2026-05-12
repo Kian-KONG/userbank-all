@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { drizzle, BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
 import { env } from '../config/env.js';
 
 const sqlite = new Database(env.DATABASE_URL);
@@ -34,9 +34,34 @@ export const personas = sqliteTable('personas', {
   name: text('name').notNull(),
   systemPrompt: text('system_prompt').notNull().default(''),
   model: text('model').default('deepseek-v4-pro'),
-  temperature: integer('temperature').default(0.7),
+  temperature: real('temperature').default(0.7),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+export const conversations = sqliteTable('conversations', {
+  id: text('id').primaryKey(),
+  title: text('title').default(''),
+  personaId: text('persona_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const messages = sqliteTable('messages', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => conversations.id),
+  role: text('role', { enum: ['system', 'user', 'assistant'] }).notNull(),
+  content: text('content').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const memories = sqliteTable('memories', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => conversations.id),
+  type: text('type').notNull().default('fact'),
+  content: text('content').notNull(),
+  embedding: text('embedding'),
+  createdAt: text('created_at').notNull(),
 });
 
 export async function initDB() {
@@ -65,10 +90,32 @@ export async function initDB() {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       system_prompt TEXT NOT NULL DEFAULT '',
-      model TEXT DEFAULT 'deepseek-chat',
+      model TEXT DEFAULT 'deepseek-v4-pro',
       temperature REAL DEFAULT 0.7,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS conversations (
+      id TEXT PRIMARY KEY,
+      title TEXT DEFAULT '',
+      persona_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id),
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS memories (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id),
+      type TEXT NOT NULL DEFAULT 'fact',
+      content TEXT NOT NULL,
+      embedding TEXT,
+      created_at TEXT NOT NULL
     )`,
   ];
 

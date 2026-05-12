@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
+import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
 import type { ChatMessage, MessageContent } from './types.js';
 
 function normalizeContent(content: unknown): MessageContent {
@@ -25,6 +26,30 @@ function normalizeMessages(body: Record<string, unknown>): ChatMessage[] {
 }
 
 export async function chatRoutes(app: FastifyInstance) {
+  // --- Conversation management ---
+
+  app.get('/conversations', async (_request, reply) => {
+    const list = await listConversations();
+    return reply.send(list);
+  });
+
+  app.delete('/conversations/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = await deleteConversation(id);
+    if (!deleted) return reply.status(404).send({ error: 'Conversation not found' });
+    return reply.status(204).send();
+  });
+
+  app.get('/conversations/:id/messages', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const conv = await getConversation(id);
+    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
+    const msgs = await getMessages(id);
+    return reply.send(msgs);
+  });
+
+  // --- Chat ---
+
   app.post('/chat', async (request, reply) => {
     const body = request.body as Record<string, unknown>;
 
@@ -32,12 +57,23 @@ export async function chatRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'messages array is required' });
     }
 
-    const messages = normalizeMessages(body);
+    const newMessages = normalizeMessages(body);
 
+    // Get or create conversation (server-side persistence)
+    let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+    if (!conversationId) {
+      const firstMsg = newMessages.find(m => m.role === 'user');
+      const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
+      const conv = await createConversation(title, typeof body.personaId === 'string' ? body.personaId : undefined);
+      conversationId = conv.id;
+    }
+
+    // Fetch persona if provided
+    let personaSystemPrompt: string | undefined;
     if (typeof body.personaId === 'string' && body.personaId) {
       const persona = await getPersona(body.personaId);
-      if (persona && persona.systemPrompt) {
-        messages.unshift({ role: 'system', content: persona.systemPrompt });
+      if (persona?.systemPrompt) {
+        personaSystemPrompt = persona.systemPrompt;
       }
     }
 
@@ -51,7 +87,7 @@ export async function chatRoutes(app: FastifyInstance) {
       'X-Accel-Buffering': 'no',
     });
 
-    let result: { stream: ReadableStream<string>; abort: () => void } | null = null;
+    let result: Awaited<ReturnType<typeof answer>> | null = null;
     let reader: ReadableStreamDefaultReader<string> | null = null;
 
     const onClose = () => {
@@ -63,8 +99,11 @@ export async function chatRoutes(app: FastifyInstance) {
     raw.on('close', onClose);
 
     try {
-      result = await answer(messages);
+      result = await answer({ conversationId, newMessages, personaSystemPrompt });
       reader = result.stream.getReader();
+
+      // Send conversationId as first SSE event so frontend can persist it
+      raw.write(`event: meta\ndata: ${JSON.stringify({ conversationId })}\n\n`);
 
       while (true) {
         const { done, value } = await reader.read();
@@ -80,7 +119,7 @@ export async function chatRoutes(app: FastifyInstance) {
         const message = err instanceof Error ? err.message : String(err);
         try {
           raw.write(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
-        } catch { /* ignore write errors after close */ }
+        } catch { /* ignore */ }
       }
     } finally {
       raw.removeListener('close', onClose);
