@@ -48,9 +48,24 @@ export async function chatRoutes(app: FastifyInstance) {
     return reply.send(msgs);
   });
 
-  // --- Chat ---
+  // --- Chat (traditional RAG) ---
 
   app.post('/chat', async (request, reply) => {
+    return handleChat(request, reply, 'retrieval');
+  });
+
+  // --- Chat (native long-context RAG) ---
+
+  app.post('/chat/native', async (request, reply) => {
+    return handleChat(request, reply, 'native');
+  });
+}
+
+async function handleChat(
+  request: any,
+  reply: any,
+  ragMode: 'retrieval' | 'native',
+) {
     const body = request.body as Record<string, unknown>;
 
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -93,13 +108,12 @@ export async function chatRoutes(app: FastifyInstance) {
     const onClose = () => {
       destroyed = true;
       reader?.cancel().catch(() => {});
-      result?.abort();
     };
 
     raw.on('close', onClose);
 
     try {
-      result = await answer({ conversationId, newMessages, personaSystemPrompt });
+      result = await answer({ conversationId, newMessages, personaSystemPrompt, ragMode });
       reader = result.stream.getReader();
 
       // Send conversationId as first SSE event so frontend can persist it
@@ -129,5 +143,4 @@ export async function chatRoutes(app: FastifyInstance) {
         try { raw.end(); } catch { /* already closed */ }
       }
     }
-  });
 }

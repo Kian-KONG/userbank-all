@@ -1,5 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { listPersonas, createPersona, getPersona, updatePersona, deletePersona } from './persona.service.js';
+import { runSkill, listSkills } from '../skills/registry.js';
+import type { DistillInput } from '../skills/persona-distiller.js';
 
 export async function personaRoutes(app: FastifyInstance) {
   app.get('/personas', async (_request, reply) => {
@@ -41,5 +43,33 @@ export async function personaRoutes(app: FastifyInstance) {
     const deleted = await deletePersona(id);
     if (!deleted) return reply.status(404).send({ error: 'Persona not found' });
     return reply.status(204).send();
+  });
+
+  // ─── Skill: distill persona from conversation ───
+
+  app.post('/personas/distill', async (request, reply) => {
+    const body = request.body as Record<string, unknown>;
+    const conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+    if (!conversationId) {
+      return reply.status(400).send({ error: 'conversationId is required' });
+    }
+
+    try {
+      const result = await runSkill<DistillInput, any>('persona-distiller', {
+        conversationId,
+        personaId: typeof body.personaId === 'string' ? body.personaId : undefined,
+        personaName: typeof body.personaName === 'string' ? body.personaName : undefined,
+      });
+      return reply.send(result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return reply.status(400).send({ error: message });
+    }
+  });
+
+  // ─── Skills list ───
+
+  app.get('/skills', async (_request, reply) => {
+    return reply.send(listSkills());
   });
 }
