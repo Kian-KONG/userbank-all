@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import type { ChatMessage, ChatStatus, Message } from '@/types/chat';
 import { apiClient } from '@/services/api-client';
+import { mockChatClient } from '@/mocks/chat-api';
+import { getApiBaseUrl } from '@/constants';
+
+const isMock = import.meta.env.VITE_ENABLE_MOCK === 'true' || (import.meta.env.DEV && !getApiBaseUrl());
+const chatClient = isMock ? mockChatClient : apiClient;
 
 let nextId = 1;
 function makeId(): string {
@@ -38,7 +43,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         { role: 'user' as const, content },
       ];
 
-      const res = await apiClient.chat({
+      const res = await chatClient.chat({
         messages: apiMessages,
         collection_id: collectionId,
         stream: false,
