@@ -2,10 +2,10 @@ import { embed } from '../indexing/embedding.client.js';
 import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
-import { buildContext, shouldTriggerRAG, saveMessage } from './context.js';
+import { saveMessage } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
-import { retrieveMemories, extractMemories, formatMemoriesForContext } from './memory.js';
-import { buildStructuredContext, formatRAGSection, formatNativeRAGSection, formatMemorySection, formatConversationSection } from './context-builder.js';
+import { buildStructuredContext } from './context-builder.js';
+import { runSkill } from '../skills/registry.js';
 import { createHash } from 'node:crypto';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
@@ -57,38 +57,36 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     await setCachedEmbedding(question, questionVector);
   }
 
-  // 3. Retrieve long-term memories
-  const memories = await retrieveMemories(questionVector, 5);
-
-  // 4. Knowledge base — two modes
+  // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
   let ragChunks: string[] | undefined;
   let nativeRAGChunks: { documentId: string; filename: string; content: string; index: number }[] | undefined;
 
   if (ragMode === 'native') {
-    // Native mode: dump all document chunks into context (long-context RAG)
     const allChunks = await getDocumentChunks();
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
   } else {
-    // Traditional retrieval mode
     const qHash = hashQuestion(question);
     const cachedRAG = await getCachedRAGResults(qHash);
 
     if (cachedRAG) {
       ragChunks = cachedRAG;
-    } else if (shouldTriggerRAG(questionVector)) {
-      const candidates = await search(questionVector, 10);
-      if (candidates.length > 0) {
-        const candidateTexts = candidates.map(c => c.metadata.text);
-        const ranked = await rerank(question, candidateTexts, 4);
-        const topContexts = ranked.map(r => candidateTexts[r.index]);
-        ragChunks = topContexts;
-        await setCachedRAGResults(qHash, topContexts);
+    } else {
+      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
+      if (trigger.shouldTrigger) {
+        const candidates = await search(questionVector, 10);
+        if (candidates.length > 0) {
+          const candidateTexts = candidates.map(c => c.metadata.text);
+          const ranked = await rerank(question, candidateTexts, 4);
+          const topContexts = ranked.map(r => candidateTexts[r.index]);
+          ragChunks = topContexts;
+          await setCachedRAGResults(qHash, topContexts);
+        }
       }
     }
   }
 
-  // 5. Build structured context with XML anchors
+  // 4. Build structured context with XML anchors (includes memory retrieval)
   const ctx = await buildStructuredContext({
     conversationId,
     incomingMessages: newMessages,
@@ -98,8 +96,7 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     personaPrompt: personaSystemPrompt,
   });
 
-  // 6. Build final messages: [system with structured context] + [incoming messages]
-  // The structured context goes as a single system message
+  // 5. Build final messages: [system with structured context] + [incoming messages]
   const contextMessages: ChatMessage[] = [
     {
       role: 'system',
@@ -108,10 +105,10 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     ...newMessages,
   ];
 
-  // 7. LLM call
+  // 6. LLM call
   const result = complete(contextMessages);
 
-  // 8. Wrap for persistence + memory extraction
+  // 7. Wrap for persistence + memory extraction
   return wrapStreamWithMemory(result, conversationId, question);
 }
 
@@ -132,7 +129,11 @@ function wrapStreamWithMemory(
           if (done) {
             if (fullResponse) {
               await saveMessage(conversationId, 'assistant', fullResponse);
-              extractMemories(conversationId, userQuestion, fullResponse).catch(() => {});
+              runSkill('memory-extractor', {
+                conversationId,
+                userMessage: userQuestion,
+                assistantResponse: fullResponse,
+              }).catch(() => {});
             }
             controller.close();
             break;

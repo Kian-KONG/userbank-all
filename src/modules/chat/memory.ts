@@ -3,6 +3,7 @@ import { db, memories } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 import { embed } from '../indexing/embedding.client.js';
 import { env } from '../../config/env.js';
+import { cosineSimilarity } from '../../utils/index.js';
 
 export interface MemoryRow {
   id: string;
@@ -84,16 +85,6 @@ export async function retrieveMemories(
     .slice(0, limit);
 
   return scored;
-}
-
-function cosineSimilarity(a: number[], b: number[]): number {
-  let dot = 0, normA = 0, normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 // --- Extraction (LLM-powered, runs after each turn) ---
