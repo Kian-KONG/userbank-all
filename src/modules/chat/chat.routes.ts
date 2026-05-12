@@ -1,11 +1,44 @@
 import { FastifyInstance } from 'fastify';
 import { answer } from './chat.service.js';
+import { getPersona } from '../persona/persona.service.js';
+import type { ChatMessage, MessageContent } from './types.js';
+
+function normalizeContent(content: unknown): MessageContent {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    return content.map((part: any) => {
+      if (part?.type === 'image_url') {
+        return { type: 'image_url', image_url: { url: part.image_url?.url ?? part.image_url ?? '' } };
+      }
+      return { type: 'text', text: typeof part.text === 'string' ? part.text : String(part.text ?? '') };
+    });
+  }
+  return String(content ?? '');
+}
+
+function normalizeMessages(body: Record<string, unknown>): ChatMessage[] {
+  const raw = Array.isArray(body.messages) ? body.messages : [];
+  return raw.map((m: any) => ({
+    role: m.role ?? 'user',
+    content: normalizeContent(m.content),
+  }));
+}
 
 export async function chatRoutes(app: FastifyInstance) {
   app.post('/chat', async (request, reply) => {
-    const { question } = request.body as { question: string };
-    if (!question || typeof question !== 'string') {
-      return reply.status(400).send({ error: 'question is required' });
+    const body = request.body as Record<string, unknown>;
+
+    if (!Array.isArray(body.messages) || body.messages.length === 0) {
+      return reply.status(400).send({ error: 'messages array is required' });
+    }
+
+    const messages = normalizeMessages(body);
+
+    if (typeof body.personaId === 'string' && body.personaId) {
+      const persona = await getPersona(body.personaId);
+      if (persona && persona.systemPrompt) {
+        messages.unshift({ role: 'system', content: persona.systemPrompt });
+      }
     }
 
     const raw = reply.raw;
@@ -30,13 +63,12 @@ export async function chatRoutes(app: FastifyInstance) {
     raw.on('close', onClose);
 
     try {
-      result = await answer(question);
+      result = await answer(messages);
       reader = result.stream.getReader();
 
       while (true) {
         const { done, value } = await reader.read();
         if (done || destroyed) break;
-
         raw.write(`data: ${JSON.stringify({ chunk: value })}\n\n`);
       }
 

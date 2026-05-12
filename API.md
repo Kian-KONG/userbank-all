@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000`
 
-All responses are JSON unless otherwise noted.
+All responses are JSON unless otherwise noted. Chat endpoints return **Server-Sent Events (SSE)** streams.
 
 ---
 
@@ -10,9 +10,7 @@ All responses are JSON unless otherwise noted.
 
 ### `GET /health`
 
-Check the health status of all dependent services.
-
-**Response 200** (all services healthy):
+**Response 200:**
 
 ```json
 {
@@ -25,97 +23,131 @@ Check the health status of all dependent services.
 }
 ```
 
-**Response 503** (some services degraded):
+**Response 503** (degraded):
 
 ```json
 {
   "status": "degraded",
-  "checks": {
-    "redis": "ok",
-    "database": "ok",
-    "vectorStore": "error: connection refused"
-  }
+  "checks": { "redis": "ok", "database": "ok", "vectorStore": "error: ..." }
 }
 ```
 
 ---
 
-## 2. Document Upload
+## 2. Personas
+
+### `GET /personas`
+
+List all personas.
+
+**Response 200:**
+
+```json
+[
+  {
+    "id": "uuid",
+    "name": "Default",
+    "systemPrompt": "You are a helpful assistant.",
+    "model": "deepseek-chat",
+    "temperature": 0.7,
+    "createdAt": "2026-05-12T...",
+    "updatedAt": "2026-05-12T..."
+  }
+]
+```
+
+### `POST /personas`
+
+Create a persona.
+
+```json
+{
+  "name": "Default",
+  "systemPrompt": "You are a helpful assistant.",
+  "model": "deepseek-chat",
+  "temperature": 0.7
+}
+```
+
+**Response 201** — returns created persona object.
+
+### `PUT /personas/:id`
+
+Update a persona (partial update — only send fields to change).
+
+**Response 200** — returns updated persona.  
+**Response 404** — persona not found.
+
+### `DELETE /personas/:id`
+
+**Response 204** — deleted.  
+**Response 404** — not found.
+
+---
+
+## 3. Documents (Knowledge Base)
+
+### `GET /documents`
+
+List all uploaded documents.
+
+**Response 200:**
+
+```json
+[
+  {
+    "id": "uuid",
+    "filename": "report.pdf",
+    "status": "completed",
+    "chunksCount": 114,
+    "storagePath": "path/in/minio",
+    "errorMessage": null,
+    "createdAt": "2026-05-12T..."
+  }
+]
+```
 
 ### `POST /documents/upload`
 
-Upload a document for parsing and indexing. The file is processed asynchronously — use the returned `taskId` to poll for status.
-
-**Request:**
-
-- Content-Type: `multipart/form-data`
-- Body: a file field (any field name)
+Upload a document. Content-Type: `multipart/form-data`.
 
 ```bash
-curl -X POST http://localhost:3000/documents/upload \
-  -F "file=@/path/to/document.pdf"
+curl -X POST http://localhost:3000/documents/upload -F "file=@/path/to/document.pdf"
 ```
 
 **Response 200:**
 
 ```json
-{
-  "taskId": "a1b2c3d4-...",
-  "message": "Document queued for indexing"
-}
+{ "taskId": "uuid", "message": "Document queued for indexing" }
 ```
-
-**Response 400:**
-
-```json
-{
-  "error": "No file uploaded"
-}
-```
-
----
-
-## 3. Document Status
 
 ### `GET /documents/status/:taskId`
 
-Check the indexing progress of a previously uploaded document.
-
-**URL Parameters:**
-
-| Parameter | Type   | Description              |
-|-----------|--------|--------------------------|
-| taskId    | string | The task ID from upload  |
+Check indexing progress of a document.
 
 **Response 200:**
 
 ```json
 {
-  "taskId": "a1b2c3d4-...",
+  "taskId": "uuid",
   "status": "processing",
   "filename": "report.pdf",
   "chunksCount": null,
   "errorMessage": null,
-  "createdAt": "2026-05-12T08:30:00.000Z"
+  "createdAt": "2026-05-12T..."
 }
 ```
 
-`status` values:
+Status values: `pending` → `processing` → `completed` | `failed`
 
-| Status     | Description                                |
-|------------|--------------------------------------------|
-| pending    | Queued, waiting to be processed            |
-| processing | Document is being parsed and indexed       |
-| completed  | Successfully indexed, `chunksCount` filled |
-| failed     | Processing failed, `errorMessage` filled   |
+**Response 404:** `{"error": "Task not found"}`
 
-**Response 404:**
+### `DELETE /documents/:id`
 
-```json
-{
-  "error": "Task not found"
-}
-```
+Delete a document and its vectors from Qdrant.
+
+**Response 204** — deleted.  
+**Response 404** — not found.
 
 ---
 
@@ -123,81 +155,68 @@ Check the indexing progress of a previously uploaded document.
 
 ### `POST /chat`
 
-Ask a question about the indexed documents. Response is streamed via **Server-Sent Events (SSE)**.
+Multi-turn conversation with RAG context. Response is **SSE stream**.
 
 **Request:**
 
-- Content-Type: `application/json`
-
 ```json
 {
-  "question": "What is this document about?"
+  "messages": [
+    { "role": "user", "content": "What is flow duration curves?" },
+    { "role": "assistant", "content": "Flow duration curves show..." },
+    { "role": "user", "content": "Explain more." }
+  ],
+  "personaId": "uuid (optional)"
 }
 ```
 
-**Response 200** — SSE stream:
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| messages | array | yes | Multi-turn conversation history |
+| messages[].role | string | yes | `system`, `user`, or `assistant` |
+| messages[].content | string | yes | Message text |
+| personaId | string | no | Persona ID to inject system prompt |
+
+The last `user` message is used for RAG retrieval (embed → Qdrant → rerank → LLM).
+
+**SSE Response:**
 
 ```
-Content-Type: text/event-stream
-```
+data: {"chunk":"Flow"}
 
-Each message contains a text chunk:
+data: {"chunk":" duration"}
 
-```
-data: {"chunk":"The document"}
-
-data: {"chunk":" is about"}
-
-data: {"chunk":" ..."}
+data: {"chunk":" curves..."}
 
 data: [DONE]
 ```
 
-On error:
-
+Error event:
 ```
 event: error
 data: {"error":"Something went wrong"}
 ```
 
-**Response 400:**
-
-```json
-{
-  "error": "question is required"
-}
-```
-
-**Example (curl):**
-
-```bash
-curl -X POST http://localhost:3000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Summarize the uploaded documents"}' \
-  --no-buffer
-```
-
-**Example (JavaScript fetch with streaming):**
+**JavaScript fetch example:**
 
 ```js
 const response = await fetch('http://localhost:3000/chat', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ question: 'What is this about?' }),
+  body: JSON.stringify({
+    messages: [{ role: 'user', content: 'Summarize the documents.' }],
+    personaId: 'optional-persona-id',
+  }),
 });
 
-const reader = response.body
-  .pipeThrough(new TextDecoderStream())
-  .getReader();
-
+const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
 while (true) {
   const { done, value } = await reader.read();
   if (done) break;
-
   for (const line of value.split('\n')) {
     if (line.startsWith('data: ') && line !== 'data: [DONE]') {
       const { chunk } = JSON.parse(line.slice(6));
-      console.log(chunk); // append to UI
+      // append chunk to UI
     }
   }
 }
@@ -205,12 +224,40 @@ while (true) {
 
 ---
 
+## 5. Product
+
+### `POST /product/media/upload`
+
+Upload product-related media (images, documents). Same as `/documents/upload` but contextualized for product analysis.
+
+```bash
+curl -X POST http://localhost:3000/product/media/upload -F "file=@/product-image.png"
+```
+
+**Response 200:** `{ "taskId": "uuid", "message": "Media queued for indexing" }`
+
+### `POST /product/chat`
+
+Product-specific chat with RAG context. SSE stream.
+
+```json
+{
+  "messages": [{ "role": "user", "content": "Analyze this product." }],
+  "personaId": "uuid (optional)",
+  "productId": "uuid (optional)"
+}
+```
+
+Works identically to `/chat` but uses a product-analysis system prompt template.
+
+---
+
 ## Pipeline Overview
 
 ```
-Upload → MinerU API (parse) → Recursive chunking (500 chars / 50 overlap)
-       → Batch embedding → Qdrant vector store
+Upload → MinerU API parse → chunking (500 chars / 50 overlap)
+       → batch embedding (SiliconFlow BGE-M3) → Qdrant vector store
 
-Chat   → Embed question → Qdrant search (top-10)
-       → Reranker (top-4) → LLM streaming via SSE
+Chat   → embed question → Qdrant search (top-10) 
+       → reranker (top-4) → LLM streaming via SSE
 ```

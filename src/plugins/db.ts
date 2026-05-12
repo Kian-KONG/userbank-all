@@ -29,6 +29,16 @@ export const tasks = sqliteTable('tasks', {
   createdAt: text('created_at').notNull(),
 });
 
+export const personas = sqliteTable('personas', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  systemPrompt: text('system_prompt').notNull().default(''),
+  model: text('model').default('deepseek-v4-pro'),
+  temperature: integer('temperature').default(0.7),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export async function initDB() {
   // Use Drizzle schema as single source of truth — run CREATE TABLE IF NOT EXISTS
   // for both tables to handle fresh installs and column additions
@@ -50,6 +60,15 @@ export async function initDB() {
       status TEXT NOT NULL DEFAULT 'pending',
       error_message TEXT,
       created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS personas (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      system_prompt TEXT NOT NULL DEFAULT '',
+      model TEXT DEFAULT 'deepseek-chat',
+      temperature REAL DEFAULT 0.7,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     )`,
   ];
 

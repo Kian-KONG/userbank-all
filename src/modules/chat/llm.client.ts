@@ -1,9 +1,5 @@
 import { env } from '../../config/env.js';
-
-interface LLMMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
+import type { ChatMessage, LLMStreamResult } from './types.js';
 
 interface LLMChunk {
   choices: {
@@ -12,12 +8,16 @@ interface LLMChunk {
   }[];
 }
 
-interface LLMStreamResult {
-  stream: ReadableStream<string>;
-  abort: () => void;
+export function complete(messages: ChatMessage[]): LLMStreamResult {
+  return streamChat(env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL, messages);
 }
 
-export function complete(messages: LLMMessage[]): LLMStreamResult {
+export function streamChat(
+  apiUrl: string,
+  apiKey: string,
+  model: string,
+  messages: ChatMessage[],
+): LLMStreamResult {
   const abortController = new AbortController();
   let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
     abortController.abort(new Error('LLM request timeout after 120s'));
@@ -36,17 +36,13 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
   const stream = new ReadableStream<string>({
     async start(controller) {
       try {
-        const response = await fetch(env.LLM_API_URL, {
+        const response = await fetch(apiUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${env.LLM_API_KEY}`,
+            'Authorization': `Bearer ${apiKey}`,
           },
-          body: JSON.stringify({
-            model: env.LLM_MODEL,
-            messages,
-            stream: true,
-          }),
+          body: JSON.stringify({ model, messages, stream: true }),
           signal: abortController.signal,
         });
 
@@ -85,11 +81,9 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
             try {
               const parsed = JSON.parse(jsonStr) as LLMChunk;
               const content = parsed.choices?.[0]?.delta?.content;
-              if (content) {
-                controller.enqueue(content);
-              }
+              if (content) controller.enqueue(content);
             } catch {
-              // skip unparseable lines (malformed JSON, comments, etc.)
+              // skip unparseable lines
             }
           }
         }
