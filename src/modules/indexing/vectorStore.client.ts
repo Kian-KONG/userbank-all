@@ -98,3 +98,45 @@ export async function pingVectorStore(): Promise<void> {
   const qdrant = getClient();
   await qdrant.getCollection(COLLECTION_NAME);
 }
+
+// Get all document chunks for native (long-context) RAG mode
+export interface DocumentChunk {
+  documentId: string;
+  filename: string;
+  content: string;
+  index: number;
+}
+
+export async function getDocumentChunks(): Promise<DocumentChunk[]> {
+  const qdrant = getClient();
+  const all: DocumentChunk[] = [];
+
+  // Scroll through all points in the collection
+  let offset: string | number | null = null;
+  while (true) {
+    const result = await qdrant.scroll(COLLECTION_NAME, {
+      limit: 100,
+      offset: offset ?? undefined,
+      with_payload: true,
+      with_vector: false,
+    });
+
+    for (const point of result.points) {
+      const payload = (point.payload ?? {}) as any;
+      all.push({
+        documentId: payload.documentId ?? '',
+        filename: payload.sourceFile ?? '',
+        content: payload.text ?? '',
+        index: payload.chunkIndex ?? 0,
+      });
+    }
+
+    if (!result.next_page_offset) break;
+    offset = result.next_page_offset as string | number;
+  }
+
+  // Sort by document then chunk index
+  all.sort((a, b) => a.documentId.localeCompare(b.documentId) || a.index - b.index);
+
+  return all;
+}
