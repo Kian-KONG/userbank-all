@@ -49,8 +49,10 @@
     "card": {
       "updated": "Updated {{date}}",
       "editAria": "Edit {{name}}",
-      "deleteAria": "Delete {{name}}"
+      "deleteAria": "Delete {{name}}",
+    "backToList": "Back to list"
     },
+    "docs": "Docs",
     "documents": "Knowledge Documents",
     "uploadDoc": "Upload Document",
     "noDocuments": "No documents uploaded yet.",
@@ -83,7 +85,8 @@
       "ready": "Ready",
       "error": "Error"
     },
-    "deleteAria": "Delete {{name}}"
+    "deleteAria": "Delete {{name}}",
+    "backToList": "Back to list"
   },
   "language": {
     "switch": "Language"

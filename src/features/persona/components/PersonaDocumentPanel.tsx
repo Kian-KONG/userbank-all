@@ -70,8 +70,8 @@ export function PersonaDocumentPanel({ personaId }: Props) {
   }, [searchQuery, selectedDoc]);
 
   return (
-    <div className="mt-6 border-t border-border pt-6">
-      <h3 className="text-sm font-semibold mb-3">{t('persona.documents')}</h3>
+    <div>
+      <h3 className="text-sm font-medium mb-3">{t('persona.documents')}</h3>
 
       {/* Upload + file list row */}
       <div className="flex items-center gap-2 mb-3">
@@ -140,7 +140,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
           </div>
 
           {viewMode === 'fulltext' ? (
-            <div className="max-h-64 overflow-y-auto">
+            <div className="max-h-96 overflow-y-auto">
               {searchQuery.trim() ? (
                 <div className="p-3 space-y-1">
                   {searchResults && searchResults.length > 0 ? (
@@ -159,7 +159,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
               )}
             </div>
           ) : (
-            <div className="max-h-64 overflow-y-auto p-3">
+            <div className="max-h-96 overflow-y-auto p-3">
               {selectedDoc.structure && <TreeView nodes={selectedDoc.structure} content={selectedDoc.content} />}
             </div>
           )}

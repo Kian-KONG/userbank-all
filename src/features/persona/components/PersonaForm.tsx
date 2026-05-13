@@ -10,9 +10,10 @@ interface Props {
   onSave: (req: CreatePersonaRequest) => Promise<void>;
   onUpdate: (id: string, req: UpdatePersonaRequest) => Promise<void>;
   onCancel: () => void;
+  children?: React.ReactNode;
 }
 
-export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
+export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: Props) {
   const { t } = useTranslation();
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
@@ -48,7 +49,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
         <CardHeader>
           <CardTitle>{editing ? t('persona.form.edit') : t('persona.form.create')}</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className={children ? 'space-y-4 pb-4' : 'space-y-4'}>
           <div className="space-y-1.5">
             <label className="text-sm font-medium">{t('persona.form.name')}</label>
             <Input
@@ -78,7 +79,10 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel }: Props) {
             />
           </div>
         </CardContent>
-        <CardFooter className="flex justify-end gap-2">
+        {children && (
+          <div className="px-6 pb-6">{children}</div>
+        )}
+        <CardFooter className="flex justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={onCancel}>
             {t('persona.form.cancel')}
           </Button>
