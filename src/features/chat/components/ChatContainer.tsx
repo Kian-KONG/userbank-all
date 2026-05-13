@@ -55,23 +55,13 @@ export function ChatContainer() {
         {status === 'error' && error && <ErrorMessage message={error} />}
       </div>
 
-      {personas.length > 0 && (
-        <div className="px-3 pb-1">
-          <select
-            value={selectedPersonaId}
-            onChange={(e) => setSelectedPersonaId(e.target.value)}
-            disabled={isBusy}
-            className="w-full rounded-md border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50"
-          >
-            <option value="">{t('chat.defaultPersona')}</option>
-            {personas.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      <ChatInput onSend={handleSend} disabled={isBusy} />
+      <ChatInput
+        onSend={handleSend}
+        disabled={isBusy}
+        personas={personas}
+        selectedPersonaId={selectedPersonaId}
+        onPersonaChange={setSelectedPersonaId}
+      />
     </div>
   );
 }
