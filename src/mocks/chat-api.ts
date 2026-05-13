@@ -6,7 +6,7 @@ function delay(ms: number = MOCK_DELAYS.CHAT): Promise<void> {
 }
 
 export const mockChatClient = {
-  async chat(body: ChatRequest, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
+  async chat(body: ChatRequest, onChunk?: (chunk: string) => void, _signal?: AbortSignal): Promise<ChatResponse> {
     const lastMsg = body.messages[body.messages.length - 1];
     const answer = `Thanks for your message: "${lastMsg.content.slice(0, 80)}${lastMsg.content.length > 80 ? '...' : ''}"\n\nThis is a mock chat response. The real backend will provide intelligent answers with citations.`;
 

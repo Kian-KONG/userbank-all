@@ -1,4 +1,7 @@
 {
+  "common": {
+    "loading": "加载中..."
+  },
   "app": {
     "title": "userbank",
     "version": "userbank v0.1.0"
@@ -17,7 +20,12 @@
     "you": "你",
     "ai": "AI",
     "tokens": "Token",
-    "sources": "来源"
+    "sources": "来源",
+    "newChat": "新对话",
+    "newConversation": "新对话",
+    "noConversations": "暂无历史对话。",
+    "deleteConversation": "删除对话",
+    "defaultPersona": "默认（无人设）"
   },
   "persona": {
     "pageTitle": "人格管理",
@@ -40,9 +48,16 @@
     },
     "card": {
       "updated": "更新于 {{date}}",
-      "editAria": "编辑 {{name}}",
       "deleteAria": "删除 {{name}}"
-    }
+    },
+    "backToList": "返回列表",
+    "documents": "知识文档",
+    "uploadDoc": "上传文档",
+    "noDocuments": "暂未上传文档。",
+    "fulltext": "全文检索",
+    "tree": "目录树",
+    "noResults": "无匹配结果。",
+    "notFound": "人格未找到"
   },
   "product": {
     "pageTitle": "产品对话",
@@ -69,7 +84,8 @@
       "ready": "就绪",
       "error": "错误"
     },
-    "deleteAria": "删除 {{name}}"
+    "deleteAria": "删除 {{name}}",
+    "backToList": "返回列表"
   },
   "language": {
     "switch": "语言"

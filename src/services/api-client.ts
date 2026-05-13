@@ -1,112 +1,12 @@
-import type { ChatRequest, ChatResponse, Citation, Usage } from '../types/chat';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../types/persona';
+import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
+import { parseChatSSE } from './sse-parser';
+import { mapPersona, mapDocument } from './adapters';
 
 const BASE_URL = getApiBaseUrl();
-
-// ─── SSE Parsing ──────────────────────────────────────────────────
-
-interface SSEChatResult {
-  answer: string;
-  conversationId?: string;
-  citations: Citation[];
-  usage: Usage;
-}
-
-async function parseChatSSE(
-  response: Response,
-  onChunk?: (chunk: string) => void,
-): Promise<SSEChatResult> {
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let answer = '';
-  let conversationId: string | undefined;
-  let citations: Citation[] = [];
-  let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    for (const line of value.split('\n')) {
-      if (line.startsWith('event: meta') || line.startsWith('event: result')) {
-        continue;
-      }
-      if (line.startsWith('data: ')) {
-        const raw = line.slice(6);
-        if (raw === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed.conversationId) {
-            conversationId = parsed.conversationId;
-          }
-          if (parsed.citations && Array.isArray(parsed.citations)) {
-            citations = parsed.citations;
-          }
-          if (parsed.usage) {
-            usage = parsed.usage;
-          }
-          if (parsed.chunk) {
-            answer += parsed.chunk;
-            onChunk?.(parsed.chunk);
-          }
-        } catch {
-          // ignore parse errors
-        }
-      }
-    }
-  }
-
-  // Determine which event type was seen last for a result block
-  // The result event carries citations + usage
-  while (true) {
-    // There might be a separate result event, re-scan for it
-    // Actually, we already parse all events in the loop above.
-    // If no citations were parsed inline, they may be in a separate event:result block.
-    // Our loop already handles this by checking parsed.citations.
-    break;
-  }
-
-  return { answer, conversationId, citations, usage };
-}
-
-// ─── Data Adapters ────────────────────────────────────────────────
-
-function mapPersona(be: Record<string, unknown>): Persona {
-  return {
-    id: be.id as string,
-    name: be.name as string,
-    description: (be.description as string) || '',
-    systemPrompt: (be.systemPrompt as string) || '',
-    model: (be.model as string) || undefined,
-    temperature: typeof be.temperature === 'number' ? be.temperature : undefined,
-    avatar: be.avatar as string | undefined,
-    createdAt: new Date(be.createdAt as string).getTime(),
-    updatedAt: new Date(be.updatedAt as string).getTime(),
-  };
-}
-
-function mapDocument(be: Record<string, unknown>): KnowledgeFile {
-  const statusMap: Record<string, KnowledgeFile['status']> = {
-    pending: 'uploading',
-    processing: 'processing',
-    completed: 'ready',
-    failed: 'error',
-  };
-  return {
-    id: be.id as string,
-    name: (be.filename as string) || (be.name as string) || '',
-    size: (be.size as number) || 0,
-    type: (be.type as string) || '',
-    url: (be.url as string) || (be.storagePath as string) || '',
-    status: statusMap[be.status as string] || 'uploading',
-    uploadedAt: new Date(be.createdAt as string).getTime(),
-    summary: (be.summary as string) || (be.errorMessage as string) || undefined,
-  };
-}
-
-// ─── API Client ───────────────────────────────────────────────────
 
 class ApiClient {
   private baseUrl: string;
@@ -124,6 +24,7 @@ class ApiClient {
   async chat(
     body: ChatRequest,
     onChunk?: (chunk: string) => void,
+    signal?: AbortSignal,
   ): Promise<ChatResponse> {
     const payload: Record<string, unknown> = {
       messages: body.messages,
@@ -136,6 +37,7 @@ class ApiClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal,
     });
 
     if (!res.ok) {
@@ -143,7 +45,7 @@ class ApiClient {
       throw new Error(`Chat request failed (${res.status}): ${text}`);
     }
 
-    const { answer, conversationId, citations, usage } = await parseChatSSE(res, onChunk);
+    const { answer, conversationId, citations, usage } = await parseChatSSE(res, onChunk, signal);
 
     return { answer, citations, usage, conversationId };
   }
@@ -199,6 +101,47 @@ class ApiClient {
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete persona (${res.status})`);
+    }
+  }
+
+  // ─── Persona Documents ────────────────────────────────────────
+
+  async listPersonaDocuments(personaId: string): Promise<PersonaDocument[]> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents`);
+    if (!res.ok) throw new Error(`Failed to list persona documents (${res.status})`);
+    const data = await res.json();
+    return (data as PersonaDocument[]).map((d) => ({
+      ...d,
+      structure: typeof d.structure === 'string' ? JSON.parse(d.structure) : d.structure,
+    }));
+  }
+
+  async uploadPersonaDocument(personaId: string, file: File, onProgress?: (pct: number) => void): Promise<PersonaDocument> {
+    const formData = new FormData();
+    formData.append('file', file);
+    onProgress?.(10);
+
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    onProgress?.(90);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Upload failed (${res.status}): ${text}`);
+    }
+    onProgress?.(100);
+    const data = await res.json();
+    return { ...data, structure: typeof data.structure === 'string' ? JSON.parse(data.structure) : data.structure } as PersonaDocument;
+  }
+
+  async deletePersonaDocument(personaId: string, docId: string): Promise<void> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok && res.status !== 204) {
+      throw new Error(`Failed to delete document (${res.status})`);
     }
   }
 
@@ -264,6 +207,29 @@ class ApiClient {
     }
   }
 
+  // ─── Conversations ────────────────────────────────────────────
+
+  async listConversations(): Promise<Conversation[]> {
+    const res = await fetch(this.url(API_ENDPOINTS.CONVERSATIONS));
+    if (!res.ok) throw new Error(`Failed to list conversations (${res.status})`);
+    return res.json();
+  }
+
+  async getConversationMessages(id: string): Promise<ConversationMessage[]> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`);
+    if (!res.ok) throw new Error(`Failed to get messages (${res.status})`);
+    return res.json();
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok && res.status !== 204) {
+      throw new Error(`Failed to delete conversation (${res.status})`);
+    }
+  }
+
   // ─── Product ──────────────────────────────────────────────────
 
   async uploadMedia(file: File): Promise<MediaUploadResponse> {
@@ -294,6 +260,8 @@ class ApiClient {
     messages: { role: string; content: string }[];
     personaId?: string;
     productId?: string;
+    media_ids?: string[];
+    collection_id?: string;
   }): Promise<ProductChatResponse> {
     const res = await fetch(this.url(API_ENDPOINTS.PRODUCT_CHAT), {
       method: 'POST',

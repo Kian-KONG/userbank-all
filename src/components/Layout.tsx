@@ -6,9 +6,9 @@ export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex h-dvh">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} />
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-hidden">
         <Outlet />
       </div>
     </div>

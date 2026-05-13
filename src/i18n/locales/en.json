@@ -1,4 +1,7 @@
 {
+  "common": {
+    "loading": "Loading..."
+  },
   "app": {
     "title": "userbank",
     "version": "userbank v0.1.0"
@@ -17,7 +20,12 @@
     "you": "You",
     "ai": "AI",
     "tokens": "Tokens",
-    "sources": "Sources"
+    "sources": "Sources",
+    "newChat": "New Chat",
+    "newConversation": "New conversation",
+    "noConversations": "No conversations yet.",
+    "deleteConversation": "Delete conversation",
+    "defaultPersona": "Default (no persona)"
   },
   "persona": {
     "pageTitle": "Persona Manager",
@@ -40,9 +48,16 @@
     },
     "card": {
       "updated": "Updated {{date}}",
-      "editAria": "Edit {{name}}",
       "deleteAria": "Delete {{name}}"
-    }
+    },
+    "backToList": "Back to list",
+    "documents": "Knowledge Documents",
+    "uploadDoc": "Upload Document",
+    "noDocuments": "No documents uploaded yet.",
+    "fulltext": "Full-text Search",
+    "tree": "Directory Tree",
+    "noResults": "No results found.",
+    "notFound": "Persona not found"
   },
   "product": {
     "pageTitle": "Product Chat",
@@ -69,7 +84,8 @@
       "ready": "Ready",
       "error": "Error"
     },
-    "deleteAria": "Delete {{name}}"
+    "deleteAria": "Delete {{name}}",
+    "backToList": "Back to list"
   },
   "language": {
     "switch": "Language"

@@ -18,8 +18,11 @@ function applyTheme(t: Theme) {
   localStorage.setItem('theme', t);
 }
 
+const initialTheme = getInitialTheme();
+applyTheme(initialTheme);
+
 export const useThemeStore = create<ThemeState>((set) => ({
-  theme: getInitialTheme(),
+  theme: initialTheme,
   toggle: () =>
     set((state) => {
       const next = state.theme === 'light' ? 'dark' : 'light';

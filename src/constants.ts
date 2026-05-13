@@ -28,6 +28,8 @@ export function getApiBaseUrl(): string {
 export const ROUTES = {
   CHAT: '/chat',
   PERSONA: '/persona',
+  PERSONA_NEW: '/persona/new',
+  PERSONA_EDIT: '/persona/:id',
   PRODUCT: '/product',
   KNOWLEDGE: '/knowledge',
 } as const;
