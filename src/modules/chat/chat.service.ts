@@ -6,6 +6,7 @@ import { saveMessage } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
+import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { createHash } from 'node:crypto';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
@@ -30,6 +31,7 @@ export interface ChatOptions {
   conversationId: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
+  personaId?: string;
   ragMode?: 'retrieval' | 'native';
 }
 
@@ -45,7 +47,7 @@ function hashQuestion(q: string): string {
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
-  const { conversationId, newMessages, personaSystemPrompt, ragMode = 'retrieval' } = options;
+  const { conversationId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval' } = options;
   const question = extractQuestion(newMessages);
 
   if (!question.trim()) {
@@ -138,11 +140,22 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     personaPrompt: personaSystemPrompt,
   });
 
+  // 4b. Fetch persona documents if persona is selected
+  let personaDocsContent = '';
+  if (personaId) {
+    personaDocsContent = await getPersonaDocumentsContent(personaId);
+  }
+
   // 5. Build final messages: [system with structured context] + [incoming messages]
+  let systemContent = `You are a helpful assistant. The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
+  if (personaDocsContent) {
+    systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
+  }
+
   const contextMessages: ChatMessage[] = [
     {
       role: 'system',
-      content: `You are a helpful assistant. The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`,
+      content: systemContent,
     },
     ...newMessages,
   ];

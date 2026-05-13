@@ -40,6 +40,15 @@ export const personas = sqliteTable('personas', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const personaDocuments = sqliteTable('persona_documents', {
+  id: text('id').primaryKey(),
+  personaId: text('persona_id').notNull().references(() => personas.id),
+  filename: text('filename').notNull(),
+  content: text('content').notNull().default(''),
+  structure: text('structure'),
+  createdAt: text('created_at').notNull(),
+});
+
 export const conversations = sqliteTable('conversations', {
   id: text('id').primaryKey(),
   title: text('title').default(''),
@@ -119,6 +128,14 @@ export async function initDB() {
       embedding TEXT,
       created_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS persona_documents (
+      id TEXT PRIMARY KEY,
+      persona_id TEXT NOT NULL REFERENCES personas(id),
+      filename TEXT NOT NULL,
+      content TEXT NOT NULL DEFAULT '',
+      structure TEXT,
+      created_at TEXT NOT NULL
+    )`,
   ];
 
   for (const stmt of stmts) {
@@ -137,5 +154,19 @@ export async function initDB() {
     sqlite.exec(`ALTER TABLE personas ADD COLUMN description TEXT DEFAULT ''`);
   } catch (err: any) {
     if (!err?.message?.includes('duplicate column')) throw err;
+  }
+
+  // Lazy migration: create persona_documents table if missing
+  try {
+    sqlite.exec(`CREATE TABLE IF NOT EXISTS persona_documents (
+      id TEXT PRIMARY KEY,
+      persona_id TEXT NOT NULL REFERENCES personas(id),
+      filename TEXT NOT NULL,
+      content TEXT NOT NULL DEFAULT '',
+      structure TEXT,
+      created_at TEXT NOT NULL
+    )`);
+  } catch (err: any) {
+    // ignore if table exists
   }
 }

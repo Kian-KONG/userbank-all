@@ -1,5 +1,10 @@
 import { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { writeFile, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
+import os from 'node:os';
 import { listPersonas, createPersona, getPersona, updatePersona, deletePersona } from './persona.service.js';
+import { uploadPersonaDocument, listPersonaDocuments, getPersonaDocument, deletePersonaDocument } from './persona-document.service.js';
 import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput } from '../skills/persona-distiller.js';
 
@@ -44,6 +49,50 @@ export async function personaRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string };
     const deleted = await deletePersona(id);
     if (!deleted) return reply.status(404).send({ error: 'Persona not found' });
+    return reply.status(204).send();
+  });
+
+  // ─── Persona Documents ───
+
+  app.get('/personas/:id/documents', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const docs = await listPersonaDocuments(id);
+    return reply.send(docs);
+  });
+
+  app.post('/personas/:id/documents/upload', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const persona = await getPersona(id);
+    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
+
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+    const ext = data.filename.split('.').pop() || 'bin';
+    const tmpFile = join(os.tmpdir(), `persona-${randomUUID()}.${ext}`);
+    const buffer = await data.toBuffer();
+    await writeFile(tmpFile, buffer);
+
+    try {
+      const doc = await uploadPersonaDocument(id, data.filename, tmpFile);
+      return reply.status(201).send(doc);
+    } catch (err) {
+      await unlink(tmpFile).catch(() => {});
+      throw err;
+    }
+  });
+
+  app.get('/personas/:id/documents/:docId', async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const doc = await getPersonaDocument(docId);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    return reply.send(doc);
+  });
+
+  app.delete('/personas/:id/documents/:docId', async (request, reply) => {
+    const { docId } = request.params as { docId: string };
+    const deleted = await deletePersonaDocument(docId);
+    if (!deleted) return reply.status(404).send({ error: 'Document not found' });
     return reply.status(204).send();
   });
 

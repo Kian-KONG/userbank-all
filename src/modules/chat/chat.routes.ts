@@ -114,7 +114,7 @@ async function handleChat(
     raw.on('close', onClose);
 
     try {
-      result = await answer({ conversationId, newMessages, personaSystemPrompt, ragMode });
+      result = await answer({ conversationId, newMessages, personaSystemPrompt, personaId: typeof body.personaId === 'string' ? body.personaId : undefined, ragMode });
       reader = result.stream.getReader();
 
       // Send conversationId as first SSE event so frontend can persist it
