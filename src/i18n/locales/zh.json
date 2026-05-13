@@ -50,7 +50,13 @@
       "updated": "更新于 {{date}}",
       "editAria": "编辑 {{name}}",
       "deleteAria": "删除 {{name}}"
-    }
+    },
+    "documents": "知识文档",
+    "uploadDoc": "上传文档",
+    "noDocuments": "暂未上传文档。",
+    "fulltext": "全文检索",
+    "tree": "目录树",
+    "noResults": "无匹配结果。"
   },
   "product": {
     "pageTitle": "产品对话",

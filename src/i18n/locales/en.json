@@ -50,7 +50,13 @@
       "updated": "Updated {{date}}",
       "editAria": "Edit {{name}}",
       "deleteAria": "Delete {{name}}"
-    }
+    },
+    "documents": "Knowledge Documents",
+    "uploadDoc": "Upload Document",
+    "noDocuments": "No documents uploaded yet.",
+    "fulltext": "Full-text Search",
+    "tree": "Directory Tree",
+    "noResults": "No results found."
   },
   "product": {
     "pageTitle": "Product Chat",

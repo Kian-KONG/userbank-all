@@ -4,18 +4,20 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Pencil, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface Props {
   persona: Persona;
   onEdit: (persona: Persona) => void;
   onDelete: (id: string) => void;
+  selected?: boolean;
 }
 
-export function PersonaCard({ persona, onEdit, onDelete }: Props) {
+export function PersonaCard({ persona, onEdit, onDelete, selected }: Props) {
   const { t } = useTranslation();
 
   return (
-    <Card className="flex flex-col">
+    <Card className={cn('flex flex-col transition-colors', selected && 'ring-2 ring-ring')}>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">

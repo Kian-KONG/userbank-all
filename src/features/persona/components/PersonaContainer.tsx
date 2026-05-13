@@ -4,6 +4,7 @@ import { usePersonaStore } from '@/stores/persona';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 import { PersonaCard } from './PersonaCard';
 import { PersonaForm } from './PersonaForm';
+import { PersonaDocumentPanel } from './PersonaDocumentPanel';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ export function PersonaContainer() {
   const { personas, loading, error, fetchPersonas, createPersona, updatePersona, deletePersona } = usePersonaStore();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Persona | null>(null);
+  const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchPersonas();
@@ -82,14 +84,20 @@ export function PersonaContainer() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {personas.map((p) => (
-          <PersonaCard
-            key={p.id}
-            persona={p}
-            onEdit={handleEdit}
-            onDelete={deletePersona}
-          />
+          <div key={p.id} onClick={() => setSelectedPersonaId(selectedPersonaId === p.id ? null : p.id)} className="cursor-pointer">
+            <PersonaCard
+              persona={p}
+              onEdit={handleEdit}
+              onDelete={deletePersona}
+              selected={selectedPersonaId === p.id}
+            />
+          </div>
         ))}
       </div>
+
+      {selectedPersonaId && (
+        <PersonaDocumentPanel personaId={selectedPersonaId} />
+      )}
     </div>
   );
 }

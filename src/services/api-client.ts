@@ -1,5 +1,5 @@
 import type { ChatRequest, ChatResponse, Citation, Usage, Conversation, ConversationMessage } from '../types/chat';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../types/persona';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
@@ -227,6 +227,47 @@ class ApiClient {
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete persona (${res.status})`);
+    }
+  }
+
+  // ─── Persona Documents ────────────────────────────────────────
+
+  async listPersonaDocuments(personaId: string): Promise<PersonaDocument[]> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents`);
+    if (!res.ok) throw new Error(`Failed to list persona documents (${res.status})`);
+    const data = await res.json();
+    return (data as PersonaDocument[]).map((d) => ({
+      ...d,
+      structure: typeof d.structure === 'string' ? JSON.parse(d.structure) : d.structure,
+    }));
+  }
+
+  async uploadPersonaDocument(personaId: string, file: File, onProgress?: (pct: number) => void): Promise<PersonaDocument> {
+    const formData = new FormData();
+    formData.append('file', file);
+    onProgress?.(10);
+
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+    onProgress?.(90);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Upload failed (${res.status}): ${text}`);
+    }
+    onProgress?.(100);
+    const data = await res.json();
+    return { ...data, structure: typeof data.structure === 'string' ? JSON.parse(data.structure) : data.structure } as PersonaDocument;
+  }
+
+  async deletePersonaDocument(personaId: string, docId: string): Promise<void> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok && res.status !== 204) {
+      throw new Error(`Failed to delete document (${res.status})`);
     }
   }
 
