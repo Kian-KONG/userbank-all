@@ -2,12 +2,29 @@ import { embed } from '../indexing/embedding.client.js';
 import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
-import { buildContext, shouldTriggerRAG, saveMessage } from './context.js';
+import { saveMessage } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
-import { retrieveMemories, extractMemories, formatMemoriesForContext } from './memory.js';
-import { buildStructuredContext, formatRAGSection, formatNativeRAGSection, formatMemorySection, formatConversationSection } from './context-builder.js';
+import { buildStructuredContext } from './context-builder.js';
+import { runSkill } from '../skills/registry.js';
 import { createHash } from 'node:crypto';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
+
+// ─── Citation type ──────────────────────────────────────────────────
+
+export interface ChatCitation {
+  id: string;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+// ─── Answer result ──────────────────────────────────────────────────
+
+export interface AnswerResult extends LLMStreamResult {
+  citations: ChatCitation[];
+}
+
+// ─── Options ────────────────────────────────────────────────────────
 
 export interface ChatOptions {
   conversationId: string;
@@ -27,7 +44,7 @@ function hashQuestion(q: string): string {
   return createHash('sha256').update(q).digest('hex').slice(0, 16);
 }
 
-export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
+export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const { conversationId, newMessages, personaSystemPrompt, ragMode = 'retrieval' } = options;
   const question = extractQuestion(newMessages);
 
@@ -37,6 +54,8 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
         start(controller) { controller.enqueue('Please ask a question.'); controller.close(); },
       }),
       abort: () => {},
+      usage: null,
+      citations: [],
     };
   }
 
@@ -57,38 +76,55 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     await setCachedEmbedding(question, questionVector);
   }
 
-  // 3. Retrieve long-term memories
-  const memories = await retrieveMemories(questionVector, 5);
-
-  // 4. Knowledge base — two modes
+  // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
   let ragChunks: string[] | undefined;
   let nativeRAGChunks: { documentId: string; filename: string; content: string; index: number }[] | undefined;
+  let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
-    // Native mode: dump all document chunks into context (long-context RAG)
     const allChunks = await getDocumentChunks();
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
+    const seen = new Set<string>();
+    for (const c of allChunks) {
+      if (!seen.has(c.documentId)) {
+        seen.add(c.documentId);
+        citations.push({ id: c.documentId, title: c.filename, url: '', snippet: c.content.slice(0, 200) });
+      }
+    }
   } else {
-    // Traditional retrieval mode
     const qHash = hashQuestion(question);
     const cachedRAG = await getCachedRAGResults(qHash);
 
     if (cachedRAG) {
       ragChunks = cachedRAG;
-    } else if (shouldTriggerRAG(questionVector)) {
-      const candidates = await search(questionVector, 10);
-      if (candidates.length > 0) {
-        const candidateTexts = candidates.map(c => c.metadata.text);
-        const ranked = await rerank(question, candidateTexts, 4);
-        const topContexts = ranked.map(r => candidateTexts[r.index]);
-        ragChunks = topContexts;
-        await setCachedRAGResults(qHash, topContexts);
+    } else {
+      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
+      if (trigger.shouldTrigger) {
+        const candidates = await search(questionVector, 10);
+        if (candidates.length > 0) {
+          const candidateTexts = candidates.map(c => c.metadata.text);
+          const ranked = await rerank(question, candidateTexts, 4);
+          const topContexts = ranked.map(r => candidateTexts[r.index]);
+          ragChunks = topContexts;
+          await setCachedRAGResults(qHash, topContexts);
+
+          // Build citations from ranked candidates
+          for (const r of ranked) {
+            const c = candidates[r.index];
+            citations.push({
+              id: c.metadata.documentId,
+              title: c.metadata.sourceFile,
+              url: '',
+              snippet: c.metadata.text.slice(0, 200),
+            });
+          }
+        }
       }
     }
   }
 
-  // 5. Build structured context with XML anchors
+  // 4. Build structured context with XML anchors (includes memory retrieval)
   const ctx = await buildStructuredContext({
     conversationId,
     incomingMessages: newMessages,
@@ -98,8 +134,7 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     personaPrompt: personaSystemPrompt,
   });
 
-  // 6. Build final messages: [system with structured context] + [incoming messages]
-  // The structured context goes as a single system message
+  // 5. Build final messages: [system with structured context] + [incoming messages]
   const contextMessages: ChatMessage[] = [
     {
       role: 'system',
@@ -108,11 +143,18 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
     ...newMessages,
   ];
 
-  // 7. LLM call
-  const result = complete(contextMessages);
+  // 6. LLM call
+  const llmResult = complete(contextMessages);
 
-  // 8. Wrap for persistence + memory extraction
-  return wrapStreamWithMemory(result, conversationId, question);
+  // 7. Wrap for persistence + memory extraction
+  const result = wrapStreamWithMemory(llmResult, conversationId, question);
+
+  return {
+    stream: result.stream,
+    abort: result.abort,
+    get usage() { return llmResult.usage; },
+    citations,
+  };
 }
 
 function wrapStreamWithMemory(
@@ -132,7 +174,11 @@ function wrapStreamWithMemory(
           if (done) {
             if (fullResponse) {
               await saveMessage(conversationId, 'assistant', fullResponse);
-              extractMemories(conversationId, userQuestion, fullResponse).catch(() => {});
+              runSkill('memory-extractor', {
+                conversationId,
+                userMessage: userQuestion,
+                assistantResponse: fullResponse,
+              }).catch(() => {});
             }
             controller.close();
             break;
@@ -149,5 +195,5 @@ function wrapStreamWithMemory(
     },
   });
 
-  return { stream: persistentStream, abort: llmResult.abort };
+  return { stream: persistentStream, abort: llmResult.abort, usage: llmResult.usage };
 }

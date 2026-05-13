@@ -6,6 +6,11 @@ interface LLMChunk {
     delta: { content?: string };
     finish_reason: string | null;
   }[];
+  usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  };
 }
 
 export function complete(messages: ChatMessage[]): LLMStreamResult {
@@ -25,6 +30,8 @@ export function streamChat(
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
+
+  const collectedUsage: LLMStreamResult['usage'] = null;
 
   function finalize() {
     if (cleanup) return;
@@ -80,6 +87,9 @@ export function streamChat(
 
             try {
               const parsed = JSON.parse(jsonStr) as LLMChunk;
+              if (parsed.usage) {
+                (collectedUsage as LLMStreamResult['usage'] | null) = parsed.usage;
+              }
               const content = parsed.choices?.[0]?.delta?.content;
               if (content) controller.enqueue(content);
             } catch {
@@ -109,5 +119,6 @@ export function streamChat(
       abortController.abort(new Error('Stream aborted'));
       finalize();
     },
+    usage: collectedUsage,
   };
 }

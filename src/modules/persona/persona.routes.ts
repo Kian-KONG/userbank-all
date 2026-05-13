@@ -17,6 +17,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const persona = await createPersona({
       name,
       systemPrompt: typeof body.systemPrompt === 'string' ? body.systemPrompt : undefined,
+      description: typeof body.description === 'string' ? body.description : undefined,
       model: typeof body.model === 'string' ? body.model : undefined,
       temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
     });
@@ -30,6 +31,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const persona = await updatePersona(id, {
       name: typeof body.name === 'string' ? body.name : undefined,
       systemPrompt: typeof body.systemPrompt === 'string' ? body.systemPrompt : undefined,
+      description: typeof body.description === 'string' ? body.description : undefined,
       model: typeof body.model === 'string' ? body.model : undefined,
       temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
     });
