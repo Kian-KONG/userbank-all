@@ -12,6 +12,40 @@ function makeId(): string {
   return `msg-${nextId++}`;
 }
 
+let activeAbortController: AbortController | null = null;
+
+function cancelActiveStream() {
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
+  }
+}
+
+async function withRetry<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal,
+  maxRetries = 2,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal.aborted) throw new Error('Aborted');
+    try {
+      return await fn(signal);
+    } catch (e) {
+      lastError = e;
+      // Only retry on network/abort errors, not HTTP errors
+      if (e instanceof TypeError || (e instanceof DOMException && e.name === 'AbortError')) {
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
+          continue;
+        }
+      }
+      throw e;
+    }
+  }
+  throw lastError;
+}
+
 interface ChatState {
   messages: ChatMessage[];
   status: ChatStatus;
@@ -19,6 +53,7 @@ interface ChatState {
   conversationId: string | null;
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
+  loadConversation: (messages: ChatMessage[], conversationId: string) => void;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -28,7 +63,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
   conversationId: null,
 
   send: async (content, collectionId, personaId) => {
-    const { messages, conversationId } = get();
+    const { messages, conversationId, status } = get();
+    if (status === 'streaming') return;
+
+    cancelActiveStream();
+
+    const ac = new AbortController();
+    activeAbortController = ac;
 
     const userMsg: ChatMessage = {
       id: makeId(),
@@ -53,21 +94,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
         { role: 'user' as const, content },
       ];
 
-      const res = await chatClient.chat(
-        {
-          messages: apiMessages,
-          collection_id: collectionId,
-          conversationId: conversationId ?? undefined,
-          personaId,
-        },
-        (chunk: string) => {
-          set((s) => ({
-            messages: s.messages.map((m) =>
-              m.id === assistantId ? { ...m, content: m.content + chunk } : m,
-            ),
-          }));
-        },
+      const res = await withRetry(
+        (signal) =>
+          chatClient.chat(
+            {
+              messages: apiMessages,
+              collection_id: collectionId,
+              conversationId: conversationId ?? undefined,
+              personaId,
+            },
+            (chunk: string) => {
+              if (ac.signal.aborted) return;
+              set((s) => ({
+                messages: s.messages.map((m) =>
+                  m.id === assistantId ? { ...m, content: m.content + chunk } : m,
+                ),
+              }));
+            },
+            signal,
+          ),
+        ac.signal,
       );
+
+      if (ac.signal.aborted) return;
 
       set((s) => ({
         messages: s.messages.map((m) =>
@@ -79,12 +128,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversationId: res.conversationId ?? conversationId,
       }));
     } catch (e) {
+      if (ac.signal.aborted) return;
       set({
         status: 'error',
         error: e instanceof Error ? e.message : 'Unknown error',
       });
+    } finally {
+      if (activeAbortController === ac) {
+        activeAbortController = null;
+      }
     }
   },
 
-  clearMessages: () => set({ messages: [], status: 'idle', error: null, conversationId: null }),
+  clearMessages: () => {
+    cancelActiveStream();
+    set({ messages: [], status: 'idle', error: null, conversationId: null });
+  },
+
+  loadConversation: (messages, conversationId) => {
+    cancelActiveStream();
+    set({ messages, conversationId, status: 'idle', error: null });
+  },
 }));

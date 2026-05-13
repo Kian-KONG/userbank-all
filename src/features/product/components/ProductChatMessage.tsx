@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { ProductChatMessage as ProductChatMessageType } from '../../../types/product';
 import { CitationsList } from '../../chat/components/CitationsList';
+import { Markdown } from '../../../components/Markdown';
 import { Avatar, AvatarFallback } from '../../../components/ui/avatar';
 import { Badge } from '../../../components/ui/badge';
 
@@ -53,7 +54,9 @@ export function ProductChatMessage({ message }: Props) {
           )}
 
           {message.content && (
-            <p className="whitespace-pre-wrap break-words">{message.content}</p>
+            <div className="min-w-0 break-words">
+              <Markdown content={message.content} />
+            </div>
           )}
 
           {message.citations && <CitationsList citations={message.citations} />}

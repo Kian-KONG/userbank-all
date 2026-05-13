@@ -72,3 +72,70 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* ─── Markdown Content ─────────────────────────────────────────── */
+
+.markdown-pre {
+  @apply my-3 overflow-x-auto rounded-lg bg-muted p-4 text-sm leading-relaxed;
+}
+
+.markdown-code-inline {
+  @apply rounded bg-muted px-1.5 py-0.5 text-[0.875em] font-mono;
+}
+
+.markdown-code-block {
+  @apply my-3 overflow-hidden rounded-lg border border-border;
+}
+
+.markdown-code-lang {
+  @apply border-b border-border bg-muted px-4 py-1.5 text-xs text-muted-foreground font-mono;
+}
+
+.markdown-code-block code {
+  @apply block overflow-x-auto p-4 text-sm leading-relaxed font-mono;
+}
+
+.markdown-table-wrapper {
+  @apply my-3 overflow-x-auto;
+}
+
+.markdown-table {
+  @apply w-full border-collapse text-sm;
+}
+
+.markdown-table th {
+  @apply border border-border bg-muted px-3 py-2 text-left font-semibold;
+}
+
+.markdown-table td {
+  @apply border border-border px-3 py-2;
+}
+
+.markdown-link {
+  @apply text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:opacity-80;
+}
+
+.markdown-list {
+  @apply my-2 ml-6 list-disc space-y-1;
+}
+
+.markdown-list ol {
+  @apply list-decimal;
+}
+
+.markdown-blockquote {
+  @apply my-3 border-l-4 border-border pl-4 italic text-muted-foreground;
+}
+
+.markdown-h {
+  @apply mt-4 mb-2 font-semibold;
+}
+
+.markdown-h:first-child {
+  @apply mt-0;
+}
+
+.markdown-pre code,
+.markdown-code-block code {
+  @apply bg-transparent p-0;
+}

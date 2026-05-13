@@ -1,4 +1,4 @@
-import type { ChatRequest, ChatResponse, Citation, Usage } from '../types/chat';
+import type { ChatRequest, ChatResponse, Citation, Usage, Conversation, ConversationMessage } from '../types/chat';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../types/persona';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
@@ -18,54 +18,80 @@ interface SSEChatResult {
 async function parseChatSSE(
   response: Response,
   onChunk?: (chunk: string) => void,
+  signal?: AbortSignal,
 ): Promise<SSEChatResult> {
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let answer = '';
   let conversationId: string | undefined;
   let citations: Citation[] = [];
   let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+  let errorMessage: string | undefined;
+
+  let buffer = '';
+
+  const processEvent = (eventText: string) => {
+    const lines = eventText.split('\n');
+    let eventType = '';
+
+    for (const line of lines) {
+      if (line.startsWith('event: ')) {
+        eventType = line.slice(7).trim();
+        continue;
+      }
+      if (!line.startsWith('data: ')) continue;
+
+      const raw = line.slice(6);
+      if (raw === '[DONE]') continue;
+
+      try {
+        const parsed = JSON.parse(raw);
+
+        switch (eventType) {
+          case 'meta':
+            if (parsed.conversationId) conversationId = parsed.conversationId;
+            break;
+          case 'result':
+            if (parsed.citations) citations = parsed.citations;
+            if (parsed.usage) usage = parsed.usage;
+            break;
+          case 'error':
+            errorMessage = parsed.error || 'Unknown server error';
+            break;
+          default:
+            // Untyped data event = streaming chunk
+            if (parsed.chunk) {
+              answer += parsed.chunk;
+              onChunk?.(parsed.chunk);
+            }
+        }
+      } catch {
+        // skip unparseable data
+      }
+    }
+  };
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    for (const line of value.split('\n')) {
-      if (line.startsWith('event: meta') || line.startsWith('event: result')) {
-        continue;
-      }
-      if (line.startsWith('data: ')) {
-        const raw = line.slice(6);
-        if (raw === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed.conversationId) {
-            conversationId = parsed.conversationId;
-          }
-          if (parsed.citations && Array.isArray(parsed.citations)) {
-            citations = parsed.citations;
-          }
-          if (parsed.usage) {
-            usage = parsed.usage;
-          }
-          if (parsed.chunk) {
-            answer += parsed.chunk;
-            onChunk?.(parsed.chunk);
-          }
-        } catch {
-          // ignore parse errors
-        }
-      }
+    if (signal?.aborted) break;
+
+    buffer += value;
+
+    // Split on double newline (SSE event separator)
+    const parts = buffer.split('\n\n');
+    buffer = parts.pop() || '';
+
+    for (const part of parts) {
+      if (part.trim()) processEvent(part);
     }
   }
 
-  // Determine which event type was seen last for a result block
-  // The result event carries citations + usage
-  while (true) {
-    // There might be a separate result event, re-scan for it
-    // Actually, we already parse all events in the loop above.
-    // If no citations were parsed inline, they may be in a separate event:result block.
-    // Our loop already handles this by checking parsed.citations.
-    break;
+  // Process any remaining buffer
+  if (buffer.trim()) processEvent(buffer);
+
+  if (errorMessage) {
+    throw new Error(errorMessage);
   }
 
   return { answer, conversationId, citations, usage };
@@ -124,6 +150,7 @@ class ApiClient {
   async chat(
     body: ChatRequest,
     onChunk?: (chunk: string) => void,
+    signal?: AbortSignal,
   ): Promise<ChatResponse> {
     const payload: Record<string, unknown> = {
       messages: body.messages,
@@ -136,6 +163,7 @@ class ApiClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal,
     });
 
     if (!res.ok) {
@@ -143,7 +171,7 @@ class ApiClient {
       throw new Error(`Chat request failed (${res.status}): ${text}`);
     }
 
-    const { answer, conversationId, citations, usage } = await parseChatSSE(res, onChunk);
+    const { answer, conversationId, citations, usage } = await parseChatSSE(res, onChunk, signal);
 
     return { answer, citations, usage, conversationId };
   }
@@ -261,6 +289,29 @@ class ApiClient {
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete document (${res.status})`);
+    }
+  }
+
+  // ─── Conversations ────────────────────────────────────────────
+
+  async listConversations(): Promise<Conversation[]> {
+    const res = await fetch(this.url(API_ENDPOINTS.CONVERSATIONS));
+    if (!res.ok) throw new Error(`Failed to list conversations (${res.status})`);
+    return res.json();
+  }
+
+  async getConversationMessages(id: string): Promise<ConversationMessage[]> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`);
+    if (!res.ok) throw new Error(`Failed to get messages (${res.status})`);
+    return res.json();
+  }
+
+  async deleteConversation(id: string): Promise<void> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok && res.status !== 204) {
+      throw new Error(`Failed to delete conversation (${res.status})`);
     }
   }
 

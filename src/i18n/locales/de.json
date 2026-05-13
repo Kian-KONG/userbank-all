@@ -1,4 +1,7 @@
 {
+  "common": {
+    "loading": "Laden..."
+  },
   "app": {
     "title": "userbank",
     "version": "userbank v0.1.0"
@@ -17,7 +20,12 @@
     "you": "Du",
     "ai": "KI",
     "tokens": "Tokens",
-    "sources": "Quellen"
+    "sources": "Quellen",
+    "newChat": "Neuer Chat",
+    "newConversation": "Neue Unterhaltung",
+    "noConversations": "Noch keine Unterhaltungen.",
+    "deleteConversation": "Unterhaltung löschen",
+    "defaultPersona": "Standard (keine Persona)"
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",

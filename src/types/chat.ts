@@ -13,6 +13,24 @@ export interface Message {
   content: string;
 }
 
+// === Conversation types ===
+
+export interface Conversation {
+  id: string;
+  title: string;
+  personaId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationMessage {
+  id: string;
+  conversationId: string;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
 // === API response types ===
 
 export interface ChatResponse {
