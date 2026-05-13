@@ -33,6 +33,7 @@ export const personas = sqliteTable('personas', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   systemPrompt: text('system_prompt').notNull().default(''),
+  description: text('description').default(''),
   model: text('model').default('deepseek-v4-pro'),
   temperature: real('temperature').default(0.7),
   createdAt: text('created_at').notNull(),
@@ -90,6 +91,7 @@ export async function initDB() {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       system_prompt TEXT NOT NULL DEFAULT '',
+      description TEXT DEFAULT '',
       model TEXT DEFAULT 'deepseek-v4-pro',
       temperature REAL DEFAULT 0.7,
       created_at TEXT NOT NULL,
@@ -126,6 +128,13 @@ export async function initDB() {
   // Lazy migration: add storage_path column if missing
   try {
     sqlite.exec(`ALTER TABLE documents ADD COLUMN storage_path TEXT`);
+  } catch (err: any) {
+    if (!err?.message?.includes('duplicate column')) throw err;
+  }
+
+  // Lazy migration: add description column to personas if missing
+  try {
+    sqlite.exec(`ALTER TABLE personas ADD COLUMN description TEXT DEFAULT ''`);
   } catch (err: any) {
     if (!err?.message?.includes('duplicate column')) throw err;
   }

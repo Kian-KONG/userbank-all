@@ -18,4 +18,5 @@ export interface ChatMessage {
 export interface LLMStreamResult {
   stream: ReadableStream<string>;
   abort: () => void;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | null;
 }

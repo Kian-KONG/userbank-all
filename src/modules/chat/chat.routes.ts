@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { answer } from './chat.service.js';
+import type { AnswerResult } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
 import type { ChatMessage, MessageContent } from './types.js';
@@ -102,7 +103,7 @@ async function handleChat(
       'X-Accel-Buffering': 'no',
     });
 
-    let result: Awaited<ReturnType<typeof answer>> | null = null;
+    let result: AnswerResult | null = null;
     let reader: ReadableStreamDefaultReader<string> | null = null;
 
     const onClose = () => {
@@ -126,6 +127,9 @@ async function handleChat(
       }
 
       if (!destroyed) {
+        const usage = result?.usage;
+        const citations = result?.citations ?? [];
+        raw.write(`event: result\ndata: ${JSON.stringify({ citations, usage })}\n\n`);
         raw.write('data: [DONE]\n\n');
       }
     } catch (err) {

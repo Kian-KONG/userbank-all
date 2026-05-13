@@ -6,6 +6,7 @@ export interface Persona {
   id: string;
   name: string;
   systemPrompt: string;
+  description: string;
   model: string;
   temperature: number;
   createdAt: string;
@@ -15,6 +16,7 @@ export interface Persona {
 export interface CreatePersonaInput {
   name: string;
   systemPrompt?: string;
+  description?: string;
   model?: string;
   temperature?: number;
 }
@@ -22,6 +24,7 @@ export interface CreatePersonaInput {
 export interface UpdatePersonaInput {
   name?: string;
   systemPrompt?: string;
+  description?: string;
   model?: string;
   temperature?: number;
 }
@@ -40,6 +43,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     id: randomUUID(),
     name: input.name,
     systemPrompt: input.systemPrompt ?? '',
+    description: input.description ?? '',
     model: input.model ?? 'deepseek-v4-pro',
     temperature: input.temperature ?? 0.7,
     createdAt: now,
@@ -57,6 +61,7 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
     ...existing,
     name: input.name ?? existing.name,
     systemPrompt: input.systemPrompt ?? existing.systemPrompt,
+    description: input.description ?? existing.description,
     model: input.model ?? existing.model,
     temperature: input.temperature ?? existing.temperature,
     updatedAt: new Date().toISOString(),

@@ -9,6 +9,23 @@ import { runSkill } from '../skills/registry.js';
 import { createHash } from 'node:crypto';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
+// ─── Citation type ──────────────────────────────────────────────────
+
+export interface ChatCitation {
+  id: string;
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+// ─── Answer result ──────────────────────────────────────────────────
+
+export interface AnswerResult extends LLMStreamResult {
+  citations: ChatCitation[];
+}
+
+// ─── Options ────────────────────────────────────────────────────────
+
 export interface ChatOptions {
   conversationId: string;
   newMessages: ChatMessage[];
@@ -27,7 +44,7 @@ function hashQuestion(q: string): string {
   return createHash('sha256').update(q).digest('hex').slice(0, 16);
 }
 
-export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
+export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const { conversationId, newMessages, personaSystemPrompt, ragMode = 'retrieval' } = options;
   const question = extractQuestion(newMessages);
 
@@ -37,6 +54,8 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
         start(controller) { controller.enqueue('Please ask a question.'); controller.close(); },
       }),
       abort: () => {},
+      usage: null,
+      citations: [],
     };
   }
 
@@ -60,11 +79,19 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
   // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
   let ragChunks: string[] | undefined;
   let nativeRAGChunks: { documentId: string; filename: string; content: string; index: number }[] | undefined;
+  let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
     const allChunks = await getDocumentChunks();
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
+    const seen = new Set<string>();
+    for (const c of allChunks) {
+      if (!seen.has(c.documentId)) {
+        seen.add(c.documentId);
+        citations.push({ id: c.documentId, title: c.filename, url: '', snippet: c.content.slice(0, 200) });
+      }
+    }
   } else {
     const qHash = hashQuestion(question);
     const cachedRAG = await getCachedRAGResults(qHash);
@@ -81,6 +108,17 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
           const topContexts = ranked.map(r => candidateTexts[r.index]);
           ragChunks = topContexts;
           await setCachedRAGResults(qHash, topContexts);
+
+          // Build citations from ranked candidates
+          for (const r of ranked) {
+            const c = candidates[r.index];
+            citations.push({
+              id: c.metadata.documentId,
+              title: c.metadata.sourceFile,
+              url: '',
+              snippet: c.metadata.text.slice(0, 200),
+            });
+          }
         }
       }
     }
@@ -106,10 +144,17 @@ export async function answer(options: ChatOptions): Promise<LLMStreamResult> {
   ];
 
   // 6. LLM call
-  const result = complete(contextMessages);
+  const llmResult = complete(contextMessages);
 
   // 7. Wrap for persistence + memory extraction
-  return wrapStreamWithMemory(result, conversationId, question);
+  const result = wrapStreamWithMemory(llmResult, conversationId, question);
+
+  return {
+    stream: result.stream,
+    abort: result.abort,
+    get usage() { return llmResult.usage; },
+    citations,
+  };
 }
 
 function wrapStreamWithMemory(
@@ -150,5 +195,5 @@ function wrapStreamWithMemory(
     },
   });
 
-  return { stream: persistentStream, abort: llmResult.abort };
+  return { stream: persistentStream, abort: llmResult.abort, usage: llmResult.usage };
 }
