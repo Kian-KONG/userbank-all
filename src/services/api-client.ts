@@ -1,138 +1,12 @@
-import type { ChatRequest, ChatResponse, Citation, Usage, Conversation, ConversationMessage } from '../types/chat';
+import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
+import { parseChatSSE } from './sse-parser';
+import { mapPersona, mapDocument } from './adapters';
 
 const BASE_URL = getApiBaseUrl();
-
-// ─── SSE Parsing ──────────────────────────────────────────────────
-
-interface SSEChatResult {
-  answer: string;
-  conversationId?: string;
-  citations: Citation[];
-  usage: Usage;
-}
-
-async function parseChatSSE(
-  response: Response,
-  onChunk?: (chunk: string) => void,
-  signal?: AbortSignal,
-): Promise<SSEChatResult> {
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let answer = '';
-  let conversationId: string | undefined;
-  let citations: Citation[] = [];
-  let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-  let errorMessage: string | undefined;
-
-  let buffer = '';
-
-  const processEvent = (eventText: string) => {
-    const lines = eventText.split('\n');
-    let eventType = '';
-
-    for (const line of lines) {
-      if (line.startsWith('event: ')) {
-        eventType = line.slice(7).trim();
-        continue;
-      }
-      if (!line.startsWith('data: ')) continue;
-
-      const raw = line.slice(6);
-      if (raw === '[DONE]') continue;
-
-      try {
-        const parsed = JSON.parse(raw);
-
-        switch (eventType) {
-          case 'meta':
-            if (parsed.conversationId) conversationId = parsed.conversationId;
-            break;
-          case 'result':
-            if (parsed.citations) citations = parsed.citations;
-            if (parsed.usage) usage = parsed.usage;
-            break;
-          case 'error':
-            errorMessage = parsed.error || 'Unknown server error';
-            break;
-          default:
-            // Untyped data event = streaming chunk
-            if (parsed.chunk) {
-              answer += parsed.chunk;
-              onChunk?.(parsed.chunk);
-            }
-        }
-      } catch {
-        // skip unparseable data
-      }
-    }
-  };
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    if (signal?.aborted) break;
-
-    buffer += value;
-
-    // Split on double newline (SSE event separator)
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() || '';
-
-    for (const part of parts) {
-      if (part.trim()) processEvent(part);
-    }
-  }
-
-  // Process any remaining buffer
-  if (buffer.trim()) processEvent(buffer);
-
-  if (errorMessage) {
-    throw new Error(errorMessage);
-  }
-
-  return { answer, conversationId, citations, usage };
-}
-
-// ─── Data Adapters ────────────────────────────────────────────────
-
-function mapPersona(be: Record<string, unknown>): Persona {
-  return {
-    id: be.id as string,
-    name: be.name as string,
-    description: (be.description as string) || '',
-    systemPrompt: (be.systemPrompt as string) || '',
-    model: (be.model as string) || undefined,
-    temperature: typeof be.temperature === 'number' ? be.temperature : undefined,
-    avatar: be.avatar as string | undefined,
-    createdAt: new Date(be.createdAt as string).getTime(),
-    updatedAt: new Date(be.updatedAt as string).getTime(),
-  };
-}
-
-function mapDocument(be: Record<string, unknown>): KnowledgeFile {
-  const statusMap: Record<string, KnowledgeFile['status']> = {
-    pending: 'uploading',
-    processing: 'processing',
-    completed: 'ready',
-    failed: 'error',
-  };
-  return {
-    id: be.id as string,
-    name: (be.filename as string) || (be.name as string) || '',
-    size: (be.size as number) || 0,
-    type: (be.type as string) || '',
-    url: (be.url as string) || (be.storagePath as string) || '',
-    status: statusMap[be.status as string] || 'uploading',
-    uploadedAt: new Date(be.createdAt as string).getTime(),
-    summary: (be.summary as string) || (be.errorMessage as string) || undefined,
-  };
-}
-
-// ─── API Client ───────────────────────────────────────────────────
 
 class ApiClient {
   private baseUrl: string;
@@ -386,6 +260,8 @@ class ApiClient {
     messages: { role: string; content: string }[];
     personaId?: string;
     productId?: string;
+    media_ids?: string[];
+    collection_id?: string;
   }): Promise<ProductChatResponse> {
     const res = await fetch(this.url(API_ENDPOINTS.PRODUCT_CHAT), {
       method: 'POST',

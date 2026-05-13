@@ -10,7 +10,10 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 
 export function ChatContainer() {
   const { t } = useTranslation();
-  const { messages, status, error, send } = useChatStore();
+  const messages = useChatStore((s) => s.messages);
+  const status = useChatStore((s) => s.status);
+  const error = useChatStore((s) => s.error);
+  const send = useChatStore((s) => s.send);
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
   const { personas, fetchPersonas } = usePersonaStore();
   const [selectedPersonaId, setSelectedPersonaId] = useState<string>('');

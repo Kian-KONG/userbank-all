@@ -65,7 +65,7 @@ export function ConversationList({ collapsed, onSelect, onNew, loadingConversati
             className={cn(
               'group flex items-center w-full px-3 py-2 rounded-md text-sm text-left transition-colors',
               activeId === conv.id
-                ? 'bg-primary/10 text-primary'
+                ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:text-foreground hover:bg-accent',
               loadingConversation && 'opacity-60 cursor-not-allowed',
             )}

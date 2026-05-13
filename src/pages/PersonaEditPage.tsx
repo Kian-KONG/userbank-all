@@ -44,7 +44,7 @@ export function PersonaEditPage() {
   };
 
   if (!isNew && !persona && personas.length > 0) {
-    return <ErrorMessage message="Persona not found" />;
+    return <ErrorMessage message={t('persona.notFound')} />;
   }
 
   return (

@@ -89,7 +89,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
                 'flex items-center gap-3 py-2 rounded-md text-sm font-medium transition-colors',
                 collapsed ? 'justify-center px-2' : 'px-3',
                 isActive
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-primary/15 text-primary'
                   : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
               )
             }

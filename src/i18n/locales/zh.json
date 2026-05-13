@@ -48,17 +48,16 @@
     },
     "card": {
       "updated": "更新于 {{date}}",
-      "editAria": "编辑 {{name}}",
-      "deleteAria": "删除 {{name}}",
-    "backToList": "返回列表"
+      "deleteAria": "删除 {{name}}"
     },
-    "docs": "文档",
+    "backToList": "返回列表",
     "documents": "知识文档",
     "uploadDoc": "上传文档",
     "noDocuments": "暂未上传文档。",
     "fulltext": "全文检索",
     "tree": "目录树",
-    "noResults": "无匹配结果。"
+    "noResults": "无匹配结果。",
+    "notFound": "人格未找到"
   },
   "product": {
     "pageTitle": "产品对话",

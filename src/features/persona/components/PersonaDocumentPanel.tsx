@@ -94,7 +94,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
             className={cn(
               'group inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-colors',
               selectedDoc?.id === doc.id
-                ? 'bg-primary/10 text-primary'
+                ? 'bg-primary/15 text-primary'
                 : 'bg-muted text-muted-foreground hover:text-foreground',
             )}
           >

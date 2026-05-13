@@ -26,7 +26,7 @@ export interface Conversation {
 export interface ConversationMessage {
   id: string;
   conversationId: string;
-  role: string;
+  role: 'user' | 'assistant' | 'system';
   content: string;
   createdAt: string;
 }

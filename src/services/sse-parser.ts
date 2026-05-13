@@ -1,0 +1,87 @@
+import type { Citation, Usage } from '../types/chat';
+
+export interface SSEChatResult {
+  answer: string;
+  conversationId?: string;
+  citations: Citation[];
+  usage: Usage;
+}
+
+export async function parseChatSSE(
+  response: Response,
+  onChunk?: (chunk: string) => void,
+  signal?: AbortSignal,
+): Promise<SSEChatResult> {
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let answer = '';
+  let conversationId: string | undefined;
+  let citations: Citation[] = [];
+  let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+  let errorMessage: string | undefined;
+
+  let buffer = '';
+
+  const processEvent = (eventText: string) => {
+    const lines = eventText.split('\n');
+    let eventType = '';
+
+    for (const line of lines) {
+      if (line.startsWith('event: ')) {
+        eventType = line.slice(7).trim();
+        continue;
+      }
+      if (!line.startsWith('data: ')) continue;
+
+      const raw = line.slice(6);
+      if (raw === '[DONE]') continue;
+
+      try {
+        const parsed = JSON.parse(raw);
+
+        switch (eventType) {
+          case 'meta':
+            if (parsed.conversationId) conversationId = parsed.conversationId;
+            break;
+          case 'result':
+            if (parsed.citations) citations = parsed.citations;
+            if (parsed.usage) usage = parsed.usage;
+            break;
+          case 'error':
+            errorMessage = parsed.error || 'Unknown server error';
+            break;
+          default:
+            if (parsed.chunk) {
+              answer += parsed.chunk;
+              onChunk?.(parsed.chunk);
+            }
+        }
+      } catch {
+        // skip unparseable data
+      }
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    if (signal?.aborted) break;
+
+    buffer += value;
+
+    const parts = buffer.split('\n\n');
+    buffer = parts.pop() || '';
+
+    for (const part of parts) {
+      if (part.trim()) processEvent(part);
+    }
+  }
+
+  if (buffer.trim()) processEvent(buffer);
+
+  if (errorMessage) {
+    throw new Error(errorMessage);
+  }
+
+  return { answer, conversationId, citations, usage };
+}

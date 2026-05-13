@@ -43,12 +43,14 @@ export const useConversationStore = create<ConversationState>((set) => ({
     try {
       const msgs = await apiClient.getConversationMessages(id);
       set({ activeId: id });
-      return msgs.map((m) => ({
-        id: m.id,
-        role: m.role as 'user' | 'assistant',
-        content: m.content,
-        timestamp: new Date(m.createdAt).getTime(),
-      }));
+      return msgs
+        .filter((m) => m.role === 'user' || m.role === 'assistant')
+        .map((m) => ({
+          id: m.id,
+          role: m.role as 'user' | 'assistant',
+          content: m.content,
+          timestamp: new Date(m.createdAt).getTime(),
+        }));
     } finally {
       set({ loadingConversation: false });
     }
@@ -78,17 +80,15 @@ let lastConversationId: string | null = null;
 
 useChatStore.subscribe((state) => {
   const newId = state.conversationId;
+  if (newId === lastConversationId) return;
 
-  // New conversation created or updated → refresh list
   if (newId && newId !== lastConversationId) {
     lastConversationId = newId;
     if (!isMock) {
-      // Defer to next tick to avoid setState during another setState
       setTimeout(() => useConversationStore.getState().fetchConversations(), 0);
     }
   }
 
-  // Conversation cleared → deselect active
   if (newId === null && lastConversationId !== null) {
     lastConversationId = null;
     useConversationStore.getState().setActive(null);

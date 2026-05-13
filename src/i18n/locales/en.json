@@ -48,17 +48,16 @@
     },
     "card": {
       "updated": "Updated {{date}}",
-      "editAria": "Edit {{name}}",
-      "deleteAria": "Delete {{name}}",
-    "backToList": "Back to list"
+      "deleteAria": "Delete {{name}}"
     },
-    "docs": "Docs",
+    "backToList": "Back to list",
     "documents": "Knowledge Documents",
     "uploadDoc": "Upload Document",
     "noDocuments": "No documents uploaded yet.",
     "fulltext": "Full-text Search",
     "tree": "Directory Tree",
-    "noResults": "No results found."
+    "noResults": "No results found.",
+    "notFound": "Persona not found"
   },
   "product": {
     "pageTitle": "Product Chat",
