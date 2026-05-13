@@ -6,9 +6,10 @@ import { Badge } from "../../../components/ui/badge";
 
 interface Props {
   message: ChatMessageType;
+  isStreaming?: boolean;
 }
 
-export function ChatMessage({ message }: Props) {
+export function ChatMessage({ message, isStreaming }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === "user";
 
@@ -24,9 +25,12 @@ export function ChatMessage({ message }: Props) {
             : "border bg-card shadow-1"
         }`}
       >
-        <p className="whitespace-pre-wrap break-words">{message.content}</p>
-        {message.citations && <CitationsList citations={message.citations} />}
-        {message.usage && (
+        <p className="whitespace-pre-wrap break-words">
+          {message.content}
+          {isStreaming && <span className="inline-block w-1.5 h-4 ml-0.5 bg-foreground animate-pulse align-text-bottom" />}
+        </p>
+        {message.citations && message.citations.length > 0 && <CitationsList citations={message.citations} />}
+        {message.usage && message.usage.total_tokens > 0 && (
           <Badge variant="secondary" className="mt-2 text-xs">
             {t('chat.tokens')}: {message.usage.total_tokens}
           </Badge>

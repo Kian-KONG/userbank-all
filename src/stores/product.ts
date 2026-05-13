@@ -5,7 +5,11 @@ import type {
   ProductMessage,
   MediaAttachment,
 } from '@/types/product';
-import { productClient } from '@/services/product-client';
+import { productClient, realProductClient } from '@/services/product-client';
+import { getApiBaseUrl } from '@/constants';
+
+const isMock = import.meta.env.VITE_ENABLE_MOCK === 'true' || (import.meta.env.DEV && !getApiBaseUrl());
+const client = isMock ? productClient : realProductClient;
 
 let nextId = 1;
 function makeId(): string {
@@ -45,7 +49,7 @@ export const useProductChatStore = create<ProductChatState>((set, get) => ({
         { role: 'user' as const, content },
       ];
 
-      const res = await productClient.chat({
+      const res = await client.chat({
         messages: apiMessages,
         collection_id: collectionId,
         media_ids: mediaAttachments?.map((m) => m.id),
@@ -69,7 +73,7 @@ export const useProductChatStore = create<ProductChatState>((set, get) => ({
   uploadMedia: async (file) => {
     set({ status: 'uploading', error: null });
     try {
-      const res = await productClient.uploadMedia(file);
+      const res = await client.uploadMedia(file);
       set({ status: 'idle' });
       return {
         id: res.id,

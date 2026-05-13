@@ -5,6 +5,9 @@ import type {
   MediaType,
 } from '../types/product';
 import { MOCK_DELAYS } from '@/mocks/data';
+import { apiClient } from './api-client';
+
+// ─── Mock client ────────────────────────────────────────────────────
 
 function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
@@ -12,7 +15,6 @@ function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
 
 let mediaIdCounter = 1;
 
-// Mock media upload — accepts any File, returns a fake URL
 export const productClient = {
   async uploadMedia(file: File): Promise<MediaUploadResponse> {
     await delay(MOCK_DELAYS.UPLOAD);
@@ -59,5 +61,19 @@ export const productClient = {
         total_tokens: 180,
       },
     };
+  },
+};
+
+// ─── Real API client ────────────────────────────────────────────────
+
+export const realProductClient = {
+  async uploadMedia(file: File): Promise<MediaUploadResponse> {
+    return apiClient.uploadMedia(file);
+  },
+
+  async chat(body: ProductChatRequest): Promise<ProductChatResponse> {
+    return apiClient.productChat({
+      messages: body.messages.map((m) => ({ role: m.role, content: m.content })),
+    });
   },
 };

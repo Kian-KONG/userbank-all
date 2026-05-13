@@ -6,19 +6,33 @@ function delay(ms: number = MOCK_DELAYS.CHAT): Promise<void> {
 }
 
 export const mockChatClient = {
-  async chat(body: ChatRequest): Promise<ChatResponse> {
-    await delay();
-
+  async chat(body: ChatRequest, onChunk?: (chunk: string) => void): Promise<ChatResponse> {
     const lastMsg = body.messages[body.messages.length - 1];
+    const answer = `Thanks for your message: "${lastMsg.content.slice(0, 80)}${lastMsg.content.length > 80 ? '...' : ''}"\n\nThis is a mock chat response. The real backend will provide intelligent answers with citations.`;
+
+    if (onChunk) {
+      // Simulate streaming word by word
+      const words = answer.split(/(\s+)/);
+      for (const word of words) {
+        await delay(30);
+        onChunk(word);
+      }
+    } else {
+      await delay();
+    }
 
     return {
-      answer: `Thanks for your message: "${lastMsg.content.slice(0, 80)}${lastMsg.content.length > 80 ? '...' : ''}"\n\nThis is a mock chat response. The real backend will provide intelligent answers with citations.`,
-      citations: [],
+      answer,
+      citations: [
+        { id: 'c1', title: 'Sample Document', url: 'https://example.com/doc', snippet: 'Relevant section of the document...' },
+        { id: 'c2', title: 'Reference Guide', url: 'https://example.com/ref', snippet: 'Another relevant passage...' },
+      ],
       usage: {
-        prompt_tokens: 50,
-        completion_tokens: 30,
-        total_tokens: 80,
+        prompt_tokens: 150,
+        completion_tokens: 60,
+        total_tokens: 210,
       },
+      conversationId: `mock-conv-${Date.now()}`,
     };
   },
 };

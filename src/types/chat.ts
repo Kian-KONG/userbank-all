@@ -3,6 +3,8 @@
 export interface ChatRequest {
   messages: Message[];
   collection_id?: string;
+  conversationId?: string;
+  personaId?: string;
   stream?: boolean;
 }
 
@@ -17,6 +19,7 @@ export interface ChatResponse {
   answer: string;
   citations: Citation[];
   usage: Usage;
+  conversationId?: string;
 }
 
 export interface Citation {

@@ -1,7 +1,22 @@
 // ==================== API ====================
 
 export const API_ENDPOINTS = {
+  // Chat & Conversations
   CHAT: '/chat',
+  CHAT_NATIVE: '/chat/native',
+  CONVERSATIONS: '/conversations',
+  // Personas
+  PERSONAS: '/personas',
+  PERSONAS_DISTILL: '/personas/distill',
+  SKILLS: '/skills',
+  // Documents (Knowledge Base)
+  DOCUMENTS: '/documents',
+  DOCUMENTS_UPLOAD: '/documents/upload',
+  DOCUMENTS_STATUS: '/documents/status',
+  // Product
+  PRODUCT_CHAT: '/product/chat',
+  PRODUCT_MEDIA_UPLOAD: '/product/media/upload',
+  MEDIA: '/media',
 } as const;
 
 export function getApiBaseUrl(): string {

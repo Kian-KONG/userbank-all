@@ -9,6 +9,8 @@ export function ChatContainer() {
   const { t } = useTranslation();
   const { messages, status, error, send } = useChatStore();
   const isSending = status === 'sending';
+  const isStreaming = status === 'streaming';
+  const isBusy = isSending || isStreaming;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -20,7 +22,7 @@ export function ChatContainer() {
         )}
 
         {messages.map((msg) => (
-          <ChatMessage key={msg.id} message={msg} />
+          <ChatMessage key={msg.id} message={msg} isStreaming={isStreaming && msg.role === 'assistant' && msg === messages[messages.length - 1]} />
         ))}
 
         {isSending && (
@@ -32,7 +34,7 @@ export function ChatContainer() {
         {status === 'error' && error && <ErrorMessage message={error} />}
       </div>
 
-      <ChatInput onSend={send} disabled={isSending} />
+      <ChatInput onSend={send} disabled={isBusy} />
     </div>
   );
 }

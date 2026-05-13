@@ -1,7 +1,9 @@
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse } from '../types/persona';
 import { SEED_PERSONAS, MOCK_DELAYS } from '@/mocks/data';
+import { apiClient } from './api-client';
 
-// In-memory mock store
+// ─── Mock client (in-memory) ────────────────────────────────────────
+
 let nextId = 1;
 const DAY = 86400000;
 
@@ -58,5 +60,25 @@ export const personaClient = {
     const idx = personas.findIndex((p) => p.id === id);
     if (idx === -1) throw new Error(`Persona ${id} not found`);
     personas.splice(idx, 1);
+  },
+};
+
+// ─── Real API client ────────────────────────────────────────────────
+
+export const realPersonaClient = {
+  async list(): Promise<PersonaListResponse> {
+    return { personas: await apiClient.listPersonas() };
+  },
+
+  async create(req: CreatePersonaRequest): Promise<Persona> {
+    return apiClient.createPersona(req);
+  },
+
+  async update(id: string, req: UpdatePersonaRequest): Promise<Persona> {
+    return apiClient.updatePersona(id, req);
+  },
+
+  async delete(id: string): Promise<void> {
+    return apiClient.deletePersona(id);
   },
 };

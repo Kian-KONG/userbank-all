@@ -5,6 +5,8 @@ export interface Persona {
   name: string;
   description: string;
   systemPrompt: string;
+  model?: string;
+  temperature?: number;
   avatar?: string;
   createdAt: number;
   updatedAt: number;
@@ -16,6 +18,8 @@ export interface CreatePersonaRequest {
   name: string;
   description: string;
   systemPrompt: string;
+  model?: string;
+  temperature?: number;
   avatar?: string;
 }
 
@@ -23,6 +27,8 @@ export interface UpdatePersonaRequest {
   name?: string;
   description?: string;
   systemPrompt?: string;
+  model?: string;
+  temperature?: number;
   avatar?: string;
 }
 
