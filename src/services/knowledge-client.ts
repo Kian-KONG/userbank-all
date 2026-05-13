@@ -4,6 +4,9 @@ import type {
   KnowledgeUploadResponse,
 } from '../types/knowledge';
 import { MOCK_DELAYS } from '@/mocks/data';
+import { apiClient } from './api-client';
+
+// ─── Mock client ────────────────────────────────────────────────────
 
 function delay(ms: number = MOCK_DELAYS.MEDIUM): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
@@ -37,7 +40,6 @@ export const knowledgeClient = {
     };
     files.push(knowledgeFile);
 
-    // Simulate upload progress
     for (let p = 10; p <= 100; p += 20) {
       await delay(MOCK_DELAYS.PROGRESS_STEP);
       onProgress?.(Math.min(p, 100));
@@ -47,7 +49,6 @@ export const knowledgeClient = {
       }
     }
 
-    // Simulate processing
     await delay(MOCK_DELAYS.PROCESSING);
     const idx = files.findIndex((f) => f.id === id);
     if (idx !== -1) {
@@ -70,6 +71,26 @@ export const knowledgeClient = {
       URL.revokeObjectURL(file.url);
     }
     files.splice(idx, 1);
+  },
+};
+
+// ─── Real API client ────────────────────────────────────────────────
+
+export const realKnowledgeClient = {
+  async list(): Promise<KnowledgeListResponse> {
+    const docs = await apiClient.listDocuments();
+    return { files: docs, total: docs.length };
+  },
+
+  async upload(
+    file: File,
+    onProgress?: (pct: number) => void,
+  ): Promise<KnowledgeUploadResponse> {
+    return apiClient.uploadDocument(file, onProgress);
+  },
+
+  async delete(id: string): Promise<void> {
+    return apiClient.deleteDocument(id);
   },
 };
 

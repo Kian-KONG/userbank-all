@@ -16,7 +16,8 @@ interface ChatState {
   messages: ChatMessage[];
   status: ChatStatus;
   error: string | null;
-  send: (content: string, collectionId?: string) => Promise<void>;
+  conversationId: string | null;
+  send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -24,9 +25,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   status: 'idle',
   error: null,
+  conversationId: null,
 
-  send: async (content, collectionId) => {
-    const { messages } = get();
+  send: async (content, collectionId, personaId) => {
+    const { messages, conversationId } = get();
 
     const userMsg: ChatMessage = {
       id: makeId(),
@@ -35,7 +37,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    set({ messages: [...messages, userMsg], status: 'sending', error: null });
+    const assistantId = makeId();
+    const assistantMsg: ChatMessage = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      timestamp: Date.now(),
+    };
+
+    set({ messages: [...messages, userMsg, assistantMsg], status: 'streaming', error: null });
 
     try {
       const apiMessages: Message[] = [
@@ -43,22 +53,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
         { role: 'user' as const, content },
       ];
 
-      const res = await chatClient.chat({
-        messages: apiMessages,
-        collection_id: collectionId,
-        stream: false,
-      });
+      const res = await chatClient.chat(
+        {
+          messages: apiMessages,
+          collection_id: collectionId,
+          conversationId: conversationId ?? undefined,
+          personaId,
+        },
+        (chunk: string) => {
+          set((s) => ({
+            messages: s.messages.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + chunk } : m,
+            ),
+          }));
+        },
+      );
 
-      const assistantMsg: ChatMessage = {
-        id: makeId(),
-        role: 'assistant',
-        content: res.answer,
-        citations: res.citations,
-        usage: res.usage,
-        timestamp: Date.now(),
-      };
-
-      set((s) => ({ messages: [...s.messages, assistantMsg], status: 'idle' }));
+      set((s) => ({
+        messages: s.messages.map((m) =>
+          m.id === assistantId
+            ? { ...m, citations: res.citations, usage: res.usage }
+            : m,
+        ),
+        status: 'idle',
+        conversationId: res.conversationId ?? conversationId,
+      }));
     } catch (e) {
       set({
         status: 'error',
@@ -67,5 +86,5 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  clearMessages: () => set({ messages: [], status: 'idle', error: null }),
+  clearMessages: () => set({ messages: [], status: 'idle', error: null, conversationId: null }),
 }));
