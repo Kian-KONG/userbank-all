@@ -16,14 +16,8 @@ export async function healthRoutes(app: FastifyInstance) {
       checks.redis = `error: ${msg}`;
     }
 
-    try {
-      pingDB();
-      checks.database = 'ok';
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      app.log.warn({ err: msg }, 'Database health check failed');
-      checks.database = `error: ${msg}`;
-    }
+    const dbOk = pingDB();
+    checks.database = dbOk ? 'ok' : 'error: connection failed';
 
     try {
       await pingVectorStore();

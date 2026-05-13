@@ -7,7 +7,14 @@ const sqlite = new Database(env.DATABASE_URL);
 sqlite.pragma('journal_mode = WAL');
 
 export const db: BetterSQLite3Database = drizzle(sqlite);
-export const pingDB = () => sqlite.prepare('SELECT 1').get();
+export const pingDB = (): boolean => {
+  try {
+    sqlite.prepare('SELECT 1').get();
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const documents = sqliteTable('documents', {
   id: text('id').primaryKey(),

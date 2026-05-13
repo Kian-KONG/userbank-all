@@ -3,7 +3,7 @@ import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
 import { saveMessage } from './context.js';
-import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
+import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
@@ -84,7 +84,11 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
-    const allChunks = await getDocumentChunks();
+    let allChunks = await getCachedDocChunks();
+    if (!allChunks) {
+      allChunks = await getDocumentChunks();
+      setCachedDocChunks(allChunks).catch(() => {});
+    }
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
     const seen = new Set<string>();
@@ -195,7 +199,7 @@ function wrapStreamWithMemory(
                 conversationId,
                 userMessage: userQuestion,
                 assistantResponse: fullResponse,
-              }).catch(() => {});
+              }).catch((err) => console.warn('Memory extraction failed:', err));
             }
             controller.close();
             break;

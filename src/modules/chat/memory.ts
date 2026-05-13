@@ -141,12 +141,13 @@ export async function extractMemories(
 
       await saveMemory(conversationId, type, item.content, memoryEmbedding);
     }
-  } catch {
+  } catch (err) {
     // Memory extraction is best-effort, never block the main flow
+    console.warn('Memory extraction failed:', err);
   }
 }
 
-// --- Format memories for system prompt ---
+// --- Format memories for system prompt (legacy, use formatMemorySection in context-builder instead) ---
 
 export function formatMemoriesForContext(memories: RelevantMemory[]): string | null {
   if (memories.length === 0) return null;

@@ -55,14 +55,28 @@ export async function setCachedRAGResults(questionHash: string, texts: string[],
   await redis.set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
 
-// --- LLM response semantic cache (simple hash of last user message) ---
+// --- Native RAG document chunks cache ---
 
-export async function getCachedLLMResponse(userMessageHash: string): Promise<string | null> {
-  const key = `llm:${userMessageHash}`;
-  return await redis.get(key);
+const DOC_CHUNKS_KEY = 'native:doc-chunks';
+const DOC_CHUNKS_TTL = 600; // 10 minutes
+
+export interface CachedDocChunks {
+  documentId: string;
+  filename: string;
+  content: string;
+  index: number;
 }
 
-export async function setCachedLLMResponse(userMessageHash: string, response: string): Promise<void> {
-  const key = `llm:${userMessageHash}`;
-  await redis.set(key, response, 'EX', 600); // 10 minutes
+export async function getCachedDocChunks(): Promise<CachedDocChunks[] | null> {
+  const raw = await redis.get(DOC_CHUNKS_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as CachedDocChunks[];
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedDocChunks(chunks: CachedDocChunks[]): Promise<void> {
+  await redis.set(DOC_CHUNKS_KEY, JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
 }
