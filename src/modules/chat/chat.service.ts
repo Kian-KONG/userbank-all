@@ -97,7 +97,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     const cachedRAG = await getCachedRAGResults(qHash);
 
     if (cachedRAG) {
-      ragChunks = cachedRAG;
+      ragChunks = cachedRAG.texts;
+      if (cachedRAG.citations.length > 0) {
+        citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
+      }
     } else {
       const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
       if (trigger.shouldTrigger) {
@@ -107,18 +110,19 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
           const ranked = await rerank(question, candidateTexts, 4);
           const topContexts = ranked.map(r => candidateTexts[r.index]);
           ragChunks = topContexts;
-          await setCachedRAGResults(qHash, topContexts);
 
           // Build citations from ranked candidates
+          const cacheCitations: { id: string; title: string; snippet: string }[] = [];
           for (const r of ranked) {
             const c = candidates[r.index];
-            citations.push({
+            cacheCitations.push({
               id: c.metadata.documentId,
               title: c.metadata.sourceFile,
-              url: '',
               snippet: c.metadata.text.slice(0, 200),
             });
           }
+          citations = cacheCitations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
+          await setCachedRAGResults(qHash, topContexts, cacheCitations);
         }
       }
     }

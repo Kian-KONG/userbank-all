@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import os from 'node:os';
 import { uploadMedia, analyzeProduct } from './product.service.js';
 import { getPersona } from '../persona/persona.service.js';
+import { createConversation, saveMessage } from '../chat/context.js';
 import type { ChatMessage, MessageContent } from '../chat/types.js';
 
 function normalizeContent(content: unknown): MessageContent {
@@ -69,13 +70,36 @@ export async function productRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'messages array is required' });
     }
 
-    const messages = normalizeMessages(body);
+    const newMessages = normalizeMessages(body);
 
+    // Get or create conversation
+    let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+    if (!conversationId) {
+      const firstMsg = newMessages.find(m => m.role === 'user');
+      const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'Product chat';
+      const conv = await createConversation(title, typeof body.personaId === 'string' ? body.personaId : undefined);
+      conversationId = conv.id;
+    }
+
+    // Save user messages
+    for (const msg of newMessages) {
+      if (msg.role === 'user') {
+        await saveMessage(conversationId, 'user', typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content));
+      }
+    }
+
+    // Fetch persona if provided
+    let personaSystemPrompt: string | undefined;
     if (typeof body.personaId === 'string' && body.personaId) {
       const persona = await getPersona(body.personaId);
       if (persona?.systemPrompt) {
-        messages.unshift({ role: 'system', content: persona.systemPrompt });
+        personaSystemPrompt = persona.systemPrompt;
       }
+    }
+
+    const messages = [...newMessages];
+    if (personaSystemPrompt) {
+      messages.unshift({ role: 'system', content: personaSystemPrompt });
     }
 
     const raw = reply.raw;
@@ -99,14 +123,25 @@ export async function productRoutes(app: FastifyInstance) {
 
     raw.on('close', onClose);
 
+    let fullResponse = '';
+
     try {
       result = await analyzeProduct(messages);
       reader = result.stream.getReader();
 
+      // Send conversationId as first SSE event
+      raw.write(`event: meta\ndata: ${JSON.stringify({ conversationId })}\n\n`);
+
       while (true) {
         const { done, value } = await reader.read();
         if (done || destroyed) break;
+        fullResponse += value;
         raw.write(`data: ${JSON.stringify({ chunk: value })}\n\n`);
+      }
+
+      // Save assistant response
+      if (fullResponse && !destroyed) {
+        saveMessage(conversationId, 'assistant', fullResponse).catch(() => {});
       }
 
       if (!destroyed) {

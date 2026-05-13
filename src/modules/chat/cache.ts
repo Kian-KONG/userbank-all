@@ -30,20 +30,29 @@ export async function setCachedEmbedding(text: string, embedding: number[]): Pro
 
 // --- RAG search result cache ---
 
-export async function getCachedRAGResults(questionHash: string): Promise<string[] | null> {
+export interface CachedRAG {
+  texts: string[];
+  citations: { id: string; title: string; snippet: string }[];
+}
+
+export async function getCachedRAGResults(questionHash: string): Promise<CachedRAG | null> {
   const key = `${RAG_PREFIX}${questionHash}`;
   const raw = await redis.get(key);
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as string[];
+    const parsed = JSON.parse(raw);
+    // Backward compat: old cache stored string[] directly
+    if (Array.isArray(parsed)) return { texts: parsed, citations: [] };
+    return parsed as CachedRAG;
   } catch {
     return null;
   }
 }
 
-export async function setCachedRAGResults(questionHash: string, texts: string[]): Promise<void> {
+export async function setCachedRAGResults(questionHash: string, texts: string[], citations: { id: string; title: string; snippet: string }[]): Promise<void> {
   const key = `${RAG_PREFIX}${questionHash}`;
-  await redis.set(key, JSON.stringify(texts), 'EX', RAG_CACHE_TTL);
+  const payload: CachedRAG = { texts, citations };
+  await redis.set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
 
 // --- LLM response semantic cache (simple hash of last user message) ---
