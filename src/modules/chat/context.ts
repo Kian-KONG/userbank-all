@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { db, conversations, messages } from '../../plugins/db.js';
+import { db, conversations, messages, memories } from '../../plugins/db.js';
 import { eq, asc } from 'drizzle-orm';
 
 export interface ConversationRow {
@@ -39,6 +39,7 @@ export async function listConversations(): Promise<ConversationRow[]> {
 export async function deleteConversation(id: string): Promise<boolean> {
   const conv = await getConversation(id);
   if (!conv) return false;
+  await db.delete(memories).where(eq(memories.conversationId, id));
   await db.delete(messages).where(eq(messages.conversationId, id));
   await db.delete(conversations).where(eq(conversations.id, id));
   return true;

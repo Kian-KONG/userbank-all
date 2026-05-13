@@ -90,8 +90,18 @@ export async function search(vector: number[], topK: number = 10): Promise<Searc
   return results.map(r => ({
     id: String(r.id ?? ''),
     score: r.score ?? 0,
-    metadata: (r.payload ?? {}) as unknown as ChunkMetadata,
+    metadata: parseMetadata(r.payload),
   }));
+}
+
+function parseMetadata(payload: unknown): ChunkMetadata {
+  const p = (payload ?? {}) as Record<string, unknown>;
+  return {
+    text: String(p.text ?? ''),
+    sourceFile: String(p.sourceFile ?? ''),
+    chunkIndex: Number(p.chunkIndex ?? 0),
+    documentId: String(p.documentId ?? ''),
+  };
 }
 
 export async function pingVectorStore(): Promise<void> {
@@ -122,12 +132,12 @@ export async function getDocumentChunks(): Promise<DocumentChunk[]> {
     });
 
     for (const point of result.points) {
-      const payload = (point.payload ?? {}) as any;
+      const payload = (point.payload ?? {}) as Record<string, unknown>;
       all.push({
-        documentId: payload.documentId ?? '',
-        filename: payload.sourceFile ?? '',
-        content: payload.text ?? '',
-        index: payload.chunkIndex ?? 0,
+        documentId: String(payload.documentId ?? ''),
+        filename: String(payload.sourceFile ?? ''),
+        content: String(payload.text ?? ''),
+        index: Number(payload.chunkIndex ?? 0),
       });
     }
 

@@ -3,9 +3,10 @@ import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
 import { saveMessage } from './context.js';
-import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
+import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
+import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { createHash } from 'node:crypto';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
@@ -30,6 +31,7 @@ export interface ChatOptions {
   conversationId: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
+  personaId?: string;
   ragMode?: 'retrieval' | 'native';
 }
 
@@ -45,7 +47,7 @@ function hashQuestion(q: string): string {
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
-  const { conversationId, newMessages, personaSystemPrompt, ragMode = 'retrieval' } = options;
+  const { conversationId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval' } = options;
   const question = extractQuestion(newMessages);
 
   if (!question.trim()) {
@@ -82,7 +84,11 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
-    const allChunks = await getDocumentChunks();
+    let allChunks = await getCachedDocChunks();
+    if (!allChunks) {
+      allChunks = await getDocumentChunks();
+      setCachedDocChunks(allChunks).catch(() => {});
+    }
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
     const seen = new Set<string>();
@@ -97,7 +103,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     const cachedRAG = await getCachedRAGResults(qHash);
 
     if (cachedRAG) {
-      ragChunks = cachedRAG;
+      ragChunks = cachedRAG.texts;
+      if (cachedRAG.citations.length > 0) {
+        citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
+      }
     } else {
       const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
       if (trigger.shouldTrigger) {
@@ -107,18 +116,19 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
           const ranked = await rerank(question, candidateTexts, 4);
           const topContexts = ranked.map(r => candidateTexts[r.index]);
           ragChunks = topContexts;
-          await setCachedRAGResults(qHash, topContexts);
 
           // Build citations from ranked candidates
+          const cacheCitations: { id: string; title: string; snippet: string }[] = [];
           for (const r of ranked) {
             const c = candidates[r.index];
-            citations.push({
+            cacheCitations.push({
               id: c.metadata.documentId,
               title: c.metadata.sourceFile,
-              url: '',
               snippet: c.metadata.text.slice(0, 200),
             });
           }
+          citations = cacheCitations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
+          await setCachedRAGResults(qHash, topContexts, cacheCitations);
         }
       }
     }
@@ -134,11 +144,22 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     personaPrompt: personaSystemPrompt,
   });
 
+  // 4b. Fetch persona documents if persona is selected
+  let personaDocsContent = '';
+  if (personaId) {
+    personaDocsContent = await getPersonaDocumentsContent(personaId);
+  }
+
   // 5. Build final messages: [system with structured context] + [incoming messages]
+  let systemContent = `You are a helpful assistant. The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
+  if (personaDocsContent) {
+    systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
+  }
+
   const contextMessages: ChatMessage[] = [
     {
       role: 'system',
-      content: `You are a helpful assistant. The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`,
+      content: systemContent,
     },
     ...newMessages,
   ];
@@ -178,7 +199,7 @@ function wrapStreamWithMemory(
                 conversationId,
                 userMessage: userQuestion,
                 assistantResponse: fullResponse,
-              }).catch(() => {});
+              }).catch((err) => console.warn('Memory extraction failed:', err));
             }
             controller.close();
             break;
