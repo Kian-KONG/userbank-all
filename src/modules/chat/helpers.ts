@@ -46,7 +46,6 @@ export async function writeSSE(options: SSEOptions): Promise<void> {
   const onClose = () => {
     destroyed = true;
     reader?.cancel().catch(() => {});
-    abort();
   };
 
   raw.on('close', onClose);
@@ -93,7 +92,9 @@ export async function writeSSE(options: SSEOptions): Promise<void> {
   } finally {
     raw.removeListener('close', onClose);
     reader?.cancel().catch(() => {});
-    abort();
+    if (!destroyed) {
+      abort();
+    }
     if (!destroyed) {
       try { raw.end(); } catch { /* already closed */ }
     }
