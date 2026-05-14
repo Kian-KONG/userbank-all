@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { redis } from '../../plugins/queue.js';
+import { getRedis } from '../../plugins/queue.js';
 import { pingDB } from '../../plugins/db.js';
 import { pingVectorStore } from '../indexing/vectorStore.client.js';
 
@@ -8,7 +8,7 @@ export async function healthRoutes(app: FastifyInstance) {
     const checks: Record<string, string> = {};
 
     try {
-      await redis.ping();
+      await getRedis().ping();
       checks.redis = 'ok';
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

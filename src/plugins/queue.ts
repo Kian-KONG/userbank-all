@@ -1,33 +1,60 @@
 import { Queue, Worker, QueueEvents } from 'bullmq';
+import type { Job } from 'bullmq';
 import Redis from 'ioredis';
 import { env } from '../config/env.js';
 
-export const redis = new Redis(env.REDIS_URL, {
-  maxRetriesPerRequest: null,
-  enableReadyCheck: false,
-  lazyConnect: true,
-  retryStrategy(times) {
-    if (times > 3) return null; // stop retrying after 3 attempts
-    return Math.min(times * 200, 2000);
-  },
-});
+let _connection: Redis | null = null;
+let _queue: Queue | null = null;
+let _events: QueueEvents | null = null;
 
-redis.on('error', (err) => {
-  if (process.env.NODE_ENV !== 'production') {
-    // Dev: Redis unavailable is expected
-    return;
+function getConnection(): Redis {
+  if (!_connection) {
+    _connection = new Redis(env.REDIS_URL, {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+      connectTimeout: 5000,
+      retryStrategy(times) {
+        if (times > 3) return null;
+        return Math.min(times * 200, 2000);
+      },
+    });
+    _connection.on('error', () => {
+      // Errors surfaced via ping() check in server.ts
+    });
   }
-  console.warn('Redis connection error:', err.message);
-});
+  return _connection;
+}
 
-export const indexingQueue = new Queue('indexing', { connection: redis });
-export const queueEvents = new QueueEvents('indexing', { connection: redis });
+export function getRedis(): Redis {
+  return getConnection();
+}
 
-export function createWorker(processor: (job: any) => Promise<void>) {
-  return new Worker('indexing', processor, {
-    connection: redis,
+export function getQueue(): Queue {
+  if (!_queue) {
+    _queue = new Queue('indexing', { connection: getConnection() });
+  }
+  return _queue;
+}
+
+export function getQueueEvents(): QueueEvents {
+  if (!_events) {
+    _events = new QueueEvents('indexing', { connection: getConnection() });
+  }
+  return _events;
+}
+
+export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<void>) {
+  return new Worker<T>('indexing', processor, {
+    connection: getConnection(),
     concurrency: 1,
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 50 },
   });
+}
+
+export async function disconnectRedis(): Promise<void> {
+  try { await _connection?.quit(); } catch { /* */ }
+  _connection = null;
+  _queue = null;
+  _events = null;
 }
