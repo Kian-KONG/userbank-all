@@ -1,6 +1,5 @@
 import { FastifyInstance } from 'fastify';
 import { answer } from './chat.service.js';
-import type { AnswerResult } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
@@ -36,7 +35,9 @@ export async function chatRoutes(app: FastifyInstance) {
 }
 
 async function handleChat(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   request: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   reply: any,
   ragMode: 'retrieval' | 'native',
 ) {

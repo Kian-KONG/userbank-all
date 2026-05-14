@@ -13,7 +13,13 @@ import './modules/skills/rag-trigger.js';
 
 async function main() {
   await initDB();
-  await ensureCollection();
+
+  // Ensure vector store collection — non-fatal in dev
+  try {
+    await ensureCollection();
+  } catch (err) {
+    console.warn('Vector store unavailable — RAG features disabled:', (err as Error).message);
+  }
 
   const app = await buildApp();
 
@@ -33,10 +39,15 @@ async function main() {
     app.log.error({ err: reason }, 'Unhandled rejection');
   });
 
-  worker = startIndexingWorker();
-  worker.on('error', (err) => {
-    app.log.error({ err: err.message }, 'Worker error');
-  });
+  // Start indexing worker — non-fatal if Redis is down
+  try {
+    worker = startIndexingWorker();
+    worker.on('error', (err) => {
+      app.log.error({ err: err.message }, 'Worker error');
+    });
+  } catch (err) {
+    app.log.warn({ err }, 'Indexing worker unavailable');
+  }
 
   const address = await app.listen({ port: env.PORT, host: env.HOST });
   app.log.info(`Server listening on ${address}`);

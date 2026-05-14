@@ -5,6 +5,19 @@ import { env } from '../config/env.js';
 export const redis = new Redis(env.REDIS_URL, {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
+  lazyConnect: true,
+  retryStrategy(times) {
+    if (times > 3) return null; // stop retrying after 3 attempts
+    return Math.min(times * 200, 2000);
+  },
+});
+
+redis.on('error', (err) => {
+  if (process.env.NODE_ENV !== 'production') {
+    // Dev: Redis unavailable is expected
+    return;
+  }
+  console.warn('Redis connection error:', err.message);
 });
 
 export const indexingQueue = new Queue('indexing', { connection: redis });

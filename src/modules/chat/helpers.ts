@@ -7,14 +7,18 @@ import { ServerResponse } from 'node:http';
 export function normalizeContent(content: unknown): MessageContent {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {
-    return content.map((part: any) => {
+    return content.map((part: Record<string, unknown>) => {
       if (part?.type === 'image_url') {
-        return { type: 'image_url', image_url: { url: part.image_url?.url ?? part.image_url ?? '' } };
+        const url = (part.image_url as Record<string, unknown>)?.url as string ?? part.image_url as string ?? '';
+        return { type: 'image_url' as const, image_url: { url } };
       }
-      return { type: 'text', text: typeof part.text === 'string' ? part.text : String(part.text ?? '') };
+      return { type: 'text' as const, text: typeof part.text === 'string' ? part.text : String(part.text ?? '') };
     });
   }
-  return String(content ?? '');
+  if (content && typeof content === 'object') {
+    return String(JSON.stringify(content));
+  }
+  return '';
 }
 
 export function normalizeMessages(body: Record<string, unknown>): ChatMessage[] {

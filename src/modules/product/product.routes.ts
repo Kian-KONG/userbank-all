@@ -11,10 +11,14 @@ import { normalizeMessages, writeSSE } from '../chat/helpers.js';
 export async function productRoutes(app: FastifyInstance) {
   app.get('/media/:filename', async (request, reply) => {
     const { filename } = request.params as { filename: string };
+    // Prevent path traversal
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return reply.status(400).send({ error: 'Invalid filename' });
+    }
     const { readFile } = await import('node:fs/promises');
-    const path = join(process.cwd(), 'data', 'media', filename);
+    const mediaPath = join(process.cwd(), 'data', 'media', filename);
     try {
-      const data = await readFile(path);
+      const data = await readFile(mediaPath);
       const ext = filename.split('.').pop()?.toLowerCase() || '';
       const mime = ext === 'png' ? 'image/png' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'gif' ? 'image/gif' : ext === 'webp' ? 'image/webp' : ext === 'pdf' ? 'application/pdf' : 'application/octet-stream';
       return reply.header('Content-Type', mime).send(data);
@@ -36,8 +40,9 @@ export async function productRoutes(app: FastifyInstance) {
       const result = await uploadMedia(data.filename, tmpFile);
       return reply.send(result);
     } catch (err) {
-      await unlink(tmpFile).catch(() => {});
       throw err;
+    } finally {
+      await unlink(tmpFile).catch(() => {});
     }
   });
 

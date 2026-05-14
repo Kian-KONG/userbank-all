@@ -1,0 +1,8 @@
+node_modules
+dist
+data
+minio_data
+.git
+.gitignore
+.env.example
+*.md

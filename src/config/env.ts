@@ -12,9 +12,10 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().default('./data/rag.db'),
 
-  MINERU_API_URL: z.string(),
+  MINERU_API_URL: z.string().optional(),
   MINERU_API_KEY: z.string().optional(),
-  MINERU_MODE: z.enum(['auto', 'agent', 'precision']).default('auto'),
+  MINERU_MODE: z.enum(['auto', 'agent', 'precision', 'local']).default('auto'),
+  MINERU_LOCAL_URL: z.string().default('http://mineru:8000'),
 
   EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
   EMBEDDING_API_KEY: z.string(),

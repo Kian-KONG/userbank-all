@@ -51,7 +51,7 @@ const POLL_INTERVAL_MS = 3000;
 const MAX_POLL_TIME_MS = 300_000;
 const AGENT_MAX_BYTES = 10 * 1024 * 1024;
 
-const BASE_URL = env.MINERU_API_URL.replace(/\/$/, '');
+const BASE_URL = (env.MINERU_API_URL ?? '').replace(/\/$/, '');
 
 function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -66,6 +66,7 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const fileStats = await stat(filePath);
   const filename = filePath.split('/').pop() || 'document';
 
+  if (env.MINERU_MODE === 'local') return parseViaLocal(filePath, filename);
   if (env.MINERU_MODE === 'agent') return parseViaAgent(filePath, filename);
   if (env.MINERU_MODE === 'precision') return parseViaV4(filePath, filename);
 
@@ -80,6 +81,30 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   }
 
   return parseViaV4(filePath, filename);
+}
+
+// --- Local (Docker CPU) ---
+
+async function parseViaLocal(filePath: string, filename: string): Promise<ParsedDocument> {
+  const fileBuffer = await readFile(filePath);
+
+  const form = new FormData();
+  form.set('file', new Blob([fileBuffer], { type: 'application/octet-stream' }), filename);
+
+  const res = await fetch(`${env.MINERU_LOCAL_URL}/parse`, {
+    method: 'POST',
+    body: form,
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Local MinerU parse failed (${res.status}): ${text}`);
+  }
+
+  const data = (await res.json()) as { markdown: string; error?: string };
+  if (data.error) throw new Error(data.error);
+
+  return { markdown: data.markdown, text: stripMarkdown(data.markdown) };
 }
 
 // --- Shared upload + poll helpers ---
