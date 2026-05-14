@@ -8,43 +8,31 @@ export interface SplitOptions {
   chunkOverlap?: number;
 }
 
-const SEPARATORS = ['\n\n', '\n', '。', '.', ' '];
+const SPLITTER_SEP = /([\n\n]|\n|[。. ])/;
 
 export function splitText(text: string, options: SplitOptions = {}): Chunk[] {
   const { chunkSize = 500, chunkOverlap = 50 } = options;
+
+  // Split on separators, keeping them as separate tokens
+  const tokens = text.split(SPLITTER_SEP).filter(t => t.length > 0);
+
   const chunks: Chunk[] = [];
+  let currentChunk = '';
   let index = 0;
 
-  let start = 0;
-  while (start < text.length) {
-    let end = Math.min(start + chunkSize, text.length);
-
-    if (end < text.length) {
-      let bestSep = -1;
-      let bestSepIdx = -1;
-
-      for (const sep of SEPARATORS) {
-        const idx = text.lastIndexOf(sep, end);
-        if (idx > bestSepIdx && idx > start) {
-          bestSep = sep.length;
-          bestSepIdx = idx;
-        }
-      }
-
-      if (bestSepIdx !== -1) {
-        end = bestSepIdx + bestSep;
-      }
-    }
-
-    const content = text.slice(start, end).trim();
-    if (content) {
-      chunks.push({ content, index });
+  for (const token of tokens) {
+    if (currentChunk.length + token.length > chunkSize && currentChunk.length > 0) {
+      chunks.push({ content: currentChunk.trim(), index });
       index++;
+      // Keep overlap: carry the last portion of the previous chunk
+      const overlapStart = Math.max(0, currentChunk.length - chunkOverlap);
+      currentChunk = currentChunk.slice(overlapStart);
     }
+    currentChunk += token;
+  }
 
-    start = end - chunkOverlap;
-    if (start >= text.length) break;
-    if (start < 0) start = 0;
+  if (currentChunk.trim().length > 0) {
+    chunks.push({ content: currentChunk.trim(), index });
   }
 
   return chunks;

@@ -18,6 +18,14 @@ export interface SearchResult {
 
 const COLLECTION_NAME = 'documents';
 
+function hashToInt(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  }
+  return hash >>> 0;
+}
+
 let client: QdrantClient | null = null;
 
 function getClient(): QdrantClient {
@@ -49,7 +57,7 @@ export async function upsertVectors(
   const qdrant = getClient();
 
   const points = chunks.map((chunk, i) => ({
-    id: `${docId}_${chunk.index}`,
+    id: hashToInt(docId + '_' + chunk.index),
     vector: vectors[i],
     payload: {
       text: chunk.content,
@@ -80,13 +88,65 @@ export async function search(vector: number[], topK: number = 10): Promise<Searc
   });
 
   return results.map(r => ({
-    id: r.id as string,
+    id: String(r.id ?? ''),
     score: r.score ?? 0,
-    metadata: r.payload as unknown as ChunkMetadata,
+    metadata: parseMetadata(r.payload),
   }));
+}
+
+function parseMetadata(payload: unknown): ChunkMetadata {
+  const p = (payload ?? {}) as Record<string, unknown>;
+  return {
+    text: String(p.text ?? ''),
+    sourceFile: String(p.sourceFile ?? ''),
+    chunkIndex: Number(p.chunkIndex ?? 0),
+    documentId: String(p.documentId ?? ''),
+  };
 }
 
 export async function pingVectorStore(): Promise<void> {
   const qdrant = getClient();
   await qdrant.getCollection(COLLECTION_NAME);
+}
+
+// Get all document chunks for native (long-context) RAG mode
+export interface DocumentChunk {
+  documentId: string;
+  filename: string;
+  content: string;
+  index: number;
+}
+
+export async function getDocumentChunks(): Promise<DocumentChunk[]> {
+  const qdrant = getClient();
+  const all: DocumentChunk[] = [];
+
+  // Scroll through all points in the collection
+  let offset: string | number | null = null;
+  while (true) {
+    const result = await qdrant.scroll(COLLECTION_NAME, {
+      limit: 100,
+      offset: offset ?? undefined,
+      with_payload: true,
+      with_vector: false,
+    });
+
+    for (const point of result.points) {
+      const payload = (point.payload ?? {}) as Record<string, unknown>;
+      all.push({
+        documentId: String(payload.documentId ?? ''),
+        filename: String(payload.sourceFile ?? ''),
+        content: String(payload.text ?? ''),
+        index: Number(payload.chunkIndex ?? 0),
+      });
+    }
+
+    if (!result.next_page_offset) break;
+    offset = result.next_page_offset as string | number;
+  }
+
+  // Sort by document then chunk index
+  all.sort((a, b) => a.documentId.localeCompare(b.documentId) || a.index - b.index);
+
+  return all;
 }

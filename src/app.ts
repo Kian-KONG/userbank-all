@@ -6,6 +6,8 @@ import { env } from './config/env.js';
 import { documentRoutes } from './modules/documents/document.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { personaRoutes } from './modules/persona/persona.routes.js';
+import { productRoutes } from './modules/product/product.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -39,6 +41,8 @@ export async function buildApp() {
   await app.register(documentRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);
+  await app.register(personaRoutes);
+  await app.register(productRoutes);
 
   return app;
 }

@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { db, personas, personaDocuments } from '../../plugins/db.js';
+import { eq } from 'drizzle-orm';
+
+export interface Persona {
+  id: string;
+  name: string;
+  systemPrompt: string;
+  description: string;
+  model: string;
+  temperature: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePersonaInput {
+  name: string;
+  systemPrompt?: string;
+  description?: string;
+  model?: string;
+  temperature?: number;
+}
+
+export interface UpdatePersonaInput {
+  name?: string;
+  systemPrompt?: string;
+  description?: string;
+  model?: string;
+  temperature?: number;
+}
+
+export async function listPersonas(): Promise<Persona[]> {
+  return db.select().from(personas).all() as Persona[];
+}
+
+export async function getPersona(id: string): Promise<Persona | null> {
+  return (db.select().from(personas).where(eq(personas.id, id)).get() ?? null) as Persona | null;
+}
+
+export async function createPersona(input: CreatePersonaInput): Promise<Persona> {
+  const now = new Date().toISOString();
+  const persona: Persona = {
+    id: randomUUID(),
+    name: input.name,
+    systemPrompt: input.systemPrompt ?? '',
+    description: input.description ?? '',
+    model: input.model ?? 'deepseek-v4-pro',
+    temperature: input.temperature ?? 0.7,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.insert(personas).values(persona);
+  return persona;
+}
+
+export async function updatePersona(id: string, input: UpdatePersonaInput): Promise<Persona | null> {
+  const existing = await getPersona(id);
+  if (!existing) return null;
+
+  const updated: Persona = {
+    ...existing,
+    name: input.name ?? existing.name,
+    systemPrompt: input.systemPrompt ?? existing.systemPrompt,
+    description: input.description ?? existing.description,
+    model: input.model ?? existing.model,
+    temperature: input.temperature ?? existing.temperature,
+    updatedAt: new Date().toISOString(),
+  };
+
+  await db.update(personas).set(updated).where(eq(personas.id, id));
+  return updated;
+}
+
+export async function deletePersona(id: string): Promise<boolean> {
+  const existing = await getPersona(id);
+  if (!existing) return false;
+  await db.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
+  await db.delete(personas).where(eq(personas.id, id));
+  return true;
+}

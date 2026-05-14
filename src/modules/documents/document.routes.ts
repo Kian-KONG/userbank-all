@@ -1,11 +1,23 @@
 import { FastifyInstance } from 'fastify';
-import { uploadDocument, getTaskStatus } from './document.service.js';
+import { uploadDocument, getTaskStatus, listDocuments, deleteDocument } from './document.service.js';
 import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 
 export async function documentRoutes(app: FastifyInstance) {
+  app.get('/documents', async (_request, reply) => {
+    const docs = await listDocuments();
+    return reply.send(docs);
+  });
+
+  app.delete('/documents/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = await deleteDocument(id);
+    if (!deleted) return reply.status(404).send({ error: 'Document not found' });
+    return reply.status(204).send();
+  });
+
   app.post('/documents/upload', async (request, reply) => {
     const data = await request.file();
     if (!data) {

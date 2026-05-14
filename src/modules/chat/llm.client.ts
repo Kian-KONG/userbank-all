@@ -1,23 +1,28 @@
 import { env } from '../../config/env.js';
-
-interface LLMMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
-}
+import type { ChatMessage, LLMStreamResult } from './types.js';
 
 interface LLMChunk {
   choices: {
     delta: { content?: string };
     finish_reason: string | null;
   }[];
+  usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  };
 }
 
-interface LLMStreamResult {
-  stream: ReadableStream<string>;
-  abort: () => void;
+export function complete(messages: ChatMessage[]): LLMStreamResult {
+  return streamChat(env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL, messages);
 }
 
-export function complete(messages: LLMMessage[]): LLMStreamResult {
+export function streamChat(
+  apiUrl: string,
+  apiKey: string,
+  model: string,
+  messages: ChatMessage[],
+): LLMStreamResult {
   const abortController = new AbortController();
   let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
     abortController.abort(new Error('LLM request timeout after 120s'));
@@ -26,30 +31,25 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
 
+  const collectedUsage: LLMStreamResult['usage'] = null;
+
   function finalize() {
     if (cleanup) return;
     cleanup = true;
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    if (timer) { clearTimeout(timer); timer = null; }
     try { reader?.releaseLock(); } catch { /* already released */ }
   }
 
   const stream = new ReadableStream<string>({
     async start(controller) {
       try {
-        const response = await fetch(env.LLM_API_URL, {
+        const response = await fetch(apiUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${env.LLM_API_KEY}`,
+            'Authorization': `Bearer ${apiKey}`,
           },
-          body: JSON.stringify({
-            model: env.LLM_MODEL,
-            messages,
-            stream: true,
-          }),
+          body: JSON.stringify({ model, messages, stream: true }),
           signal: abortController.signal,
         });
 
@@ -78,8 +78,8 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
 
           for (const line of lines) {
             const trimmed = line.trim();
-            if (!trimmed || !trimmed.startsWith('data: ')) continue;
-            const jsonStr = trimmed.slice(6);
+            if (!trimmed || !trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
             if (jsonStr === '[DONE]') {
               controller.close();
               return;
@@ -87,12 +87,13 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
 
             try {
               const parsed = JSON.parse(jsonStr) as LLMChunk;
-              const content = parsed.choices?.[0]?.delta?.content;
-              if (content && content.trim().length > 0) {
-                controller.enqueue(content);
+              if (parsed.usage) {
+                (collectedUsage as LLMStreamResult['usage'] | null) = parsed.usage;
               }
+              const content = parsed.choices?.[0]?.delta?.content;
+              if (content) controller.enqueue(content);
             } catch {
-              // skip malformed lines
+              // skip unparseable lines
             }
           }
         }
@@ -118,5 +119,6 @@ export function complete(messages: LLMMessage[]): LLMStreamResult {
       abortController.abort(new Error('Stream aborted'));
       finalize();
     },
+    usage: collectedUsage,
   };
 }

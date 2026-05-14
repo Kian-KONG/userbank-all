@@ -1,0 +1,74 @@
+import { randomUUID } from 'node:crypto';
+import { db, conversations, messages, memories } from '../../plugins/db.js';
+import { eq, asc } from 'drizzle-orm';
+
+export interface ConversationRow {
+  id: string;
+  title: string;
+  personaId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MessageRow {
+  id: string;
+  conversationId: string;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+// --- Conversation CRUD ---
+
+export async function createConversation(title?: string, personaId?: string): Promise<ConversationRow> {
+  const now = new Date().toISOString();
+  const id = randomUUID();
+  const row = { id, title: title || '', personaId: personaId || null, createdAt: now, updatedAt: now };
+  await db.insert(conversations).values(row);
+  return row;
+}
+
+export async function getConversation(id: string): Promise<ConversationRow | null> {
+  return (db.select().from(conversations).where(eq(conversations.id, id)).get() ?? null) as ConversationRow | null;
+}
+
+export async function listConversations(): Promise<ConversationRow[]> {
+  return db.select().from(conversations).all() as ConversationRow[];
+}
+
+export async function deleteConversation(id: string): Promise<boolean> {
+  const conv = await getConversation(id);
+  if (!conv) return false;
+  await db.delete(memories).where(eq(memories.conversationId, id));
+  await db.delete(messages).where(eq(messages.conversationId, id));
+  await db.delete(conversations).where(eq(conversations.id, id));
+  return true;
+}
+
+// --- Message persistence ---
+
+export async function saveMessage(
+  conversationId: string,
+  role: 'user' | 'assistant' | 'system',
+  content: string,
+): Promise<MessageRow> {
+  const row = {
+    id: randomUUID(),
+    conversationId,
+    role,
+    content,
+    createdAt: new Date().toISOString(),
+  };
+  await db.insert(messages).values(row);
+  await db.update(conversations)
+    .set({ updatedAt: row.createdAt })
+    .where(eq(conversations.id, conversationId));
+  return row;
+}
+
+export async function getMessages(conversationId: string): Promise<MessageRow[]> {
+  return db.select().from(messages)
+    .where(eq(messages.conversationId, conversationId))
+    .orderBy(asc(messages.createdAt))
+    .all() as MessageRow[];
+}

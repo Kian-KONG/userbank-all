@@ -3,6 +3,13 @@ import { initDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
+import { redis } from './plugins/queue.js';
+
+// Load skills at startup to register them
+import './modules/skills/persona-distiller.js';
+import './modules/skills/rag-strategy.js';
+import './modules/skills/memory-extractor.js';
+import './modules/skills/rag-trigger.js';
 
 async function main() {
   await initDB();
@@ -10,20 +17,29 @@ async function main() {
 
   const app = await buildApp();
 
-  const worker = startIndexingWorker();
-
-  const address = await app.listen({ port: env.PORT, host: env.HOST });
-  console.log(`Server listening on ${address}`);
+  let worker: ReturnType<typeof startIndexingWorker> | null = null;
 
   const shutdown = async (signal: string) => {
-    console.log(`Received ${signal}, shutting down...`);
-    await worker.close();
-    await app.close();
+    app.log.info(`Received ${signal}, shutting down...`);
+    try { await worker?.close(); } catch { /* ignore */ }
+    try { await app.close(); } catch { /* ignore */ }
+    try { redis.disconnect(); } catch { /* ignore */ }
     process.exit(0);
   };
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => {
+    app.log.error({ err: reason }, 'Unhandled rejection');
+  });
+
+  worker = startIndexingWorker();
+  worker.on('error', (err) => {
+    app.log.error({ err: err.message }, 'Worker error');
+  });
+
+  const address = await app.listen({ port: env.PORT, host: env.HOST });
+  app.log.info(`Server listening on ${address}`);
 }
 
 main().catch(err => {
