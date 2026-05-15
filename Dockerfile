@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM --platform=linux/amd64 node:20-alpine AS builder
 
 # Build-time proxy support (for corporate networks)
 ARG HTTP_PROXY
@@ -10,12 +10,12 @@ ENV HTTP_PROXY=${HTTP_PROXY} \
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-FROM node:20-alpine AS runner
+FROM --platform=linux/amd64 node:20-alpine AS runner
 WORKDIR /app
 RUN addgroup --system app && adduser --system --ingroup app app
 COPY --from=builder /app/dist ./dist
