@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { redis } from '../../plugins/queue.js';
+import { getRedis } from '../../plugins/queue.js';
 
 const EMBEDDING_PREFIX = 'emb:';
 const RAG_PREFIX = 'rag:';
@@ -14,7 +14,7 @@ function hashKey(text: string): string {
 
 export async function getCachedEmbedding(text: string): Promise<number[] | null> {
   const key = `${EMBEDDING_PREFIX}${hashKey(text)}`;
-  const raw = await redis.get(key);
+  const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as number[];
@@ -25,7 +25,7 @@ export async function getCachedEmbedding(text: string): Promise<number[] | null>
 
 export async function setCachedEmbedding(text: string, embedding: number[]): Promise<void> {
   const key = `${EMBEDDING_PREFIX}${hashKey(text)}`;
-  await redis.set(key, JSON.stringify(embedding), 'EX', EMBEDDING_TTL);
+  await getRedis().set(key, JSON.stringify(embedding), 'EX', EMBEDDING_TTL);
 }
 
 // --- RAG search result cache ---
@@ -37,7 +37,7 @@ export interface CachedRAG {
 
 export async function getCachedRAGResults(questionHash: string): Promise<CachedRAG | null> {
   const key = `${RAG_PREFIX}${questionHash}`;
-  const raw = await redis.get(key);
+  const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -52,7 +52,7 @@ export async function getCachedRAGResults(questionHash: string): Promise<CachedR
 export async function setCachedRAGResults(questionHash: string, texts: string[], citations: { id: string; title: string; snippet: string }[]): Promise<void> {
   const key = `${RAG_PREFIX}${questionHash}`;
   const payload: CachedRAG = { texts, citations };
-  await redis.set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
+  await getRedis().set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
 
 // --- Native RAG document chunks cache ---
@@ -68,7 +68,7 @@ export interface CachedDocChunks {
 }
 
 export async function getCachedDocChunks(): Promise<CachedDocChunks[] | null> {
-  const raw = await redis.get(DOC_CHUNKS_KEY);
+  const raw = await getRedis().get(DOC_CHUNKS_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as CachedDocChunks[];
@@ -78,5 +78,5 @@ export async function getCachedDocChunks(): Promise<CachedDocChunks[] | null> {
 }
 
 export async function setCachedDocChunks(chunks: CachedDocChunks[]): Promise<void> {
-  await redis.set(DOC_CHUNKS_KEY, JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
+  await getRedis().set(DOC_CHUNKS_KEY, JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
 }

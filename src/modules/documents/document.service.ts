@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, documents, tasks } from '../../plugins/db.js';
-import { indexingQueue } from '../../plugins/queue.js';
+import { getQueue } from '../../plugins/queue.js';
 import { eq } from 'drizzle-orm';
 import { deleteMarkdown } from '../indexing/storage.client.js';
 
@@ -50,7 +50,7 @@ export async function uploadDocument(filename: string, filePath: string): Promis
   const documentId = randomUUID();
   const now = new Date().toISOString();
 
-  await indexingQueue.add('index-document', { documentId, filename, filePath }, {
+  await getQueue().add('index-document', { documentId, filename, filePath }, {
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
   });

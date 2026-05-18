@@ -216,5 +216,5 @@ function wrapStreamWithMemory(
     },
   });
 
-  return { stream: persistentStream, abort: llmResult.abort, usage: llmResult.usage };
+  return { stream: persistentStream, abort: () => { llmResult.abort(); persistentStream.cancel().catch(() => {}); }, usage: llmResult.usage };
 }

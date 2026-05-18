@@ -3,7 +3,7 @@ import { initDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
-import { redis } from './plugins/queue.js';
+import { getRedis, disconnectRedis } from './plugins/queue.js';
 
 // Load skills at startup to register them
 import './modules/skills/persona-distiller.js';
@@ -11,19 +11,87 @@ import './modules/skills/rag-strategy.js';
 import './modules/skills/memory-extractor.js';
 import './modules/skills/rag-trigger.js';
 
+const STARTUP_TIMEOUT_MS = 30_000;
+
+async function checkRedis(): Promise<void> {
+  try {
+    await getRedis().ping();
+  } catch {
+    console.error('❌ Redis is not running.');
+    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
+    console.error(`   Expected at: ${env.REDIS_URL}`);
+    process.exit(1);
+  }
+}
+
+async function checkQdrant(): Promise<void> {
+  try {
+    await ensureCollection();
+  } catch {
+    console.error('❌ Qdrant is not running.');
+    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
+    console.error(`   Expected at: ${env.VECTOR_STORE_API_URL}`);
+    process.exit(1);
+  }
+}
+
+async function checkMinio(): Promise<void> {
+  try {
+    const { Client } = await import('minio');
+    const mc = new Client({
+      endPoint: env.MINIO_ENDPOINT!,
+      port: env.MINIO_PORT,
+      useSSL: env.MINIO_USE_SSL,
+      accessKey: env.MINIO_ACCESS_KEY,
+      secretKey: env.MINIO_SECRET_KEY,
+    });
+    await mc.listBuckets();
+  } catch {
+    console.error('❌ MinIO is not running.');
+    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
+    console.error(`   Expected at: ${env.MINIO_ENDPOINT}:${env.MINIO_PORT}`);
+    process.exit(1);
+  }
+}
+
 async function main() {
   await initDB();
-  await ensureCollection();
+  await checkRedis();
+  await checkQdrant();
+  await checkMinio();
 
   const app = await buildApp();
 
-  let worker: ReturnType<typeof startIndexingWorker> | null = null;
+  // ── Memory monitoring (logs warning if heap > 500MB) ──────────
+  const memCheck = setInterval(() => {
+    const usage = process.memoryUsage();
+    const heapMB = Math.round(usage.heapUsed / 1024 / 1024);
+    const rssMB = Math.round(usage.rss / 1024 / 1024);
+    if (heapMB > 500) {
+      app.log.warn({ heapMB, rssMB }, 'High memory usage');
+    }
+  }, 60_000);
 
+  // ── Worker ────────────────────────────────────────────────────
+  const worker = startIndexingWorker();
+  worker.on('error', (err) => app.log.error({ err: err.message }, 'Worker error'));
+
+  // ── Graceful shutdown ─────────────────────────────────────────
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     app.log.info(`Received ${signal}, shutting down...`);
-    try { await worker?.close(); } catch { /* ignore */ }
-    try { await app.close(); } catch { /* ignore */ }
-    try { redis.disconnect(); } catch { /* ignore */ }
+
+    clearInterval(memCheck);
+
+    // Close worker with 5s timeout
+    try { await Promise.race([worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch { /* */ }
+    // Close Fastify
+    try { await app.close(); } catch { /* */ }
+    // Disconnect Redis
+    try { await disconnectRedis(); } catch { /* */ }
+
     process.exit(0);
   };
 
@@ -33,16 +101,11 @@ async function main() {
     app.log.error({ err: reason }, 'Unhandled rejection');
   });
 
-  worker = startIndexingWorker();
-  worker.on('error', (err) => {
-    app.log.error({ err: err.message }, 'Worker error');
-  });
-
-  const address = await app.listen({ port: env.PORT, host: env.HOST });
-  app.log.info(`Server listening on ${address}`);
+  await app.listen({ port: env.PORT, host: env.HOST });
+  app.log.info(`Server listening on http://${env.HOST}:${env.PORT}`);
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error('Failed to start server:', err);
   process.exit(1);
 });

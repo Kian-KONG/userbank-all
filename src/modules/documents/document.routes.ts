@@ -1,9 +1,12 @@
 import { FastifyInstance } from 'fastify';
 import { uploadDocument, getTaskStatus, listDocuments, deleteDocument } from './document.service.js';
+import { db, documents, tasks } from '../../plugins/db.js';
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
+import { getRedis } from '../../plugins/queue.js';
 
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', async (_request, reply) => {
@@ -45,5 +48,45 @@ export async function documentRoutes(app: FastifyInstance) {
       return reply.status(404).send({ error: 'Task not found' });
     }
     return reply.send(result);
+  });
+
+  // Diagnostics: trace full pipeline state for a document
+  app.get('/documents/diagnostics/:taskId', async (request, reply) => {
+    const { taskId } = request.params as { taskId: string };
+    const doc = db.select().from(documents).where(eq(documents.id, taskId)).get();
+
+    if (!doc) {
+      return reply.status(404).send({ error: 'Document not found', hint: 'Use the ID from POST /documents/upload response (taskId = documentId)' });
+    }
+
+    const docTasks = db.select().from(tasks).where(eq(tasks.documentId, taskId)).all();
+
+    let redisOk = false;
+    try { await getRedis().ping(); redisOk = true; } catch { /* */ }
+
+    return reply.send({
+      document: {
+        id: doc.id,
+        filename: doc.filename,
+        status: doc.status,
+        chunksCount: doc.chunksCount,
+        storagePath: doc.storagePath,
+        errorMessage: doc.errorMessage,
+        createdAt: doc.createdAt,
+      },
+      tasks: docTasks.map(t => ({
+        id: t.id,
+        type: t.type,
+        status: t.status,
+        errorMessage: t.errorMessage,
+        createdAt: t.createdAt,
+      })),
+      pipeline: {
+        redis: redisOk ? 'connected' : 'down — indexing worker cannot process jobs',
+        mineru: doc.status === 'completed' ? 'processed' : doc.status === 'processing' ? 'in progress' : doc.status === 'failed' ? `failed: ${doc.errorMessage}` : 'not started — waiting for indexing worker',
+        chunks: doc.chunksCount != null ? `${doc.chunksCount} chunks embedded` : 'not yet chunked',
+        vectorStore: doc.status === 'completed' ? 'upserted to Qdrant' : 'pending',
+      },
+    });
   });
 }
