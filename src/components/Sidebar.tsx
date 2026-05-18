@@ -101,12 +101,14 @@ export function Sidebar({ collapsed, onToggle }: Props) {
       </nav>
 
       {isChatRoute && (
-        <ConversationList
-          collapsed={collapsed}
-          onSelect={handleChatSelect}
-          onNew={handleChatNew}
-          loadingConversation={loadingConversation}
-        />
+        <div className="flex-1 min-h-0">
+          <ConversationList
+            collapsed={collapsed}
+            onSelect={handleChatSelect}
+            onNew={handleChatNew}
+            loadingConversation={loadingConversation}
+          />
+        </div>
       )}
 
       <div className={cn('border-t border-border', collapsed ? 'px-1 py-3 flex flex-col items-center gap-2' : 'px-4 py-3 space-y-2')}>

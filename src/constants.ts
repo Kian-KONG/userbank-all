@@ -13,6 +13,7 @@ export const API_ENDPOINTS = {
   DOCUMENTS: '/documents',
   DOCUMENTS_UPLOAD: '/documents/upload',
   DOCUMENTS_STATUS: '/documents/status',
+  DOCUMENTS_DIAGNOSTICS: '/documents/diagnostics',
   // Product
   PRODUCT_CHAT: '/product/chat',
   PRODUCT_MEDIA_UPLOAD: '/product/media/upload',

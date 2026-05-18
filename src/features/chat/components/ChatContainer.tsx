@@ -31,8 +31,8 @@ export function ChatContainer() {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto pb-4">
+    <div className="flex flex-1 flex-col min-h-0">
+      <div className="flex-1 overflow-y-auto pb-4 scrollbar-none">
         {loadingConversation && (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner />
