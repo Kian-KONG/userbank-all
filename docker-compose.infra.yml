@@ -1,10 +1,10 @@
-# Development Infrastructure — PostgreSQL, Redis, Qdrant, MinIO (optional)
+# Development Infrastructure — PostgreSQL + pgvector, Redis, MinIO (optional)
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     restart: unless-stopped
     ports:
       - "5432:5432"
@@ -33,23 +33,6 @@ services:
       timeout: 3s
       retries: 5
 
-  qdrant:
-    image: qdrant/qdrant:latest
-    restart: unless-stopped
-    ports:
-      - "6333:6333"
-      - "6334:6334"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    environment:
-      QDRANT__SERVICE__API_KEY: ${VECTOR_STORE_API_KEY:-qdrant_key_here}
-    healthcheck:
-      test: ["CMD-SHELL", "grep -qs '18BD' /proc/net/tcp"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
   minio:
     image: minio/minio:latest
     restart: unless-stopped
@@ -71,4 +54,3 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  qdrant_data:

@@ -24,13 +24,13 @@ async function checkRedis(): Promise<void> {
   }
 }
 
-async function checkQdrant(): Promise<void> {
+async function checkVectorStore(): Promise<void> {
   try {
     await ensureCollection();
   } catch {
-    console.error('❌ Qdrant is not running.');
+    console.error('❌ pgvector is not ready.');
     console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected at: ${env.VECTOR_STORE_API_URL}`);
+    console.error(`   Expected PostgreSQL at: ${env.DATABASE_URL}`);
     process.exit(1);
   }
 }
@@ -57,7 +57,7 @@ async function checkMinio(): Promise<void> {
 async function main() {
   await initDB();
   await checkRedis();
-  await checkQdrant();
+  await checkVectorStore();
   await checkMinio();
 
   const app = await buildApp();

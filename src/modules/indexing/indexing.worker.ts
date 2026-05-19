@@ -4,8 +4,8 @@ import { createWorker } from '../../plugins/queue.js';
 import { parseDocument } from './mineru.client.js';
 import { splitText } from './splitter.js';
 import { embed } from './embedding.client.js';
-import { upsertVectors } from './vectorStore.client.js';
-import { uploadMarkdown } from './storage.client.js';
+import { deleteDocumentVectors, upsertVectors } from './vectorStore.client.js';
+import { deleteMarkdown, uploadMarkdown } from './storage.client.js';
 import { unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -14,6 +14,62 @@ interface IndexJobData {
   documentId: string;
   filename: string;
   filePath: string;
+}
+
+async function markProcessing(documentId: string, taskId: string, createdAt: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.insert(tasks).values({
+      id: taskId,
+      documentId,
+      type: 'indexing',
+      status: 'processing',
+      errorMessage: null,
+      createdAt,
+    });
+
+    await tx.update(documents)
+      .set({ status: 'processing', errorMessage: null })
+      .where(eq(documents.id, documentId));
+  });
+}
+
+async function markCompleted(documentId: string, taskId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.update(documents)
+      .set({ status: 'completed', errorMessage: null })
+      .where(eq(documents.id, documentId));
+
+    await tx.update(tasks)
+      .set({ status: 'completed', errorMessage: null })
+      .where(eq(tasks.id, taskId));
+  });
+}
+
+async function markFailed(documentId: string, taskId: string, message: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.update(documents)
+      .set({ status: 'failed', errorMessage: message })
+      .where(eq(documents.id, documentId));
+
+    await tx.update(tasks)
+      .set({ status: 'failed', errorMessage: message })
+      .where(eq(tasks.id, taskId));
+  });
+}
+
+async function cleanupPartialIndex(documentId: string): Promise<void> {
+  await Promise.allSettled([
+    deleteDocumentVectors(documentId),
+    deleteMarkdown(documentId),
+  ]);
+
+  await db.update(documents)
+    .set({
+      storagePath: null,
+      chunksCount: 0,
+      externalId: null,
+    })
+    .where(eq(documents.id, documentId));
 }
 
 async function processIndexJob(job: Job<IndexJobData>) {
@@ -29,15 +85,7 @@ async function processIndexJob(job: Job<IndexJobData>) {
   const now = new Date().toISOString();
 
   try {
-    await db.insert(tasks).values({
-      id: taskId,
-      documentId,
-      type: 'indexing',
-      status: 'processing',
-      createdAt: now,
-    });
-
-    await db.update(documents).set({ status: 'processing' }).where(eq(documents.id, documentId));
+    await markProcessing(documentId, taskId, now);
 
     const parsed = await parseDocument(filePath);
 
@@ -58,15 +106,14 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     await upsertVectors(documentId, chunkData, vectors);
 
-    await db.update(documents).set({ status: 'completed' }).where(eq(documents.id, documentId));
-    await db.update(tasks).set({ status: 'completed' }).where(eq(tasks.id, taskId));
+    await markCompleted(documentId, taskId);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    await cleanupPartialIndex(documentId);
     const attempts = job.opts.attempts ?? 1;
     const made = job.attemptsMade;
     if (made >= attempts) {
-      await db.update(documents).set({ status: 'failed', errorMessage: message }).where(eq(documents.id, documentId));
-      await db.update(tasks).set({ status: 'failed', errorMessage: message }).where(eq(tasks.id, taskId));
+      await markFailed(documentId, taskId, message);
       await unlink(filePath).catch(() => {});
     }
     throw err;

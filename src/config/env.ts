@@ -12,7 +12,9 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/rag_backend'),
 
-  MINERU_LOCAL_URL: z.string().default('http://localhost:8000'),
+  MINERU_MODE: z.enum(['agent', 'precision', 'auto']).default('agent'),
+  MINERU_API_URL: z.string().default('https://mineru.net'),
+  MINERU_API_KEY: z.string(),
 
   EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
   EMBEDDING_API_KEY: z.string(),
@@ -26,8 +28,6 @@ const envSchema = z.object({
   LLM_API_KEY: z.string(),
   LLM_MODEL: z.string().default('deepseek-chat'),
 
-  VECTOR_STORE_API_URL: z.string(),
-  VECTOR_STORE_API_KEY: z.string(),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
   CORS_ORIGIN: z.string().default('*'),

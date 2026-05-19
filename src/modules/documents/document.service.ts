@@ -3,6 +3,7 @@ import { db, documents, tasks } from '../../plugins/db.js';
 import { getQueue } from '../../plugins/queue.js';
 import { eq } from 'drizzle-orm';
 import { deleteMarkdown } from '../indexing/storage.client.js';
+import { deleteDocumentVectors } from '../indexing/vectorStore.client.js';
 
 export interface UploadResult {
   taskId: string;
@@ -35,6 +36,8 @@ export async function listDocuments(): Promise<DocumentRow[]> {
 export async function deleteDocument(id: string): Promise<boolean> {
   const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!doc) return false;
+
+  await deleteDocumentVectors(id).catch(() => {});
 
   await db.delete(tasks).where(eq(tasks.documentId, id));
   await db.delete(documents).where(eq(documents.id, id));

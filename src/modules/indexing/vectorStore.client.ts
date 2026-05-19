@@ -1,6 +1,5 @@
-import { QdrantClient } from '@qdrant/js-client-rest';
 import { env } from '../../config/env.js';
-import { db, documents } from '../../plugins/db.js';
+import { db, documents, pool } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 
 export interface ChunkMetadata {
@@ -16,37 +15,31 @@ export interface SearchResult {
   metadata: ChunkMetadata;
 }
 
-const COLLECTION_NAME = 'documents';
-
-function hashToInt(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-  }
-  return hash >>> 0;
-}
-
-let client: QdrantClient | null = null;
-
-function getClient(): QdrantClient {
-  if (!client) {
-    client = new QdrantClient({
-      url: env.VECTOR_STORE_API_URL,
-      apiKey: env.VECTOR_STORE_API_KEY,
-    });
-  }
-  return client;
+interface ChunkRow {
+  id: string;
+  document_id: string;
+  source_file: string;
+  chunk_index: number;
+  content: string;
+  score?: number | string;
 }
 
 export async function ensureCollection(): Promise<void> {
-  const qdrant = getClient();
-  const collections = await qdrant.getCollections();
-  const exists = collections.collections.some(c => c.name === COLLECTION_NAME);
-  if (!exists) {
-    await qdrant.createCollection(COLLECTION_NAME, {
-      vectors: { size: env.VECTOR_STORE_DIMENSION, distance: 'Cosine' },
-    });
-  }
+  await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS document_chunks (
+      id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      source_file TEXT NOT NULL,
+      chunk_index INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      embedding VECTOR(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(document_id, chunk_index)
+    )
+  `);
+  await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)');
+  await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)');
 }
 
 export async function upsertVectors(
@@ -54,23 +47,40 @@ export async function upsertVectors(
   chunks: { content: string; index: number; filename: string }[],
   vectors: number[][],
 ): Promise<void> {
-  const qdrant = getClient();
+  if (chunks.length !== vectors.length) {
+    throw new Error(`Chunk/vector count mismatch: ${chunks.length} chunks but ${vectors.length} vectors`);
+  }
 
-  const points = chunks.map((chunk, i) => ({
-    id: hashToInt(docId + '_' + chunk.index),
-    vector: vectors[i],
-    payload: {
-      text: chunk.content,
-      sourceFile: chunk.filename,
-      chunkIndex: chunk.index,
-      documentId: docId,
-    },
-  }));
+  for (const [index, vector] of vectors.entries()) {
+    if (vector.length !== env.VECTOR_STORE_DIMENSION) {
+      throw new Error(`Vector ${index} has dimension ${vector.length}; expected ${env.VECTOR_STORE_DIMENSION}`);
+    }
+  }
 
-  await qdrant.upsert(COLLECTION_NAME, {
-    wait: true,
-    points,
-  });
+  await pool.query('DELETE FROM document_chunks WHERE document_id = $1', [docId]);
+
+  if (chunks.length > 0) {
+    const now = new Date().toISOString();
+    const values: Array<string | number> = [];
+    const placeholders = chunks.map((chunk, index) => {
+      const base = index * 6;
+      values.push(
+        `${docId}:${chunk.index}`,
+        docId,
+        chunk.filename,
+        chunk.index,
+        chunk.content,
+        toVectorLiteral(vectors[index]),
+      );
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}::vector, '${now}')`;
+    });
+
+    await pool.query(
+      `INSERT INTO document_chunks (id, document_id, source_file, chunk_index, content, embedding, created_at)
+       VALUES ${placeholders.join(', ')}`,
+      values,
+    );
+  }
 
   await db.update(documents)
     .set({ chunksCount: chunks.length, externalId: docId })
@@ -78,34 +88,44 @@ export async function upsertVectors(
 }
 
 export async function search(vector: number[], topK: number = 10): Promise<SearchResult[]> {
-  const qdrant = getClient();
+  if (vector.length !== env.VECTOR_STORE_DIMENSION) {
+    throw new Error(`Query vector has dimension ${vector.length}; expected ${env.VECTOR_STORE_DIMENSION}`);
+  }
 
-  const results = await qdrant.search(COLLECTION_NAME, {
-    vector,
-    limit: topK,
-    with_payload: true,
-  });
+  const result = await pool.query<ChunkRow>(
+    `SELECT
+        id,
+        document_id,
+        source_file,
+        chunk_index,
+        content,
+        1 - (embedding <=> $1::vector) AS score
+      FROM document_chunks
+      ORDER BY embedding <=> $1::vector
+      LIMIT $2`,
+    [toVectorLiteral(vector), topK],
+  );
 
-  return results.map(r => ({
-    id: String(r.id ?? ''),
-    score: r.score ?? 0,
-    metadata: parseMetadata(r.payload),
+  return result.rows.map(row => ({
+    id: row.id,
+    score: Number(row.score ?? 0),
+    metadata: {
+      text: row.content,
+      sourceFile: row.source_file,
+      chunkIndex: row.chunk_index,
+      documentId: row.document_id,
+    },
   }));
 }
 
-function parseMetadata(payload: unknown): ChunkMetadata {
-  const p = (payload ?? {}) as Record<string, unknown>;
-  return {
-    text: String(p.text ?? ''),
-    sourceFile: String(p.sourceFile ?? ''),
-    chunkIndex: Number(p.chunkIndex ?? 0),
-    documentId: String(p.documentId ?? ''),
-  };
-}
-
 export async function pingVectorStore(): Promise<void> {
-  const qdrant = getClient();
-  await qdrant.getCollection(COLLECTION_NAME);
+  const extension = await pool.query<{ installed: boolean }>(
+    "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS installed",
+  );
+  if (!extension.rows[0]?.installed) {
+    throw new Error('pgvector extension is not installed');
+  }
+  await pool.query('SELECT 1 FROM document_chunks LIMIT 1');
 }
 
 // Get all document chunks for native (long-context) RAG mode
@@ -117,35 +137,24 @@ export interface DocumentChunk {
 }
 
 export async function getDocumentChunks(): Promise<DocumentChunk[]> {
-  const qdrant = getClient();
-  const all: DocumentChunk[] = [];
+  const result = await pool.query<ChunkRow>(
+    `SELECT id, document_id, source_file, chunk_index, content
+     FROM document_chunks
+     ORDER BY document_id, chunk_index`,
+  );
 
-  // Scroll through all points in the collection
-  let offset: string | number | null = null;
-  while (true) {
-    const result = await qdrant.scroll(COLLECTION_NAME, {
-      limit: 100,
-      offset: offset ?? undefined,
-      with_payload: true,
-      with_vector: false,
-    });
+  return result.rows.map(row => ({
+    documentId: row.document_id,
+    filename: row.source_file,
+    content: row.content,
+    index: row.chunk_index,
+  }));
+}
 
-    for (const point of result.points) {
-      const payload = (point.payload ?? {}) as Record<string, unknown>;
-      all.push({
-        documentId: String(payload.documentId ?? ''),
-        filename: String(payload.sourceFile ?? ''),
-        content: String(payload.text ?? ''),
-        index: Number(payload.chunkIndex ?? 0),
-      });
-    }
+export async function deleteDocumentVectors(documentId: string): Promise<void> {
+  await pool.query('DELETE FROM document_chunks WHERE document_id = $1', [documentId]);
+}
 
-    if (!result.next_page_offset) break;
-    offset = result.next_page_offset as string | number;
-  }
-
-  // Sort by document then chunk index
-  all.sort((a, b) => a.documentId.localeCompare(b.documentId) || a.index - b.index);
-
-  return all;
+function toVectorLiteral(vector: number[]): string {
+  return `[${vector.join(',')}]`;
 }

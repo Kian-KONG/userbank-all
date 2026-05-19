@@ -85,7 +85,7 @@ export async function documentRoutes(app: FastifyInstance) {
         redis: redisOk ? 'connected' : 'down — indexing worker cannot process jobs',
         mineru: doc.status === 'completed' ? 'processed' : doc.status === 'processing' ? 'in progress' : doc.status === 'failed' ? `failed: ${doc.errorMessage}` : 'not started — waiting for indexing worker',
         chunks: doc.chunksCount != null ? `${doc.chunksCount} chunks embedded` : 'not yet chunked',
-        vectorStore: doc.status === 'completed' ? 'upserted to Qdrant' : 'pending',
+        vectorStore: doc.status === 'completed' ? 'stored in pgvector' : 'pending',
       },
     });
   });

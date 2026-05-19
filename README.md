@@ -8,6 +8,7 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
 - **Task Queue:** BullMQ + Redis
 - **Database:** PostgreSQL via Drizzle ORM
+- **Vector Search:** pgvector on PostgreSQL
 - **AI:** External APIs for document parsing, embedding, reranking, and LLM
 
 ## Prerequisites
@@ -15,7 +16,7 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 - Node.js 24.x
 - PostgreSQL
 - Redis (for BullMQ)
-- API keys for: MinerU, Embedding, Reranker, LLM, Vector Store
+- API keys for: MinerU, Embedding, Reranker, LLM
 
 ## Installation
 
@@ -32,7 +33,7 @@ Copy the environment template and fill in your values:
 cp .env.example .env
 ```
 
-Edit `.env` with your API keys and endpoints.
+Edit `.env` with your API keys and endpoints. MinerU now uses the hosted API with Bearer auth via `MINERU_API_URL`, `MINERU_API_KEY`, and `MINERU_MODE`. Vector search uses pgvector inside PostgreSQL, controlled by `VECTOR_STORE_DIMENSION`.
 
 ## Development
 
@@ -94,5 +95,5 @@ src/
 ## Architecture
 
 1. **Upload:** POST a file → saved to temp dir → MinerU API parses it → BullMQ job created
-2. **Indexing Worker:** MinerU text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to vector store
-3. **Chat:** Question embedding → vector search (top-10) → reranker (top-4) → LLM streaming via SSE
+2. **Indexing Worker:** MinerU text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to pgvector
+3. **Chat:** Question embedding → pgvector search (top-10) → reranker (top-4) → LLM streaming via SSE

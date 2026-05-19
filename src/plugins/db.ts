@@ -3,7 +3,7 @@ import { pgTable, text, integer, doublePrecision } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { env } from '../config/env.js';
 
-const pool = new Pool({ connectionString: env.DATABASE_URL });
+export const pool = new Pool({ connectionString: env.DATABASE_URL });
 
 export const db = drizzle(pool);
 
@@ -82,6 +82,13 @@ export const memories = pgTable('memories', {
 });
 
 export async function initDB() {
+  try {
+    await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to enable pgvector extension. Ensure PostgreSQL has the vector extension installed: ${message}`);
+  }
+
   const stmts = [
     `CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
@@ -141,6 +148,18 @@ export async function initDB() {
       structure TEXT,
       created_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS document_chunks (
+      id TEXT PRIMARY KEY,
+      document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      source_file TEXT NOT NULL,
+      chunk_index INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      embedding VECTOR(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(document_id, chunk_index)
+    )`,
+    `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
+    `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
   ];
 
   for (const stmt of stmts) {
