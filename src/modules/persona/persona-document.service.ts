@@ -96,10 +96,14 @@ export async function deletePersonaDocument(docId: string): Promise<boolean> {
   return true;
 }
 
+function escapeXml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 export async function getPersonaDocumentsContent(personaId: string): Promise<string> {
   const docs = await listPersonaDocuments(personaId);
   if (docs.length === 0) return '';
   return docs.map((d, i) =>
-    `<document id="persona-doc-${i}" title="${d.filename}">\n${d.content}\n</document>`
+    `<document id="persona-doc-${i}" title="${escapeXml(d.filename)}">\n${d.content}\n</document>`
   ).join('\n\n');
 }

@@ -80,7 +80,9 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
 export async function deletePersona(id: string): Promise<boolean> {
   const existing = await getPersona(id);
   if (!existing) return false;
-  await db.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
-  await db.delete(personas).where(eq(personas.id, id));
+  await db.transaction(async (tx) => {
+    await tx.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
+    await tx.delete(personas).where(eq(personas.id, id));
+  });
   return true;
 }

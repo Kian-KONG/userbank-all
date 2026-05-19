@@ -79,8 +79,9 @@ export async function personaRoutes(app: FastifyInstance) {
       const doc = await uploadPersonaDocument(id, data.filename, tmpFile);
       return reply.status(201).send(doc);
     } catch (err) {
-      await unlink(tmpFile).catch(() => {});
       throw err;
+    } finally {
+      await unlink(tmpFile).catch(() => {});
     }
   });
 

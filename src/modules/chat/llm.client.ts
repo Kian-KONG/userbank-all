@@ -31,7 +31,7 @@ export function streamChat(
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
 
-  const collectedUsage: LLMStreamResult['usage'] = null;
+  let collectedUsage: LLMStreamResult['usage'] = null;
 
   function finalize() {
     if (cleanup) return;

@@ -38,8 +38,9 @@ export async function documentRoutes(app: FastifyInstance) {
       const result = await uploadDocument(data.filename, tmpFile, size, mimeType);
       return reply.send(result);
     } catch (err) {
-      await unlink(tmpFile).catch(() => {});
       throw err;
+    } finally {
+      await unlink(tmpFile).catch(() => {});
     }
   });
 

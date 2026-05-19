@@ -2,7 +2,7 @@ import { embed } from '../indexing/embedding.client.js';
 import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
-import { saveMessage } from './context.js';
+import { saveMessage, saveMessages } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
@@ -62,10 +62,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   }
 
   // 1. Save user messages
-  for (const msg of newMessages) {
-    if (msg.role === 'user') {
-      await saveMessage(conversationId, 'user', typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content));
-    }
+  const userMsgs = newMessages.filter(m => m.role === 'user');
+  if (userMsgs.length > 0) {
+    await saveMessages(conversationId, userMsgs.map(m => ({
+      role: 'user' as const,
+      content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+    })));
   }
 
   // 2. Embed question
@@ -108,7 +110,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
       }
     } else {
-      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
+      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector, conversationId });
       if (trigger.shouldTrigger) {
         const candidates = await search(questionVector, 10);
         if (candidates.length > 0) {

@@ -67,6 +67,25 @@ export async function saveMessage(
   return row;
 }
 
+export async function saveMessages(
+  conversationId: string,
+  items: { role: 'user' | 'assistant' | 'system'; content: string }[],
+): Promise<void> {
+  if (items.length === 0) return;
+  const now = new Date().toISOString();
+  const rows = items.map(item => ({
+    id: randomUUID(),
+    conversationId,
+    role: item.role,
+    content: item.content,
+    createdAt: now,
+  }));
+  await db.insert(messages).values(rows);
+  await db.update(conversations)
+    .set({ updatedAt: now })
+    .where(eq(conversations.id, conversationId));
+}
+
 export async function getMessages(conversationId: string): Promise<MessageRow[]> {
   const rows = await db.select().from(messages)
     .where(eq(messages.conversationId, conversationId))

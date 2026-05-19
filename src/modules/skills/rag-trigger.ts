@@ -19,6 +19,7 @@ import { cosineSimilarity } from '../../utils/index.js';
 export interface RAGTriggerInput {
   questionEmbedding: number[];
   previousEmbedding?: number[];
+  conversationId?: string;
   questionText?: string;
   strategy?: 'cosine' | 'always' | 'never' | 'llm';
   threshold?: number;
@@ -30,17 +31,21 @@ export interface RAGTriggerOutput {
   similarity?: number;
 }
 
-// ─── Module-level state (per-process, not suitable for multi-instance) ───
+// ─── Per-conversation state ───
 
-let lastEmbedding: number[] | null = null;
+const lastEmbeddingByConversation = new Map<string, number[]>();
 
 // ─── Strategies ───
 
 async function triggerCosine(input: RAGTriggerInput): Promise<RAGTriggerOutput> {
-  const prev = input.previousEmbedding ?? lastEmbedding;
   const threshold = input.threshold ?? 0.85;
 
-  lastEmbedding = input.questionEmbedding;
+  const prev = input.previousEmbedding
+    ?? (input.conversationId ? lastEmbeddingByConversation.get(input.conversationId) : undefined);
+
+  if (input.conversationId) {
+    lastEmbeddingByConversation.set(input.conversationId, input.questionEmbedding);
+  }
 
   if (!prev) {
     return { shouldTrigger: true, reason: 'First question — always trigger RAG' };

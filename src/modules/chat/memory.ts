@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, memories } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
-import { embed } from '../indexing/embedding.client.js';
-import { env } from '../../config/env.js';
 import { cosineSimilarity } from '../../utils/index.js';
 
 export interface MemoryRow {
@@ -87,86 +85,3 @@ export async function retrieveMemories(
   return scored;
 }
 
-// --- Extraction (LLM-powered, runs after each turn) ---
-
-const EXTRACTION_PROMPT = `Extract key long-term memories from this conversation turn. Return ONLY a JSON array of objects with "type" and "content" fields.
-Types: "preference" (user likes/dislikes), "fact" (important factual information), "persona" (user identity/role), "knowledge" (domain knowledge shared).
-If nothing noteworthy, return []. Do NOT include trivial chitchat.
-
-IMPORTANT: Your entire response must be valid JSON array only, no other text.
-
-Example: [{"type":"preference","content":"User prefers concise answers"},{"type":"fact","content":"User is working on a hydrology research paper"}]`;
-
-export async function extractMemories(
-  conversationId: string,
-  userMessage: string,
-  assistantResponse: string,
-): Promise<void> {
-  try {
-    const response = await fetch(env.LLM_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${env.LLM_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: env.LLM_MODEL,
-        messages: [
-          { role: 'system', content: EXTRACTION_PROMPT },
-          { role: 'user', content: `User: ${userMessage}\nAssistant: ${assistantResponse}` },
-        ],
-        temperature: 0.1,
-        max_tokens: 500,
-        stream: false,
-      }),
-    });
-
-    if (!response.ok) return;
-
-    const data = await response.json() as any;
-    const text = data.choices?.[0]?.message?.content;
-    if (!text) return;
-
-    // Parse JSON from LLM response (handle markdown code blocks)
-    const jsonStr = text.replace(/```json\n?/g, '').replace(/```/g, '').trim();
-    const extracted = JSON.parse(jsonStr) as { type: string; content: string }[];
-
-    for (const item of extracted) {
-      if (!item.content || !item.type) continue;
-      const validTypes = ['preference', 'fact', 'persona', 'knowledge'];
-      const type = validTypes.includes(item.type) ? item.type as MemoryRow['type'] : 'fact';
-
-      // Embed the memory for future retrieval
-      const [memoryEmbedding] = await embed([item.content]);
-
-      await saveMemory(conversationId, type, item.content, memoryEmbedding);
-    }
-  } catch (err) {
-    // Memory extraction is best-effort, never block the main flow
-    console.warn('Memory extraction failed:', err);
-  }
-}
-
-// --- Format memories for system prompt (legacy, use formatMemorySection in context-builder instead) ---
-
-export function formatMemoriesForContext(memories: RelevantMemory[]): string | null {
-  if (memories.length === 0) return null;
-
-  // Group by type
-  const prefs = memories.filter(m => m.type === 'preference');
-  const facts = memories.filter(m => m.type === 'fact' || m.type === 'knowledge');
-  const personas = memories.filter(m => m.type === 'persona');
-
-  const parts: string[] = [];
-  if (personas.length > 0) {
-    parts.push(`User profile: ${personas.map(m => m.content).join('; ')}`);
-  }
-  if (prefs.length > 0) {
-    parts.push(`User preferences: ${prefs.map(m => m.content).join('; ')}`);
-  }
-  if (facts.length > 0) {
-    parts.push(`Known facts: ${facts.map(m => m.content).join('; ')}`);
-  }
-
-  return parts.join('\n');
-}

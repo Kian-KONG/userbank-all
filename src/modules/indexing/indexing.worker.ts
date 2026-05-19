@@ -58,17 +58,19 @@ async function markFailed(documentId: string, taskId: string, message: string): 
 }
 
 async function markDocumentFailed(documentId: string, message: string): Promise<void> {
-  await db.insert(tasks).values({
-    id: randomUUID(),
-    documentId,
-    type: 'indexing',
-    status: 'failed',
-    errorMessage: message,
-    createdAt: new Date().toISOString(),
+  await db.transaction(async (tx) => {
+    await tx.insert(tasks).values({
+      id: randomUUID(),
+      documentId,
+      type: 'indexing',
+      status: 'failed',
+      errorMessage: message,
+      createdAt: new Date().toISOString(),
+    });
+    await tx.update(documents)
+      .set({ status: 'failed', errorMessage: message })
+      .where(eq(documents.id, documentId));
   });
-  await db.update(documents)
-    .set({ status: 'failed', errorMessage: message })
-    .where(eq(documents.id, documentId));
 }
 
 async function cleanupPartialIndex(documentId: string): Promise<void> {

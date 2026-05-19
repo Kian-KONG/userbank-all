@@ -43,8 +43,10 @@ export async function deleteDocument(id: string): Promise<boolean> {
 
   await deleteDocumentVectors(id).catch(() => {});
 
-  await db.delete(tasks).where(eq(tasks.documentId, id));
-  await db.delete(documents).where(eq(documents.id, id));
+  await db.transaction(async (tx) => {
+    await tx.delete(tasks).where(eq(tasks.documentId, id));
+    await tx.delete(documents).where(eq(documents.id, id));
+  });
 
   if (doc.storagePath) {
     await deleteMarkdown(id).catch(() => {});

@@ -31,14 +31,15 @@ interface MineruTaskPayload {
 const POLL_INTERVAL_MS = 2_000;
 const POLL_TIMEOUT_MS = 3 * 60_000;
 
+const TEXT_EXTS = new Set(['.txt', '.md', '.markdown', '.json', '.xml', '.csv', '.log']);
+
 export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const filename = filePath.split('/').pop() || 'document';
   const fileBuffer = await readFile(filePath);
 
-  const textExts = new Set(['.txt', '.md', '.markdown', '.json', '.xml', '.csv', '.log']);
   const ext = extname(filename).toLowerCase();
 
-  if (textExts.has(ext)) {
+  if (TEXT_EXTS.has(ext)) {
     const content = fileBuffer.toString('utf-8');
     const wrapped = ext === '.md' || ext === '.markdown' ? content : `# ${filename}\n\n${content}`;
     return { markdown: wrapped, text: stripMarkdown(wrapped) };
