@@ -24,6 +24,8 @@ export const documents = pgTable('documents', {
   storagePath: text('storage_path'),
   externalId: text('external_id'),
   errorMessage: text('error_message'),
+  size: integer('size').default(0),
+  mimeType: text('mime_type'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -43,6 +45,7 @@ export const personas = pgTable('personas', {
   description: text('description').default(''),
   model: text('model').default('deepseek-v4-pro'),
   temperature: doublePrecision('temperature').default(0.7),
+  avatar: text('avatar'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -98,6 +101,8 @@ export async function initDB() {
       storage_path TEXT,
       external_id TEXT,
       error_message TEXT,
+      size INTEGER DEFAULT 0,
+      mime_type TEXT,
       created_at TEXT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS tasks (
@@ -115,6 +120,7 @@ export async function initDB() {
       description TEXT DEFAULT '',
       model TEXT DEFAULT 'deepseek-v4-pro',
       temperature REAL DEFAULT 0.7,
+      avatar TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,

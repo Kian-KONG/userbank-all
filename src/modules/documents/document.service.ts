@@ -16,6 +16,8 @@ export interface StatusResult {
   filename: string;
   chunksCount: number | null;
   errorMessage: string | null;
+  size: number;
+  mimeType: string | null;
   createdAt: string;
 }
 
@@ -26,6 +28,8 @@ export interface DocumentRow {
   chunksCount: number | null;
   storagePath: string | null;
   errorMessage: string | null;
+  size: number;
+  mimeType: string | null;
   createdAt: string;
 }
 
@@ -49,20 +53,22 @@ export async function deleteDocument(id: string): Promise<boolean> {
   return true;
 }
 
-export async function uploadDocument(filename: string, filePath: string): Promise<UploadResult> {
+export async function uploadDocument(filename: string, filePath: string, size?: number, mimeType?: string): Promise<UploadResult> {
   const documentId = randomUUID();
   const now = new Date().toISOString();
-
-  await getQueue().add('index-document', { documentId, filename, filePath }, {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 2000 },
-  });
 
   await db.insert(documents).values({
     id: documentId,
     filename,
     status: 'pending',
+    size: size ?? 0,
+    mimeType: mimeType ?? null,
     createdAt: now,
+  });
+
+  await getQueue().add('index-document', { documentId, filename, filePath }, {
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 2000 },
   });
 
   return { taskId: documentId, message: 'Document queued for indexing' };
@@ -78,6 +84,8 @@ export async function getTaskStatus(taskId: string): Promise<StatusResult | null
     filename: doc.filename,
     chunksCount: doc.chunksCount,
     errorMessage: doc.errorMessage,
+    size: doc.size ?? 0,
+    mimeType: doc.mimeType ?? null,
     createdAt: doc.createdAt,
   };
 }

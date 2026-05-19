@@ -25,6 +25,7 @@ export async function personaRoutes(app: FastifyInstance) {
       description: typeof body.description === 'string' ? body.description : undefined,
       model: typeof body.model === 'string' ? body.model : undefined,
       temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
+      avatar: typeof body.avatar === 'string' ? body.avatar : undefined,
     });
     return reply.status(201).send(persona);
   });
@@ -39,6 +40,7 @@ export async function personaRoutes(app: FastifyInstance) {
       description: typeof body.description === 'string' ? body.description : undefined,
       model: typeof body.model === 'string' ? body.model : undefined,
       temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
+      avatar: typeof body.avatar === 'string' ? body.avatar : undefined,
     });
 
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });

@@ -6,7 +6,7 @@ import { splitText } from './splitter.js';
 import { embed } from './embedding.client.js';
 import { deleteDocumentVectors, upsertVectors } from './vectorStore.client.js';
 import { deleteMarkdown, uploadMarkdown } from './storage.client.js';
-import { unlink } from 'node:fs/promises';
+import { unlink, access } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 
@@ -57,6 +57,20 @@ async function markFailed(documentId: string, taskId: string, message: string): 
   });
 }
 
+async function markDocumentFailed(documentId: string, message: string): Promise<void> {
+  await db.insert(tasks).values({
+    id: randomUUID(),
+    documentId,
+    type: 'indexing',
+    status: 'failed',
+    errorMessage: message,
+    createdAt: new Date().toISOString(),
+  });
+  await db.update(documents)
+    .set({ status: 'failed', errorMessage: message })
+    .where(eq(documents.id, documentId));
+}
+
 async function cleanupPartialIndex(documentId: string): Promise<void> {
   await Promise.allSettled([
     deleteDocumentVectors(documentId),
@@ -78,7 +92,20 @@ async function processIndexJob(job: Job<IndexJobData>) {
   const [doc] = await db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
   if (!doc) {
     await unlink(filePath).catch(() => {});
-    throw new Error(`Document ${documentId} not found — stale job discarded`);
+    console.warn(`Skipping stale job: Document ${documentId} no longer exists`);
+    return;
+  }
+
+  if (doc.status === 'completed') {
+    await unlink(filePath).catch(() => {});
+    return;
+  }
+
+  try {
+    await access(filePath);
+  } catch {
+    await markDocumentFailed(documentId, `Temp file not found: ${filePath}`);
+    return;
   }
 
   const taskId = randomUUID();

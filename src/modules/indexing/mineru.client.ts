@@ -1,5 +1,6 @@
 import AdmZip from 'adm-zip';
 import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 import { env } from '../../config/env.js';
 import { request } from '../../plugins/httpClient.js';
 
@@ -34,8 +35,18 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const filename = filePath.split('/').pop() || 'document';
   const fileBuffer = await readFile(filePath);
 
+  const textExts = new Set(['.txt', '.md', '.markdown', '.json', '.xml', '.csv', '.log']);
+  const ext = extname(filename).toLowerCase();
+
+  if (textExts.has(ext)) {
+    const content = fileBuffer.toString('utf-8');
+    const wrapped = ext === '.md' || ext === '.markdown' ? content : `# ${filename}\n\n${content}`;
+    return { markdown: wrapped, text: stripMarkdown(wrapped) };
+  }
+
   const form = new FormData();
   form.set('file', new Blob([fileBuffer], { type: 'application/octet-stream' }), filename);
+  form.set('file_name', filename);
   form.set('mode', resolveMineruMode(fileBuffer.byteLength));
 
   const initial = await postMineruForm('/api/v1/agent/parse/file', form);

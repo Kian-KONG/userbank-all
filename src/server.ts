@@ -36,10 +36,11 @@ async function checkVectorStore(): Promise<void> {
 }
 
 async function checkMinio(): Promise<void> {
+  if (!env.MINIO_ENDPOINT) return;
   try {
     const { Client } = await import('minio');
     const mc = new Client({
-      endPoint: env.MINIO_ENDPOINT!,
+      endPoint: env.MINIO_ENDPOINT,
       port: env.MINIO_PORT,
       useSSL: env.MINIO_USE_SSL,
       accessKey: env.MINIO_ACCESS_KEY,

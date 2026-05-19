@@ -9,6 +9,7 @@ export interface Persona {
   description: string;
   model: string;
   temperature: number;
+  avatar: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -19,6 +20,7 @@ export interface CreatePersonaInput {
   description?: string;
   model?: string;
   temperature?: number;
+  avatar?: string;
 }
 
 export interface UpdatePersonaInput {
@@ -27,6 +29,7 @@ export interface UpdatePersonaInput {
   description?: string;
   model?: string;
   temperature?: number;
+  avatar?: string;
 }
 
 export async function listPersonas(): Promise<Persona[]> {
@@ -47,6 +50,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     description: input.description ?? '',
     model: input.model ?? 'deepseek-v4-pro',
     temperature: input.temperature ?? 0.7,
+    avatar: input.avatar ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -65,6 +69,7 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
     description: input.description ?? existing.description,
     model: input.model ?? existing.model,
     temperature: input.temperature ?? existing.temperature,
+    avatar: input.avatar !== undefined ? input.avatar : existing.avatar,
     updatedAt: new Date().toISOString(),
   };
 
