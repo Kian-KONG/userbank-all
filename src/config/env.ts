@@ -10,7 +10,7 @@ const envSchema = z.object({
 
   REDIS_URL: z.string().default('redis://localhost:6379'),
 
-  DATABASE_URL: z.string().default('./data/rag.db'),
+  DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/rag_backend'),
 
   MINERU_LOCAL_URL: z.string().default('http://localhost:8000'),
 

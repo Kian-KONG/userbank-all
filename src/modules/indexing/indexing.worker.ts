@@ -19,7 +19,7 @@ interface IndexJobData {
 async function processIndexJob(job: Job<IndexJobData>) {
   const { documentId, filename, filePath } = job.data;
 
-  const doc = db.select().from(documents).where(eq(documents.id, documentId)).get();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, documentId)).limit(1);
   if (!doc) {
     await unlink(filePath).catch(() => {});
     throw new Error(`Document ${documentId} not found — stale job discarded`);
@@ -37,13 +37,13 @@ async function processIndexJob(job: Job<IndexJobData>) {
       createdAt: now,
     });
 
-    await db.update(documents).set({ status: 'processing' }).where(eq(documents.id, documentId)).run();
+    await db.update(documents).set({ status: 'processing' }).where(eq(documents.id, documentId));
 
     const parsed = await parseDocument(filePath);
 
     const storagePath = await uploadMarkdown(documentId, parsed.markdown);
 
-    await db.update(documents).set({ storagePath }).where(eq(documents.id, documentId)).run();
+    await db.update(documents).set({ storagePath }).where(eq(documents.id, documentId));
 
     const chunks = splitText(parsed.text, { chunkSize: 500, chunkOverlap: 50 });
 
@@ -58,15 +58,15 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     await upsertVectors(documentId, chunkData, vectors);
 
-    await db.update(documents).set({ status: 'completed' }).where(eq(documents.id, documentId)).run();
-    await db.update(tasks).set({ status: 'completed' }).where(eq(tasks.id, taskId)).run();
+    await db.update(documents).set({ status: 'completed' }).where(eq(documents.id, documentId));
+    await db.update(tasks).set({ status: 'completed' }).where(eq(tasks.id, taskId));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const attempts = job.opts.attempts ?? 1;
     const made = job.attemptsMade;
     if (made >= attempts) {
-      await db.update(documents).set({ status: 'failed', errorMessage: message }).where(eq(documents.id, documentId)).run();
-      await db.update(tasks).set({ status: 'failed', errorMessage: message }).where(eq(tasks.id, taskId)).run();
+      await db.update(documents).set({ status: 'failed', errorMessage: message }).where(eq(documents.id, documentId));
+      await db.update(tasks).set({ status: 'failed', errorMessage: message }).where(eq(tasks.id, taskId));
       await unlink(filePath).catch(() => {});
     }
     throw err;

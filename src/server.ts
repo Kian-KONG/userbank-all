@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { initDB } from './plugins/db.js';
+import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
@@ -91,6 +91,8 @@ async function main() {
     try { await app.close(); } catch { /* */ }
     // Disconnect Redis
     try { await disconnectRedis(); } catch { /* */ }
+    // Close Postgres
+    try { await closeDB(); } catch { /* */ }
 
     process.exit(0);
   };

@@ -53,13 +53,13 @@ export async function documentRoutes(app: FastifyInstance) {
   // Diagnostics: trace full pipeline state for a document
   app.get('/documents/diagnostics/:taskId', async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
-    const doc = db.select().from(documents).where(eq(documents.id, taskId)).get();
+    const [doc] = await db.select().from(documents).where(eq(documents.id, taskId)).limit(1);
 
     if (!doc) {
       return reply.status(404).send({ error: 'Document not found', hint: 'Use the ID from POST /documents/upload response (taskId = documentId)' });
     }
 
-    const docTasks = db.select().from(tasks).where(eq(tasks.documentId, taskId)).all();
+    const docTasks = await db.select().from(tasks).where(eq(tasks.documentId, taskId));
 
     let redisOk = false;
     try { await getRedis().ping(); redisOk = true; } catch { /* */ }

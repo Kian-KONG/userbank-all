@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 node:20-alpine AS builder
+FROM --platform=linux/amd64 node:24-bookworm-slim AS builder
 
 # Build-time proxy support (for corporate networks)
 ARG HTTP_PROXY
@@ -15,9 +15,9 @@ COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-FROM --platform=linux/amd64 node:20-alpine AS runner
+FROM --platform=linux/amd64 node:24-bookworm-slim AS runner
 WORKDIR /app
-RUN addgroup --system app && adduser --system --ingroup app app
+RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY package.json ./

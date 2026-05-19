@@ -1,4 +1,21 @@
 services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: rag_backend
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -59,6 +76,7 @@ services:
       - "${PORT:-3000}:3000"
     env_file: .env
     environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
       REDIS_URL: redis://redis:6379
       VECTOR_STORE_API_URL: http://qdrant:6333
       MINIO_ENDPOINT: minio
@@ -70,6 +88,8 @@ services:
     volumes:
       - ./data:/app/data
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
       qdrant:
@@ -91,5 +111,6 @@ services:
       - app
 
 volumes:
+  postgres_data:
   redis_data:
   qdrant_data:

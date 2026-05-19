@@ -74,8 +74,7 @@ export async function upsertVectors(
 
   await db.update(documents)
     .set({ chunksCount: chunks.length, externalId: docId })
-    .where(eq(documents.id, docId))
-    .run();
+    .where(eq(documents.id, docId));
 }
 
 export async function search(vector: number[], topK: number = 10): Promise<SearchResult[]> {

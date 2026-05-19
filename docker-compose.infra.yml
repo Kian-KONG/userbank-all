@@ -1,8 +1,25 @@
-# Development Infrastructure — Redis, Qdrant, MinIO (optional)
+# Development Infrastructure — PostgreSQL, Redis, Qdrant, MinIO (optional)
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
 services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: rag_backend
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -52,5 +69,6 @@ services:
       retries: 5
 
 volumes:
+  postgres_data:
   redis_data:
   qdrant_data:

@@ -35,17 +35,17 @@ export async function saveMemory(
 }
 
 export async function getMemoriesByConversation(conversationId: string): Promise<MemoryRow[]> {
-  return db.select().from(memories)
-    .where(eq(memories.conversationId, conversationId))
-    .all() as MemoryRow[];
+  const rows = await db.select().from(memories)
+    .where(eq(memories.conversationId, conversationId));
+  return rows as MemoryRow[];
 }
 
 export async function getAllMemories(): Promise<MemoryRow[]> {
-  return db.select().from(memories).all() as MemoryRow[];
+  return await db.select().from(memories) as MemoryRow[];
 }
 
 export async function deleteMemory(id: string): Promise<boolean> {
-  const existing = db.select().from(memories).where(eq(memories.id, id)).get();
+  const [existing] = await db.select().from(memories).where(eq(memories.id, id)).limit(1);
   if (!existing) return false;
   await db.delete(memories).where(eq(memories.id, id));
   return true;

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "engines": {
-    "node": ">=20.0.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -24,13 +24,13 @@
     "ioredis": "^5.5.0",
     "minio": "^8.0.7",
     "p-limit": "^6.2.0",
+    "pg": "^8.16.3",
     "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/adm-zip": "^0.5.8",
-    "@types/better-sqlite3": "^7.6.13",
-    "@types/node": "^22.13.9",
-    "better-sqlite3": "^11.8.1",
+    "@types/node": "^24.12.4",
+    "@types/pg": "^8.15.6",
     "drizzle-kit": "^0.30.5",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"

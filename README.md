@@ -4,15 +4,16 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 
 ## Tech Stack
 
-- **Runtime:** Node.js 20+, TypeScript, ESM
+- **Runtime:** Node.js 24, TypeScript, ESM
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
 - **Task Queue:** BullMQ + Redis
-- **Database:** SQLite (dev) / PostgreSQL (prod) via Drizzle ORM
+- **Database:** PostgreSQL via Drizzle ORM
 - **AI:** External APIs for document parsing, embedding, reranking, and LLM
 
 ## Prerequisites
 
-- Node.js >= 20
+- Node.js 24.x
+- PostgreSQL
 - Redis (for BullMQ)
 - API keys for: MinerU, Embedding, Reranker, LLM, Vector Store
 
@@ -20,6 +21,7 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 
 ```bash
 npm install
+docker compose -f docker-compose.infra.yml up -d
 ```
 
 ## Configuration

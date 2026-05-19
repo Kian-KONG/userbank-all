@@ -29,11 +29,11 @@ export interface DocumentRow {
 }
 
 export async function listDocuments(): Promise<DocumentRow[]> {
-  return db.select().from(documents).all() as DocumentRow[];
+  return await db.select().from(documents) as DocumentRow[];
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {
-  const doc = db.select().from(documents).where(eq(documents.id, id)).get();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!doc) return false;
 
   await db.delete(tasks).where(eq(tasks.documentId, id));
@@ -66,7 +66,7 @@ export async function uploadDocument(filename: string, filePath: string): Promis
 }
 
 export async function getTaskStatus(taskId: string): Promise<StatusResult | null> {
-  const doc = db.select().from(documents).where(eq(documents.id, taskId)).get();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, taskId)).limit(1);
   if (!doc) return null;
 
   return {

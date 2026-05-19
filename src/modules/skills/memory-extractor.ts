@@ -2,7 +2,7 @@
  * Memory Extraction Skill
  *
  * Extracts structured long-term memories from conversation turns.
- * Pipeline: LLM analyze → parse JSON → embed → store in SQLite.
+ * Pipeline: LLM analyze → parse JSON → embed → store in PostgreSQL.
  *
  * Configurable: prompt template, memory types, LLM parameters, similarity threshold.
  */

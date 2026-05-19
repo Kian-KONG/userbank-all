@@ -30,11 +30,12 @@ export interface UpdatePersonaInput {
 }
 
 export async function listPersonas(): Promise<Persona[]> {
-  return db.select().from(personas).all() as Persona[];
+  return await db.select().from(personas) as Persona[];
 }
 
 export async function getPersona(id: string): Promise<Persona | null> {
-  return (db.select().from(personas).where(eq(personas.id, id)).get() ?? null) as Persona | null;
+  const [persona] = await db.select().from(personas).where(eq(personas.id, id)).limit(1);
+  return (persona ?? null) as Persona | null;
 }
 
 export async function createPersona(input: CreatePersonaInput): Promise<Persona> {
