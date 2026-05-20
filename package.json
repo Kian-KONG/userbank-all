@@ -16,6 +16,7 @@
     "@fastify/multipart": "^9.0.3",
     "@fastify/rate-limit": "^10.2.1",
     "adm-zip": "^0.5.17",
+    "ali-oss": "^6.23.0",
     "bullmq": "^5.42.5",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.39.1",

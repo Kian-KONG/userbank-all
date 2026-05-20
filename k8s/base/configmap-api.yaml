@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: usebank
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  HOST: "0.0.0.0"
+
+  MINERU_MODE: agent
+  MINERU_API_URL: https://mineru.net
+
+  EMBEDDING_API_URL: https://api.siliconflow.cn/v1/embeddings
+  EMBEDDING_MODEL: BAAI/bge-m3
+
+  RERANKER_API_URL: https://api.siliconflow.cn/v1/rerank
+  RERANKER_MODEL: BAAI/bge-reranker-v2-m3
+
+  LLM_API_URL: https://api.deepseek.com/v1/chat/completions
+  LLM_MODEL: deepseek-v4-pro
+
+  VECTOR_STORE_DIMENSION: "1024"
+  CORS_ORIGIN: "*"
+
+  OSS_REGION: cn-hangzhou
+  OSS_BUCKET: usebank-documents
+  OSS_ENDPOINT: oss-cn-hangzhou.aliyuncs.com

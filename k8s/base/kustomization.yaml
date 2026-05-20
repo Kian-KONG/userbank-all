@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: usebank
+
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - configmap-api.yaml
+  - configmap-web.yaml
+  - deployment-api.yaml
+  - deployment-web.yaml
+  - service.yaml
+  - pvc.yaml
+
+images:
+  - name: userbank-api
+    newName: registry.cn-hangzhou.aliyuncs.com/usebank/api  # api-image
+    newTag: 20260520-b61175c  # api-tag
+  - name: userbank-web
+    newName: registry.cn-hangzhou.aliyuncs.com/usebank/web  # web-image
+    newTag: 20260520-3c577f1  # web-tag

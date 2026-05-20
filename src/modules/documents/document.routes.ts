@@ -38,10 +38,12 @@ export async function documentRoutes(app: FastifyInstance) {
       const result = await uploadDocument(data.filename, tmpFile, size, mimeType);
       return reply.send(result);
     } catch (err) {
-      throw err;
-    } finally {
       await unlink(tmpFile).catch(() => {});
+      throw err;
     }
+
+    // Note: do NOT unlink tmpFile on success — the indexing worker needs it.
+    // The worker calls unlink(filePath) after processing (or on final failure).
   });
 
   app.get('/documents/status/:taskId', async (request, reply) => {

@@ -9,33 +9,37 @@ export interface ParsedDocument {
   text: string;
 }
 
-interface MineruTaskPayload {
-  task_id?: string;
-  taskId?: string;
-  status?: string;
-  state?: string;
-  message?: string;
-  error?: string;
-  data?: unknown;
-  result?: unknown;
-  results?: Record<string, { md_content?: string }>;
-  md_content?: string;
-  markdown?: string;
-  full_md?: string;
-  extract_result?: string;
-  result_url?: string;
-  download_url?: string;
-  zip_url?: string;
+interface MineruAgentUploadResponse {
+  code: number;
+  msg: string;
+  data?: {
+    task_id: string;
+    file_url: string;
+  };
 }
 
-const POLL_INTERVAL_MS = 2_000;
-const POLL_TIMEOUT_MS = 3 * 60_000;
+interface MineruAgentPollResponse {
+  code: number;
+  msg: string;
+  data?: {
+    task_id: string;
+    state: string;
+    markdown_url?: string;
+    err_msg?: string;
+    err_code?: number;
+    full_zip_url?: string;
+  };
+}
+
+const POLL_INTERVAL_MS = 3_000;
+const POLL_TIMEOUT_MS = 5 * 60_000;
 
 const TEXT_EXTS = new Set(['.txt', '.md', '.markdown', '.json', '.xml', '.csv', '.log']);
 
 export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const filename = filePath.split('/').pop() || 'document';
   const fileBuffer = await readFile(filePath);
+  const fileSize = fileBuffer.byteLength;
 
   const ext = extname(filename).toLowerCase();
 
@@ -45,172 +49,145 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
     return { markdown: wrapped, text: stripMarkdown(wrapped) };
   }
 
-  const form = new FormData();
-  form.set('file', new Blob([fileBuffer], { type: 'application/octet-stream' }), filename);
-  form.set('file_name', filename);
-  form.set('mode', resolveMineruMode(fileBuffer.byteLength));
-
-  const initial = await postMineruForm('/api/v1/agent/parse/file', form);
-  return await resolveParsedDocument(initial);
-}
-
-function resolveMineruMode(fileSizeBytes: number): 'agent' | 'precision' {
-  if (env.MINERU_MODE === 'agent' || env.MINERU_MODE === 'precision') {
-    return env.MINERU_MODE;
+  if (fileSize <= 10 * 1024 * 1024) {
+    return await parseViaAgentUpload(filename, fileBuffer);
   }
-  return fileSizeBytes <= 10 * 1024 * 1024 ? 'agent' : 'precision';
+
+  throw new Error(
+    `File ${filename} (${(fileSize / 1024 / 1024).toFixed(1)}MB) exceeds Agent API 10MB limit. ` +
+    `Upload to a public URL and re-submit, or use a local MinerU instance.`
+  );
 }
 
-async function postMineruForm(path: string, form: FormData): Promise<MineruTaskPayload> {
-  const res = await fetch(`${trimTrailingSlash(env.MINERU_API_URL)}${path}`, {
+async function parseViaAgentUpload(filename: string, fileBuffer: Buffer): Promise<ParsedDocument> {
+  const base = trimTrailingSlash(env.MINERU_API_URL);
+
+  const initBody: Record<string, unknown> = { file_name: filename };
+  if (env.MINERU_MODE === 'precision') {
+    return await parseViaPrecision(base, fileBuffer, filename);
+  }
+
+  const initRes = await fetch(`${base}/api/v1/agent/parse/file`, {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${env.MINERU_API_KEY}`,
-    },
-    body: form,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(initBody),
   });
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`MinerU request failed (${res.status}): ${text}`);
+  if (!initRes.ok) {
+    const text = await initRes.text();
+    throw new Error(`MinerU init failed (${initRes.status}): ${text}`);
   }
 
-  return await res.json() as MineruTaskPayload;
-}
-
-async function resolveParsedDocument(payload: MineruTaskPayload): Promise<ParsedDocument> {
-  const completed = tryExtractMarkdown(payload);
-  if (completed) {
-    return completed;
+  const init = await initRes.json() as MineruAgentUploadResponse;
+  if (init.code !== 0 || !init.data?.file_url || !init.data?.task_id) {
+    throw new Error(`MinerU init error: ${init.msg}`);
   }
 
-  const directArchiveUrl = getArchiveUrl(payload);
-  if (directArchiveUrl) {
-    return await downloadArchiveResult(directArchiveUrl);
+  const putRes = await fetch(init.data.file_url, {
+    method: 'PUT',
+    body: fileBuffer,
+  });
+
+  if (!putRes.ok) {
+    throw new Error(`MinerU file upload failed (${putRes.status})`);
   }
 
-  const taskId = payload.task_id ?? payload.taskId;
-  if (!taskId) {
-    throw new Error(payload.error || payload.message || 'MinerU response did not include markdown or task_id');
-  }
-
+  const taskId = init.data.task_id;
   const startedAt = Date.now();
+
   while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
-    const polled = await pollTask(taskId);
-    const parsed = tryExtractMarkdown(polled);
-    if (parsed) {
-      return parsed;
-    }
-
-    const archiveUrl = getArchiveUrl(polled);
-    if (archiveUrl) {
-      return await downloadArchiveResult(archiveUrl);
-    }
-
-    const status = String(polled.status ?? polled.state ?? '').toLowerCase();
-    if (status && ['failed', 'error', 'cancelled'].includes(status)) {
-      throw new Error(polled.error || polled.message || `MinerU task failed with status ${status}`);
-    }
-
     await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+
+    const pollRes = await fetch(`${base}/api/v1/agent/parse/${taskId}`);
+    if (!pollRes.ok) continue;
+
+    const poll = await pollRes.json() as MineruAgentPollResponse;
+    const state = poll.data?.state;
+
+    if (state === 'done' && poll.data?.markdown_url) {
+      const mdRes = await fetch(poll.data.markdown_url);
+      if (!mdRes.ok) throw new Error(`MinerU markdown download failed (${mdRes.status})`);
+      const markdown = await mdRes.text();
+      return { markdown, text: stripMarkdown(markdown) };
+    }
+
+    if (state === 'failed') {
+      throw new Error(poll.data?.err_msg || 'MinerU parsing failed');
+    }
   }
 
   throw new Error(`MinerU task ${taskId} timed out after ${POLL_TIMEOUT_MS}ms`);
 }
 
-async function pollTask(taskId: string): Promise<MineruTaskPayload> {
-  const { data } = await request<MineruTaskPayload>(
-    `${trimTrailingSlash(env.MINERU_API_URL)}/api/v4/extract/task/${taskId}`,
-    {
-      headers: {
-        'Authorization': `Bearer ${env.MINERU_API_KEY}`,
-      },
-      retries: 0,
-      timeout: 30_000,
+async function parseViaPrecision(
+  base: string,
+  fileBuffer: Buffer,
+  filename: string,
+): Promise<ParsedDocument> {
+  const uploadBody = {
+    files: [{ name: filename }],
+    model_version: 'pipeline',
+  };
+
+  const batchRes = await fetch(`${base}/api/v4/file-urls/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${env.MINERU_API_KEY}`,
     },
-  );
+    body: JSON.stringify(uploadBody),
+  });
 
-  return data;
-}
-
-function tryExtractMarkdown(payload: MineruTaskPayload): ParsedDocument | null {
-  const markdown = extractMarkdown(payload);
-  if (!markdown) return null;
-  return { markdown, text: stripMarkdown(markdown) };
-}
-
-function extractMarkdown(payload: MineruTaskPayload): string {
-  const candidates: unknown[] = [
-    payload.md_content,
-    payload.markdown,
-    payload.full_md,
-    payload.extract_result,
-    payload.result,
-    payload.data,
-  ];
-
-  if (payload.results) {
-    candidates.push(...Object.values(payload.results).map(result => result?.md_content));
+  if (!batchRes.ok) {
+    const text = await batchRes.text();
+    throw new Error(`MinerU batch init failed (${batchRes.status}): ${text}`);
   }
 
-  for (const candidate of candidates) {
-    const markdown = findMarkdown(candidate);
-    if (markdown) return markdown;
+  const batchData = await batchRes.json() as { code: number; msg: string; data?: { batch_id: string; file_urls: string[] } };
+  if (batchData.code !== 0 || !batchData.data?.file_urls?.length) {
+    throw new Error(`MinerU batch error: ${batchData.msg}`);
   }
 
-  return '';
-}
+  const fileUrl = batchData.data.file_urls[0];
+  const putRes = await fetch(fileUrl, {
+    method: 'PUT',
+    body: fileBuffer,
+  });
+  if (!putRes.ok) throw new Error(`MinerU file upload failed (${putRes.status})`);
 
-function findMarkdown(candidate: unknown): string {
-  if (!candidate) return '';
-  if (typeof candidate === 'string') {
-    return candidate.includes('#') || candidate.includes('\n') ? candidate : '';
-  }
-  if (Array.isArray(candidate)) {
-    for (const item of candidate) {
-      const markdown = findMarkdown(item);
-      if (markdown) return markdown;
+  const batchId = batchData.data.batch_id;
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt < POLL_TIMEOUT_MS) {
+    await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+
+    const pollRes = await fetch(`${base}/api/v4/extract-results/batch/${batchId}`, {
+      headers: { 'Authorization': `Bearer ${env.MINERU_API_KEY}` },
+    });
+    if (!pollRes.ok) continue;
+
+    const pollData = await pollRes.json() as {
+      code: number;
+      data?: { extract_result?: Array<{ state: string; full_zip_url?: string; err_msg?: string }> };
+    };
+
+    const result = pollData.data?.extract_result?.[0];
+    if (!result) continue;
+
+    if (result.state === 'done' && result.full_zip_url) {
+      return await downloadZipMarkdown(result.full_zip_url);
     }
-    return '';
-  }
-  if (typeof candidate === 'object') {
-    for (const value of Object.values(candidate as Record<string, unknown>)) {
-      const markdown = findMarkdown(value);
-      if (markdown) return markdown;
-    }
-  }
-  return '';
-}
-
-function getArchiveUrl(payload: MineruTaskPayload): string {
-  const candidates = [
-    payload.result_url,
-    payload.download_url,
-    payload.zip_url,
-  ];
-
-  const nested = [payload.result, payload.data];
-  for (const candidate of nested) {
-    if (candidate && typeof candidate === 'object') {
-      const record = candidate as Record<string, unknown>;
-      candidates.push(
-        typeof record.result_url === 'string' ? record.result_url : undefined,
-        typeof record.download_url === 'string' ? record.download_url : undefined,
-        typeof record.zip_url === 'string' ? record.zip_url : undefined,
-        typeof record.full_zip_url === 'string' ? record.full_zip_url : undefined,
-      );
+    if (result.state === 'failed') {
+      throw new Error(result.err_msg || 'MinerU precision parsing failed');
     }
   }
 
-  return candidates.find((value): value is string => typeof value === 'string' && value.startsWith('http')) ?? '';
+  throw new Error(`MinerU batch ${batchId} timed out after ${POLL_TIMEOUT_MS}ms`);
 }
 
-async function downloadArchiveResult(url: string): Promise<ParsedDocument> {
+async function downloadZipMarkdown(url: string): Promise<ParsedDocument> {
   const res = await fetch(url);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`MinerU result download failed (${res.status}): ${text}`);
-  }
+  if (!res.ok) throw new Error(`MinerU zip download failed (${res.status})`);
 
   const buffer = Buffer.from(await res.arrayBuffer());
   const zip = new AdmZip(buffer);
@@ -218,14 +195,10 @@ async function downloadArchiveResult(url: string): Promise<ParsedDocument> {
     .filter(entry => !entry.isDirectory && /\.(md|markdown)$/i.test(entry.entryName))
     .sort((a, b) => b.header.size - a.header.size)[0];
 
-  if (!markdownEntry) {
-    throw new Error('MinerU archive did not contain a markdown result');
-  }
+  if (!markdownEntry) throw new Error('MinerU archive did not contain a markdown result');
 
   const markdown = zip.readAsText(markdownEntry, 'utf8').trim();
-  if (!markdown) {
-    throw new Error('MinerU archive markdown result was empty');
-  }
+  if (!markdown) throw new Error('MinerU archive markdown result was empty');
 
   return { markdown, text: stripMarkdown(markdown) };
 }

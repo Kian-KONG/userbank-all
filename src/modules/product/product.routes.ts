@@ -7,14 +7,28 @@ import { uploadMedia, analyzeProduct } from './product.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, saveMessage } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
+import { env } from '../../config/env.js';
 
 export async function productRoutes(app: FastifyInstance) {
   app.get('/media/:filename', async (request, reply) => {
     const { filename } = request.params as { filename: string };
-    // Prevent path traversal
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
       return reply.status(400).send({ error: 'Invalid filename' });
     }
+
+    if (env.OSS_BUCKET && env.OSS_ACCESS_KEY_ID) {
+      const OSS = (await import('ali-oss')).default;
+      const client = new OSS({
+        region: env.OSS_REGION!,
+        bucket: env.OSS_BUCKET,
+        accessKeyId: env.OSS_ACCESS_KEY_ID,
+        accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
+        endpoint: env.OSS_ENDPOINT || undefined,
+      });
+      const url = client.signatureUrl(`media/${filename}`, { expires: 3600 });
+      return reply.redirect(url, 302);
+    }
+
     const { readFile } = await import('node:fs/promises');
     const mediaPath = join(process.cwd(), 'data', 'media', filename);
     try {

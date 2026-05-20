@@ -32,12 +32,11 @@ const envSchema = z.object({
 
   CORS_ORIGIN: z.string().default('*'),
 
-  MINIO_ENDPOINT: z.string().optional(),
-  MINIO_PORT: z.coerce.number().default(9000),
-  MINIO_USE_SSL: z.preprocess(val => val === 'true' || val === true, z.boolean()).default(false),
-  MINIO_ACCESS_KEY: z.string().default('minioadmin'),
-  MINIO_SECRET_KEY: z.string().default('minioadmin'),
-  MINIO_BUCKET: z.string().default('rag-documents'),
+  OSS_REGION: z.string().optional(),
+  OSS_BUCKET: z.string().optional(),
+  OSS_ACCESS_KEY_ID: z.string().optional(),
+  OSS_ACCESS_KEY_SECRET: z.string().optional(),
+  OSS_ENDPOINT: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

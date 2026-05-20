@@ -33,7 +33,9 @@ Copy the environment template and fill in your values:
 cp .env.example .env
 ```
 
-Edit `.env` with your API keys and endpoints. MinerU now uses the hosted API with Bearer auth via `MINERU_API_URL`, `MINERU_API_KEY`, and `MINERU_MODE`. Vector search uses pgvector inside PostgreSQL, controlled by `VECTOR_STORE_DIMENSION`.
+Edit `.env` with your API keys and endpoints.
+
+For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
 
 ## Development
 

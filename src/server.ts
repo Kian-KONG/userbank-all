@@ -35,22 +35,21 @@ async function checkVectorStore(): Promise<void> {
   }
 }
 
-async function checkMinio(): Promise<void> {
-  if (!env.MINIO_ENDPOINT) return;
+async function checkOss(): Promise<void> {
+  if (!env.OSS_BUCKET) return;
   try {
-    const { Client } = await import('minio');
-    const mc = new Client({
-      endPoint: env.MINIO_ENDPOINT,
-      port: env.MINIO_PORT,
-      useSSL: env.MINIO_USE_SSL,
-      accessKey: env.MINIO_ACCESS_KEY,
-      secretKey: env.MINIO_SECRET_KEY,
+    const OSS = (await import('ali-oss')).default;
+    const client = new OSS({
+      region: env.OSS_REGION!,
+      bucket: env.OSS_BUCKET,
+      accessKeyId: env.OSS_ACCESS_KEY_ID!,
+      accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
+      endpoint: env.OSS_ENDPOINT || undefined,
     });
-    await mc.listBuckets();
+    await client.headBucket(env.OSS_BUCKET);
   } catch {
-    console.error('❌ MinIO is not running.');
-    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected at: ${env.MINIO_ENDPOINT}:${env.MINIO_PORT}`);
+    console.error('❌ OSS is not reachable.');
+    console.error(`   Bucket: ${env.OSS_BUCKET}, Region: ${env.OSS_REGION}`);
     process.exit(1);
   }
 }
@@ -59,7 +58,7 @@ async function main() {
   await initDB();
   await checkRedis();
   await checkVectorStore();
-  await checkMinio();
+  await checkOss();
 
   const app = await buildApp();
 
