@@ -2,7 +2,7 @@
  * Memory Extraction Skill
  *
  * Extracts structured long-term memories from conversation turns.
- * Pipeline: LLM analyze → parse JSON → embed → store in SQLite.
+ * Pipeline: LLM analyze → parse JSON → embed → store in PostgreSQL.
  *
  * Configurable: prompt template, memory types, LLM parameters, similarity threshold.
  */
@@ -99,12 +99,17 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
   const extracted = JSON.parse(jsonStr) as { type: string; content: string }[];
 
   let stored = 0;
-  for (const item of extracted) {
-    if (!item.content || !item.type) continue;
-    const type = validTypes.includes(item.type) ? item.type : 'fact';
+  const validItems = extracted.filter(item => item.content && item.type);
+  if (validItems.length === 0) return { extracted, stored: 0 };
 
-    const embedding = embedMemories ? (await embed([item.content]))[0] : undefined;
-    await saveMemory(conversationId, type as any, item.content, embedding);
+  const embeddings = embedMemories
+    ? await embed(validItems.map(item => item.content))
+    : undefined;
+
+  for (let i = 0; i < validItems.length; i++) {
+    const item = validItems[i];
+    const type = validTypes.includes(item.type) ? item.type : 'fact';
+    await saveMemory(conversationId, type as any, item.content, embeddings?.[i]);
     stored++;
   }
 

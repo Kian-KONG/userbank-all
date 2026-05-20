@@ -1,52 +1,68 @@
 import { env } from '../../config/env.js';
-import { Client } from 'minio';
+import OSS from 'ali-oss';
+import { writeFileSync, mkdirSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { join } from 'node:path';
 
-let minioClient: Client | null = null;
+const LOCAL_STORAGE = join(process.cwd(), 'data', 'markdown');
 
-function getClient(): Client {
-  if (!minioClient) {
-    minioClient = new Client({
-      endPoint: env.MINIO_ENDPOINT!,
-      port: env.MINIO_PORT,
-      useSSL: env.MINIO_USE_SSL,
-      accessKey: env.MINIO_ACCESS_KEY,
-      secretKey: env.MINIO_SECRET_KEY,
+let ossClient: OSS | null = null;
+
+function isOssEnabled(): boolean {
+  return !!env.OSS_BUCKET && !!env.OSS_ACCESS_KEY_ID;
+}
+
+function getClient(): OSS {
+  if (!ossClient) {
+    ossClient = new OSS({
+      region: env.OSS_REGION!,
+      bucket: env.OSS_BUCKET!,
+      accessKeyId: env.OSS_ACCESS_KEY_ID!,
+      accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
+      endpoint: env.OSS_ENDPOINT || undefined,
     });
   }
-  return minioClient;
+  return ossClient;
 }
 
 function objectKey(docId: string): string {
-  return `${docId}/raw.md`;
+  return `markdown/${docId}/raw.md`;
 }
 
-async function ensureBucket(): Promise<void> {
-  const client = getClient();
-  const exists = await client.bucketExists(env.MINIO_BUCKET);
-  if (!exists) {
-    await client.makeBucket(env.MINIO_BUCKET);
-  }
+function localPath(docId: string): string {
+  return join(LOCAL_STORAGE, `${docId}.md`);
 }
 
 export async function uploadMarkdown(docId: string, markdown: string): Promise<string> {
-  await ensureBucket();
+  if (!isOssEnabled()) {
+    mkdirSync(LOCAL_STORAGE, { recursive: true });
+    writeFileSync(localPath(docId), markdown, 'utf-8');
+    return `local://${docId}`;
+  }
   const client = getClient();
   const key = objectKey(docId);
-  await client.putObject(env.MINIO_BUCKET, key, markdown);
-  return `${env.MINIO_BUCKET}/${key}`;
+  await client.put(key, Buffer.from(markdown, 'utf-8'));
+  return key;
 }
 
 export async function getMarkdown(docId: string): Promise<string> {
-  const client = getClient();
-  const stream = await client.getObject(env.MINIO_BUCKET, objectKey(docId));
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  if (!isOssEnabled()) {
+    const path = localPath(docId);
+    if (!existsSync(path)) throw new Error(`Markdown not found: ${docId}`);
+    return readFileSync(path, 'utf-8');
   }
-  return Buffer.concat(chunks).toString('utf-8');
+  const client = getClient();
+  const key = objectKey(docId);
+  const result = await client.get(key);
+  return result.content.toString('utf-8');
 }
 
 export async function deleteMarkdown(docId: string): Promise<void> {
+  if (!isOssEnabled()) {
+    const path = localPath(docId);
+    if (existsSync(path)) unlinkSync(path);
+    return;
+  }
   const client = getClient();
-  await client.removeObject(env.MINIO_BUCKET, objectKey(docId));
+  const key = objectKey(docId);
+  await client.delete(key).catch(() => {});
 }

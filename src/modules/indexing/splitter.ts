@@ -8,7 +8,7 @@ export interface SplitOptions {
   chunkOverlap?: number;
 }
 
-const SPLITTER_SEP = /([\n\n]|\n|[。. ])/;
+const SPLITTER_SEP = /(\n\n|\n|[。. ])/;
 
 export function splitText(text: string, options: SplitOptions = {}): Chunk[] {
   const { chunkSize = 500, chunkOverlap = 50 } = options;

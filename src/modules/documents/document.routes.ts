@@ -33,12 +33,17 @@ export async function documentRoutes(app: FastifyInstance) {
     await writeFile(tmpFile, buffer);
 
     try {
-      const result = await uploadDocument(data.filename, tmpFile);
+      const size = buffer.length;
+      const mimeType = data.mimetype;
+      const result = await uploadDocument(data.filename, tmpFile, size, mimeType);
       return reply.send(result);
     } catch (err) {
       await unlink(tmpFile).catch(() => {});
       throw err;
     }
+
+    // Note: do NOT unlink tmpFile on success — the indexing worker needs it.
+    // The worker calls unlink(filePath) after processing (or on final failure).
   });
 
   app.get('/documents/status/:taskId', async (request, reply) => {
@@ -53,13 +58,13 @@ export async function documentRoutes(app: FastifyInstance) {
   // Diagnostics: trace full pipeline state for a document
   app.get('/documents/diagnostics/:taskId', async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
-    const doc = db.select().from(documents).where(eq(documents.id, taskId)).get();
+    const [doc] = await db.select().from(documents).where(eq(documents.id, taskId)).limit(1);
 
     if (!doc) {
       return reply.status(404).send({ error: 'Document not found', hint: 'Use the ID from POST /documents/upload response (taskId = documentId)' });
     }
 
-    const docTasks = db.select().from(tasks).where(eq(tasks.documentId, taskId)).all();
+    const docTasks = await db.select().from(tasks).where(eq(tasks.documentId, taskId));
 
     let redisOk = false;
     try { await getRedis().ping(); redisOk = true; } catch { /* */ }
@@ -85,7 +90,7 @@ export async function documentRoutes(app: FastifyInstance) {
         redis: redisOk ? 'connected' : 'down — indexing worker cannot process jobs',
         mineru: doc.status === 'completed' ? 'processed' : doc.status === 'processing' ? 'in progress' : doc.status === 'failed' ? `failed: ${doc.errorMessage}` : 'not started — waiting for indexing worker',
         chunks: doc.chunksCount != null ? `${doc.chunksCount} chunks embedded` : 'not yet chunked',
-        vectorStore: doc.status === 'completed' ? 'upserted to Qdrant' : 'pending',
+        vectorStore: doc.status === 'completed' ? 'stored in pgvector' : 'pending',
       },
     });
   });

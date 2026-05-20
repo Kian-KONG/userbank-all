@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { initDB } from './plugins/db.js';
+import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
@@ -24,32 +24,32 @@ async function checkRedis(): Promise<void> {
   }
 }
 
-async function checkQdrant(): Promise<void> {
+async function checkVectorStore(): Promise<void> {
   try {
     await ensureCollection();
   } catch {
-    console.error('❌ Qdrant is not running.');
+    console.error('❌ pgvector is not ready.');
     console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected at: ${env.VECTOR_STORE_API_URL}`);
+    console.error(`   Expected PostgreSQL at: ${env.DATABASE_URL}`);
     process.exit(1);
   }
 }
 
-async function checkMinio(): Promise<void> {
+async function checkOss(): Promise<void> {
+  if (!env.OSS_BUCKET) return;
   try {
-    const { Client } = await import('minio');
-    const mc = new Client({
-      endPoint: env.MINIO_ENDPOINT!,
-      port: env.MINIO_PORT,
-      useSSL: env.MINIO_USE_SSL,
-      accessKey: env.MINIO_ACCESS_KEY,
-      secretKey: env.MINIO_SECRET_KEY,
+    const OSS = (await import('ali-oss')).default;
+    const client = new OSS({
+      region: env.OSS_REGION!,
+      bucket: env.OSS_BUCKET,
+      accessKeyId: env.OSS_ACCESS_KEY_ID!,
+      accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
+      endpoint: env.OSS_ENDPOINT || undefined,
     });
-    await mc.listBuckets();
+    await client.headBucket(env.OSS_BUCKET);
   } catch {
-    console.error('❌ MinIO is not running.');
-    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected at: ${env.MINIO_ENDPOINT}:${env.MINIO_PORT}`);
+    console.error('❌ OSS is not reachable.');
+    console.error(`   Bucket: ${env.OSS_BUCKET}, Region: ${env.OSS_REGION}`);
     process.exit(1);
   }
 }
@@ -57,8 +57,8 @@ async function checkMinio(): Promise<void> {
 async function main() {
   await initDB();
   await checkRedis();
-  await checkQdrant();
-  await checkMinio();
+  await checkVectorStore();
+  await checkOss();
 
   const app = await buildApp();
 
@@ -91,6 +91,8 @@ async function main() {
     try { await app.close(); } catch { /* */ }
     // Disconnect Redis
     try { await disconnectRedis(); } catch { /* */ }
+    // Close Postgres
+    try { await closeDB(); } catch { /* */ }
 
     process.exit(0);
   };

@@ -77,15 +77,16 @@ export async function uploadPersonaDocument(
 }
 
 export async function listPersonaDocuments(personaId: string): Promise<PersonaDocumentRow[]> {
-  return db.select()
+  const rows = await db.select()
     .from(personaDocuments)
     .where(eq(personaDocuments.personaId, personaId))
-    .orderBy(desc(personaDocuments.createdAt))
-    .all() as PersonaDocumentRow[];
+    .orderBy(desc(personaDocuments.createdAt));
+  return rows as PersonaDocumentRow[];
 }
 
 export async function getPersonaDocument(docId: string): Promise<PersonaDocumentRow | null> {
-  return (db.select().from(personaDocuments).where(eq(personaDocuments.id, docId)).get() ?? null) as PersonaDocumentRow | null;
+  const [doc] = await db.select().from(personaDocuments).where(eq(personaDocuments.id, docId)).limit(1);
+  return (doc ?? null) as PersonaDocumentRow | null;
 }
 
 export async function deletePersonaDocument(docId: string): Promise<boolean> {
@@ -95,10 +96,14 @@ export async function deletePersonaDocument(docId: string): Promise<boolean> {
   return true;
 }
 
+function escapeXml(str: string): string {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 export async function getPersonaDocumentsContent(personaId: string): Promise<string> {
   const docs = await listPersonaDocuments(personaId);
   if (docs.length === 0) return '';
   return docs.map((d, i) =>
-    `<document id="persona-doc-${i}" title="${d.filename}">\n${d.content}\n</document>`
+    `<document id="persona-doc-${i}" title="${escapeXml(d.filename)}">\n${d.content}\n</document>`
   ).join('\n\n');
 }

@@ -3,6 +3,7 @@ import { db, documents, tasks } from '../../plugins/db.js';
 import { getQueue } from '../../plugins/queue.js';
 import { eq } from 'drizzle-orm';
 import { deleteMarkdown } from '../indexing/storage.client.js';
+import { deleteDocumentVectors } from '../indexing/vectorStore.client.js';
 
 export interface UploadResult {
   taskId: string;
@@ -15,6 +16,8 @@ export interface StatusResult {
   filename: string;
   chunksCount: number | null;
   errorMessage: string | null;
+  size: number;
+  mimeType: string | null;
   createdAt: string;
 }
 
@@ -25,19 +28,25 @@ export interface DocumentRow {
   chunksCount: number | null;
   storagePath: string | null;
   errorMessage: string | null;
+  size: number;
+  mimeType: string | null;
   createdAt: string;
 }
 
 export async function listDocuments(): Promise<DocumentRow[]> {
-  return db.select().from(documents).all() as DocumentRow[];
+  return await db.select().from(documents) as DocumentRow[];
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {
-  const doc = db.select().from(documents).where(eq(documents.id, id)).get();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!doc) return false;
 
-  await db.delete(tasks).where(eq(tasks.documentId, id));
-  await db.delete(documents).where(eq(documents.id, id));
+  await deleteDocumentVectors(id).catch(() => {});
+
+  await db.transaction(async (tx) => {
+    await tx.delete(tasks).where(eq(tasks.documentId, id));
+    await tx.delete(documents).where(eq(documents.id, id));
+  });
 
   if (doc.storagePath) {
     await deleteMarkdown(id).catch(() => {});
@@ -46,27 +55,29 @@ export async function deleteDocument(id: string): Promise<boolean> {
   return true;
 }
 
-export async function uploadDocument(filename: string, filePath: string): Promise<UploadResult> {
+export async function uploadDocument(filename: string, filePath: string, size?: number, mimeType?: string): Promise<UploadResult> {
   const documentId = randomUUID();
   const now = new Date().toISOString();
+
+  await db.insert(documents).values({
+    id: documentId,
+    filename,
+    status: 'pending',
+    size: size ?? 0,
+    mimeType: mimeType ?? null,
+    createdAt: now,
+  });
 
   await getQueue().add('index-document', { documentId, filename, filePath }, {
     attempts: 3,
     backoff: { type: 'exponential', delay: 2000 },
   });
 
-  await db.insert(documents).values({
-    id: documentId,
-    filename,
-    status: 'pending',
-    createdAt: now,
-  });
-
   return { taskId: documentId, message: 'Document queued for indexing' };
 }
 
 export async function getTaskStatus(taskId: string): Promise<StatusResult | null> {
-  const doc = db.select().from(documents).where(eq(documents.id, taskId)).get();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, taskId)).limit(1);
   if (!doc) return null;
 
   return {
@@ -75,6 +86,8 @@ export async function getTaskStatus(taskId: string): Promise<StatusResult | null
     filename: doc.filename,
     chunksCount: doc.chunksCount,
     errorMessage: doc.errorMessage,
+    size: doc.size ?? 0,
+    mimeType: doc.mimeType ?? null,
     createdAt: doc.createdAt,
   };
 }

@@ -17,6 +17,10 @@ interface EmbeddingResponse {
 }
 
 export async function embed(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) {
+    return [];
+  }
+
   const batches: string[][] = [];
   for (let i = 0; i < texts.length; i += BATCH_SIZE) {
     batches.push(texts.slice(i, i + BATCH_SIZE));
@@ -35,26 +39,33 @@ export async function embed(texts: string[]): Promise<number[][]> {
       retries: 1,
     });
 
-    return { batchIndex, vectors: data.data
-      .sort((a, b) => a.index - b.index)
-      .map(d => d.embedding) };
+    const sorted = [...data.data].sort((a, b) => a.index - b.index);
+
+    if (sorted.length !== batch.length) {
+      throw new Error(`Embedding batch ${batchIndex} returned ${sorted.length}/${batch.length} vectors`);
+    }
+
+    for (const [itemIndex, item] of sorted.entries()) {
+      if (item.index !== itemIndex) {
+        throw new Error(`Embedding batch ${batchIndex} returned unexpected index ${item.index} at position ${itemIndex}`);
+      }
+    }
+
+    return { batchIndex, vectors: sorted.map(d => d.embedding) };
   }));
 
   const results = await Promise.allSettled(tasks);
+  const failures = results
+    .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+    .map(r => r.reason?.message ?? String(r.reason));
+
+  if (failures.length > 0) {
+    throw new Error(`Embedding failed for ${failures.length}/${batches.length} batches: ${failures.join('; ')}`);
+  }
+
   const sorted = results
     .filter((r): r is PromiseFulfilledResult<{ batchIndex: number; vectors: number[][] }> => r.status === 'fulfilled')
     .sort((a, b) => a.value.batchIndex - b.value.batchIndex);
-
-  if (sorted.length === 0) {
-    const errors = results
-      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-      .map(r => r.reason?.message ?? String(r.reason));
-    throw new Error(`All embedding batches failed: ${errors.join('; ')}`);
-  }
-
-  if (sorted.length < batches.length) {
-    console.warn(`Embedding: ${batches.length - sorted.length}/${batches.length} batches failed, proceeding with partial results`);
-  }
 
   return sorted.flatMap(r => r.value.vectors);
 }
