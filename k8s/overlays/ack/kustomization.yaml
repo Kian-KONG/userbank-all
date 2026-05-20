@@ -11,8 +11,8 @@ patches:
 
 images:
   - name: userbank-api
-    newName: registry.cn-hangzhou.aliyuncs.com/usebank/api
-    newTag: latest
+    newName: registry.cn-hangzhou.aliyuncs.com/usebank/api  # api-image
+    newTag: latest  # api-tag
   - name: userbank-web
-    newName: registry.cn-hangzhou.aliyuncs.com/usebank/web
-    newTag: latest
+    newName: registry.cn-hangzhou.aliyuncs.com/usebank/web  # web-image
+    newTag: latest  # web-tag

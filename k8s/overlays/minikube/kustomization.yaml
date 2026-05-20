@@ -41,6 +41,21 @@ patches:
         path: /spec/replicas
         value: 1
 
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: api-config
+    patch: |-
+      - op: replace
+        path: /data/OSS_BUCKET
+        value: ""
+      - op: replace
+        path: /data/OSS_REGION
+        value: ""
+      - op: replace
+        path: /data/OSS_ENDPOINT
+        value: ""
+
 images:
   - name: userbank-api
     newName: userbank-api

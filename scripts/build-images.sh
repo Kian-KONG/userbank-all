@@ -5,8 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WORKSPACE="$(dirname "$SCRIPT_DIR")"
 API_DIR="${WORKSPACE}"
 WEB_DIR="${WORKSPACE}/../userbank-web"
-K8S_BASE="${API_DIR}/k8s/base"
-KUSTOMIZATION="${K8S_BASE}/kustomization.yaml"
+K8S_ACK="${API_DIR}/k8s/overlays/ack"
+KUSTOMIZATION="${K8S_ACK}/kustomization.yaml"
 
 DATE_TAG=$(date +%Y%m%d)
 API_COMMIT=$(git -C "${API_DIR}" rev-parse --short=7 HEAD 2>/dev/null || echo "nogit")
@@ -15,10 +15,10 @@ WEB_COMMIT=$(git -C "${WEB_DIR}" rev-parse --short=7 HEAD 2>/dev/null || echo "n
 API_TAG="${DATE_TAG}-${API_COMMIT}"
 WEB_TAG="${DATE_TAG}-${WEB_COMMIT}"
 
-REGISTRY="${DOCKER_REGISTRY:-userbank}"
+REGISTRY="${DOCKER_REGISTRY:-registry.cn-hangzhou.aliyuncs.com/usebank}"
 BASE_REGISTRY="${BASE_REGISTRY:-docker.io}"
-API_IMAGE="${REGISTRY}/userbank-api:${API_TAG}"
-WEB_IMAGE="${REGISTRY}/userbank-web:${WEB_TAG}"
+API_IMAGE="${REGISTRY}/api:${API_TAG}"
+WEB_IMAGE="${REGISTRY}/web:${WEB_TAG}"
 
 echo "=== Building images ==="
 echo "Push target: ${REGISTRY}"
@@ -49,8 +49,8 @@ echo ">>> Updating ${KUSTOMIZATION} ..."
 if [ -f "${KUSTOMIZATION}" ]; then
   sed -i "s|newTag: .*# api-tag|newTag: ${API_TAG}  # api-tag|" "${KUSTOMIZATION}"
   sed -i "s|newTag: .*# web-tag|newTag: ${WEB_TAG}  # web-tag|" "${KUSTOMIZATION}"
-  sed -i "s|newName: .*# api-image|newName: ${REGISTRY}/userbank-api  # api-image|" "${KUSTOMIZATION}"
-  sed -i "s|newName: .*# web-image|newName: ${REGISTRY}/userbank-web  # web-image|" "${KUSTOMIZATION}"
+  sed -i "s|newName: .*# api-image|newName: ${API_IMAGE%:*}  # api-image|" "${KUSTOMIZATION}"
+  sed -i "s|newName: .*# web-image|newName: ${WEB_IMAGE%:*}  # web-image|" "${KUSTOMIZATION}"
   echo "Updated image names and tags in kustomization.yaml"
 fi
 
