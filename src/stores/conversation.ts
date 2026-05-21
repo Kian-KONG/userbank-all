@@ -1,10 +1,7 @@
 import { create } from 'zustand';
 import type { Conversation, ChatMessage } from '@/types/chat';
 import { apiClient } from '@/services/api-client';
-import { getApiBaseUrl } from '@/constants';
 import { useChatStore } from './chat';
-
-const isMock = import.meta.env.VITE_ENABLE_MOCK === 'true' || (import.meta.env.DEV && !getApiBaseUrl());
 
 interface ConversationState {
   conversations: Conversation[];
@@ -26,7 +23,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   loadingConversation: false,
 
   fetchConversations: async () => {
-    if (isMock) return;
     set({ loading: true, error: null });
     try {
       const list = await apiClient.listConversations();
@@ -38,7 +34,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 
   loadConversation: async (id: string) => {
-    if (isMock) return [];
     set({ loadingConversation: true });
     try {
       const msgs = await apiClient.getConversationMessages(id);
@@ -57,7 +52,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 
   deleteConversation: async (id: string) => {
-    if (isMock) return;
     await apiClient.deleteConversation(id);
     set((s) => ({
       conversations: s.conversations.filter((c) => c.id !== id),
@@ -73,9 +67,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 }));
 
-// ─── Subscribe to chat store for auto-refresh ───────────────────
-// One-way dependency: conversation watches chat, chat doesn't know about conversation
-
 let lastConversationId: string | null = null;
 
 useChatStore.subscribe((state) => {
@@ -84,9 +75,7 @@ useChatStore.subscribe((state) => {
 
   if (newId && newId !== lastConversationId) {
     lastConversationId = newId;
-    if (!isMock) {
-      setTimeout(() => useConversationStore.getState().fetchConversations(), 0);
-    }
+    setTimeout(() => useConversationStore.getState().fetchConversations(), 0);
   }
 
   if (newId === null && lastConversationId !== null) {
