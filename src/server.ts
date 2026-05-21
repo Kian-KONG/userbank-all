@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
+import { isOssEnabled, getOssClient } from './plugins/oss.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
@@ -36,17 +37,9 @@ async function checkVectorStore(): Promise<void> {
 }
 
 async function checkOss(): Promise<void> {
-  if (!env.OSS_BUCKET) return;
+  if (!isOssEnabled()) return;
   try {
-    const OSS = (await import('ali-oss')).default;
-    const client = new OSS({
-      region: env.OSS_REGION!,
-      bucket: env.OSS_BUCKET,
-      accessKeyId: env.OSS_ACCESS_KEY_ID!,
-      accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
-      endpoint: env.OSS_ENDPOINT || undefined,
-    });
-    await client.headBucket(env.OSS_BUCKET);
+    await getOssClient().headBucket(env.OSS_BUCKET!);
   } catch {
     console.error('❌ OSS is not reachable.');
     console.error(`   Bucket: ${env.OSS_BUCKET}, Region: ${env.OSS_REGION}`);
@@ -86,13 +79,13 @@ async function main() {
     clearInterval(memCheck);
 
     // Close worker with 5s timeout
-    try { await Promise.race([worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch { /* */ }
+    try { await Promise.race([worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'Worker close error'); }
     // Close Fastify
-    try { await app.close(); } catch { /* */ }
+    try { await app.close(); } catch (err) { app.log.warn({ err }, 'Fastify close error'); }
     // Disconnect Redis
-    try { await disconnectRedis(); } catch { /* */ }
+    try { await disconnectRedis(); } catch (err) { app.log.warn({ err }, 'Redis disconnect error'); }
     // Close Postgres
-    try { await closeDB(); } catch { /* */ }
+    try { await closeDB(); } catch (err) { app.log.warn({ err }, 'DB close error'); }
 
     process.exit(0);
   };

@@ -1,8 +1,18 @@
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
+
+const chatBodySchema = {
+  type: 'object',
+  required: ['messages'],
+  properties: {
+    messages: { type: 'array', minItems: 1 },
+    conversationId: { type: 'string' },
+    personaId: { type: 'string' },
+  },
+} as const;
 
 export async function chatRoutes(app: FastifyInstance) {
   app.get('/conversations', async (_request, reply) => {
@@ -25,20 +35,18 @@ export async function chatRoutes(app: FastifyInstance) {
     return reply.send(msgs);
   });
 
-  app.post('/chat', async (request, reply) => {
+  app.post('/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'retrieval');
   });
 
-  app.post('/chat/native', async (request, reply) => {
+  app.post('/chat/native', { schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'native');
   });
 }
 
 async function handleChat(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  request: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  reply: any,
+  request: FastifyRequest,
+  reply: FastifyReply,
   ragMode: 'retrieval' | 'native',
 ) {
   const body = request.body as Record<string, unknown>;

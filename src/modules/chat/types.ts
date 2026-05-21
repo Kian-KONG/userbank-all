@@ -20,3 +20,31 @@ export interface LLMStreamResult {
   abort: () => void;
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | null;
 }
+
+export interface LLMMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface LLMResponse {
+  choices: {
+    message: {
+      content: string | null;
+      reasoning_content?: string | null;
+    };
+    finish_reason: string | null;
+  }[];
+  usage?: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  };
+}
+
+export interface LLMJsonOptions {
+  prefix?: string;
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  timeout?: number;
+}

@@ -46,7 +46,7 @@ export function getQueueEvents(): QueueEvents {
 export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<void>) {
   return new Worker<T>('indexing', processor, {
     connection: getConnection(),
-    concurrency: 1,
+    concurrency: env.INDEXING_CONCURRENCY,
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 50 },
   });

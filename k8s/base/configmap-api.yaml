@@ -23,6 +23,8 @@ data:
   VECTOR_STORE_DIMENSION: "1024"
   CORS_ORIGIN: "*"
 
+  INDEXING_CONCURRENCY: "5"
+
   OSS_REGION: cn-hangzhou
   OSS_BUCKET: usebank-documents
   OSS_ENDPOINT: oss-cn-hangzhou.aliyuncs.com

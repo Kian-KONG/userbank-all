@@ -6,7 +6,30 @@ import os from 'node:os';
 import { listPersonas, createPersona, getPersona, updatePersona, deletePersona } from './persona.service.js';
 import { uploadPersonaDocument, listPersonaDocuments, getPersonaDocument, deletePersonaDocument } from './persona-document.service.js';
 import { runSkill, listSkills } from '../skills/registry.js';
-import type { DistillInput } from '../skills/persona-distiller.js';
+import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
+
+const personaBodySchema = {
+  type: 'object',
+  required: ['name'],
+  properties: {
+    name: { type: 'string' },
+    systemPrompt: { type: 'string' },
+    description: { type: 'string' },
+    model: { type: 'string' },
+    temperature: { type: 'number' },
+    avatar: { type: 'string' },
+  },
+} as const;
+
+const distillBodySchema = {
+  type: 'object',
+  required: ['conversationId'],
+  properties: {
+    conversationId: { type: 'string' },
+    personaId: { type: 'string' },
+    personaName: { type: 'string' },
+  },
+} as const;
 
 export async function personaRoutes(app: FastifyInstance) {
   app.get('/personas', async (_request, reply) => {
@@ -14,35 +37,20 @@ export async function personaRoutes(app: FastifyInstance) {
     return reply.send(list);
   });
 
-  app.post('/personas', async (request, reply) => {
-    const body = request.body as Record<string, unknown>;
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
+  app.post('/personas', { schema: { body: personaBodySchema } }, async (request, reply) => {
+    const body = request.body as { name: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
+    const name = body.name.trim();
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
-    const persona = await createPersona({
-      name,
-      systemPrompt: typeof body.systemPrompt === 'string' ? body.systemPrompt : undefined,
-      description: typeof body.description === 'string' ? body.description : undefined,
-      model: typeof body.model === 'string' ? body.model : undefined,
-      temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
-      avatar: typeof body.avatar === 'string' ? body.avatar : undefined,
-    });
+    const persona = await createPersona(body);
     return reply.status(201).send(persona);
   });
 
-  app.put('/personas/:id', async (request, reply) => {
+  app.put('/personas/:id', { schema: { body: personaBodySchema } }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const body = request.body as Record<string, unknown>;
+    const body = request.body as { name?: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
 
-    const persona = await updatePersona(id, {
-      name: typeof body.name === 'string' ? body.name : undefined,
-      systemPrompt: typeof body.systemPrompt === 'string' ? body.systemPrompt : undefined,
-      description: typeof body.description === 'string' ? body.description : undefined,
-      model: typeof body.model === 'string' ? body.model : undefined,
-      temperature: typeof body.temperature === 'number' ? body.temperature : undefined,
-      avatar: typeof body.avatar === 'string' ? body.avatar : undefined,
-    });
-
+    const persona = await updatePersona(id, body);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     return reply.send(persona);
   });
@@ -101,18 +109,18 @@ export async function personaRoutes(app: FastifyInstance) {
 
   // ─── Skill: distill persona from conversation ───
 
-  app.post('/personas/distill', async (request, reply) => {
-    const body = request.body as Record<string, unknown>;
-    const conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+  app.post('/personas/distill', { schema: { body: distillBodySchema } }, async (request, reply) => {
+    const body = request.body as { conversationId: string; personaId?: string; personaName?: string };
+    const conversationId = body.conversationId;
     if (!conversationId) {
       return reply.status(400).send({ error: 'conversationId is required' });
     }
 
     try {
-      const result = await runSkill<DistillInput, any>('persona-distiller', {
+      const result = await runSkill<DistillInput, DistillOutput>('persona-distiller', {
         conversationId,
-        personaId: typeof body.personaId === 'string' ? body.personaId : undefined,
-        personaName: typeof body.personaName === 'string' ? body.personaName : undefined,
+        personaId: body.personaId,
+        personaName: body.personaName,
       });
       return reply.send(result);
     } catch (err) {
