@@ -22,7 +22,7 @@
 | 源 | 默认值 | 如何启用 |
 |---|---|---|
 | npm | `https://registry.npmmirror.com/` | `.npmrc` 已配好 |
-| Docker 基础镜像 | `docker.1ms.run` | `.env` → `DOCKER_MIRROR=docker.1ms.run` |
+| Docker 基础镜像 | `docker.m.daocloud.io` | `.env` → `DOCKER_MIRROR=docker.m.daocloud.io` |
 | kubectl | 阿里云 OSS 镜像 | 见下方下载命令 |
 
 ### aliyun（阿里云 ACK / ACR）
@@ -66,7 +66,7 @@ Dockerfile 第一行声明了 `ARG BASE_REGISTRY=docker.io`，FROM 引用 `${BAS
 
 ```bash
 # cn / aliyun
-docker build --build-arg BASE_REGISTRY=docker.1ms.run -t xxx .
+docker build --build-arg BASE_REGISTRY=docker.m.daocloud.io -t xxx .
 
 # global（默认）
 docker build .
@@ -74,7 +74,7 @@ docker build .
 
 `scripts/build-images.sh` 自动传入 `BASE_REGISTRY`：
 ```bash
-BASE_REGISTRY=docker.1ms.run ./scripts/build-images.sh
+BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
 # 或 export 为环境变量
 ```
 
@@ -89,7 +89,7 @@ image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
 
 ```env
 # .env — cn / aliyun
-DOCKER_MIRROR=docker.1ms.run
+DOCKER_MIRROR=docker.m.daocloud.io
 
 # global: 不设置，默认 docker.io
 ```
@@ -152,7 +152,7 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 # 1. npm 源（.npmrc 已配好）
 npm install
 
-# 2. Docker 源（.env 已配 DOCKER_MIRROR=docker.1ms.run）
+# 2. Docker 源（.env 已配 DOCKER_MIRROR=docker.m.daocloud.io）
 docker compose -f docker-compose.infra.yml up -d
 
 # 3. 启动
@@ -167,7 +167,7 @@ npm run dev
 
 # 2. 构建并推送镜像
 DOCKER_REGISTRY=registry.cn-hangzhou.aliyuncs.com/usebank \
-BASE_REGISTRY=docker.1ms.run \
+BASE_REGISTRY=docker.m.daocloud.io \
   ./scripts/build-images.sh
 
 # 3. 部署
