@@ -30,6 +30,8 @@ const envSchema = z.object({
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
+  INDEXING_CONCURRENCY: z.coerce.number().default(5),
+
   CORS_ORIGIN: z.string().default('*'),
 
   OSS_REGION: z.string().optional(),

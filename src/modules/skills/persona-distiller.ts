@@ -8,7 +8,8 @@
  */
 import { getMessages } from '../chat/context.js';
 import { getPersona, createPersona, updatePersona } from '../persona/persona.service.js';
-import { env } from '../../config/env.js';
+import { completeJson } from '../chat/llm.client.js';
+import type { LLMMessage } from '../chat/types.js';
 import { registerSkill, type Skill } from './registry.js';
 
 // ─── Types ───
@@ -103,63 +104,46 @@ async function distillPersona(input: DistillInput): Promise<DistillOutput> {
   }
 
   // 3. Distill: LLM extracts structured profile
-  const distillRes = await fetch(env.LLM_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${env.LLM_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      messages: [
-        { role: 'system', content: DISTILL_PROMPT },
-        { role: 'user', content: `${existingContext}\n\nConversation:\n${transcript.slice(0, 8000)}` },
-      ],
-      temperature: 0.1,
-      max_tokens: 2000, // v4-pro reasoning model needs extra tokens for thinking
-      stream: false,
-    }),
-  });
+  const distillMessages: LLMMessage[] = [
+    { role: 'system', content: DISTILL_PROMPT },
+    { role: 'user', content: `${existingContext}\n\nConversation:\n${transcript.slice(0, 8000)}` },
+  ];
 
-  if (!distillRes.ok) {
-    const errText = await distillRes.text().catch(() => '');
-    throw new Error(`Distillation LLM error: ${distillRes.status} ${errText.slice(0, 200)}`);
-  }
+  let distillData = await completeJson(distillMessages, { temperature: 0.1, maxTokens: 2000 });
+  const choice = distillData.choices?.[0]?.message;
+  let rawJson = choice?.content || choice?.reasoning_content?.split('```json')?.pop()?.split('```')?.[0]?.trim();
 
-  const distillData = await distillRes.json() as any;
-  const choice = distillData?.choices?.[0]?.message;
-  const rawJson = choice?.content || choice?.reasoning_content?.split('```json')?.pop()?.split('```')?.[0]?.trim();
   if (!rawJson) {
-    throw new Error(`LLM returned empty content. Full response: ${JSON.stringify(distillData).slice(0, 300)}`);
+    const fallbackMessages: LLMMessage[] = [
+      { role: 'system', content: DISTILL_PROMPT },
+      { role: 'user', content: `Conversation:\n${transcript.slice(0, 2000)}` },
+    ];
+    const fallbackData = await completeJson(fallbackMessages, { model: 'deepseek-chat', temperature: 0, maxTokens: 1000 });
+    rawJson = fallbackData.choices?.[0]?.message?.content ?? undefined;
+    if (!rawJson) {
+      throw new Error(`LLM returned empty content`);
+    }
   }
 
-  const extracted = JSON.parse(rawJson.replace(/```json\n?/g, '').replace(/```/g, '').trim()) as DistillOutput['extracted'];
+  let extracted: DistillOutput['extracted'];
+  try {
+    extracted = JSON.parse(rawJson.replace(/```json\n?/g, '').replace(/```/g, '').trim());
+  } catch {
+    throw new Error(`Failed to parse distillation JSON: ${rawJson.slice(0, 200)}`);
+  }
 
   // 4. Build system prompt from extracted profile
-  const promptRes = await fetch(env.LLM_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${env.LLM_API_KEY}`,
+  const promptMessages: LLMMessage[] = [
+    { role: 'user', content: BUILD_PROMPT
+      .replace('{identity}', extracted.identity || 'Unknown')
+      .replace('{expertise}', extracted.expertise?.join(', ') || 'General')
+      .replace('{preferences}', extracted.preferences?.join(', ') || 'Standard')
+      .replace('{goals}', extracted.goals?.join(', ') || 'General assistance')
+      .replace('{style}', extracted.style || 'concise')
     },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      messages: [
-        { role: 'user', content: BUILD_PROMPT
-          .replace('{identity}', extracted.identity || 'Unknown')
-          .replace('{expertise}', extracted.expertise?.join(', ') || 'General')
-          .replace('{preferences}', extracted.preferences?.join(', ') || 'Standard')
-          .replace('{goals}', extracted.goals?.join(', ') || 'General assistance')
-          .replace('{style}', extracted.style || 'concise')
-        },
-      ],
-      temperature: 0.3,
-      max_tokens: 800,
-      stream: false,
-    }),
-  });
+  ];
 
-  const promptData = await promptRes.json() as any;
+  const promptData = await completeJson(promptMessages, { temperature: 0.3, maxTokens: 800, model: 'deepseek-chat' });
   const systemPrompt = promptData.choices?.[0]?.message?.content?.trim() || 'You are a helpful assistant.';
 
   // 5. Create or update persona

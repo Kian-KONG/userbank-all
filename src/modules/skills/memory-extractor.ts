@@ -6,9 +6,10 @@
  *
  * Configurable: prompt template, memory types, LLM parameters, similarity threshold.
  */
-import { env } from '../../config/env.js';
 import { embed } from '../indexing/embedding.client.js';
-import { saveMemory, retrieveMemories, type RelevantMemory } from '../chat/memory.js';
+import { completeJson } from '../chat/llm.client.js';
+import type { LLMMessage } from '../chat/types.js';
+import { saveMemory, retrieveMemories, type RelevantMemory, type MemoryRow } from '../chat/memory.js';
 import { registerSkill, type Skill } from './registry.js';
 
 // ─── Types ───
@@ -69,38 +70,29 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
     embedMemories = true,
   } = input;
 
-  const response = await fetch(env.LLM_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${env.LLM_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: env.LLM_MODEL,
-      messages: [
-        { role: 'system', content: prompt },
-        { role: 'user', content: `User: ${userMessage}\nAssistant: ${assistantResponse}` },
-      ],
-      temperature,
-      max_tokens: maxTokens,
-      stream: false,
-    }),
-  });
+  const messages: LLMMessage[] = [
+    { role: 'system', content: prompt },
+    { role: 'user', content: `User: ${userMessage}\nAssistant: ${assistantResponse}` },
+  ];
 
-  if (!response.ok) throw new Error(`Memory extraction LLM error: ${response.status}`);
+  const data = await completeJson(messages, { temperature, maxTokens });
 
-  const data = await response.json() as any;
-  const text = data?.choices?.[0]?.message?.content
-    || data?.choices?.[0]?.message?.reasoning_content?.split('```json')?.pop()?.split('```')?.[0]?.trim();
+  const text = data.choices?.[0]?.message?.content
+    || data.choices?.[0]?.message?.reasoning_content?.split('```json')?.pop()?.split('```')?.[0]?.trim();
 
   if (!text) return { extracted: [], stored: 0 };
 
   const jsonStr = text.replace(/```json\n?/g, '').replace(/```/g, '').trim();
-  const extracted = JSON.parse(jsonStr) as { type: string; content: string }[];
+  let extracted: { type: string; content: string }[];
+  try {
+    extracted = JSON.parse(jsonStr);
+  } catch {
+    return { extracted: [], stored: 0 };
+  }
 
   let stored = 0;
   const validItems = extracted.filter(item => item.content && item.type);
-  if (validItems.length === 0) return { extracted, stored: 0 };
+  if (validItems.length === 0) return { extracted: extracted, stored: 0 };
 
   const embeddings = embedMemories
     ? await embed(validItems.map(item => item.content))
@@ -109,7 +101,7 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
   for (let i = 0; i < validItems.length; i++) {
     const item = validItems[i];
     const type = validTypes.includes(item.type) ? item.type : 'fact';
-    await saveMemory(conversationId, type as any, item.content, embeddings?.[i]);
+    await saveMemory(conversationId, type as MemoryRow['type'], item.content, embeddings?.[i]);
     stored++;
   }
 

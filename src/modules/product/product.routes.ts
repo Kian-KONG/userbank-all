@@ -7,7 +7,17 @@ import { uploadMedia, analyzeProduct } from './product.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, saveMessage } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
-import { env } from '../../config/env.js';
+import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+
+const chatBodySchema = {
+  type: 'object',
+  required: ['messages'],
+  properties: {
+    messages: { type: 'array', minItems: 1 },
+    conversationId: { type: 'string' },
+    personaId: { type: 'string' },
+  },
+} as const;
 
 export async function productRoutes(app: FastifyInstance) {
   app.get('/media/:filename', async (request, reply) => {
@@ -16,16 +26,8 @@ export async function productRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'Invalid filename' });
     }
 
-    if (env.OSS_BUCKET && env.OSS_ACCESS_KEY_ID) {
-      const OSS = (await import('ali-oss')).default;
-      const client = new OSS({
-        region: env.OSS_REGION!,
-        bucket: env.OSS_BUCKET,
-        accessKeyId: env.OSS_ACCESS_KEY_ID,
-        accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
-        endpoint: env.OSS_ENDPOINT || undefined,
-      });
-      const url = client.signatureUrl(`media/${filename}`, { expires: 3600 });
+    if (isOssEnabled()) {
+      const url = getOssClient().signatureUrl(`media/${filename}`, { expires: 3600 });
       return reply.redirect(url, 302);
     }
 
@@ -60,20 +62,20 @@ export async function productRoutes(app: FastifyInstance) {
     }
   });
 
-  app.post('/product/chat', async (request, reply) => {
-    const body = request.body as Record<string, unknown>;
+  app.post('/product/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
+    const body = request.body as { messages: unknown[]; conversationId?: string; personaId?: string };
 
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
       return reply.status(400).send({ error: 'messages array is required' });
     }
 
-    const newMessages = normalizeMessages(body);
+    const newMessages = normalizeMessages(body as Record<string, unknown>);
 
-    let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+    let conversationId = body.conversationId || '';
     if (!conversationId) {
       const firstMsg = newMessages.find(m => m.role === 'user');
       const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'Product chat';
-      const conv = await createConversation(title, typeof body.personaId === 'string' ? body.personaId : undefined);
+      const conv = await createConversation(title, body.personaId);
       conversationId = conv.id;
     }
 
@@ -84,7 +86,7 @@ export async function productRoutes(app: FastifyInstance) {
     }
 
     let personaSystemPrompt: string | undefined;
-    if (typeof body.personaId === 'string' && body.personaId) {
+    if (body.personaId) {
       const persona = await getPersona(body.personaId);
       if (persona?.systemPrompt) {
         personaSystemPrompt = persona.systemPrompt;
