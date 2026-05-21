@@ -1,11 +1,6 @@
 import { create } from 'zustand';
 import type { ChatMessage, ChatStatus, Message } from '@/types/chat';
 import { apiClient } from '@/services/api-client';
-import { mockChatClient } from '@/mocks/chat-api';
-import { getApiBaseUrl } from '@/constants';
-
-const isMock = import.meta.env.VITE_ENABLE_MOCK === 'true' || (import.meta.env.DEV && !getApiBaseUrl());
-const chatClient = isMock ? mockChatClient : apiClient;
 
 let nextId = 1;
 function makeId(): string {
@@ -33,7 +28,6 @@ async function withRetry<T>(
       return await fn(signal);
     } catch (e) {
       lastError = e;
-      // Only retry on network/abort errors, not HTTP errors
       if (e instanceof TypeError || (e instanceof DOMException && e.name === 'AbortError')) {
         if (attempt < maxRetries) {
           await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
@@ -96,7 +90,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       const res = await withRetry(
         (signal) =>
-          chatClient.chat(
+          apiClient.chat(
             {
               messages: apiMessages,
               collection_id: collectionId,
