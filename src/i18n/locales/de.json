@@ -44,11 +44,28 @@
       "cancel": "Abbrechen",
       "saving": "Speichern...",
       "update": "Aktualisieren",
-      "createBtn": "Erstellen"
+      "createBtn": "Erstellen",
+      "avatar": "Avatar",
+      "avatarUpload": "Bild hochladen",
+      "avatarUrlPlaceholder": "Oder Bild-URL einfügen",
+      "model": "Modell (erweitert)",
+      "temperature": "Temperature (erweitert)",
+      "advanced": "Erweitert"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",
-      "deleteAria": "{{name}} löschen"
+      "deleteAria": "{{name}} löschen",
+      "deleteConfirm": "Persona \"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden.",
+      "deleteConfirmBtn": "Ja, löschen",
+      "cancelDelete": "Abbrechen"
+    },
+    "traits": {
+      "identity": "Identität",
+      "expertise": "Expertise",
+      "preferences": "Präferenzen",
+      "goals": "Ziele",
+      "style": "Stil",
+      "extracted": "Aus Gespräch extrahiert"
     },
     "backToList": "Zurück zur Liste",
     "documents": "Wissensdokumente",

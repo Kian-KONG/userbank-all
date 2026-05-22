@@ -1,5 +1,13 @@
 // === Persona entity ===
 
+export interface PersonaTraits {
+  identity?: string;
+  expertise?: string[];
+  preferences?: string[];
+  goals?: string[];
+  style?: string;
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -8,6 +16,7 @@ export interface Persona {
   model?: string;
   temperature?: number;
   avatar?: string;
+  traits?: PersonaTraits;
   createdAt: number;
   updatedAt: number;
 }

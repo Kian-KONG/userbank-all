@@ -44,11 +44,28 @@
       "cancel": "Cancel",
       "saving": "Saving...",
       "update": "Update",
-      "createBtn": "Create"
+      "createBtn": "Create",
+      "avatar": "Avatar",
+      "avatarUpload": "Upload image",
+      "avatarUrlPlaceholder": "Or paste image URL",
+      "model": "Model (advanced)",
+      "temperature": "Temperature (advanced)",
+      "advanced": "Advanced"
     },
     "card": {
       "updated": "Updated {{date}}",
-      "deleteAria": "Delete {{name}}"
+      "deleteAria": "Delete {{name}}",
+      "deleteConfirm": "Delete persona \"{{name}}\"? This cannot be undone.",
+      "deleteConfirmBtn": "Yes, delete",
+      "cancelDelete": "Cancel"
+    },
+    "traits": {
+      "identity": "Identity",
+      "expertise": "Expertise",
+      "preferences": "Preferences",
+      "goals": "Goals",
+      "style": "Style",
+      "extracted": "Distilled from conversation"
     },
     "backToList": "Back to list",
     "documents": "Knowledge Documents",

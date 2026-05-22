@@ -1,8 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquarePlus, Trash2, Loader2 } from 'lucide-react';
 import { useConversationStore } from '@/stores/conversation';
+import { usePersonaStore } from '@/stores/persona';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { avatarColor, avatarInitials } from '@/lib/avatar-utils';
 import { cn } from '@/lib/utils';
+import type { Persona } from '@/types/persona';
 
 interface Props {
   collapsed: boolean;
@@ -14,10 +18,18 @@ interface Props {
 export function ConversationList({ collapsed, onSelect, onNew, loadingConversation }: Props) {
   const { t } = useTranslation();
   const { conversations, loading, activeId, fetchConversations, deleteConversation } = useConversationStore();
+  const { personas, fetchPersonas } = usePersonaStore();
 
   useEffect(() => {
     fetchConversations();
-  }, [fetchConversations]);
+    fetchPersonas();
+  }, [fetchConversations, fetchPersonas]);
+
+  const personaMap = useMemo(() => {
+    const map = new Map<string, Persona>();
+    for (const p of personas) map.set(p.id, p);
+    return map;
+  }, [personas]);
 
   if (collapsed) return null;
 
@@ -57,32 +69,50 @@ export function ConversationList({ collapsed, onSelect, onNew, loadingConversati
           <p className="px-3 py-2 text-xs text-muted-foreground">{t('chat.noConversations')}</p>
         )}
 
-        {conversations.map((conv) => (
-          <button
-            key={conv.id}
-            onClick={() => handleSelect(conv.id)}
-            disabled={loadingConversation}
-            className={cn(
-              'group flex items-center w-full px-3 py-2 rounded-md text-sm text-left transition-colors',
-              activeId === conv.id
-                ? 'bg-primary/15 text-primary'
-                : 'text-muted-foreground hover:text-foreground hover:bg-accent',
-              loadingConversation && 'opacity-60 cursor-not-allowed',
-            )}
-          >
-            {loadingConversation && activeId === conv.id ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 shrink-0 animate-spin" />
-            ) : null}
-            <span className="flex-1 truncate">{formatTitle(conv.title)}</span>
+        {conversations.map((conv) => {
+          const persona = conv.personaId ? personaMap.get(conv.personaId) : null;
+          return (
             <button
-              onClick={(e) => handleDelete(e, conv.id)}
-              className="ml-1 p-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
-              aria-label={t('chat.deleteConversation')}
+              key={conv.id}
+              onClick={() => handleSelect(conv.id)}
+              disabled={loadingConversation}
+              className={cn(
+                'group flex items-center w-full px-3 py-2 rounded-md text-sm text-left transition-colors',
+                activeId === conv.id
+                  ? 'bg-primary/15 text-primary'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent',
+                loadingConversation && 'opacity-60 cursor-not-allowed',
+              )}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              {loadingConversation && activeId === conv.id ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 shrink-0 animate-spin" />
+              ) : null}
+              <span className="flex-1 truncate flex items-center gap-1.5 min-w-0">
+                <span className="truncate">{formatTitle(conv.title)}</span>
+                {persona && (
+                  <Avatar className="h-4 w-4 shrink-0">
+                    {persona.avatar ? (
+                      <AvatarImage src={persona.avatar} alt={persona.name} />
+                    ) : null}
+                    <AvatarFallback
+                      className="text-[8px]"
+                      style={{ backgroundColor: avatarColor(persona.name), color: '#fff' }}
+                    >
+                      {avatarInitials(persona.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                )}
+              </span>
+              <button
+                onClick={(e) => handleDelete(e, conv.id)}
+                className="ml-1 p-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
+                aria-label={t('chat.deleteConversation')}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </button>
-          </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
