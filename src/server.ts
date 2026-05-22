@@ -11,6 +11,7 @@ import './modules/skills/persona-distiller.js';
 import './modules/skills/rag-strategy.js';
 import './modules/skills/memory-extractor.js';
 import './modules/skills/rag-trigger.js';
+import { seedPersonas } from './modules/persona/persona-seed.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -49,6 +50,7 @@ async function checkOss(): Promise<void> {
 
 async function main() {
   await initDB();
+  await seedPersonas();
   await checkRedis();
   await checkVectorStore();
   await checkOss();
