@@ -17,7 +17,7 @@ interface Props {
 export function Sidebar({ collapsed, onToggle }: Props) {
   const { t } = useTranslation();
   const location = useLocation();
-  const isChatRoute = location.pathname === ROUTES.CHAT || location.pathname === '/';
+  const isChatRoute = location.pathname.startsWith(ROUTES.CHAT);
 
   const { loadConversation, setActive } = useConversationStore();
   const { loadConversation: loadChatMsgs, clearMessages } = useChatStore();
@@ -35,7 +35,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
 
   const navItems = [
     { to: ROUTES.CHAT, label: t('nav.chat'), icon: MessageSquare },
-    { to: ROUTES.PERSONA, label: t('nav.persona'), icon: Bot },
+    { to: ROUTES.PERSONA_MANAGE, label: t('nav.persona'), icon: Bot },
     { to: ROUTES.PRODUCT, label: t('nav.product'), icon: Package },
     { to: ROUTES.KNOWLEDGE, label: t('nav.knowledge'), icon: Database },
   ];

@@ -32,6 +32,21 @@
     "heading": "Personas",
     "newButton": "New Persona",
     "empty": "No personas yet. Create one to get started.",
+    "pool": {
+      "title": "Persona Pool",
+      "subtitle": "Choose a persona to start chatting",
+      "manage": "Manage",
+      "new": "New",
+      "characters": "Characters",
+      "developers": "Developers",
+      "creative": "Creative",
+      "thinkers": "Thinkers",
+      "yourPersonas": "Your Personas",
+      "emptyTitle": "No personas yet",
+      "emptyDesc": "Seed personas will appear after server restart.",
+      "createFirst": "Create your first persona",
+      "startChat": "Start Chat →"
+    },
     "form": {
       "create": "Create Persona",
       "edit": "Edit Persona",

@@ -27,8 +27,11 @@ export function getApiBaseUrl(): string {
 // ==================== ROUTES ====================
 
 export const ROUTES = {
+  HOME: '/',
   CHAT: '/chat',
+  CHAT_CONV: '/chat/:convId',
   PERSONA: '/persona',
+  PERSONA_MANAGE: '/persona/manage',
   PERSONA_NEW: '/persona/new',
   PERSONA_EDIT: '/persona/:id',
   PRODUCT: '/product',

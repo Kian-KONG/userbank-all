@@ -51,7 +51,7 @@ export function PersonaEditPage() {
     <main className="h-full flex flex-col max-w-[720px] mx-auto px-4 py-6">
       <div className="shrink-0">
         <button
-          onClick={() => navigate(ROUTES.PERSONA)}
+          onClick={() => navigate(ROUTES.PERSONA_MANAGE)}
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
         >
           <ArrowLeft className="h-3 w-3" />

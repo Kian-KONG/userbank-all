@@ -32,6 +32,21 @@
     "heading": "人格",
     "newButton": "新建人格",
     "empty": "暂无角色人格，创建一个开始使用。",
+    "pool": {
+      "title": "人格池",
+      "subtitle": "选择一个人格，开始对话",
+      "manage": "管理",
+      "new": "新建",
+      "characters": "人物",
+      "developers": "开发者",
+      "creative": "创意写作",
+      "thinkers": "思维方法",
+      "yourPersonas": "你的人设",
+      "emptyTitle": "暂无角色人格",
+      "emptyDesc": "重启服务器后将出现预置人格。",
+      "createFirst": "创建你第一个人格",
+      "startChat": "开始对话 →"
+    },
     "form": {
       "create": "创建人格",
       "edit": "编辑人格",
