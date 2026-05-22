@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { pgTable, text, integer, doublePrecision } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { env } from '../config/env.js';
 
@@ -46,6 +46,7 @@ export const personas = pgTable('personas', {
   model: text('model').default('deepseek-v4-pro'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
+  traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -121,6 +122,7 @@ export async function initDB() {
       model TEXT DEFAULT 'deepseek-v4-pro',
       temperature REAL DEFAULT 0.7,
       avatar TEXT,
+      traits JSONB DEFAULT '{}',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -146,6 +148,7 @@ export async function initDB() {
       embedding TEXT,
       created_at TEXT NOT NULL
     )`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS traits JSONB DEFAULT '{}'`,
     `CREATE TABLE IF NOT EXISTS persona_documents (
       id TEXT PRIMARY KEY,
       persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,

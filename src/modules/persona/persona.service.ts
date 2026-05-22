@@ -2,6 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 
+export interface PersonaTraits {
+  identity?: string;
+  expertise?: string[];
+  preferences?: string[];
+  goals?: string[];
+  style?: string;
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -10,6 +18,7 @@ export interface Persona {
   model: string;
   temperature: number;
   avatar: string | null;
+  traits: PersonaTraits;
   createdAt: string;
   updatedAt: string;
 }
@@ -21,6 +30,7 @@ export interface CreatePersonaInput {
   model?: string;
   temperature?: number;
   avatar?: string;
+  traits?: PersonaTraits;
 }
 
 export interface UpdatePersonaInput {
@@ -30,6 +40,7 @@ export interface UpdatePersonaInput {
   model?: string;
   temperature?: number;
   avatar?: string;
+  traits?: PersonaTraits;
 }
 
 export async function listPersonas(): Promise<Persona[]> {
@@ -51,6 +62,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     model: input.model ?? 'deepseek-v4-pro',
     temperature: input.temperature ?? 0.7,
     avatar: input.avatar ?? null,
+    traits: input.traits ?? {},
     createdAt: now,
     updatedAt: now,
   };
@@ -70,6 +82,7 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
     model: input.model ?? existing.model,
     temperature: input.temperature ?? existing.temperature,
     avatar: input.avatar !== undefined ? input.avatar : existing.avatar,
+    traits: input.traits !== undefined ? input.traits : existing.traits,
     updatedAt: new Date().toISOString(),
   };
 

@@ -7,6 +7,8 @@ import { listPersonas, createPersona, getPersona, updatePersona, deletePersona }
 import { uploadPersonaDocument, listPersonaDocuments, getPersonaDocument, deletePersonaDocument } from './persona-document.service.js';
 import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
+import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+import { env } from '../../config/env.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -105,6 +107,47 @@ export async function personaRoutes(app: FastifyInstance) {
     const deleted = await deletePersonaDocument(docId);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });
     return reply.status(204).send();
+  });
+
+  // ─── Avatar upload ───
+
+  app.post('/personas/:id/avatar', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const persona = await getPersona(id);
+    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
+
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+    const ext = data.filename.split('.').pop() || 'png';
+    const validTypes = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'];
+    if (!validTypes.includes(ext.toLowerCase())) {
+      return reply.status(400).send({ error: `Invalid image type: ${ext}. Allowed: ${validTypes.join(', ')}` });
+    }
+
+    const buffer = await data.toBuffer();
+    if (buffer.length > 5 * 1024 * 1024) {
+      return reply.status(400).send({ error: 'File too large (max 5MB)' });
+    }
+
+    const key = `avatars/${id}-${randomUUID().slice(0, 8)}.${ext}`;
+
+    if (isOssEnabled()) {
+      const oss = getOssClient();
+      const result = await oss.put(key, buffer);
+      const avatarUrl = `https://${env.OSS_BUCKET}.${env.OSS_ENDPOINT}/${key}`;
+      await updatePersona(id, { avatar: avatarUrl });
+      return reply.send({ avatar: avatarUrl, url: result.url });
+    } else {
+      const localDir = join(process.cwd(), 'data', 'avatars');
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(localDir, { recursive: true });
+      const localFile = join(localDir, `${id}.${ext}`);
+      await writeFile(localFile, buffer);
+      const avatarUrl = `/data/avatars/${id}.${ext}`;
+      await updatePersona(id, { avatar: avatarUrl });
+      return reply.send({ avatar: avatarUrl });
+    }
   });
 
   // ─── Skill: distill persona from conversation ───
