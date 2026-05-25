@@ -35,8 +35,8 @@ export interface CachedRAG {
   citations: { id: string; title: string; snippet: string }[];
 }
 
-export async function getCachedRAGResults(questionHash: string): Promise<CachedRAG | null> {
-  const key = `${RAG_PREFIX}${questionHash}`;
+export async function getCachedRAGResults(questionHash: string, personaId?: string): Promise<CachedRAG | null> {
+  const key = `${RAG_PREFIX}${personaId || 'global'}:${questionHash}`;
   const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
@@ -49,8 +49,8 @@ export async function getCachedRAGResults(questionHash: string): Promise<CachedR
   }
 }
 
-export async function setCachedRAGResults(questionHash: string, texts: string[], citations: { id: string; title: string; snippet: string }[]): Promise<void> {
-  const key = `${RAG_PREFIX}${questionHash}`;
+export async function setCachedRAGResults(questionHash: string, personaId: string | undefined, texts: string[], citations: { id: string; title: string; snippet: string }[]): Promise<void> {
+  const key = `${RAG_PREFIX}${personaId || 'global'}:${questionHash}`;
   const payload: CachedRAG = { texts, citations };
   await getRedis().set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }

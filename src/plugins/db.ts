@@ -73,6 +73,7 @@ export const messages = pgTable('messages', {
   conversationId: text('conversation_id').notNull().references(() => conversations.id),
   role: text('role').$type<'system' | 'user' | 'assistant'>().notNull(),
   content: text('content').notNull(),
+  citations: jsonb('citations'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -138,6 +139,7 @@ export async function initDB() {
       conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
       role TEXT NOT NULL,
       content TEXT NOT NULL,
+      citations JSONB,
       created_at TEXT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS memories (
@@ -149,6 +151,7 @@ export async function initDB() {
       created_at TEXT NOT NULL
     )`,
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS traits JSONB DEFAULT '{}'`,
+    `ALTER TABLE messages ADD COLUMN IF NOT EXISTS citations JSONB`,
     `CREATE TABLE IF NOT EXISTS persona_documents (
       id TEXT PRIMARY KEY,
       persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
