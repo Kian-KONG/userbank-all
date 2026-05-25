@@ -43,7 +43,8 @@
       "emptyTitle": "暂无角色人格",
       "emptyDesc": "重启服务器后将出现预置人格。",
       "createFirst": "创建你第一个人格",
-      "startChat": "开始对话 →"
+      "startChat": "开始对话 →",
+      "back": "浏览人格"
     },
     "form": {
       "create": "创建人格",
@@ -81,6 +82,7 @@
       "extracted": "从对话中提取"
     },
     "backToList": "返回列表",
+    "deletePersona": "删除人格",
     "documents": "知识文档",
     "uploadDoc": "上传文档",
     "noDocuments": "暂未上传文档。",

@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { useNavigate } from 'react-router-dom';
+import { Pencil, LayoutGrid } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaSelector } from './PersonaSelector';
-import { avatarColor, avatarInitials } from '@/lib/avatar-utils';
+import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -13,23 +15,31 @@ interface Props {
 
 export function PersonaPanel({ persona, personas, onPersonaChange }: Props) {
   const { t } = useTranslation();
-  const color = avatarColor(persona.name);
+  const navigate = useNavigate();
   const traits = persona.traits;
 
   return (
     <div className="w-72 shrink-0 border-r border-border bg-card/60 backdrop-blur-sm flex flex-col h-full">
       <div className="flex-1 overflow-y-auto scrollbar-none">
         <div className="p-5 flex flex-col items-center">
-          <Avatar className="h-20 w-20 ring-2 ring-border">
-            {persona.avatar ? (
-              <AvatarImage src={persona.avatar} alt={persona.name} />
-            ) : null}
-            <AvatarFallback className="text-2xl" style={{ backgroundColor: color, color: '#fff' }}>
-              {avatarInitials(persona.name)}
-            </AvatarFallback>
-          </Avatar>
+          <PersonaAvatar persona={persona} size="md" />
 
-          <h2 className="text-lg font-bold mt-3 text-center">{persona.name}</h2>
+          <div className="flex items-center justify-center gap-1.5">
+            <h2 className="text-lg font-bold truncate">{persona.name}</h2>
+            <button
+              onClick={() => navigate(ROUTES.PERSONA)}
+              className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
+              aria-label={t('persona.pool.back')}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => navigate(`/persona/edit/${persona.id}`)}
+              className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          </div>
           {persona.description && (
             <p className="text-sm text-muted-foreground text-center mt-1">{persona.description}</p>
           )}

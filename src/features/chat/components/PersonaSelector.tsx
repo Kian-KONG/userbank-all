@@ -2,8 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronUp, Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { avatarColor, avatarInitials } from '@/lib/avatar-utils';
+import { PersonaAvatar } from '@/components/PersonaAvatar';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -69,7 +68,6 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
           </button>
           <div className="mx-1 my-0.5 border-t border-border" />
           {personas.map((p) => {
-            const color = avatarColor(p.name);
             return (
               <button
                 key={p.id}
@@ -80,14 +78,7 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
                   p.id === selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
                 )}
               >
-                <Avatar className="h-6 w-6 shrink-0">
-                  {p.avatar ? (
-                    <AvatarImage src={p.avatar} alt={p.name} />
-                  ) : null}
-                  <AvatarFallback className="text-[10px]" style={{ backgroundColor: color, color: '#fff' }}>
-                    {avatarInitials(p.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <PersonaAvatar persona={p} size="sm" />
                 <div>
                   <div className="font-medium truncate">{p.name}</div>
                   {p.description && (

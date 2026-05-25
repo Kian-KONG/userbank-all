@@ -5,16 +5,17 @@ import { usePersonaStore } from '@/stores/persona';
 import { PersonaForm } from '@/features/persona/components/PersonaForm';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
-import { ROUTES } from '@/constants';
 import type { CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { personas, fetchPersonas, createPersona, updatePersona } = usePersonaStore();
+  const { personas, fetchPersonas, createPersona, updatePersona, deletePersona } = usePersonaStore();
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const isNew = !id || id === 'new';
 
@@ -43,6 +44,19 @@ export function PersonaEditPage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!persona) return;
+    setDeleting(true);
+    try {
+      await deletePersona(persona.id);
+      navigate(-1 as any);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to delete');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (!isNew && !persona && personas.length > 0) {
     return <ErrorMessage message={t('persona.notFound')} />;
   }
@@ -51,7 +65,7 @@ export function PersonaEditPage() {
     <main className="h-full flex flex-col max-w-[720px] mx-auto px-4 py-6">
       <div className="shrink-0">
         <button
-          onClick={() => navigate(ROUTES.PERSONA_EDIT)}
+          onClick={() => navigate(-1)}
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
         >
           <ArrowLeft className="h-3 w-3" />
@@ -70,10 +84,22 @@ export function PersonaEditPage() {
           editing={persona}
           onSave={handleSave}
           onUpdate={handleUpdate}
-          onCancel={() => navigate(ROUTES.PERSONA_EDIT)}
+          onCancel={() => navigate(-1)}
         >
           {!isNew && persona && (
-            <PersonaDocumentPanel personaId={persona.id} />
+            <>
+              <PersonaDocumentPanel personaId={persona.id} />
+              <div className="mt-6 border-t border-border pt-4">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? '...' : t('persona.deletePersona')}
+                </Button>
+              </div>
+            </>
           )}
         </PersonaForm>
       </div>

@@ -49,6 +49,7 @@ interface ChatState {
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersona: (id: string) => void;
+  setSelectedPersonaSilent: (id: string) => void;
   loadConversation: (messages: ChatMessage[], conversationId: string) => void;
 }
 
@@ -144,6 +145,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   setSelectedPersona: (id: string) => {
+    cancelActiveStream();
+    set({ selectedPersonaId: id, messages: [], conversationId: null });
+  },
+
+  setSelectedPersonaSilent: (id: string) => {
     set({ selectedPersonaId: id });
   },
 

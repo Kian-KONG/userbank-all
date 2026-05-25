@@ -3,9 +3,9 @@ import { Layout } from './components/Layout';
 import { PersonaSectionLayout } from './components/PersonaSectionLayout';
 import { PersonaPool } from './pages/PersonaPool';
 import { ChatView } from './pages/ChatView';
-import { ProductPage } from './pages/ProductPage';
-import { PersonaPage } from './pages/PersonaPage';
+import { PersonaEditList } from './pages/PersonaEditList';
 import { PersonaEditPage } from './pages/PersonaEditPage';
+import { ProductPage } from './pages/ProductPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { ROUTES } from '@/constants';
 
@@ -20,7 +20,7 @@ export default function App() {
             <Route path="chat/history" element={<ChatView />} />
             <Route path="chat/product" element={<ProductPage />} />
             <Route path="chat/:convId" element={<ChatView />} />
-            <Route path="edit" element={<PersonaPage />} />
+            <Route path="edit" element={<PersonaEditList />} />
             <Route path="edit/new" element={<PersonaEditPage />} />
             <Route path="edit/:id" element={<PersonaEditPage />} />
           </Route>

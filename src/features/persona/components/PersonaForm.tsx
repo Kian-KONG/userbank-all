@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { Avatar, AvatarImage, AvatarFallback } from '../../../components/ui/avatar';
+import { PersonaAvatar } from '../../../components/PersonaAvatar';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/card';
 import { ChevronDown, Upload } from 'lucide-react';
-import { avatarColor, avatarInitials } from '../../../lib/avatar-utils';
 import { cn } from '../../../lib/utils';
 
 interface Props {
@@ -32,9 +31,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const displayAvatar = editing?.avatar || avatarUrl || undefined;
-  const color = avatarColor(name || '?');
-  const initials = avatarInitials(name || '?');
+  const displayAvatar = avatarUrl || undefined;
+  const previewPersona = { name, avatar: displayAvatar } as Persona;
 
   const buildPayload = () => ({
     name: name.trim(),
@@ -99,14 +97,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
 
           <div className="flex items-start gap-4">
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <Avatar className="h-16 w-16 ring-2 ring-border">
-                {displayAvatar ? (
-                  <AvatarImage src={displayAvatar} alt={name} />
-                ) : null}
-                <AvatarFallback className="text-lg" style={{ backgroundColor: color, color: '#fff' }}>
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
+              <PersonaAvatar persona={previewPersona} size="md" />
               {editing && (
                 <>
                   <Button

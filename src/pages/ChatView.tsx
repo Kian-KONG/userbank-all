@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { useChatStore } from '@/stores/chat';
 import { usePersonaStore } from '@/stores/persona';
 import { useConversationStore } from '@/stores/conversation';
 import { ChatContainer } from '@/features/chat/components/ChatContainer';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
 import { PersonaBackground } from '@/features/chat/components/PersonaBackground';
+import { PersonaPool } from '@/pages/PersonaPool';
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ArrowLeftRight, Clock, MessageSquare } from 'lucide-react';
@@ -18,6 +19,7 @@ export function ChatView() {
   const showHistory = location.pathname.endsWith('/history');
 
   const setSelectedPersona = useChatStore((s) => s.setSelectedPersona);
+  const setSelectedPersonaSilent = useChatStore((s) => s.setSelectedPersonaSilent);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
@@ -50,12 +52,12 @@ export function ChatView() {
   }
 
   if (!activePersona) {
-    return <Navigate to={ROUTES.PERSONA} replace />;
+    return <PersonaPool />;
   }
 
   const handleSelectConversation = async (id: string) => {
     const conv = useConversationStore.getState().conversations.find(c => c.id === id);
-    if (conv?.personaId) setSelectedPersona(conv.personaId);
+    if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
     const msgs = await loadConversation(id);
     loadChatMsgs(msgs, id);
     navigate(ROUTES.PERSONA_CHAT);

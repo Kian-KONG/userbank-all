@@ -43,7 +43,8 @@
       "emptyTitle": "Noch keine Personas",
       "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart.",
       "createFirst": "Erstelle deine erste Persona",
-      "startChat": "Chat starten →"
+      "startChat": "Chat starten →",
+      "back": "Personas durchsuchen"
     },
     "form": {
       "create": "Persona erstellen",
@@ -81,6 +82,7 @@
       "extracted": "Aus Gespräch extrahiert"
     },
     "backToList": "Zurück zur Liste",
+    "deletePersona": "Persona löschen",
     "documents": "Wissensdokumente",
     "uploadDoc": "Dokument hochladen",
     "noDocuments": "Noch keine Dokumente hochgeladen.",

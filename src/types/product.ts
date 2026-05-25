@@ -1,3 +1,5 @@
+import type { Citation } from './chat';
+
 // === Media attachment types ===
 
 export type MediaType = 'image' | 'video';
@@ -31,15 +33,8 @@ export interface ProductChatRequest {
 
 export interface ProductChatResponse {
   answer: string;
-  citations: ProductCitation[];
+  citations: Citation[];
   usage: ProductUsage;
-}
-
-export interface ProductCitation {
-  id: string;
-  title: string;
-  url: string;
-  snippet: string;
 }
 
 export interface ProductUsage {
@@ -66,7 +61,7 @@ export interface ProductChatMessage {
   role: 'user' | 'assistant';
   content: string;
   mediaAttachments?: MediaAttachment[];
-  citations?: ProductCitation[];
+  citations?: Citation[];
   usage?: ProductUsage;
   timestamp: number;
 }

@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Bot, Database, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -13,9 +14,17 @@ interface Props {
 
 export function Sidebar({ collapsed, onToggle }: Props) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const lastPersonaRoute = useRef<string>(ROUTES.PERSONA);
+
+  useEffect(() => {
+    if (location.pathname === '/persona' || location.pathname.startsWith('/persona/chat')) {
+      lastPersonaRoute.current = location.pathname + location.search;
+    }
+  }, [location.pathname, location.search]);
 
   const navItems = [
-    { to: ROUTES.PERSONA, label: t('nav.persona'), icon: Bot },
+    { to: lastPersonaRoute.current, label: t('nav.persona'), icon: Bot },
     { to: ROUTES.KNOWLEDGE, label: t('nav.knowledge'), icon: Database },
   ];
 
@@ -61,7 +70,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
         )}
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
-            key={to}
+            key={label}
             to={to}
             className={({ isActive }) =>
               cn(

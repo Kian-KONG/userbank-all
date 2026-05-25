@@ -274,12 +274,12 @@ class ApiClient {
       throw new Error(`Product chat failed (${res.status}): ${text}`);
     }
 
-    const { answer } = await parseChatSSE(res);
+    const { answer, citations, usage } = await parseChatSSE(res);
 
     return {
       answer,
-      citations: [],
-      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+      citations: citations || [],
+      usage: usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     };
   }
 }

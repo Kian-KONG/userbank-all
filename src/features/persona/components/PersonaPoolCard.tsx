@@ -1,4 +1,5 @@
 import type { Persona } from '../../../types/persona';
+import { PersonaAvatar } from '../../../components/PersonaAvatar';
 import { cn } from '../../../lib/utils';
 
 interface Props {
@@ -6,14 +7,7 @@ interface Props {
   onClick: () => void;
 }
 
-function emojiFromAvatar(avatar?: string): string {
-  if (avatar?.startsWith('emoji:')) return avatar.slice(6);
-  return '🤖';
-}
-
 export function PersonaPoolCard({ persona, onClick }: Props) {
-  const emoji = emojiFromAvatar(persona.avatar);
-
   return (
     <button
       onClick={onClick}
@@ -24,8 +18,8 @@ export function PersonaPoolCard({ persona, onClick }: Props) {
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
-      <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-xl bg-muted/50 text-4xl transition-transform duration-300 group-hover:scale-110">
-        {emoji}
+      <div className="mb-3 transition-transform duration-300 group-hover:scale-110">
+        <PersonaAvatar persona={persona} size="md" />
       </div>
 
       <h3 className="text-sm font-semibold text-foreground truncate max-w-full">

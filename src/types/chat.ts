@@ -28,6 +28,7 @@ export interface ConversationMessage {
   conversationId: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  citations?: Citation[] | null;
   createdAt: string;
 }
 
@@ -43,8 +44,9 @@ export interface ChatResponse {
 export interface Citation {
   id: string;
   title: string;
-  url: string;
   snippet: string;
+  chunkIndex?: number;
+  url?: string;
 }
 
 export interface Usage {
