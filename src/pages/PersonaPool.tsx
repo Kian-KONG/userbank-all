@@ -5,7 +5,7 @@ import { usePersonaStore } from '@/stores/persona';
 import { PersonaPoolCard } from '@/features/persona/components/PersonaPoolCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
@@ -73,6 +73,14 @@ export function PersonaPool() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(ROUTES.PERSONA_EDIT)}
+          >
+            <Pencil className="h-4 w-4" />
+            {t('persona.pool.manage')}
+          </Button>
           <Button
             size="sm"
             onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}

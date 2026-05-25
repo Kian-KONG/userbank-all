@@ -112,11 +112,7 @@ export function ChatView() {
   );
 
   const personaPanelEl = (
-    <PersonaPanel
-      persona={activePersona}
-      personas={personas}
-      onPersonaChange={setSelectedPersona}
-    />
+    <PersonaPanel persona={activePersona} />
   );
 
   return (

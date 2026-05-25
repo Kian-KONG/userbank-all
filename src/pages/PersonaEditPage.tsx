@@ -62,7 +62,7 @@ export function PersonaEditPage() {
   }
 
   return (
-    <main className="h-full flex flex-col max-w-[720px] mx-auto px-4 py-6">
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex flex-col">
       <div className="shrink-0">
         <button
           onClick={() => navigate(-1)}

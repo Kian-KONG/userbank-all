@@ -3,17 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil, LayoutGrid } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { PersonaSelector } from './PersonaSelector';
 import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
-  personas: Persona[];
-  onPersonaChange: (id: string) => void;
 }
 
-export function PersonaPanel({ persona, personas, onPersonaChange }: Props) {
+export function PersonaPanel({ persona }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const traits = persona.traits;
@@ -91,14 +88,6 @@ export function PersonaPanel({ persona, personas, onPersonaChange }: Props) {
             )}
           </div>
         )}
-      </div>
-
-      <div className="shrink-0 p-4 border-t border-border">
-        <PersonaSelector
-          personas={personas}
-          selectedId={persona.id}
-          onChange={onPersonaChange}
-        />
       </div>
     </div>
   );
