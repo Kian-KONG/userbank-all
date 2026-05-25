@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
-import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
+import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
 
 const chatBodySchema = {
@@ -58,16 +58,23 @@ async function handleChat(
   const newMessages = normalizeMessages(body);
 
   let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+  const personaId = typeof body.personaId === 'string' && body.personaId ? body.personaId : null;
+
   if (!conversationId) {
+    if (!personaId) {
+      return reply.status(400).send({ error: 'personaId is required for new conversations' });
+    }
     const firstMsg = newMessages.find(m => m.role === 'user');
     const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
-    const conv = await createConversation(title, typeof body.personaId === 'string' ? body.personaId : undefined);
+    const conv = await createConversation(title, personaId);
     conversationId = conv.id;
+  } else if (personaId) {
+    await updateConversationPersona(conversationId, personaId);
   }
 
   let personaSystemPrompt: string | undefined;
-  if (typeof body.personaId === 'string' && body.personaId) {
-    const persona = await getPersona(body.personaId);
+  if (personaId) {
+    const persona = await getPersona(personaId);
     if (persona?.systemPrompt) {
       personaSystemPrompt = persona.systemPrompt;
     }
@@ -77,7 +84,7 @@ async function handleChat(
     conversationId,
     newMessages,
     personaSystemPrompt,
-    personaId: typeof body.personaId === 'string' ? body.personaId : undefined,
+    personaId: personaId ?? undefined,
     ragMode,
   });
 
