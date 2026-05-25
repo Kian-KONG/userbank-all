@@ -3,18 +3,13 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { SendHorizonal } from "lucide-react";
-import type { Persona } from "../../../types/persona";
-import { PersonaSelector } from "./PersonaSelector";
 
 interface Props {
   onSend: (content: string) => void;
   disabled?: boolean;
-  personas: Persona[];
-  selectedPersonaId: string;
-  onPersonaChange: (id: string) => void;
 }
 
-export function ChatInput({ onSend, disabled, personas, selectedPersonaId, onPersonaChange }: Props) {
+export function ChatInput({ onSend, disabled }: Props) {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
 
@@ -29,16 +24,8 @@ export function ChatInput({ onSend, disabled, personas, selectedPersonaId, onPer
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex items-center gap-2 border-t border-border py-3"
+      className="flex items-center gap-2 border-t border-border py-3 px-6"
     >
-      {personas.length > 0 && (
-        <PersonaSelector
-          personas={personas}
-          selectedId={selectedPersonaId}
-          onChange={onPersonaChange}
-          disabled={disabled}
-        />
-      )}
       <Input
         type="text"
         value={value}

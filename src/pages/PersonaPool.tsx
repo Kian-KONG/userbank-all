@@ -76,14 +76,14 @@ export function PersonaPool() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate(ROUTES.PERSONA_MANAGE)}
+            onClick={() => navigate(ROUTES.PERSONA_EDIT)}
           >
             <Settings className="h-4 w-4" />
             {t('persona.pool.manage')}
           </Button>
           <Button
             size="sm"
-            onClick={() => navigate(ROUTES.PERSONA_NEW)}
+            onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}
           >
             <Plus className="h-4 w-4" />
             {t('persona.pool.new')}
@@ -105,7 +105,7 @@ export function PersonaPool() {
                 <PersonaPoolCard
                   key={p.id}
                   persona={p}
-                  onClick={() => navigate(`/chat?persona=${p.id}`)}
+                  onClick={() => navigate(`/persona/chat?persona=${p.id}`)}
                 />
               ))}
             </div>
@@ -124,7 +124,7 @@ export function PersonaPool() {
               <PersonaPoolCard
                 key={p.id}
                 persona={p}
-                onClick={() => navigate(`/chat?persona=${p.id}`)}
+                onClick={() => navigate(`/persona/chat?persona=${p.id}`)}
               />
             ))}
           </div>
@@ -134,7 +134,7 @@ export function PersonaPool() {
       {personas.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-muted-foreground mb-4">{t('persona.pool.emptyDesc')}</p>
-          <Button onClick={() => navigate(ROUTES.PERSONA_NEW)}>
+          <Button onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}>
             <Plus className="h-4 w-4" />
             {t('persona.pool.createFirst')}
           </Button>

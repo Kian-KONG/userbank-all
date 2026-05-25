@@ -28,7 +28,7 @@ export function PersonaEditPage() {
     setError(null);
     try {
       const created = await createPersona(req);
-      navigate(`/persona/${created.id}`, { replace: true });
+      navigate(`/persona/edit/${created.id}`, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create');
     }
@@ -51,7 +51,7 @@ export function PersonaEditPage() {
     <main className="h-full flex flex-col max-w-[720px] mx-auto px-4 py-6">
       <div className="shrink-0">
         <button
-          onClick={() => navigate(ROUTES.PERSONA_MANAGE)}
+          onClick={() => navigate(ROUTES.PERSONA_EDIT)}
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
         >
           <ArrowLeft className="h-3 w-3" />
@@ -70,7 +70,7 @@ export function PersonaEditPage() {
           editing={persona}
           onSave={handleSave}
           onUpdate={handleUpdate}
-          onCancel={() => navigate(ROUTES.PERSONA)}
+          onCancel={() => navigate(ROUTES.PERSONA_EDIT)}
         >
           {!isNew && persona && (
             <PersonaDocumentPanel personaId={persona.id} />

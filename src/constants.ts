@@ -27,13 +27,13 @@ export function getApiBaseUrl(): string {
 // ==================== ROUTES ====================
 
 export const ROUTES = {
-  HOME: '/',
-  CHAT: '/chat',
-  CHAT_CONV: '/chat/:convId',
   PERSONA: '/persona',
-  PERSONA_MANAGE: '/persona/manage',
-  PERSONA_NEW: '/persona/new',
-  PERSONA_EDIT: '/persona/:id',
-  PRODUCT: '/product',
+  PERSONA_CHAT: '/persona/chat',
+  PERSONA_CHAT_CONV: '/persona/chat/:convId',
+  PERSONA_CHAT_HISTORY: '/persona/chat/history',
+  PERSONA_CHAT_PRODUCT: '/persona/chat/product',
+  PERSONA_EDIT: '/persona/edit',
+  PERSONA_EDIT_NEW: '/persona/edit/new',
+  PERSONA_EDIT_BY_ID: '/persona/edit/:id',
   KNOWLEDGE: '/knowledge',
 } as const;

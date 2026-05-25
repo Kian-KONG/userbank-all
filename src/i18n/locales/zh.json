@@ -7,9 +7,7 @@
     "version": "userbank v0.1.0"
   },
   "nav": {
-    "chat": "对话",
     "persona": "人格",
-    "product": "产品",
     "knowledge": "知识库"
   },
   "chat": {
@@ -89,6 +87,14 @@
     "fulltext": "全文检索",
     "tree": "目录树",
     "noResults": "无匹配结果。",
+    "tabs": {
+      "chat": "对话",
+      "history": "历史",
+      "product": "产品",
+      "edit": "编辑"
+    },
+    "nowPlaying": "正在播放",
+    "nowPlaying.close": "关闭",
     "notFound": "人格未找到"
   },
   "product": {

@@ -26,7 +26,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
     set({ loading: true, error: null });
     try {
       const list = await apiClient.listConversations();
-      list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
       set({ conversations: list, loading: false });
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to load conversations', loading: false });

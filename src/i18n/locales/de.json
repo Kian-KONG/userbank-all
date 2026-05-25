@@ -7,9 +7,7 @@
     "version": "userbank v0.1.0"
   },
   "nav": {
-    "chat": "Chat",
     "persona": "Persona",
-    "product": "Produkt",
     "knowledge": "Wissensbasis"
   },
   "chat": {
@@ -89,6 +87,14 @@
     "fulltext": "Volltextsuche",
     "tree": "Verzeichnisbaum",
     "noResults": "Keine Ergebnisse gefunden.",
+    "tabs": {
+      "chat": "Chat",
+      "history": "Verlauf",
+      "product": "Produkt",
+      "edit": "Bearbeiten"
+    },
+    "nowPlaying": "Jetzt läuft",
+    "nowPlaying.close": "Schließen",
     "notFound": "Persona nicht gefunden"
   },
   "product": {

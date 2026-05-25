@@ -32,7 +32,7 @@ export function PersonaPage() {
         <h1 className="text-xl font-semibold">
           {t('persona.heading')} ({personas.length})
         </h1>
-        <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_NEW)}>
+        <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}>
           <Plus className="h-4 w-4" />
           {t('persona.newButton')}
         </Button>
@@ -51,7 +51,7 @@ export function PersonaPage() {
           <PersonaCard
             key={p.id}
             persona={p}
-            onClick={() => navigate(`/persona/${p.id}`)}
+            onClick={() => navigate(`/persona/edit/${p.id}`)}
             onDelete={deletePersona}
           />
         ))}
