@@ -61,11 +61,27 @@ export async function documentRoutes(app: FastifyInstance) {
 
   app.get('/documents/:id/chunks', async (request, reply) => {
     const { id } = request.params as { id: string };
+    const q = request.query as { page?: string; pageSize?: string };
+    const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize || '10', 10) || 10));
+
+    const [{ count }] = (await pool.query(
+      `SELECT COUNT(*)::int AS count FROM document_chunks WHERE document_id = $1`, [id],
+    )).rows as Array<{ count: number }>;
+
+    const offset = (page - 1) * pageSize;
     const result = await pool.query(
-      `SELECT chunk_index, content FROM document_chunks WHERE document_id = $1 ORDER BY chunk_index`,
-      [id],
+      `SELECT chunk_index, content FROM document_chunks WHERE document_id = $1 ORDER BY chunk_index LIMIT $2 OFFSET $3`,
+      [id, pageSize, offset],
     );
-    return reply.send(result.rows.map((r: any) => ({ index: r.chunk_index, content: r.content })));
+
+    return reply.send({
+      chunks: result.rows.map((r: any) => ({ index: r.chunk_index, content: r.content })),
+      total: count,
+      page,
+      pageSize,
+      totalPages: Math.ceil(count / pageSize),
+    });
   });
 
   app.put('/documents/:id/chunks/:chunkIndex', async (request, reply) => {
