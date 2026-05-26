@@ -86,6 +86,12 @@ export const memories = pgTable('memories', {
   createdAt: text('created_at').notNull(),
 });
 
+export const sharedConversations = pgTable('shared_conversations', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  createdAt: text('created_at').notNull(),
+});
+
 export async function initDB() {
   try {
     await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
@@ -172,6 +178,11 @@ export async function initDB() {
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
     `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
+    `CREATE TABLE IF NOT EXISTS shared_conversations (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL
+    )`,
   ];
 
   for (const stmt of stmts) {

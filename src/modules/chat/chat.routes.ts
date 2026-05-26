@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
-import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages } from './context.js';
+import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShare } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
 
 const chatBodySchema = {
@@ -34,6 +34,47 @@ export async function chatRoutes(app: FastifyInstance) {
     const msgs = await getMessages(id);
     return reply.send(msgs);
   });
+
+  // ─── Share ───
+
+  app.post('/conversations/:id/share', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const conv = await getConversation(id);
+    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
+    const share = await createShare(id);
+    return reply.send({ shareId: share.id, url: `/share/${share.id}` });
+  });
+
+  app.delete('/conversations/:id/share', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = await deleteShare(id);
+    if (!deleted) return reply.status(404).send({ error: 'Share not found' });
+    return reply.status(204).send();
+  });
+
+  app.get('/shared/:shareId', async (request, reply) => {
+    const { shareId } = request.params as { shareId: string };
+    const share = await getShare(shareId);
+    if (!share) return reply.status(404).send({ error: 'Share not found or expired' });
+
+    const conv = await getConversation(share.conversationId);
+    const msgs = await getMessages(share.conversationId);
+    let personaName: string | undefined;
+    if (conv?.personaId) {
+      const persona = await getPersona(conv.personaId);
+      personaName = persona?.name;
+    }
+
+    return reply.send({
+      title: conv?.title || 'Shared Conversation',
+      personaName,
+      messages: msgs.filter(m => m.role === 'user' || m.role === 'assistant')
+        .map(m => ({ role: m.role, content: m.content, createdAt: m.createdAt })),
+      createdAt: conv?.createdAt,
+    });
+  });
+
+  // ─── Chat ───
 
   app.post('/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'retrieval');
