@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChatStore } from '@/stores/chat';
 import { useConversationStore } from '@/stores/conversation';
@@ -15,11 +16,42 @@ export function ChatContainer() {
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
 
-  const isSending = status === 'sending';
   const isStreaming = status === 'streaming';
-  const isBusy = isSending || isStreaming || loadingConversation;
+  const isBusy = isStreaming || loadingConversation;
+
+  const streamStartRef = useRef(0);
+  const prevStatusRef = useRef(status);
+  const [streamDuration, setStreamDuration] = useState(0);
+  const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = status;
+
+    if (status === 'streaming' && prev !== 'streaming') {
+      streamStartRef.current = Date.now();
+      setStreamDuration(0);
+    }
+
+    if (status !== 'streaming' && prev === 'streaming') {
+      const elapsed = (Date.now() - streamStartRef.current) / 1000;
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg?.role === 'assistant') {
+        setStreamDuration(elapsed);
+        setMeasuredMsgId(lastMsg.id);
+      }
+    }
+
+    if (status === 'error') {
+      streamStartRef.current = 0;
+      setStreamDuration(0);
+      setMeasuredMsgId(null);
+    }
+  }, [status, messages]);
 
   const handleSend = (content: string) => {
+    setStreamDuration(0);
+    setMeasuredMsgId(null);
     send(content, undefined, selectedPersonaId || undefined);
   };
 
@@ -34,19 +66,22 @@ export function ChatContainer() {
 
         {!loadingConversation && messages.length === 0 && status === 'idle' && (
           <p className="mt-12 text-center text-muted-foreground">
-            {t('chat.empty')}
+            {t('chat.interviewEmpty')}
           </p>
         )}
 
-        {!loadingConversation && messages.map((msg) => (
-          <ChatMessage key={msg.id} message={msg} isStreaming={isStreaming && msg.role === 'assistant' && msg === messages[messages.length - 1]} />
-        ))}
-
-        {isSending && (
-          <div className="py-4 text-center">
-            <LoadingSpinner />
-          </div>
-        )}
+        {!loadingConversation && messages.map((msg) => {
+          const isLastAssistant = msg.role === 'assistant' && msg === messages[messages.length - 1];
+          const duration = isLastAssistant && msg.id === measuredMsgId ? streamDuration : undefined;
+          return (
+            <ChatMessage
+              key={msg.id}
+              message={msg}
+              isStreaming={isStreaming && isLastAssistant}
+              streamDuration={duration}
+            />
+          );
+        })}
 
         {status === 'error' && error && <ErrorMessage message={error} />}
       </div>

@@ -6,9 +6,10 @@ export function ProductPage() {
 
   return (
     <main className="mx-auto max-w-[720px] px-4 py-6 h-full flex flex-col">
-      <h1 className="mb-4 border-b border-border pb-4 text-center text-xl font-semibold">
-        {t('product.pageTitle')}
-      </h1>
+      <div className="mb-4 border-b border-border pb-4">
+        <h1 className="text-xl font-semibold">{t('product.evalTitle')}</h1>
+        <p className="text-sm text-muted-foreground mt-1">{t('product.evalDesc')}</p>
+      </div>
       <ProductChatContainer />
     </main>
   );

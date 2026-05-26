@@ -3,18 +3,32 @@ import type { ChatMessage as ChatMessageType } from "../../../types/chat";
 import { CitationsList } from "./CitationsList";
 import { Markdown } from "../../../components/Markdown";
 import { Badge } from "../../../components/ui/badge";
+import { ThinkingLabel } from "./ThinkingLabel";
+import { BlockBar } from "./BlockBar";
 
 interface Props {
   message: ChatMessageType;
   isStreaming?: boolean;
+  streamDuration?: number;
 }
 
-export function ChatMessage({ message, isStreaming }: Props) {
+export function ChatMessage({ message, isStreaming, streamDuration }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === "user";
+  const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
 
   return (
     <article className="py-3">
+      {!isUser && isStreaming && (
+        <p className="text-xs text-muted-foreground/50 mb-1 px-1">
+          <ThinkingLabel />
+        </p>
+      )}
+      {showThought && (
+        <p className="text-xs text-muted-foreground/50 mb-1 px-1">
+          {t('chat.thought')} · {streamDuration.toFixed(1)}s
+        </p>
+      )}
       <div
         className={`max-w-full rounded-lg px-3.5 py-2.5 ${
           isUser
@@ -33,6 +47,11 @@ export function ChatMessage({ message, isStreaming }: Props) {
           </Badge>
         )}
       </div>
+      {!isUser && isStreaming && (
+        <p className="mt-1 px-1">
+          <BlockBar />
+        </p>
+      )}
     </article>
   );
 }

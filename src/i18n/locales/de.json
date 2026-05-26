@@ -26,7 +26,10 @@
     "defaultPersona": "Standard (keine Persona)",
     "copy": "Chat kopieren",
     "copied": "Kopiert!",
-    "share": "Link teilen"
+    "share": "Link teilen",
+    "interviewLabel": "Interview",
+    "interviewEmpty": "Stelle eine Interview-Frage.",
+    "thought": "Gedanke"
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",
@@ -110,6 +113,8 @@
   },
   "product": {
     "pageTitle": "Produkt-Chat",
+    "evalTitle": "Produktbewertung",
+    "evalDesc": "Bewerte Produktkonzepte aus der Persona-Perspektive.",
     "emptyTitle": "Produkt-Assistent",
     "emptyDesc": "Lade Bilder oder Videos hoch und stelle Fragen zu deinen Produkten.",
     "uploading": "Medien werden hochgeladen...",

@@ -26,7 +26,10 @@
     "defaultPersona": "默认（无人设）",
     "copy": "复制对话",
     "copied": "已复制！",
-    "share": "分享链接"
+    "share": "分享链接",
+    "interviewLabel": "用户访谈",
+    "interviewEmpty": "提出一个访谈问题。",
+    "thought": "思考"
   },
   "persona": {
     "pageTitle": "人格管理",
@@ -110,6 +113,8 @@
   },
   "product": {
     "pageTitle": "产品对话",
+    "evalTitle": "产品评估",
+    "evalDesc": "从人格视角评估产品概念。",
     "emptyTitle": "产品助手",
     "emptyDesc": "上传图片或视频，询问关于产品的问题。",
     "uploading": "正在上传媒体...",
