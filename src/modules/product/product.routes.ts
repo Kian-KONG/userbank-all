@@ -8,6 +8,7 @@ import { getPersona } from '../persona/persona.service.js';
 import { createConversation, saveMessage } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+import { getReplyStyle } from '../chat/reply-styles.service.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -95,7 +96,9 @@ export async function productRoutes(app: FastifyInstance) {
 
     const messages = [...newMessages];
     if (personaSystemPrompt) {
-      messages.unshift({ role: 'system', content: personaSystemPrompt });
+      const evalStyle = await getReplyStyle('product_eval');
+      const stylePrompt = evalStyle?.prompt || '';
+      messages.unshift({ role: 'system', content: `${stylePrompt}\n\n${personaSystemPrompt}` });
     }
 
     const result = await analyzeProduct(messages);
