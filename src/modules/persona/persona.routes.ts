@@ -23,6 +23,15 @@ const personaBodySchema = {
   },
 } as const;
 
+const generateBodySchema = {
+  type: 'object',
+  required: ['description'],
+  properties: {
+    description: { type: 'string' },
+    existingPrompt: { type: 'string' },
+  },
+} as const;
+
 const distillBodySchema = {
   type: 'object',
   required: ['conversationId'],
@@ -170,6 +179,52 @@ export async function personaRoutes(app: FastifyInstance) {
       const message = err instanceof Error ? err.message : String(err);
       return reply.status(400).send({ error: message });
     }
+  });
+
+  // ─── Prompt generation ───
+
+  app.post('/personas/generate-prompt', { schema: { body: generateBodySchema } }, async (request, reply) => {
+    const body = request.body as { description: string; existingPrompt?: string };
+    const description = body.description?.trim();
+    if (!description) return reply.status(400).send({ error: 'description is required' });
+
+    const existing = body.existingPrompt?.trim();
+    const userContent = existing
+      ? `Description: ${description}\n\nExisting prompt (improve this, keeping its strengths):\n${existing}`
+      : `Create a system prompt for: ${description}`;
+
+    const response = await fetch(env.LLM_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${env.LLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: env.LLM_MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: `You are an expert prompt engineer. Convert a user's persona description into a well-structured system prompt. If an existing prompt is provided, improve it based on the description rather than starting from scratch. Output ONLY the system prompt, no explanations.\n\nStructure:\n1. Start with "You are [role/identity]"\n2. Include core principles and thinking models (2-4 items)\n3. Define language style and tone\n4. Mention key behaviors or constraints`,
+          },
+          { role: 'user', content: userContent },
+        ],
+        temperature: 0.7,
+        max_tokens: 2000,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+    }
+
+    const data = await response.json() as any;
+    const systemPrompt = data?.choices?.[0]?.message?.content?.trim();
+    if (!systemPrompt) return reply.status(502).send({ error: 'No content in LLM response' });
+
+    return reply.send({ systemPrompt });
   });
 
   // ─── Skills list ───
