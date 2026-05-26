@@ -1,4 +1,4 @@
-import type { KnowledgeListResponse, KnowledgeUploadResponse, DocumentChunk } from '../types/knowledge';
+import type { KnowledgeListResponse, KnowledgeUploadResponse, DocumentChunk, PaginatedChunks } from '../types/knowledge';
 import { apiClient } from './api-client';
 
 export const knowledgeClient = {
@@ -18,9 +18,10 @@ export const knowledgeClient = {
     return apiClient.deleteDocument(id);
   },
 
-  async getChunks(docId: string): Promise<DocumentChunk[]> {
+  async getChunks(docId: string, page = 1, pageSize = 10): Promise<PaginatedChunks> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-    const res = await fetch(`${baseUrl}/documents/${docId}/chunks`);
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    const res = await fetch(`${baseUrl}/documents/${docId}/chunks?${params}`);
     if (!res.ok) throw new Error(`Failed to get chunks (${res.status})`);
     return res.json();
   },

@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useState, useRef, useCallback, type KeyboardEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { knowledgeClient } from '@/services/knowledge-client';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DocumentChunk } from '@/types/knowledge';
 
 export function ChunkPage() {
@@ -13,18 +14,40 @@ export function ChunkPage() {
   const [filename, setFilename] = useState('');
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [pageLoading, setPageLoading] = useState(false);
+
+  const loadPage = useCallback(async (p: number) => {
+    if (!id) return;
+    setPageLoading(true);
+    try {
+      const res = await knowledgeClient.getChunks(id, p, 10);
+      setChunks(res.chunks);
+      setTotal(res.total);
+      setTotalPages(res.totalPages);
+      setPage(res.page);
+    } finally {
+      setPageLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
     if (!id) return;
-    knowledgeClient.getChunks(id)
-      .then(setChunks)
+    loadPage(1)
       .catch(() => {})
       .finally(() => setLoading(false));
     knowledgeClient.list().then(res => {
       const doc = res.files.find(f => f.id === id);
       if (doc) setFilename(doc.name);
     }).catch(() => {});
-  }, [id]);
+  }, [id, loadPage]);
+
+  const goTo = (p: number) => {
+    if (p < 1 || p > totalPages) return;
+    loadPage(p);
+  };
 
   if (loading) {
     return (
@@ -45,19 +68,47 @@ export function ChunkPage() {
           {t('knowledge.backToList')}
         </button>
         <h1 className="text-2xl font-bold truncate">{filename}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{chunks.length} chunks</p>
+        <p className="text-sm text-muted-foreground mt-1">{total} chunks</p>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-none space-y-3">
-        {chunks.map((chunk) => (
-          <ChunkRow
-            key={chunk.index}
-            docId={id!}
-            chunk={chunk}
-            onUpdate={(c) => setChunks(prev => prev.map(x => x.index === c.index ? c : x))}
-          />
-        ))}
+        {pageLoading ? (
+          <div className="flex justify-center py-12"><LoadingSpinner /></div>
+        ) : (
+          chunks.map((chunk) => (
+            <ChunkRow
+              key={chunk.index}
+              docId={id!}
+              chunk={chunk}
+              onUpdate={(c) => setChunks(prev => prev.map(x => x.index === c.index ? c : x))}
+            />
+          ))
+        )}
       </div>
+
+      {totalPages > 1 && (
+        <div className="shrink-0 py-3 flex items-center justify-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={page <= 1 || pageLoading}
+            onClick={() => goTo(page - 1)}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page} of {totalPages}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={page >= totalPages || pageLoading}
+            onClick={() => goTo(page + 1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
     </main>
   );
 }
