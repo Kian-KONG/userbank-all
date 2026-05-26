@@ -2,22 +2,18 @@ import { embed } from '../indexing/embedding.client.js';
 import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
-import { saveMessage } from './context.js';
+import { saveMessage, saveMessages, type ChatCitation } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { createHash } from 'node:crypto';
+import { env } from '../../config/env.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
 // ─── Citation type ──────────────────────────────────────────────────
 
-export interface ChatCitation {
-  id: string;
-  title: string;
-  url: string;
-  snippet: string;
-}
+export type { ChatCitation } from './context.js';
 
 // ─── Answer result ──────────────────────────────────────────────────
 
@@ -62,10 +58,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   }
 
   // 1. Save user messages
-  for (const msg of newMessages) {
-    if (msg.role === 'user') {
-      await saveMessage(conversationId, 'user', typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content));
-    }
+  const userMsgs = newMessages.filter(m => m.role === 'user');
+  if (userMsgs.length > 0) {
+    await saveMessages(conversationId, userMsgs.map(m => ({
+      role: 'user' as const,
+      content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+    })));
   }
 
   // 2. Embed question
@@ -95,40 +93,45 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     for (const c of allChunks) {
       if (!seen.has(c.documentId)) {
         seen.add(c.documentId);
-        citations.push({ id: c.documentId, title: c.filename, url: '', snippet: c.content.slice(0, 200) });
+        citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.index });
       }
     }
   } else {
     const qHash = hashQuestion(question);
-    const cachedRAG = await getCachedRAGResults(qHash);
+    const cachedRAG = await getCachedRAGResults(qHash, personaId);
 
     if (cachedRAG) {
       ragChunks = cachedRAG.texts;
       if (cachedRAG.citations.length > 0) {
-        citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
+        citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet }));
       }
     } else {
-      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector });
+      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector, conversationId });
       if (trigger.shouldTrigger) {
         const candidates = await search(questionVector, 10);
-        if (candidates.length > 0) {
-          const candidateTexts = candidates.map(c => c.metadata.text);
+        const relevantCandidates = candidates.filter(c => c.score >= env.RAG_SEARCH_THRESHOLD);
+        if (relevantCandidates.length > 0) {
+          const candidateTexts = relevantCandidates.map(c => c.metadata.text);
           const ranked = await rerank(question, candidateTexts, 4);
-          const topContexts = ranked.map(r => candidateTexts[r.index]);
-          ragChunks = topContexts;
+          const goodRanked = ranked.filter(r => r.score >= env.RAG_RERANK_THRESHOLD);
 
-          // Build citations from ranked candidates
-          const cacheCitations: { id: string; title: string; snippet: string }[] = [];
-          for (const r of ranked) {
-            const c = candidates[r.index];
-            cacheCitations.push({
-              id: c.metadata.documentId,
-              title: c.metadata.sourceFile,
-              snippet: c.metadata.text.slice(0, 200),
-            });
+          if (goodRanked.length > 0) {
+            const topContexts = goodRanked.map(r => candidateTexts[r.index]);
+            ragChunks = topContexts;
+
+            const cacheCitations: { id: string; title: string; snippet: string; chunkIndex?: number }[] = [];
+            for (const r of goodRanked) {
+              const c = relevantCandidates[r.index];
+              cacheCitations.push({
+                id: c.metadata.documentId,
+                title: c.metadata.sourceFile,
+                snippet: c.metadata.text.slice(0, 200),
+                chunkIndex: c.metadata.chunkIndex,
+              });
+            }
+            citations = cacheCitations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet, chunkIndex: c.chunkIndex }));
+            await setCachedRAGResults(qHash, personaId, topContexts, cacheCitations);
           }
-          citations = cacheCitations.map(c => ({ id: c.id, title: c.title, url: '', snippet: c.snippet }));
-          await setCachedRAGResults(qHash, topContexts, cacheCitations);
         }
       }
     }
@@ -168,7 +171,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const llmResult = complete(contextMessages);
 
   // 7. Wrap for persistence + memory extraction
-  const result = wrapStreamWithMemory(llmResult, conversationId, question);
+  const result = wrapStreamWithMemory(llmResult, conversationId, question, citations);
 
   return {
     stream: result.stream,
@@ -182,6 +185,7 @@ function wrapStreamWithMemory(
   llmResult: LLMStreamResult,
   conversationId: string,
   userQuestion: string,
+  citations: ChatCitation[],
 ): LLMStreamResult {
   let fullResponse = '';
   const originalStream = llmResult.stream;
@@ -194,7 +198,7 @@ function wrapStreamWithMemory(
           const { done, value } = await reader.read();
           if (done) {
             if (fullResponse) {
-              await saveMessage(conversationId, 'assistant', fullResponse);
+              await saveMessage(conversationId, 'assistant', fullResponse, citations);
               runSkill('memory-extractor', {
                 conversationId,
                 userMessage: userQuestion,
@@ -216,5 +220,5 @@ function wrapStreamWithMemory(
     },
   });
 
-  return { stream: persistentStream, abort: llmResult.abort, usage: llmResult.usage };
+  return { stream: persistentStream, abort: () => { llmResult.abort(); persistentStream.cancel().catch(() => {}); }, usage: llmResult.usage };
 }

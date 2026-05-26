@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { db, conversations, messages, memories } from '../../plugins/db.js';
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, isNotNull, desc } from 'drizzle-orm';
+
+export interface ChatCitation {
+  id: string;
+  title: string;
+  snippet: string;
+  chunkIndex?: number;
+  url?: string;
+}
 
 export interface ConversationRow {
   id: string;
@@ -15,6 +23,7 @@ export interface MessageRow {
   conversationId: string;
   role: string;
   content: string;
+  citations?: ChatCitation[] | null;
   createdAt: string;
 }
 
@@ -29,11 +38,21 @@ export async function createConversation(title?: string, personaId?: string): Pr
 }
 
 export async function getConversation(id: string): Promise<ConversationRow | null> {
-  return (db.select().from(conversations).where(eq(conversations.id, id)).get() ?? null) as ConversationRow | null;
+  const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id)).limit(1);
+  return (conversation ?? null) as ConversationRow | null;
+}
+
+export async function updateConversationPersona(conversationId: string, personaId: string): Promise<void> {
+  await db.update(conversations)
+    .set({ personaId, updatedAt: new Date().toISOString() })
+    .where(eq(conversations.id, conversationId));
 }
 
 export async function listConversations(): Promise<ConversationRow[]> {
-  return db.select().from(conversations).all() as ConversationRow[];
+  return await db.select()
+    .from(conversations)
+    .where(isNotNull(conversations.personaId))
+    .orderBy(desc(conversations.updatedAt)) as ConversationRow[];
 }
 
 export async function deleteConversation(id: string): Promise<boolean> {
@@ -51,24 +70,45 @@ export async function saveMessage(
   conversationId: string,
   role: 'user' | 'assistant' | 'system',
   content: string,
+  citations?: ChatCitation[],
 ): Promise<MessageRow> {
-  const row = {
+  const row: MessageRow & { citations?: ChatCitation[] | null } = {
     id: randomUUID(),
     conversationId,
     role,
     content,
+    citations: citations && citations.length > 0 ? citations : null,
     createdAt: new Date().toISOString(),
   };
-  await db.insert(messages).values(row);
+  await db.insert(messages).values(row as any);
   await db.update(conversations)
     .set({ updatedAt: row.createdAt })
     .where(eq(conversations.id, conversationId));
   return row;
 }
 
+export async function saveMessages(
+  conversationId: string,
+  items: { role: 'user' | 'assistant' | 'system'; content: string }[],
+): Promise<void> {
+  if (items.length === 0) return;
+  const now = new Date().toISOString();
+  const rows = items.map(item => ({
+    id: randomUUID(),
+    conversationId,
+    role: item.role,
+    content: item.content,
+    createdAt: now,
+  }));
+  await db.insert(messages).values(rows);
+  await db.update(conversations)
+    .set({ updatedAt: now })
+    .where(eq(conversations.id, conversationId));
+}
+
 export async function getMessages(conversationId: string): Promise<MessageRow[]> {
-  return db.select().from(messages)
+  const rows = await db.select().from(messages)
     .where(eq(messages.conversationId, conversationId))
-    .orderBy(asc(messages.createdAt))
-    .all() as MessageRow[];
+    .orderBy(asc(messages.createdAt));
+  return rows as MessageRow[];
 }

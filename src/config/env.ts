@@ -10,11 +10,11 @@ const envSchema = z.object({
 
   REDIS_URL: z.string().default('redis://localhost:6379'),
 
-  DATABASE_URL: z.string().default('./data/rag.db'),
+  DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/rag_backend'),
 
-  MINERU_API_URL: z.string(),
-  MINERU_API_KEY: z.string().optional(),
-  MINERU_MODE: z.enum(['auto', 'agent', 'precision']).default('auto'),
+  MINERU_MODE: z.enum(['agent', 'precision', 'auto']).default('agent'),
+  MINERU_API_URL: z.string().default('https://mineru.net'),
+  MINERU_API_KEY: z.string(),
 
   EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
   EMBEDDING_API_KEY: z.string(),
@@ -28,18 +28,20 @@ const envSchema = z.object({
   LLM_API_KEY: z.string(),
   LLM_MODEL: z.string().default('deepseek-chat'),
 
-  VECTOR_STORE_API_URL: z.string(),
-  VECTOR_STORE_API_KEY: z.string(),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
+
+  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
+  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),
+
+  INDEXING_CONCURRENCY: z.coerce.number().default(5),
 
   CORS_ORIGIN: z.string().default('*'),
 
-  MINIO_ENDPOINT: z.string().optional(),
-  MINIO_PORT: z.coerce.number().default(9000),
-  MINIO_USE_SSL: z.preprocess(val => val === 'true' || val === true, z.boolean()).default(false),
-  MINIO_ACCESS_KEY: z.string().default('minioadmin'),
-  MINIO_SECRET_KEY: z.string().default('minioadmin'),
-  MINIO_BUCKET: z.string().default('rag-documents'),
+  OSS_REGION: z.string().optional(),
+  OSS_BUCKET: z.string().optional(),
+  OSS_ACCESS_KEY_ID: z.string().optional(),
+  OSS_ACCESS_KEY_SECRET: z.string().optional(),
+  OSS_ENDPOINT: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -3,5 +3,6 @@ dist/
 data/
 minio_data/
 .env
+k8s/base/secrets.yaml
 *.log
 .DS_Store

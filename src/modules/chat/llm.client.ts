@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js';
-import type { ChatMessage, LLMStreamResult } from './types.js';
+import type { ChatMessage, LLMMessage, LLMResponse, LLMJsonOptions, LLMStreamResult } from './types.js';
 
 interface LLMChunk {
   choices: {
@@ -17,6 +17,42 @@ export function complete(messages: ChatMessage[]): LLMStreamResult {
   return streamChat(env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL, messages);
 }
 
+export async function completeJson(
+  messages: LLMMessage[],
+  options: LLMJsonOptions = {},
+): Promise<LLMResponse> {
+  const {
+    prefix,
+    model = env.LLM_MODEL,
+    temperature = 0.1,
+    maxTokens = 2000,
+    timeout = 120_000,
+  } = options;
+
+  const response = await fetch(env.LLM_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${env.LLM_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      stream: false,
+    }),
+    signal: AbortSignal.timeout(timeout),
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new Error(`LLM API error: ${response.status} ${text}`);
+  }
+
+  return response.json() as Promise<LLMResponse>;
+}
+
 export function streamChat(
   apiUrl: string,
   apiKey: string,
@@ -31,7 +67,7 @@ export function streamChat(
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
 
-  const collectedUsage: LLMStreamResult['usage'] = null;
+  let collectedUsage: LLMStreamResult['usage'] = null;
 
   function finalize() {
     if (cleanup) return;

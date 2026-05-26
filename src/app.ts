@@ -2,6 +2,8 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { env } from './config/env.js';
 import { documentRoutes } from './modules/documents/document.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
@@ -43,6 +45,24 @@ export async function buildApp() {
   await app.register(healthRoutes);
   await app.register(personaRoutes);
   await app.register(productRoutes);
+
+  app.get('/data/avatars/:filename', async (request, reply) => {
+    const { filename } = request.params as { filename: string };
+    const filePath = join(process.cwd(), 'data', 'avatars', filename);
+
+    const ext = filename.split('.').pop()?.toLowerCase() || 'png';
+    const mimeTypes: Record<string, string> = {
+      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+      gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
+    };
+
+    try {
+      const data = await readFile(filePath);
+      return reply.header('Content-Type', mimeTypes[ext] || 'image/png').send(data);
+    } catch {
+      return reply.status(404).send({ error: 'Avatar not found' });
+    }
+  });
 
   return app;
 }

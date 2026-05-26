@@ -4,22 +4,25 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 
 ## Tech Stack
 
-- **Runtime:** Node.js 20+, TypeScript, ESM
+- **Runtime:** Node.js 24, TypeScript, ESM
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
 - **Task Queue:** BullMQ + Redis
-- **Database:** SQLite (dev) / PostgreSQL (prod) via Drizzle ORM
+- **Database:** PostgreSQL via Drizzle ORM
+- **Vector Search:** pgvector on PostgreSQL
 - **AI:** External APIs for document parsing, embedding, reranking, and LLM
 
 ## Prerequisites
 
-- Node.js >= 20
+- Node.js 24.x
+- PostgreSQL
 - Redis (for BullMQ)
-- API keys for: MinerU, Embedding, Reranker, LLM, Vector Store
+- API keys for: MinerU, Embedding, Reranker, LLM
 
 ## Installation
 
 ```bash
 npm install
+docker compose -f docker-compose.infra.yml up -d
 ```
 
 ## Configuration
@@ -31,6 +34,8 @@ cp .env.example .env
 ```
 
 Edit `.env` with your API keys and endpoints.
+
+For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
 
 ## Development
 
@@ -92,5 +97,5 @@ src/
 ## Architecture
 
 1. **Upload:** POST a file → saved to temp dir → MinerU API parses it → BullMQ job created
-2. **Indexing Worker:** MinerU text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to vector store
-3. **Chat:** Question embedding → vector search (top-10) → reranker (top-4) → LLM streaming via SSE
+2. **Indexing Worker:** MinerU text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to pgvector
+3. **Chat:** Question embedding → pgvector search (top-10) → reranker (top-4) → LLM streaming via SSE

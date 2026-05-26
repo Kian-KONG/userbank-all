@@ -144,7 +144,7 @@ Status values: `pending` → `processing` → `completed` | `failed`
 
 ### `DELETE /documents/:id`
 
-Delete a document and its vectors from Qdrant.
+Delete a document and its vectors from PostgreSQL pgvector storage.
 
 **Response 204** — deleted.  
 **Response 404** — not found.
@@ -177,7 +177,7 @@ Multi-turn conversation with RAG context. Response is **SSE stream**.
 | messages[].content | string | yes | Message text |
 | personaId | string | no | Persona ID to inject system prompt |
 
-The last `user` message is used for RAG retrieval (embed → Qdrant → rerank → LLM).
+The last `user` message is used for RAG retrieval (embed → pgvector → rerank → LLM).
 
 **SSE Response:**
 
@@ -256,8 +256,8 @@ Works identically to `/chat` but uses a product-analysis system prompt template.
 
 ```
 Upload → MinerU API parse → chunking (500 chars / 50 overlap)
-       → batch embedding (SiliconFlow BGE-M3) → Qdrant vector store
+      → batch embedding (SiliconFlow BGE-M3) → pgvector
 
-Chat   → embed question → Qdrant search (top-10) 
+    Chat   → embed question → pgvector search (top-10) 
        → reranker (top-4) → LLM streaming via SSE
 ```

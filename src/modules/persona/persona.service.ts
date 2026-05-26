@@ -2,6 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 
+export interface PersonaTraits {
+  identity?: string;
+  expertise?: string[];
+  preferences?: string[];
+  goals?: string[];
+  style?: string;
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -9,6 +17,8 @@ export interface Persona {
   description: string;
   model: string;
   temperature: number;
+  avatar: string | null;
+  traits: PersonaTraits;
   createdAt: string;
   updatedAt: string;
 }
@@ -19,6 +29,8 @@ export interface CreatePersonaInput {
   description?: string;
   model?: string;
   temperature?: number;
+  avatar?: string;
+  traits?: PersonaTraits;
 }
 
 export interface UpdatePersonaInput {
@@ -27,14 +39,17 @@ export interface UpdatePersonaInput {
   description?: string;
   model?: string;
   temperature?: number;
+  avatar?: string;
+  traits?: PersonaTraits;
 }
 
 export async function listPersonas(): Promise<Persona[]> {
-  return db.select().from(personas).all() as Persona[];
+  return await db.select().from(personas) as Persona[];
 }
 
 export async function getPersona(id: string): Promise<Persona | null> {
-  return (db.select().from(personas).where(eq(personas.id, id)).get() ?? null) as Persona | null;
+  const [persona] = await db.select().from(personas).where(eq(personas.id, id)).limit(1);
+  return (persona ?? null) as Persona | null;
 }
 
 export async function createPersona(input: CreatePersonaInput): Promise<Persona> {
@@ -46,6 +61,8 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     description: input.description ?? '',
     model: input.model ?? 'deepseek-v4-pro',
     temperature: input.temperature ?? 0.7,
+    avatar: input.avatar ?? null,
+    traits: input.traits ?? {},
     createdAt: now,
     updatedAt: now,
   };
@@ -64,6 +81,8 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
     description: input.description ?? existing.description,
     model: input.model ?? existing.model,
     temperature: input.temperature ?? existing.temperature,
+    avatar: input.avatar !== undefined ? input.avatar : existing.avatar,
+    traits: input.traits !== undefined ? input.traits : existing.traits,
     updatedAt: new Date().toISOString(),
   };
 
@@ -74,7 +93,9 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
 export async function deletePersona(id: string): Promise<boolean> {
   const existing = await getPersona(id);
   if (!existing) return false;
-  await db.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
-  await db.delete(personas).where(eq(personas.id, id));
+  await db.transaction(async (tx) => {
+    await tx.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
+    await tx.delete(personas).where(eq(personas.id, id));
+  });
   return true;
 }
