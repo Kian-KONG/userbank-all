@@ -8,6 +8,7 @@ import { PersonaEditPage } from './pages/PersonaEditPage';
 import { ProductPage } from './pages/ProductPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { ChunkPage } from './pages/ChunkPage';
+import { SharePage } from './pages/SharePage';
 import { ROUTES } from '@/constants';
 
 export default function App() {
@@ -28,6 +29,7 @@ export default function App() {
           <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
           <Route path="/knowledge/chunks/:id" element={<ChunkPage />} />
         </Route>
+        <Route path="/share/:shareId" element={<SharePage />} />
         <Route path="*" element={<Navigate to={ROUTES.PERSONA} replace />} />
       </Routes>
     </BrowserRouter>

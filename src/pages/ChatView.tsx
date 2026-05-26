@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useChatStore } from '@/stores/chat';
 import { usePersonaStore } from '@/stores/persona';
 import { useConversationStore } from '@/stores/conversation';
@@ -9,10 +10,13 @@ import { PersonaBackground } from '@/features/chat/components/PersonaBackground'
 import { PersonaPool } from '@/pages/PersonaPool';
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { ArrowLeftRight, Clock, MessageSquare } from 'lucide-react';
+import { copyToClipboard } from '@/lib/copy';
+import { apiClient } from '@/services/api-client';
+import { ArrowLeftRight, Clock, MessageSquare, Copy, Link } from 'lucide-react';
 import { ROUTES } from '@/constants';
 
 export function ChatView() {
+  const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -21,6 +25,8 @@ export function ChatView() {
   const setSelectedPersona = useChatStore((s) => s.setSelectedPersona);
   const setSelectedPersonaSilent = useChatStore((s) => s.setSelectedPersonaSilent);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
+  const messages = useChatStore((s) => s.messages);
+  const conversationId = useChatStore((s) => s.conversationId);
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
   const { loadConversation } = useConversationStore();
@@ -29,6 +35,7 @@ export function ChatView() {
 
   const [initialized, setInitialized] = useState(false);
   const [layoutReversed, setLayoutReversed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
 
@@ -68,6 +75,23 @@ export function ChatView() {
     navigate(ROUTES.PERSONA_CHAT);
   };
 
+  const handleCopy = async () => {
+    const markdown = formatConversationMarkdown(activePersona.name, messages);
+    await copyToClipboard(markdown);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleShare = async () => {
+    if (!conversationId) return;
+    try {
+      const share = await apiClient.shareConversation(conversationId);
+      await copyToClipboard(`${window.location.origin}${share.url}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* */ }
+  };
+
   const toggleHistory = () => {
     navigate(showHistory ? ROUTES.PERSONA_CHAT : ROUTES.PERSONA_CHAT_HISTORY);
   };
@@ -105,6 +129,25 @@ export function ChatView() {
               <Clock className="h-3.5 w-3.5" />
             )}
           </button>
+          <button
+            onClick={handleCopy}
+            disabled={!conversationId && messages.length === 0}
+            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors disabled:opacity-30"
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={handleShare}
+            disabled={!conversationId}
+            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors disabled:opacity-30"
+          >
+            <Link className="h-3.5 w-3.5" />
+          </button>
+          {copied && (
+            <span className="text-xs text-primary font-medium px-2">
+              {t('chat.copied')}
+            </span>
+          )}
         </div>
       </div>
       {rightContent}
@@ -124,4 +167,21 @@ export function ChatView() {
       </div>
     </div>
   );
+}
+
+function formatConversationMarkdown(personaName: string, msgs: { role: string; content: string }[]): string {
+  const lines = [
+    '**userbank Chat**',
+    `Persona: ${personaName}`,
+    `Date: ${new Date().toLocaleDateString()}`,
+    '',
+    '---',
+    '',
+  ];
+  for (const m of msgs) {
+    const label = m.role === 'user' ? 'You' : personaName;
+    lines.push(`**${label}:** ${m.content}`);
+    lines.push('');
+  }
+  return lines.join('\n');
 }

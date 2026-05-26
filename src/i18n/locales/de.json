@@ -23,7 +23,10 @@
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
     "deleteConversation": "Unterhaltung löschen",
-    "defaultPersona": "Standard (keine Persona)"
+    "defaultPersona": "Standard (keine Persona)",
+    "copy": "Chat kopieren",
+    "copied": "Kopiert!",
+    "share": "Link teilen"
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",

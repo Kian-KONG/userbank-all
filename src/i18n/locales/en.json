@@ -23,7 +23,10 @@
     "newConversation": "New conversation",
     "noConversations": "No conversations yet.",
     "deleteConversation": "Delete conversation",
-    "defaultPersona": "Default (no persona)"
+    "defaultPersona": "Default (no persona)",
+    "copy": "Copy Chat",
+    "copied": "Copied!",
+    "share": "Share Link"
   },
   "persona": {
     "pageTitle": "Persona Manager",

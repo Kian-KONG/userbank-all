@@ -5,6 +5,7 @@ export const API_ENDPOINTS = {
   CHAT: '/chat',
   CHAT_NATIVE: '/chat/native',
   CONVERSATIONS: '/conversations',
+  SHARED: '/shared',
   // Personas
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
