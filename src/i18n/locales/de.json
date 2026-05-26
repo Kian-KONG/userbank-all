@@ -7,9 +7,7 @@
     "version": "userbank v0.1.0"
   },
   "nav": {
-    "chat": "Chat",
     "persona": "Persona",
-    "product": "Produkt",
     "knowledge": "Wissensbasis"
   },
   "chat": {
@@ -32,6 +30,22 @@
     "heading": "Personas",
     "newButton": "Neue Persona",
     "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
+    "pool": {
+      "title": "Persona-Pool",
+      "subtitle": "Wähle eine Persona zum Chatten",
+      "manage": "Verwalten",
+      "new": "Neu",
+      "characters": "Charaktere",
+      "developers": "Entwickler",
+      "creative": "Kreativ",
+      "thinkers": "Denker",
+      "yourPersonas": "Deine Personas",
+      "emptyTitle": "Noch keine Personas",
+      "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart.",
+      "createFirst": "Erstelle deine erste Persona",
+      "startChat": "Chat starten →",
+      "back": "Personas durchsuchen"
+    },
     "form": {
       "create": "Persona erstellen",
       "edit": "Persona bearbeiten",
@@ -44,19 +58,51 @@
       "cancel": "Abbrechen",
       "saving": "Speichern...",
       "update": "Aktualisieren",
-      "createBtn": "Erstellen"
+      "createBtn": "Erstellen",
+      "avatar": "Avatar",
+      "avatarUpload": "Bild hochladen",
+      "avatarUrlPlaceholder": "Oder Bild-URL einfügen",
+      "model": "Modell (erweitert)",
+      "temperature": "Temperature (erweitert)",
+      "advanced": "Erweitert",
+      "generate": "Prompt generieren",
+      "generateDesc": "Beschreibe deine Persona in natürlicher Sprache...",
+      "generateBtn": "Generieren",
+      "generating": "Wird generiert...",
+      "preview": "Vorschau",
+      "usePrompt": "Diesen Prompt verwenden"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",
-      "deleteAria": "{{name}} löschen"
+      "deleteAria": "{{name}} löschen",
+      "deleteConfirm": "Persona \"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden.",
+      "deleteConfirmBtn": "Ja, löschen",
+      "cancelDelete": "Abbrechen"
+    },
+    "traits": {
+      "identity": "Identität",
+      "expertise": "Expertise",
+      "preferences": "Präferenzen",
+      "goals": "Ziele",
+      "style": "Stil",
+      "extracted": "Aus Gespräch extrahiert"
     },
     "backToList": "Zurück zur Liste",
+    "deletePersona": "Persona löschen",
     "documents": "Wissensdokumente",
     "uploadDoc": "Dokument hochladen",
     "noDocuments": "Noch keine Dokumente hochgeladen.",
     "fulltext": "Volltextsuche",
     "tree": "Verzeichnisbaum",
     "noResults": "Keine Ergebnisse gefunden.",
+    "tabs": {
+      "chat": "Chat",
+      "history": "Verlauf",
+      "product": "Produkt",
+      "edit": "Bearbeiten"
+    },
+    "nowPlaying": "Jetzt läuft",
+    "nowPlaying.close": "Schließen",
     "notFound": "Persona nicht gefunden"
   },
   "product": {

@@ -10,6 +10,7 @@ export function mapPersona(be: Record<string, unknown>): Persona {
     model: (be.model as string) || undefined,
     temperature: typeof be.temperature === 'number' ? be.temperature : undefined,
     avatar: be.avatar as string | undefined,
+    traits: (be.traits as Persona['traits']) || undefined,
     createdAt: new Date(be.createdAt as string).getTime(),
     updatedAt: new Date(be.updatedAt as string).getTime(),
   };

@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PersonaAvatar } from '@/components/PersonaAvatar';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -49,34 +50,44 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 mb-1 w-56 rounded-md border border-border bg-card shadow-2 z-50 py-1">
+        <div className="absolute bottom-full left-0 mb-1 w-64 rounded-md border border-border bg-card shadow-2 z-50 py-1">
           <button
             type="button"
             onClick={() => { onChange(''); setOpen(false); }}
             className={cn(
-              'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1',
+              'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1 flex items-center gap-2',
               !selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
             )}
           >
-            {t('chat.defaultPersona')}
+            <span className="flex h-6 w-6 items-center justify-center shrink-0">
+              <Bot className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="font-medium">{t('chat.defaultPersona')}</div>
+            </div>
           </button>
           <div className="mx-1 my-0.5 border-t border-border" />
-          {personas.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => { onChange(p.id); setOpen(false); }}
-              className={cn(
-                'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1',
-                p.id === selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
-              )}
-            >
-              <div className="font-medium truncate">{p.name}</div>
-              {p.description && (
-                <div className="text-xs text-muted-foreground/70 truncate mt-0.5">{p.description}</div>
-              )}
-            </button>
-          ))}
+          {personas.map((p) => {
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => { onChange(p.id); setOpen(false); }}
+                className={cn(
+                  'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1 flex items-center gap-2',
+                  p.id === selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
+                )}
+              >
+                <PersonaAvatar persona={p} size="sm" />
+                <div>
+                  <div className="font-medium truncate">{p.name}</div>
+                  {p.description && (
+                    <div className="text-xs text-muted-foreground/70 truncate mt-0.5">{p.description}</div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

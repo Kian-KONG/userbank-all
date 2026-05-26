@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
   // Personas
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
+  PERSONAS_GENERATE: '/personas/generate-prompt',
   SKILLS: '/skills',
   // Documents (Knowledge Base)
   DOCUMENTS: '/documents',
@@ -27,10 +28,13 @@ export function getApiBaseUrl(): string {
 // ==================== ROUTES ====================
 
 export const ROUTES = {
-  CHAT: '/chat',
   PERSONA: '/persona',
-  PERSONA_NEW: '/persona/new',
-  PERSONA_EDIT: '/persona/:id',
-  PRODUCT: '/product',
+  PERSONA_CHAT: '/persona/chat',
+  PERSONA_CHAT_CONV: '/persona/chat/:convId',
+  PERSONA_CHAT_HISTORY: '/persona/chat/history',
+  PERSONA_CHAT_PRODUCT: '/persona/chat/product',
+  PERSONA_EDIT: '/persona/edit',
+  PERSONA_EDIT_NEW: '/persona/edit/new',
+  PERSONA_EDIT_BY_ID: '/persona/edit/:id',
   KNOWLEDGE: '/knowledge',
 } as const;

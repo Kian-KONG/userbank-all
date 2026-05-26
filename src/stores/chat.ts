@@ -45,8 +45,11 @@ interface ChatState {
   status: ChatStatus;
   error: string | null;
   conversationId: string | null;
+  selectedPersonaId: string;
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
+  setSelectedPersona: (id: string) => void;
+  setSelectedPersonaSilent: (id: string) => void;
   loadConversation: (messages: ChatMessage[], conversationId: string) => void;
 }
 
@@ -55,6 +58,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   status: 'idle',
   error: null,
   conversationId: null,
+  selectedPersonaId: '',
 
   send: async (content, collectionId, personaId) => {
     const { messages, conversationId, status } = get();
@@ -120,6 +124,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         ),
         status: 'idle',
         conversationId: res.conversationId ?? conversationId,
+        selectedPersonaId: personaId ?? s.selectedPersonaId,
       }));
     } catch (e) {
       if (ac.signal.aborted) return;
@@ -137,6 +142,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
   clearMessages: () => {
     cancelActiveStream();
     set({ messages: [], status: 'idle', error: null, conversationId: null });
+  },
+
+  setSelectedPersona: (id: string) => {
+    cancelActiveStream();
+    set({ selectedPersonaId: id, messages: [], conversationId: null });
+  },
+
+  setSelectedPersonaSilent: (id: string) => {
+    set({ selectedPersonaId: id });
   },
 
   loadConversation: (messages, conversationId) => {

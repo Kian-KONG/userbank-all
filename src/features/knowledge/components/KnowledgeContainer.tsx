@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { useKnowledgeStore } from '@/stores/knowledge';
 import { FileCard, FileCardSkeleton } from './FileCard';
 import { FileUpload } from './FileUpload';
@@ -7,6 +8,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 
 export function KnowledgeContainer() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { files, status, error, uploadProgress, fetchFiles, uploadFile, deleteFile } = useKnowledgeStore();
   const isLoading = status === 'loading';
   const isUploading = status === 'uploading';
@@ -50,7 +52,12 @@ export function KnowledgeContainer() {
 
       <div className="space-y-2">
         {files.map((file) => (
-          <FileCard key={file.id} file={file} onDelete={deleteFile} />
+          <FileCard
+            key={file.id}
+            file={file}
+            onDelete={deleteFile}
+            onClick={file.status === 'ready' ? () => navigate(`/knowledge/chunks/${file.id}`) : undefined}
+          />
         ))}
       </div>
     </div>

@@ -26,7 +26,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
     set({ loading: true, error: null });
     try {
       const list = await apiClient.listConversations();
-      list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
       set({ conversations: list, loading: false });
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to load conversations', loading: false });
@@ -44,6 +43,7 @@ export const useConversationStore = create<ConversationState>((set) => ({
           id: m.id,
           role: m.role as 'user' | 'assistant',
           content: m.content,
+          citations: m.citations ?? undefined,
           timestamp: new Date(m.createdAt).getTime(),
         }));
     } finally {
@@ -53,11 +53,12 @@ export const useConversationStore = create<ConversationState>((set) => ({
 
   deleteConversation: async (id: string) => {
     await apiClient.deleteConversation(id);
+    const wasActive = useConversationStore.getState().activeId === id;
     set((s) => ({
       conversations: s.conversations.filter((c) => c.id !== id),
       activeId: s.activeId === id ? null : s.activeId,
     }));
-    if (useConversationStore.getState().activeId === id) {
+    if (wasActive) {
       useChatStore.getState().clearMessages();
     }
   },

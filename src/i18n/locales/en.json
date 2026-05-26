@@ -7,9 +7,7 @@
     "version": "userbank v0.1.0"
   },
   "nav": {
-    "chat": "Chat",
     "persona": "Persona",
-    "product": "Product",
     "knowledge": "Knowledge"
   },
   "chat": {
@@ -32,6 +30,22 @@
     "heading": "Personas",
     "newButton": "New Persona",
     "empty": "No personas yet. Create one to get started.",
+    "pool": {
+      "title": "Persona Pool",
+      "subtitle": "Choose a persona to start chatting",
+      "manage": "Manage",
+      "new": "New",
+      "characters": "Characters",
+      "developers": "Developers",
+      "creative": "Creative",
+      "thinkers": "Thinkers",
+      "yourPersonas": "Your Personas",
+      "emptyTitle": "No personas yet",
+      "emptyDesc": "Seed personas will appear after server restart.",
+      "createFirst": "Create your first persona",
+      "startChat": "Start Chat →",
+      "back": "Browse Personas"
+    },
     "form": {
       "create": "Create Persona",
       "edit": "Edit Persona",
@@ -44,19 +58,51 @@
       "cancel": "Cancel",
       "saving": "Saving...",
       "update": "Update",
-      "createBtn": "Create"
+      "createBtn": "Create",
+      "avatar": "Avatar",
+      "avatarUpload": "Upload image",
+      "avatarUrlPlaceholder": "Or paste image URL",
+      "model": "Model (advanced)",
+      "temperature": "Temperature (advanced)",
+      "advanced": "Advanced",
+      "generate": "Generate Prompt",
+      "generateDesc": "Describe your persona in plain language...",
+      "generateBtn": "Generate",
+      "generating": "Generating...",
+      "preview": "Preview",
+      "usePrompt": "Use This"
     },
     "card": {
       "updated": "Updated {{date}}",
-      "deleteAria": "Delete {{name}}"
+      "deleteAria": "Delete {{name}}",
+      "deleteConfirm": "Delete persona \"{{name}}\"? This cannot be undone.",
+      "deleteConfirmBtn": "Yes, delete",
+      "cancelDelete": "Cancel"
+    },
+    "traits": {
+      "identity": "Identity",
+      "expertise": "Expertise",
+      "preferences": "Preferences",
+      "goals": "Goals",
+      "style": "Style",
+      "extracted": "Distilled from conversation"
     },
     "backToList": "Back to list",
+    "deletePersona": "Delete Persona",
     "documents": "Knowledge Documents",
     "uploadDoc": "Upload Document",
     "noDocuments": "No documents uploaded yet.",
     "fulltext": "Full-text Search",
     "tree": "Directory Tree",
     "noResults": "No results found.",
+    "tabs": {
+      "chat": "Chat",
+      "history": "History",
+      "product": "Product",
+      "edit": "Edit"
+    },
+    "nowPlaying": "Now Playing",
+    "nowPlaying.close": "Close",
     "notFound": "Persona not found"
   },
   "product": {

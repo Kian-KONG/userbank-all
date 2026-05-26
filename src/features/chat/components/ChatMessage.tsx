@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType } from "../../../types/chat";
 import { CitationsList } from "./CitationsList";
 import { Markdown } from "../../../components/Markdown";
-import { Avatar, AvatarFallback } from "../../../components/ui/avatar";
 import { Badge } from "../../../components/ui/badge";
 
 interface Props {
@@ -15,10 +14,7 @@ export function ChatMessage({ message, isStreaming }: Props) {
   const isUser = message.role === "user";
 
   return (
-    <article className="flex gap-3 py-3">
-      <Avatar className="h-8 w-8 shrink-0">
-        <AvatarFallback>{isUser ? t('chat.you') : t('chat.ai')}</AvatarFallback>
-      </Avatar>
+    <article className="py-3">
       <div
         className={`max-w-full rounded-lg px-3.5 py-2.5 ${
           isUser
