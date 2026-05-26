@@ -10,13 +10,10 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['"Roboto"', "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],
+        sans: ['"Inter"', "-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "sans-serif"],
       },
       boxShadow: {
-        "1": "var(--shadow-1)",
-        "2": "var(--shadow-2)",
-        "4": "var(--shadow-4)",
-        "8": "var(--shadow-8)",
+        "2": "0 0 0 1px hsl(var(--border)), 0 2px 8px rgba(0,0,0,0.15)",
       },
       colors: {
         border: "hsl(var(--border))",
@@ -36,6 +33,12 @@ export default {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+        },
         muted: {
           DEFAULT: "hsl(var(--muted))",
           foreground: "hsl(var(--muted-foreground))",
@@ -52,11 +55,17 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        brand: {
+          DEFAULT: "hsl(var(--brand))",
+          foreground: "hsl(var(--brand-foreground))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 1px)",
-        sm: "calc(var(--radius) - 2px)",
+        md: "var(--radius)",
+        sm: "var(--radius)",
+        xl: "var(--radius)",
+        "2xl": "var(--radius)",
       },
     },
   },
