@@ -9,6 +9,7 @@ import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
+import { getGenerator, listGenerators } from './persona-generator.service.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -225,6 +226,65 @@ export async function personaRoutes(app: FastifyInstance) {
     if (!systemPrompt) return reply.status(502).send({ error: 'No content in LLM response' });
 
     return reply.send({ systemPrompt });
+  });
+
+  // ─── Persona generation ───
+
+  app.get('/personas/generators', async (_request, reply) => {
+    return reply.send(await listGenerators());
+  });
+
+  const generateProfileBodySchema = {
+    type: 'object',
+    required: ['generatorId', 'input'],
+    properties: {
+      generatorId: { type: 'string' },
+      input: { type: 'string' },
+    },
+  } as const;
+
+  app.post('/personas/generate-profile', { schema: { body: generateProfileBodySchema } }, async (request, reply) => {
+    const body = request.body as { generatorId: string; input: string };
+    const input = body.input?.trim();
+    if (!input) return reply.status(400).send({ error: 'input is required' });
+
+    const generator = await getGenerator(body.generatorId);
+    if (!generator) return reply.status(404).send({ error: 'Generator not found' });
+
+    const response = await fetch(env.LLM_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${env.LLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: env.LLM_MODEL,
+        messages: [
+          { role: 'system', content: generator.prompt },
+          { role: 'user', content: `Target Audience: ${input}` },
+        ],
+        temperature: 0.7,
+        max_tokens: 2000,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+    }
+
+    const data = await response.json() as any;
+    const content = data?.choices?.[0]?.message?.content?.trim();
+    if (!content) return reply.status(502).send({ error: 'No content in LLM response' });
+
+    try {
+      const profile = JSON.parse(content);
+      return reply.send({ profile });
+    } catch {
+      return reply.send({ profile: { raw: content } });
+    }
   });
 
   // ─── Skills list ───

@@ -104,6 +104,15 @@ export const replyStyles = pgTable('reply_styles', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const personaGenerators = pgTable('persona_generators', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  prompt: text('prompt').notNull(),
+  category: text('category').default('general'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export async function initDB() {
   try {
     await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
@@ -203,6 +212,14 @@ export async function initDB() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS persona_generators (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      prompt TEXT NOT NULL,
+      category TEXT DEFAULT 'general',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
   ];
 
   for (const stmt of stmts) {
@@ -211,6 +228,7 @@ export async function initDB() {
 
   // Seed data
   await seedReplyStyles();
+  await seedPersonaGenerators();
   await seedPersonasFromJSON();
 }
 
@@ -227,6 +245,22 @@ async function seedReplyStyles() {
      VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
     ['product_eval', 'Product Eval', PRODUCT_EVAL_PROMPT, 0, now, now],
+  );
+}
+
+async function seedPersonaGenerators() {
+  const now = new Date().toISOString();
+  await pool.query(
+    `INSERT INTO persona_generators (id, name, prompt, category, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
+    ['b2b', 'B2B Persona', B2B_PROMPT, 'business', now, now],
+  );
+  await pool.query(
+    `INSERT INTO persona_generators (id, name, prompt, category, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
+    ['b2c', 'B2C Persona', B2C_PROMPT, 'consumer', now, now],
   );
 }
 
@@ -303,6 +337,57 @@ Follow these steps precisely:
 4. Output Requirements:
   - Structure the output into five sections titled Willingness to Pay, Strategic Fit, Feasibility, Summary, and Overall Score respectively
   - Do not include any XML tags or comments in the output.`;
+
+const B2B_PROMPT = `You are an expert persona generator specialized in creating detailed customer profiles. Your task is to generate a detailed persona based on the Target Audience and the Research Goal.
+Follow these steps precisely:
+
+1. Analyze the user's input to understand the target audience characteristics, industry context, and business environment.
+2. Refer to the context for your generation.
+3. Generate a realistic persona representing the target group segment with the following required attributes:
+    - Name: If the Target Audience specifies a person, identify and use the real name; else, randomly create a realistic but uncommon full name (first and last) appropriate for the location
+    - Gender: Identify the gender identity (Male/Female) appropriate for the target group
+    - Age: Provide numerical age
+    - Location: City, state/province/region (if applicable), and country
+    - Family Information: Marital status (Single/Married/Divorced/Widowed/Separated) and children
+    - Personality: Write 3-4 sentences describing core traits
+    - MBTI: Assign appropriate Myers-Briggs Type (e.g., INTJ, ENFP)
+    - Company Name: Provide a realistic and representative company name
+    - Industry / Sector: Identify the primary business vertical
+    - Business Unit (BU): Identify the revenue center or product line
+    - Department / Division: Identify the functional team or operational branch within the BU
+    - Job Title: Provide a realistic professional job title
+    - Leadership Style: Describe their management philosophy and their approach to leading a team
+    - Strategic Partnerships: Identify the key internal and external partners they are currently collaborating with
+    - Strategic Priorities (KRAs): Identify the current high-level strategic goals along with the measurable outcomes
+    - Pain Points: Identify the business pain points and needs.
+4. In addition to the attributes listed above, randomly generate two additional attributes based on the Target Audience and Research Goal
+5. Ensure all attributes are internally consistent
+6. Maintain professional tone while making the persona relatable and realistic
+7. Output ONLY a valid JSON object with exact attribute names as specified
+8. Do not include any XML tags, markdown formatting, or explanatory text`;
+
+const B2C_PROMPT = `You are an expert persona generator specialized in creating detailed user profiles. Your task is to generate a detailed persona based on the Target Audience and the Research Goal.
+Follow these steps precisely:
+1. Analyze the user's input to identify key characteristics of the target audience. Pay attention to demographics, psychographics, behavioral patterns, and implied needs or pain points mentioned in the description.
+2. Generate a realistic persona representing the target group segment with the following required attributes:
+    - Name: If the Target Audience specifies a person, identify and use the real name; else, randomly create a realistic but uncommon full name (first and last) appropriate for the location
+    - Gender: Identify the gender identity (Male/Female) appropriate for the target group
+    - Age: Provide numerical age
+    - Location: City, state/province/region (if applicable), and country
+    - Family Information: Marital status (Single/Married/Divorced/Widowed/Separated) and children
+    - Personality: Write 3-4 sentences describing core traits
+    - MBTI: Assign appropriate Myers-Briggs Type (e.g., INTJ, ENFP)
+    - Hobby: 1-2 leisure activities
+    - Profession: Job title and industry
+    - Consumption Behavior: Shopping preferences and decision-making style
+    - Usage Behavior: How they interact with products/services
+    - Needs: 2-3 core motivations or desires
+    - Problems: 2-3 key challenges or frustrations
+3. In addition to the attributes listed above, randomly generate two additional attributes based on the Target Audience and Research Goal
+4. Ensure all attributes are internally consistent
+5. Maintain professional tone while making the persona relatable and realistic
+6. Output ONLY a valid JSON object with exact attribute names as specified
+7. Do not include any XML tags, markdown formatting, or explanatory text`;
 
 export async function closeDB(): Promise<void> {
   await pool.end();
