@@ -1,12 +1,14 @@
 import { FastifyInstance } from 'fastify';
 import { uploadDocument, getTaskStatus, listDocuments, deleteDocument } from './document.service.js';
 import { db, documents, tasks } from '../../plugins/db.js';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 import { getRedis } from '../../plugins/queue.js';
+import { pool } from '../../plugins/db.js';
+import { embed } from '../indexing/embedding.client.js';
 
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', async (_request, reply) => {
@@ -53,6 +55,39 @@ export async function documentRoutes(app: FastifyInstance) {
       return reply.status(404).send({ error: 'Task not found' });
     }
     return reply.send(result);
+  });
+
+  // ─── Chunks ───
+
+  app.get('/documents/:id/chunks', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const result = await pool.query(
+      `SELECT chunk_index, content FROM document_chunks WHERE document_id = $1 ORDER BY chunk_index`,
+      [id],
+    );
+    return reply.send(result.rows.map((r: any) => ({ index: r.chunk_index, content: r.content })));
+  });
+
+  app.put('/documents/:id/chunks/:chunkIndex', async (request, reply) => {
+    const { id, chunkIndex } = request.params as { id: string; chunkIndex: string };
+    const body = request.body as { content?: string };
+    const content = body.content?.trim();
+    if (!content) return reply.status(400).send({ error: 'content is required' });
+
+    const idx = parseInt(chunkIndex, 10);
+    const [chunk] = (await pool.query(
+      `SELECT id FROM document_chunks WHERE document_id = $1 AND chunk_index = $2`,
+      [id, idx],
+    )).rows as any[];
+    if (!chunk) return reply.status(404).send({ error: 'Chunk not found' });
+
+    const [vector] = await embed([content]);
+    await pool.query(
+      `UPDATE document_chunks SET content = $1, embedding = $2::vector WHERE document_id = $3 AND chunk_index = $4`,
+      [content, JSON.stringify(vector), id, idx],
+    );
+
+    return reply.send({ index: idx, content });
   });
 
   // Diagnostics: trace full pipeline state for a document
