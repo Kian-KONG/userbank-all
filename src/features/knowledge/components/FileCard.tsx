@@ -5,13 +5,15 @@ import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { FileText, Trash2, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { cn } from '../../../lib/utils';
 
 interface Props {
   file: KnowledgeFile;
   onDelete: (id: string) => void;
+  onClick?: () => void;
 }
 
-export function FileCard({ file, onDelete }: Props) {
+export function FileCard({ file, onDelete, onClick }: Props) {
   const { t } = useTranslation();
   const isProcessing = file.status === 'uploading' || file.status === 'processing';
 
@@ -37,46 +39,49 @@ export function FileCard({ file, onDelete }: Props) {
   };
 
   return (
-    <Card className="flex items-center gap-4 px-4 py-3">
-      <div className="shrink-0">
-        {file.type.startsWith('image/') ? (
-          <img
-            src={file.url}
-            alt={file.name}
-            className="h-10 w-10 rounded object-cover"
-          />
-        ) : file.type.startsWith('video/') ? (
-          <video src={file.url} className="h-10 w-10 rounded object-cover" />
-        ) : (
-          <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
-            <FileText className="h-5 w-5 text-muted-foreground" />
-          </div>
-        )}
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate">{file.name}</p>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-xs text-muted-foreground">{formatSize(file.size)}</span>
-          <Badge variant={statusVariants[file.status]} className="text-[10px] h-5 gap-1">
-            {statusIcons[file.status]}
-            {statusLabels[file.status]}
-          </Badge>
+    <Card className={cn(onClick && 'cursor-pointer hover:bg-accent/30 transition-colors')} onClick={onClick}>
+      <div className="flex items-center gap-4 px-4 py-3">
+        <div className="shrink-0">
+          {file.type.startsWith('image/') ? (
+            <img
+              src={file.url}
+              alt={file.name}
+              className="h-10 w-10 rounded object-cover"
+            />
+          ) : file.type.startsWith('video/') ? (
+            <video src={file.url} className="h-10 w-10 rounded object-cover" />
+          ) : (
+            <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
+              <FileText className="h-5 w-5 text-muted-foreground" />
+            </div>
+          )}
         </div>
-        {file.summary && file.status === 'ready' && (
-          <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{file.summary}</p>
-        )}
-      </div>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        disabled={isProcessing}
-        onClick={() => onDelete(file.id)}
-        aria-label={t('knowledge.deleteAria', { name: file.name })}
-      >
-        <Trash2 className="h-4 w-4 text-destructive" />
-      </Button>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium truncate">{file.name}</p>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-xs text-muted-foreground">{formatSize(file.size)}</span>
+            <Badge variant={statusVariants[file.status]} className="text-[10px] h-5 gap-1">
+              {statusIcons[file.status]}
+              {statusLabels[file.status]}
+            </Badge>
+          </div>
+          {file.summary && file.status === 'ready' && (
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{file.summary}</p>
+          )}
+        </div>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          disabled={isProcessing}
+          onClick={(e) => { e.stopPropagation(); onDelete(file.id); }}
+          aria-label={t('knowledge.deleteAria', { name: file.name })}
+        >
+          <Trash2 className="h-4 w-4 text-destructive" />
+        </Button>
+      </div>
     </Card>
   );
 }
