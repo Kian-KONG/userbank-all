@@ -34,7 +34,7 @@ export function ChatView() {
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
 
   const [initialized, setInitialized] = useState(false);
-  const [layoutReversed, setLayoutReversed] = useState(false);
+  const [layoutReversed, setLayoutReversed] = useState(true);
   const [copied, setCopied] = useState(false);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
