@@ -18,14 +18,22 @@ export function CitationsList({ citations }: Props) {
       <ul className="flex list-none flex-col gap-1.5">
         {citations.map((c) => (
           <li key={c.id}>
-            <a
-              href={c.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-primary no-underline hover:underline"
-            >
-              {c.title || c.url}
-            </a>
+            {c.url ? (
+              <a
+                href={c.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-primary no-underline hover:underline"
+              >
+                {c.title}
+                {c.chunkIndex != null && <span className="text-muted-foreground"> · #{c.chunkIndex}</span>}
+              </a>
+            ) : (
+              <span className="text-sm text-foreground">
+                {c.title}
+                {c.chunkIndex != null && <span className="text-muted-foreground"> · #{c.chunkIndex}</span>}
+              </span>
+            )}
             {c.snippet && (
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {c.snippet}

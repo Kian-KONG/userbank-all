@@ -1,12 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
-import { MessageSquare, Bot, Package, Database, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Bot, Database, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './ThemeToggle';
-import { ConversationList } from '@/features/chat/components/ConversationList';
-import { useConversationStore } from '@/stores/conversation';
-import { useChatStore } from '@/stores/chat';
 import { ROUTES } from '@/constants';
 
 interface Props {
@@ -17,26 +15,16 @@ interface Props {
 export function Sidebar({ collapsed, onToggle }: Props) {
   const { t } = useTranslation();
   const location = useLocation();
-  const isChatRoute = location.pathname === ROUTES.CHAT || location.pathname === '/';
+  const lastPersonaRoute = useRef<string>(ROUTES.PERSONA);
 
-  const { loadConversation, setActive } = useConversationStore();
-  const { loadConversation: loadChatMsgs, clearMessages } = useChatStore();
-  const loadingConversation = useConversationStore((s) => s.loadingConversation);
-
-  const handleChatSelect = async (id: string) => {
-    const msgs = await loadConversation(id);
-    loadChatMsgs(msgs, id);
-  };
-
-  const handleChatNew = () => {
-    clearMessages();
-    setActive(null);
-  };
+  useEffect(() => {
+    if (location.pathname === '/persona' || location.pathname.startsWith('/persona/chat')) {
+      lastPersonaRoute.current = location.pathname + location.search;
+    }
+  }, [location.pathname, location.search]);
 
   const navItems = [
-    { to: ROUTES.CHAT, label: t('nav.chat'), icon: MessageSquare },
-    { to: ROUTES.PERSONA, label: t('nav.persona'), icon: Bot },
-    { to: ROUTES.PRODUCT, label: t('nav.product'), icon: Package },
+    { to: lastPersonaRoute.current, label: t('nav.persona'), icon: Bot },
     { to: ROUTES.KNOWLEDGE, label: t('nav.knowledge'), icon: Database },
   ];
 
@@ -70,7 +58,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
         )}
       </div>
 
-      <nav className={cn('px-2 py-3 space-y-0.5', isChatRoute && !collapsed ? '' : 'flex-1')}>
+      <nav className="flex-1 px-2 py-3 space-y-0.5">
         {collapsed && (
           <button
             onClick={onToggle}
@@ -82,7 +70,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
         )}
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
-            key={to}
+            key={label}
             to={to}
             className={({ isActive }) =>
               cn(
@@ -99,17 +87,6 @@ export function Sidebar({ collapsed, onToggle }: Props) {
           </NavLink>
         ))}
       </nav>
-
-      {isChatRoute && (
-        <div className="flex-1 min-h-0">
-          <ConversationList
-            collapsed={collapsed}
-            onSelect={handleChatSelect}
-            onNew={handleChatNew}
-            loadingConversation={loadingConversation}
-          />
-        </div>
-      )}
 
       <div className={cn('border-t border-border', collapsed ? 'px-1 py-3 flex flex-col items-center gap-2' : 'px-4 py-3 space-y-2')}>
         <div className={cn(collapsed ? 'flex flex-col items-center gap-2' : 'flex items-center justify-between')}>

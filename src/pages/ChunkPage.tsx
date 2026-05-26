@@ -1,0 +1,138 @@
+import { useEffect, useState, useRef, type KeyboardEvent } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { knowledgeClient } from '@/services/knowledge-client';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ArrowLeft } from 'lucide-react';
+import type { DocumentChunk } from '@/types/knowledge';
+
+export function ChunkPage() {
+  const { t } = useTranslation();
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [filename, setFilename] = useState('');
+  const [chunks, setChunks] = useState<DocumentChunk[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!id) return;
+    knowledgeClient.getChunks(id)
+      .then(setChunks)
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    knowledgeClient.list().then(res => {
+      const doc = res.files.find(f => f.id === id);
+      if (doc) setFilename(doc.name);
+    }).catch(() => {});
+  }, [id]);
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex items-center justify-center">
+        <LoadingSpinner />
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex flex-col">
+      <div className="shrink-0 mb-6">
+        <button
+          onClick={() => navigate(-1)}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-2"
+        >
+          <ArrowLeft className="h-3 w-3" />
+          {t('knowledge.backToList')}
+        </button>
+        <h1 className="text-2xl font-bold truncate">{filename}</h1>
+        <p className="text-sm text-muted-foreground mt-1">{chunks.length} chunks</p>
+      </div>
+
+      <div className="flex-1 overflow-y-auto scrollbar-none space-y-3">
+        {chunks.map((chunk) => (
+          <ChunkRow
+            key={chunk.index}
+            docId={id!}
+            chunk={chunk}
+            onUpdate={(c) => setChunks(prev => prev.map(x => x.index === c.index ? c : x))}
+          />
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function ChunkRow({ docId, chunk, onUpdate }: { docId: string; chunk: DocumentChunk; onUpdate: (c: DocumentChunk) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [content, setContent] = useState(chunk.content);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    setContent(chunk.content);
+  }, [chunk.content]);
+
+  useEffect(() => {
+    if (editing) textareaRef.current?.focus();
+  }, [editing]);
+
+  const doSave = async () => {
+    const trimmed = content.trim();
+    if (!trimmed) return;
+    try {
+      const updated = await knowledgeClient.updateChunk(docId, chunk.index, trimmed);
+      onUpdate(updated);
+      setEditing(false);
+    } catch (err) {
+      console.error('Failed to save chunk:', err);
+    }
+  };
+
+  const doCancel = () => {
+    setContent(chunk.content);
+    setEditing(false);
+  };
+
+  const handleBlur = () => {
+    if (content.trim() === chunk.content.trim()) {
+      setEditing(false);
+    } else {
+      doSave();
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Escape') { e.preventDefault(); doCancel(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doSave(); }
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-card group">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-border/50">
+        <span className="text-xs font-medium text-muted-foreground">Chunk #{chunk.index}</span>
+        {editing && (
+          <span className="text-[11px] text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
+        )}
+      </div>
+      {editing ? (
+        <div className="p-4">
+          <textarea
+            ref={textareaRef}
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            onBlur={handleBlur}
+            onKeyDown={handleKeyDown}
+            rows={Math.max(3, content.split('\n').length + 1)}
+            className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-none"
+          />
+        </div>
+      ) : (
+        <p
+          className="px-4 py-3 text-sm text-foreground/80 whitespace-pre-wrap leading-relaxed cursor-text hover:bg-accent/30 rounded-b-xl transition-colors select-none"
+          onDoubleClick={() => setEditing(true)}
+        >
+          {chunk.content}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -13,6 +13,11 @@ export interface KnowledgeFile {
 
 export type KnowledgeFileStatus = 'uploading' | 'processing' | 'ready' | 'error';
 
+export interface DocumentChunk {
+  index: number;
+  content: string;
+}
+
 // === API request types ===
 
 export interface UploadKnowledgeRequest {

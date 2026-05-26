@@ -1,10 +1,7 @@
 import { create } from 'zustand';
 import type { Conversation, ChatMessage } from '@/types/chat';
 import { apiClient } from '@/services/api-client';
-import { getApiBaseUrl } from '@/constants';
 import { useChatStore } from './chat';
-
-const isMock = import.meta.env.VITE_ENABLE_MOCK === 'true' || (import.meta.env.DEV && !getApiBaseUrl());
 
 interface ConversationState {
   conversations: Conversation[];
@@ -26,11 +23,9 @@ export const useConversationStore = create<ConversationState>((set) => ({
   loadingConversation: false,
 
   fetchConversations: async () => {
-    if (isMock) return;
     set({ loading: true, error: null });
     try {
       const list = await apiClient.listConversations();
-      list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
       set({ conversations: list, loading: false });
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Failed to load conversations', loading: false });
@@ -38,7 +33,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 
   loadConversation: async (id: string) => {
-    if (isMock) return [];
     set({ loadingConversation: true });
     try {
       const msgs = await apiClient.getConversationMessages(id);
@@ -49,6 +43,7 @@ export const useConversationStore = create<ConversationState>((set) => ({
           id: m.id,
           role: m.role as 'user' | 'assistant',
           content: m.content,
+          citations: m.citations ?? undefined,
           timestamp: new Date(m.createdAt).getTime(),
         }));
     } finally {
@@ -57,13 +52,13 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 
   deleteConversation: async (id: string) => {
-    if (isMock) return;
     await apiClient.deleteConversation(id);
+    const wasActive = useConversationStore.getState().activeId === id;
     set((s) => ({
       conversations: s.conversations.filter((c) => c.id !== id),
       activeId: s.activeId === id ? null : s.activeId,
     }));
-    if (useConversationStore.getState().activeId === id) {
+    if (wasActive) {
       useChatStore.getState().clearMessages();
     }
   },
@@ -73,9 +68,6 @@ export const useConversationStore = create<ConversationState>((set) => ({
   },
 }));
 
-// ─── Subscribe to chat store for auto-refresh ───────────────────
-// One-way dependency: conversation watches chat, chat doesn't know about conversation
-
 let lastConversationId: string | null = null;
 
 useChatStore.subscribe((state) => {
@@ -84,9 +76,7 @@ useChatStore.subscribe((state) => {
 
   if (newId && newId !== lastConversationId) {
     lastConversationId = newId;
-    if (!isMock) {
-      setTimeout(() => useConversationStore.getState().fetchConversations(), 0);
-    }
+    setTimeout(() => useConversationStore.getState().fetchConversations(), 0);
   }
 
   if (newId === null && lastConversationId !== null) {

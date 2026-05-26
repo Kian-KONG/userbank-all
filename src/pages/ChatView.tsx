@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
+import { useChatStore } from '@/stores/chat';
+import { usePersonaStore } from '@/stores/persona';
+import { useConversationStore } from '@/stores/conversation';
+import { ChatContainer } from '@/features/chat/components/ChatContainer';
+import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
+import { PersonaBackground } from '@/features/chat/components/PersonaBackground';
+import { PersonaPool } from '@/pages/PersonaPool';
+import { ConversationList } from '@/features/chat/components/ConversationList';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ArrowLeftRight, Clock, MessageSquare } from 'lucide-react';
+import { ROUTES } from '@/constants';
+
+export function ChatView() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const showHistory = location.pathname.endsWith('/history');
+
+  const setSelectedPersona = useChatStore((s) => s.setSelectedPersona);
+  const setSelectedPersonaSilent = useChatStore((s) => s.setSelectedPersonaSilent);
+  const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
+  const clearMessages = useChatStore((s) => s.clearMessages);
+  const { personas, fetchPersonas } = usePersonaStore();
+  const { loadConversation } = useConversationStore();
+  const { loadConversation: loadChatMsgs } = useChatStore();
+  const loadingConversation = useConversationStore((s) => s.loadingConversation);
+
+  const [initialized, setInitialized] = useState(false);
+  const [layoutReversed, setLayoutReversed] = useState(false);
+
+  const activePersona = personas.find((p) => p.id === selectedPersonaId);
+
+  useEffect(() => {
+    fetchPersonas().then(() => setInitialized(true));
+  }, [fetchPersonas]);
+
+  useEffect(() => {
+    const personaParam = searchParams.get('persona');
+    if (personaParam) {
+      setSelectedPersona(personaParam);
+    }
+  }, [searchParams, setSelectedPersona]);
+
+  if (!initialized) {
+    return (
+      <div className="flex items-center justify-center py-16 h-full">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (!activePersona) {
+    return <PersonaPool />;
+  }
+
+  const handleSelectConversation = async (id: string) => {
+    const conv = useConversationStore.getState().conversations.find(c => c.id === id);
+    if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
+    const msgs = await loadConversation(id);
+    loadChatMsgs(msgs, id);
+    navigate(ROUTES.PERSONA_CHAT);
+  };
+
+  const handleNewConversation = () => {
+    clearMessages();
+    navigate(ROUTES.PERSONA_CHAT);
+  };
+
+  const toggleHistory = () => {
+    navigate(showHistory ? ROUTES.PERSONA_CHAT : ROUTES.PERSONA_CHAT_HISTORY);
+  };
+
+  const rightContent = showHistory ? (
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <ConversationList
+        onSelect={handleSelectConversation}
+        onNew={handleNewConversation}
+        loadingConversation={loadingConversation}
+      />
+    </div>
+  ) : (
+    <ChatContainer />
+  );
+
+  const rightPanel = (
+    <div className="flex-1 flex flex-col min-w-0">
+      <div className="shrink-0 border-b border-border bg-card/80 backdrop-blur-sm px-4 py-2 flex items-center justify-between">
+        <span className="text-sm font-medium truncate">{activePersona.name}</span>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setLayoutReversed(!layoutReversed)}
+            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" />
+          </button>
+          <button
+            onClick={toggleHistory}
+            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          >
+            {showHistory ? (
+              <MessageSquare className="h-3.5 w-3.5" />
+            ) : (
+              <Clock className="h-3.5 w-3.5" />
+            )}
+          </button>
+        </div>
+      </div>
+      {rightContent}
+    </div>
+  );
+
+  const personaPanelEl = (
+    <PersonaPanel persona={activePersona} />
+  );
+
+  return (
+    <div className="relative h-full overflow-hidden">
+      {activePersona && <PersonaBackground persona={activePersona} />}
+      <div className="relative z-10 h-full flex">
+        {layoutReversed ? rightPanel : personaPanelEl}
+        {layoutReversed ? personaPanelEl : rightPanel}
+      </div>
+    </div>
+  );
+}

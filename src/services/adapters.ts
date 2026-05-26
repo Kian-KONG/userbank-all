@@ -10,6 +10,7 @@ export function mapPersona(be: Record<string, unknown>): Persona {
     model: (be.model as string) || undefined,
     temperature: typeof be.temperature === 'number' ? be.temperature : undefined,
     avatar: be.avatar as string | undefined,
+    traits: (be.traits as Persona['traits']) || undefined,
     createdAt: new Date(be.createdAt as string).getTime(),
     updatedAt: new Date(be.updatedAt as string).getTime(),
   };
@@ -26,10 +27,10 @@ export function mapDocument(be: Record<string, unknown>): KnowledgeFile {
     id: be.id as string,
     name: (be.filename as string) || (be.name as string) || '',
     size: (be.size as number) || 0,
-    type: (be.type as string) || '',
+    type: (be.mimeType as string) || (be.type as string) || '',
     url: (be.url as string) || (be.storagePath as string) || '',
     status: statusMap[be.status as string] || 'uploading',
     uploadedAt: new Date(be.createdAt as string).getTime(),
-    summary: (be.summary as string) || (be.errorMessage as string) || undefined,
+    summary: (be.errorMessage as string) || (be.summary as string) || undefined,
   };
 }
