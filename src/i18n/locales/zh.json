@@ -64,7 +64,13 @@
       "avatarUrlPlaceholder": "或粘贴图片链接",
       "model": "模型（高级）",
       "temperature": "温度（高级）",
-      "advanced": "高级设置"
+      "advanced": "高级设置",
+      "generate": "生成提示词",
+      "generateDesc": "用自然语言描述你想要的人格...",
+      "generateBtn": "生成",
+      "generating": "生成中...",
+      "preview": "预览",
+      "usePrompt": "使用此提示词"
     },
     "card": {
       "updated": "更新于 {{date}}",

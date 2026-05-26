@@ -64,7 +64,13 @@
       "avatarUrlPlaceholder": "Oder Bild-URL einfügen",
       "model": "Modell (erweitert)",
       "temperature": "Temperature (erweitert)",
-      "advanced": "Erweitert"
+      "advanced": "Erweitert",
+      "generate": "Prompt generieren",
+      "generateDesc": "Beschreibe deine Persona in natürlicher Sprache...",
+      "generateBtn": "Generieren",
+      "generating": "Wird generiert...",
+      "preview": "Vorschau",
+      "usePrompt": "Diesen Prompt verwenden"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",

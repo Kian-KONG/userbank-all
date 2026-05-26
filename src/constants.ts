@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
   // Personas
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
+  PERSONAS_GENERATE: '/personas/generate-prompt',
   SKILLS: '/skills',
   // Documents (Knowledge Base)
   DOCUMENTS: '/documents',

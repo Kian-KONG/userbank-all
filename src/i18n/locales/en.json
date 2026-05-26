@@ -64,7 +64,13 @@
       "avatarUrlPlaceholder": "Or paste image URL",
       "model": "Model (advanced)",
       "temperature": "Temperature (advanced)",
-      "advanced": "Advanced"
+      "advanced": "Advanced",
+      "generate": "Generate Prompt",
+      "generateDesc": "Describe your persona in plain language...",
+      "generateBtn": "Generate",
+      "generating": "Generating...",
+      "preview": "Preview",
+      "usePrompt": "Use This"
     },
     "card": {
       "updated": "Updated {{date}}",

@@ -64,7 +64,7 @@ export function PersonaPool() {
   }
 
   return (
-    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto">
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto scrollbar-none">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">{t('persona.pool.title')}</h1>

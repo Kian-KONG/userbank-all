@@ -1,11 +1,12 @@
 import { useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
+import { personaClient } from '../../../services/persona-client';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { PersonaAvatar } from '../../../components/PersonaAvatar';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/card';
-import { ChevronDown, Upload } from 'lucide-react';
+import { ChevronDown, Upload, Sparkles, X } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 
 interface Props {
@@ -29,6 +30,9 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [promptDesc, setPromptDesc] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [generated, setGenerated] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const displayAvatar = avatarUrl || undefined;
@@ -84,6 +88,20 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     } finally {
       setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!promptDesc.trim()) return;
+    setGenerating(true);
+    try {
+      const res = await personaClient.generatePrompt(promptDesc.trim(), systemPrompt.trim() || undefined);
+      setGenerated(res.systemPrompt);
+      setPromptDesc('');
+    } catch (err) {
+      console.error('Prompt generation failed:', err);
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -149,6 +167,55 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               placeholder={t('persona.form.descriptionPlaceholder')}
             />
           </div>
+
+          <div className="rounded-lg border border-border bg-accent/30 p-4 space-y-3">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="text-sm font-medium">{t('persona.form.generate')}</span>
+            </div>
+            <textarea
+              value={promptDesc}
+              onChange={(e) => setPromptDesc(e.target.value)}
+              placeholder={t('persona.form.generateDesc')}
+              rows={3}
+              className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={handleGenerate}
+              disabled={generating || !promptDesc.trim()}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {generating ? t('persona.form.generating') : t('persona.form.generateBtn')}
+            </Button>
+          </div>
+
+          {generated && (
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-primary">{t('persona.form.preview')}</span>
+                <button
+                  type="button"
+                  onClick={() => setGenerated('')}
+                  className="h-5 w-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              <pre className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto scrollbar-none">
+                {generated}
+              </pre>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => { setSystemPrompt(generated); setGenerated(''); }}
+              >
+                {t('persona.form.usePrompt')}
+              </Button>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>
