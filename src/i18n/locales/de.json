@@ -76,7 +76,10 @@
       "generateBtn": "Generieren",
       "generating": "Wird generiert...",
       "preview": "Vorschau",
-      "usePrompt": "Diesen Prompt verwenden"
+      "usePrompt": "Diesen Prompt verwenden",
+      "generateProfile": "Persona-Profil generieren",
+      "generateProfileDesc": "Zielgruppe und Forschungsziel beschreiben...",
+      "generateProfileBtn": "Profil generieren"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",

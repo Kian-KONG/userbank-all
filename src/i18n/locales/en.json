@@ -76,7 +76,10 @@
       "generateBtn": "Generate",
       "generating": "Generating...",
       "preview": "Preview",
-      "usePrompt": "Use This"
+      "usePrompt": "Use This",
+      "generateProfile": "Generate Persona Profile",
+      "generateProfileDesc": "Describe the target audience and research goal...",
+      "generateProfileBtn": "Generate Profile"
     },
     "card": {
       "updated": "Updated {{date}}",

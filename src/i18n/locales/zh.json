@@ -76,7 +76,10 @@
       "generateBtn": "生成",
       "generating": "生成中...",
       "preview": "预览",
-      "usePrompt": "使用此提示词"
+      "usePrompt": "使用此提示词",
+      "generateProfile": "生成人格档案",
+      "generateProfileDesc": "描述目标受众和研究目标...",
+      "generateProfileBtn": "生成档案"
     },
     "card": {
       "updated": "更新于 {{date}}",
