@@ -7,6 +7,8 @@ import { listPersonas, createPersona, getPersona, updatePersona, deletePersona }
 import { uploadPersonaDocument, listPersonaDocuments, getPersonaDocument, deletePersonaDocument } from './persona-document.service.js';
 import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
+import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+import { env } from '../../config/env.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -18,6 +20,15 @@ const personaBodySchema = {
     model: { type: 'string' },
     temperature: { type: 'number' },
     avatar: { type: 'string' },
+  },
+} as const;
+
+const generateBodySchema = {
+  type: 'object',
+  required: ['description'],
+  properties: {
+    description: { type: 'string' },
+    existingPrompt: { type: 'string' },
   },
 } as const;
 
@@ -107,6 +118,47 @@ export async function personaRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
+  // ─── Avatar upload ───
+
+  app.post('/personas/:id/avatar', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const persona = await getPersona(id);
+    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
+
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+    const ext = data.filename.split('.').pop() || 'png';
+    const validTypes = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'];
+    if (!validTypes.includes(ext.toLowerCase())) {
+      return reply.status(400).send({ error: `Invalid image type: ${ext}. Allowed: ${validTypes.join(', ')}` });
+    }
+
+    const buffer = await data.toBuffer();
+    if (buffer.length > 5 * 1024 * 1024) {
+      return reply.status(400).send({ error: 'File too large (max 5MB)' });
+    }
+
+    const key = `avatars/${id}-${randomUUID().slice(0, 8)}.${ext}`;
+
+    if (isOssEnabled()) {
+      const oss = getOssClient();
+      const result = await oss.put(key, buffer);
+      const avatarUrl = `https://${env.OSS_BUCKET}.${env.OSS_ENDPOINT}/${key}`;
+      await updatePersona(id, { avatar: avatarUrl });
+      return reply.send({ avatar: avatarUrl, url: result.url });
+    } else {
+      const localDir = join(process.cwd(), 'data', 'avatars');
+      const { mkdir } = await import('node:fs/promises');
+      await mkdir(localDir, { recursive: true });
+      const localFile = join(localDir, `${id}.${ext}`);
+      await writeFile(localFile, buffer);
+      const avatarUrl = `/data/avatars/${id}.${ext}`;
+      await updatePersona(id, { avatar: avatarUrl });
+      return reply.send({ avatar: avatarUrl });
+    }
+  });
+
   // ─── Skill: distill persona from conversation ───
 
   app.post('/personas/distill', { schema: { body: distillBodySchema } }, async (request, reply) => {
@@ -127,6 +179,52 @@ export async function personaRoutes(app: FastifyInstance) {
       const message = err instanceof Error ? err.message : String(err);
       return reply.status(400).send({ error: message });
     }
+  });
+
+  // ─── Prompt generation ───
+
+  app.post('/personas/generate-prompt', { schema: { body: generateBodySchema } }, async (request, reply) => {
+    const body = request.body as { description: string; existingPrompt?: string };
+    const description = body.description?.trim();
+    if (!description) return reply.status(400).send({ error: 'description is required' });
+
+    const existing = body.existingPrompt?.trim();
+    const userContent = existing
+      ? `Description: ${description}\n\nExisting prompt (improve this, keeping its strengths):\n${existing}`
+      : `Create a system prompt for: ${description}`;
+
+    const response = await fetch(env.LLM_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${env.LLM_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: env.LLM_MODEL,
+        messages: [
+          {
+            role: 'system',
+            content: `You are an expert prompt engineer. Convert a user's persona description into a well-structured system prompt. If an existing prompt is provided, improve it based on the description rather than starting from scratch. Output ONLY the system prompt, no explanations.\n\nStructure:\n1. Start with "You are [role/identity]"\n2. Include core principles and thinking models (2-4 items)\n3. Define language style and tone\n4. Mention key behaviors or constraints`,
+          },
+          { role: 'user', content: userContent },
+        ],
+        temperature: 0.7,
+        max_tokens: 2000,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+    }
+
+    const data = await response.json() as any;
+    const systemPrompt = data?.choices?.[0]?.message?.content?.trim();
+    if (!systemPrompt) return reply.status(502).send({ error: 'No content in LLM response' });
+
+    return reply.send({ systemPrompt });
   });
 
   // ─── Skills list ───

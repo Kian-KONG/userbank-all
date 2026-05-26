@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { db, conversations, messages, memories } from '../../plugins/db.js';
-import { eq, asc } from 'drizzle-orm';
+import { db, conversations, messages, memories, sharedConversations } from '../../plugins/db.js';
+import { eq, asc, isNotNull, desc } from 'drizzle-orm';
+
+export interface ChatCitation {
+  id: string;
+  title: string;
+  snippet: string;
+  chunkIndex?: number;
+  url?: string;
+}
 
 export interface ConversationRow {
   id: string;
@@ -15,6 +23,7 @@ export interface MessageRow {
   conversationId: string;
   role: string;
   content: string;
+  citations?: ChatCitation[] | null;
   createdAt: string;
 }
 
@@ -33,8 +42,17 @@ export async function getConversation(id: string): Promise<ConversationRow | nul
   return (conversation ?? null) as ConversationRow | null;
 }
 
+export async function updateConversationPersona(conversationId: string, personaId: string): Promise<void> {
+  await db.update(conversations)
+    .set({ personaId, updatedAt: new Date().toISOString() })
+    .where(eq(conversations.id, conversationId));
+}
+
 export async function listConversations(): Promise<ConversationRow[]> {
-  return await db.select().from(conversations) as ConversationRow[];
+  return await db.select()
+    .from(conversations)
+    .where(isNotNull(conversations.personaId))
+    .orderBy(desc(conversations.updatedAt)) as ConversationRow[];
 }
 
 export async function deleteConversation(id: string): Promise<boolean> {
@@ -42,7 +60,40 @@ export async function deleteConversation(id: string): Promise<boolean> {
   if (!conv) return false;
   await db.delete(memories).where(eq(memories.conversationId, id));
   await db.delete(messages).where(eq(messages.conversationId, id));
+  await db.delete(sharedConversations).where(eq(sharedConversations.conversationId, id));
   await db.delete(conversations).where(eq(conversations.id, id));
+  return true;
+}
+
+// --- Share CRUD ---
+
+export interface ShareRow {
+  id: string;
+  conversationId: string;
+  createdAt: string;
+}
+
+export async function createShare(conversationId: string): Promise<ShareRow> {
+  const [existing] = await db.select().from(sharedConversations)
+    .where(eq(sharedConversations.conversationId, conversationId)).limit(1);
+  if (existing) return existing as ShareRow;
+
+  const id = randomUUID().slice(0, 8);
+  const row = { id, conversationId, createdAt: new Date().toISOString() };
+  await db.insert(sharedConversations).values(row);
+  return row;
+}
+
+export async function getShare(shareId: string): Promise<ShareRow | null> {
+  const [row] = await db.select().from(sharedConversations)
+    .where(eq(sharedConversations.id, shareId)).limit(1);
+  return (row ?? null) as ShareRow | null;
+}
+
+export async function deleteShare(shareId: string): Promise<boolean> {
+  const existing = await getShare(shareId);
+  if (!existing) return false;
+  await db.delete(sharedConversations).where(eq(sharedConversations.id, shareId));
   return true;
 }
 
@@ -52,15 +103,17 @@ export async function saveMessage(
   conversationId: string,
   role: 'user' | 'assistant' | 'system',
   content: string,
+  citations?: ChatCitation[],
 ): Promise<MessageRow> {
-  const row = {
+  const row: MessageRow & { citations?: ChatCitation[] | null } = {
     id: randomUUID(),
     conversationId,
     role,
     content,
+    citations: citations && citations.length > 0 ? citations : null,
     createdAt: new Date().toISOString(),
   };
-  await db.insert(messages).values(row);
+  await db.insert(messages).values(row as any);
   await db.update(conversations)
     .set({ updatedAt: row.createdAt })
     .where(eq(conversations.id, conversationId));

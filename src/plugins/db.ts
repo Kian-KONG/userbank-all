@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { pgTable, text, integer, doublePrecision } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { env } from '../config/env.js';
 
@@ -46,6 +46,7 @@ export const personas = pgTable('personas', {
   model: text('model').default('deepseek-v4-pro'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
+  traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -72,6 +73,7 @@ export const messages = pgTable('messages', {
   conversationId: text('conversation_id').notNull().references(() => conversations.id),
   role: text('role').$type<'system' | 'user' | 'assistant'>().notNull(),
   content: text('content').notNull(),
+  citations: jsonb('citations'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -81,6 +83,12 @@ export const memories = pgTable('memories', {
   type: text('type').notNull().default('fact'),
   content: text('content').notNull(),
   embedding: text('embedding'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const sharedConversations = pgTable('shared_conversations', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
   createdAt: text('created_at').notNull(),
 });
 
@@ -121,6 +129,7 @@ export async function initDB() {
       model TEXT DEFAULT 'deepseek-v4-pro',
       temperature REAL DEFAULT 0.7,
       avatar TEXT,
+      traits JSONB DEFAULT '{}',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -136,6 +145,7 @@ export async function initDB() {
       conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
       role TEXT NOT NULL,
       content TEXT NOT NULL,
+      citations JSONB,
       created_at TEXT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS memories (
@@ -146,6 +156,8 @@ export async function initDB() {
       embedding TEXT,
       created_at TEXT NOT NULL
     )`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS traits JSONB DEFAULT '{}'`,
+    `ALTER TABLE messages ADD COLUMN IF NOT EXISTS citations JSONB`,
     `CREATE TABLE IF NOT EXISTS persona_documents (
       id TEXT PRIMARY KEY,
       persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
@@ -166,6 +178,11 @@ export async function initDB() {
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
     `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
+    `CREATE TABLE IF NOT EXISTS shared_conversations (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL
+    )`,
   ];
 
   for (const stmt of stmts) {

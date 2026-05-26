@@ -154,6 +154,7 @@ async function distillPersona(input: DistillInput): Promise<DistillOutput> {
     await updatePersona(personaId, {
       name: personaName || extracted.identity?.slice(0, 30) || 'Generated Persona',
       systemPrompt,
+      traits: extracted,
     });
     finalPersonaId = personaId;
     const p = await getPersona(personaId);
@@ -162,6 +163,7 @@ async function distillPersona(input: DistillInput): Promise<DistillOutput> {
     const persona = await createPersona({
       name: personaName || extracted.identity?.slice(0, 30) || 'Generated Persona',
       systemPrompt,
+      traits: extracted,
     });
     finalPersonaId = persona.id;
     finalName = persona.name;

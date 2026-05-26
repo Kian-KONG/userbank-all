@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
-import { createConversation, getConversation, listConversations, deleteConversation, getMessages } from './context.js';
+import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShare } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
 
 const chatBodySchema = {
@@ -35,6 +35,47 @@ export async function chatRoutes(app: FastifyInstance) {
     return reply.send(msgs);
   });
 
+  // ─── Share ───
+
+  app.post('/conversations/:id/share', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const conv = await getConversation(id);
+    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
+    const share = await createShare(id);
+    return reply.send({ shareId: share.id, url: `/share/${share.id}` });
+  });
+
+  app.delete('/conversations/:id/share', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = await deleteShare(id);
+    if (!deleted) return reply.status(404).send({ error: 'Share not found' });
+    return reply.status(204).send();
+  });
+
+  app.get('/shared/:shareId', async (request, reply) => {
+    const { shareId } = request.params as { shareId: string };
+    const share = await getShare(shareId);
+    if (!share) return reply.status(404).send({ error: 'Share not found or expired' });
+
+    const conv = await getConversation(share.conversationId);
+    const msgs = await getMessages(share.conversationId);
+    let personaName: string | undefined;
+    if (conv?.personaId) {
+      const persona = await getPersona(conv.personaId);
+      personaName = persona?.name;
+    }
+
+    return reply.send({
+      title: conv?.title || 'Shared Conversation',
+      personaName,
+      messages: msgs.filter(m => m.role === 'user' || m.role === 'assistant')
+        .map(m => ({ role: m.role, content: m.content, createdAt: m.createdAt })),
+      createdAt: conv?.createdAt,
+    });
+  });
+
+  // ─── Chat ───
+
   app.post('/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'retrieval');
   });
@@ -58,16 +99,23 @@ async function handleChat(
   const newMessages = normalizeMessages(body);
 
   let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
+  const personaId = typeof body.personaId === 'string' && body.personaId ? body.personaId : null;
+
   if (!conversationId) {
+    if (!personaId) {
+      return reply.status(400).send({ error: 'personaId is required for new conversations' });
+    }
     const firstMsg = newMessages.find(m => m.role === 'user');
     const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
-    const conv = await createConversation(title, typeof body.personaId === 'string' ? body.personaId : undefined);
+    const conv = await createConversation(title, personaId);
     conversationId = conv.id;
+  } else if (personaId) {
+    await updateConversationPersona(conversationId, personaId);
   }
 
   let personaSystemPrompt: string | undefined;
-  if (typeof body.personaId === 'string' && body.personaId) {
-    const persona = await getPersona(body.personaId);
+  if (personaId) {
+    const persona = await getPersona(personaId);
     if (persona?.systemPrompt) {
       personaSystemPrompt = persona.systemPrompt;
     }
@@ -77,7 +125,7 @@ async function handleChat(
     conversationId,
     newMessages,
     personaSystemPrompt,
-    personaId: typeof body.personaId === 'string' ? body.personaId : undefined,
+    personaId: personaId ?? undefined,
     ragMode,
   });
 
