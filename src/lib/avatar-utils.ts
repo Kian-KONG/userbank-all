@@ -1,8 +1,6 @@
-const COLORS = [
-  '#EF4444', '#F97316', '#F59E0B', '#EAB308', '#84CC16',
-  '#22C55E', '#10B981', '#14B8A6', '#06B6D4', '#0EA5E9',
-  '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7', '#D946EF',
-  '#EC4899', '#F43F5E', '#64748B',
+const MV_PASTELS = [
+  '#E8A87C', '#5BA0B2', '#D4A0A0', '#A8C4A2',
+  '#D4A574', '#6B8CAB', '#C4B7A6', '#B8A9C9',
 ];
 
 export function hashCode(str: string): number {
@@ -16,7 +14,7 @@ export function hashCode(str: string): number {
 }
 
 export function avatarColor(name: string): string {
-  return COLORS[hashCode(name) % COLORS.length];
+  return MV_PASTELS[hashCode(name) % MV_PASTELS.length];
 }
 
 export function avatarInitials(name: string): string {
@@ -25,4 +23,8 @@ export function avatarInitials(name: string): string {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
   return (name.trim()[0] || '?').toUpperCase();
+}
+
+export function avatarShapeIndex(name: string): number {
+  return hashCode(name) % 6;
 }

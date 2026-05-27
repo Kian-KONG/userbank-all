@@ -12,9 +12,9 @@ export function PersonaPoolCard({ persona, onClick }: Props) {
     <button
       onClick={onClick}
       className={cn(
-        'group relative flex flex-col items-center p-5 rounded-2xl transition-all duration-300',
-        'bg-card border border-border hover:border-primary/30',
-        'hover:shadow-lg hover:-translate-y-1',
+        'group relative flex flex-col items-center p-5 rounded-sm transition-all duration-300',
+        'bg-card hover:border-primary/30',
+        'hover:-translate-y-1',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >

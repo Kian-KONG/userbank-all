@@ -51,7 +51,7 @@ export function FileCard({ file, onDelete, onClick }: Props) {
           ) : file.type.startsWith('video/') ? (
             <video src={file.url} className="h-10 w-10 rounded object-cover" />
           ) : (
-            <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
+            <div className="h-10 w-10 rounded border border-border flex items-center justify-center">
               <FileText className="h-5 w-5 text-muted-foreground" />
             </div>
           )}

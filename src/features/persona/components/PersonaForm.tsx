@@ -195,7 +195,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             />
           </div>
 
-          <div className="rounded-lg border border-border bg-accent/30 p-4 space-y-3">
+          <div className="rounded-sm border border-border p-4 space-y-3">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span className="text-sm font-medium">{t('persona.form.generateProfile')}</span>
@@ -230,7 +230,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             </Button>
           </div>
 
-          <div className="rounded-lg border border-border bg-accent/30 p-4 space-y-3">
+          <div className="rounded-sm border border-border p-4 space-y-3">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               <span className="text-sm font-medium">{t('persona.form.generate')}</span>
@@ -287,7 +287,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               placeholder={t('persona.form.systemPromptPlaceholder')}
               rows={5}
               required
-              className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[100px]"
+              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[100px]"
             />
           </div>
 
@@ -308,7 +308,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                   <select
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     {MODELS.map((m) => (
                       <option key={m} value={m}>{m}</option>

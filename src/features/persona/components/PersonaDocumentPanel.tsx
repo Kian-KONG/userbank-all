@@ -95,7 +95,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
               'group inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-colors',
               selectedDoc?.id === doc.id
                 ? 'bg-primary/15 text-primary'
-                : 'bg-muted text-muted-foreground hover:text-foreground',
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             <FileText className="h-3 w-3" />
@@ -117,12 +117,12 @@ export function PersonaDocumentPanel({ personaId }: Props) {
       {/* Document viewer */}
       {selectedDoc && (
         <div className="border border-border rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border bg-muted/50 px-3 py-2">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <span className="text-sm font-medium truncate">{selectedDoc.filename}</span>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setViewMode('fulltext')}
-                className={cn('p-1.5 rounded text-xs transition-colors', viewMode === 'fulltext' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('p-1.5 rounded text-xs transition-colors', viewMode === 'fulltext' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
                 title={t('persona.fulltext')}
               >
                 <Search className="h-3.5 w-3.5" />
@@ -130,7 +130,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
               {selectedDoc.structure && selectedDoc.structure.length > 0 && (
                 <button
                   onClick={() => setViewMode('tree')}
-                  className={cn('p-1.5 rounded text-xs transition-colors', viewMode === 'tree' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+                  className={cn('p-1.5 rounded text-xs transition-colors', viewMode === 'tree' ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
                   title={t('persona.tree')}
                 >
                   <FolderTree className="h-3.5 w-3.5" />

@@ -55,7 +55,7 @@ export function SharePage() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="border-b border-border bg-card">
+      <header className="border-b border-border">
         <div className="mx-auto max-w-[960px] px-4 py-3 flex items-center gap-3">
           <a
             href="/"
@@ -92,10 +92,10 @@ export function SharePage() {
                 <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">
                   {msg.role === 'user' ? 'You' : data.personaName || 'AI'}
                 </p>
-                <div className={`rounded-xl px-4 py-3 leading-relaxed ${
+                <div className={`rounded-sm px-4 py-3 leading-relaxed border ${
                   msg.role === 'user'
-                    ? 'bg-muted/40'
-                    : 'bg-card/60 border border-border/50'
+                    ? ''
+                    : ''
                 }`}>
                   <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                 </div>

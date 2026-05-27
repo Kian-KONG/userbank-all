@@ -30,10 +30,10 @@ export function ChatMessage({ message, isStreaming, streamDuration }: Props) {
         </p>
       )}
       <div
-        className={`max-w-full rounded-lg px-3.5 py-2.5 ${
+        className={`max-w-full rounded-sm px-3.5 py-2.5 border ${
           isUser
-            ? "bg-muted"
-            : "border bg-card"
+            ? ""
+            : ""
         }`}
       >
         <div className="min-w-0 break-words">

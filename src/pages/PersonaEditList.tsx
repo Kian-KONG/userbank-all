@@ -139,7 +139,7 @@ export function PersonaEditList() {
                 {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
                 <span className="ml-auto text-xs font-normal normal-case tracking-normal">{list.length}</span>
               </h2>
-              <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
+              <div className="rounded-sm bg-card overflow-hidden divide-y divide-border">
                 {list.map((p) => {
                   const isEditing = editingId === p.id;
                   return (

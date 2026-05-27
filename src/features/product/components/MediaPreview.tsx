@@ -17,7 +17,7 @@ export function MediaPreview({ attachments, onRemove }: Props) {
       {attachments.map((att) => (
         <div
           key={att.id}
-          className="relative group rounded-md overflow-hidden border border-border bg-muted"
+          className="relative group rounded-sm overflow-hidden border border-border"
           style={{ width: 80, height: 80 }}
         >
           {att.type === 'image' ? (

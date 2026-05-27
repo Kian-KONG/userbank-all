@@ -157,7 +157,7 @@ function ChunkRow({ docId, chunk, onUpdate }: { docId: string; chunk: DocumentCh
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card group">
+    <div className="rounded-sm border border-border bg-card group">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border/50">
         <span className="text-xs font-medium text-muted-foreground">Chunk #{chunk.index}</span>
         {editing && (
