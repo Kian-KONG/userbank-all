@@ -67,7 +67,7 @@ export function ChunkPage() {
           <ArrowLeft className="h-3 w-3" />
           {t('knowledge.backToList')}
         </button>
-        <h1 className="text-2xl font-bold truncate">{filename}</h1>
+        <h1 className="text-[1.25rem] font-bold truncate">{filename}</h1>
         <p className="text-sm text-muted-foreground mt-1">{total} chunks</p>
       </div>
 

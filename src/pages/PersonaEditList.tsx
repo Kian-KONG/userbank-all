@@ -7,7 +7,7 @@ import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, LayoutGrid, Pencil, Check, X } from 'lucide-react';
+import { Plus, ArrowLeft, Pencil, Check, X } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
@@ -102,7 +102,7 @@ export function PersonaEditList() {
   }
 
   return (
-    <main className="mx-auto max-w-[960px] px-4 pt-6 h-full flex flex-col">
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex flex-col">
       <div className="shrink-0 mb-8 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
@@ -110,11 +110,11 @@ export function PersonaEditList() {
             className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
             aria-label={t('persona.pool.back')}
           >
-            <LayoutGrid className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
           </button>
-          <h1 className="text-2xl font-bold">{t('persona.heading')}</h1>
+          <h1 className="text-[1.25rem] font-bold">{t('persona.heading')}</h1>
         </div>
-        <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}>
+        <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
           <Plus className="h-4 w-4" />
           {t('persona.newButton')}
         </Button>
@@ -179,7 +179,7 @@ export function PersonaEditList() {
                         </div>
                       ) : (
                         <button
-                          onClick={() => navigate(`/persona/edit/${p.id}`)}
+                          onClick={() => navigate(`/persona/management/${p.id}`)}
                           className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
                         >
                           <PersonaAvatar persona={p} size="sm" />
@@ -251,7 +251,7 @@ export function PersonaEditList() {
                       </div>
                     ) : (
                       <button
-                        onClick={() => navigate(`/persona/edit/${p.id}`)}
+                        onClick={() => navigate(`/persona/management/${p.id}`)}
                         className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
                       >
                         <PersonaAvatar persona={p} size="sm" />

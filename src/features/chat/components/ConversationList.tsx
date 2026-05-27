@@ -75,7 +75,7 @@ export function ConversationList({ onSelect, onNew, loadingConversation }: Props
               onClick={() => handleSelect(conv.id)}
               disabled={loadingConversation}
               className={cn(
-                'group flex items-center w-full px-3 py-2.5 rounded-md text-left transition-colors gap-3',
+                'group flex items-center w-full px-3 py-3 rounded-md text-left transition-colors gap-3',
                 activeId === conv.id
                   ? 'bg-primary/15 text-primary'
                   : 'text-muted-foreground hover:text-foreground hover:bg-accent',

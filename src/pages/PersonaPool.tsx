@@ -64,10 +64,10 @@ export function PersonaPool() {
   }
 
   return (
-    <main className="mx-auto max-w-[960px] py-6 h-full overflow-y-auto scrollbar-none">
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto scrollbar-none">
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">{t('persona.pool.title')}</h1>
+          <h1 className="text-[1.25rem] font-bold">{t('persona.pool.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {t('persona.pool.subtitle')}
           </p>
@@ -76,14 +76,14 @@ export function PersonaPool() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate(ROUTES.PERSONA_EDIT)}
+            onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
           >
             <Pencil className="h-4 w-4" />
             {t('persona.pool.manage')}
           </Button>
           <Button
             size="sm"
-            onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}
+            onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}
           >
             <Plus className="h-4 w-4" />
             {t('persona.pool.new')}
@@ -96,7 +96,7 @@ export function PersonaPool() {
         if (!list || list.length === 0) return null;
         return (
           <section key={cat.key} className="mb-8">
-            <h2 className="mb-3 text-lg font-semibold">
+            <h2 className="mb-3 text-base font-semibold">
               {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
             </h2>
             <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -114,7 +114,7 @@ export function PersonaPool() {
 
       {uncategorized.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-lg font-semibold">
+          <h2 className="mb-3 text-base font-semibold">
             {t('persona.pool.yourPersonas')}
           </h2>
           <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -132,7 +132,7 @@ export function PersonaPool() {
       {personas.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <p className="text-muted-foreground mb-4">{t('persona.pool.emptyDesc')}</p>
-          <Button onClick={() => navigate(ROUTES.PERSONA_EDIT_NEW)}>
+          <Button onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
             <Plus className="h-4 w-4" />
             {t('persona.pool.createFirst')}
           </Button>

@@ -22,9 +22,9 @@ export default function App() {
             <Route path="chat/history" element={<ChatView />} />
             <Route path="chat/product" element={<ProductPage />} />
             <Route path="chat/:convId" element={<ChatView />} />
-            <Route path="edit" element={<PersonaEditList />} />
-            <Route path="edit/new" element={<PersonaEditPage />} />
-            <Route path="edit/:id" element={<PersonaEditPage />} />
+            <Route path="management" element={<PersonaEditList />} />
+            <Route path="management/new" element={<PersonaEditPage />} />
+            <Route path="management/:id" element={<PersonaEditPage />} />
           </Route>
           <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
           <Route path="/knowledge/chunks/:id" element={<ChunkPage />} />

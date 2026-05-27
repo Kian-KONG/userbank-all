@@ -3,7 +3,7 @@
     "loading": "Loading..."
   },
   "app": {
-    "title": "userbank / bosch",
+    "title": "Userbank",
     "version": "userbank v0.1.0"
   },
   "nav": {
@@ -33,7 +33,7 @@
   },
   "persona": {
     "pageTitle": "Persona Manager",
-    "heading": "Edit Persona",
+    "heading": "Persona Management",
     "newButton": "New Persona",
     "empty": "No personas yet. Create one to get started.",
     "pool": {

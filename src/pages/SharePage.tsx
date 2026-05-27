@@ -64,7 +64,7 @@ export function SharePage() {
             className="flex items-center gap-2.5 cursor-pointer group hover:opacity-80 transition-opacity"
           >
             <img src="/favicon.svg" alt="userbank" className="h-5 w-5 shrink-0 rounded-sm" />
-            <span className="text-xs font-bold tracking-tight text-muted-foreground group-hover:text-foreground transition-colors">userbank</span>
+            <span className="text-xs font-bold tracking-tight text-muted-foreground group-hover:text-foreground transition-colors">Userbank</span>
             <span className="text-[11px] text-muted-foreground/40 group-hover:text-muted-foreground transition-colors">Open →</span>
           </a>
         </div>
@@ -72,7 +72,7 @@ export function SharePage() {
 
       <main className="mx-auto max-w-[960px] px-4 py-10">
         <div className="mb-10">
-          <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
+          <h1 className="text-[1.25rem] font-bold tracking-tight">{data.title}</h1>
           <div className="flex items-center gap-2 mt-2">
             {data.personaName && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">

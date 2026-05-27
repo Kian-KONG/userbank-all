@@ -29,7 +29,7 @@ export function PersonaEditPage() {
     setError(null);
     try {
       const created = await createPersona(req);
-      navigate(`/persona/edit/${created.id}`, { replace: true });
+      navigate(`/persona/management/${created.id}`, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create');
     }
