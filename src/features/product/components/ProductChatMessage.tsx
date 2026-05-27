@@ -20,8 +20,8 @@ export function ProductChatMessage({ message }: Props) {
       </Avatar>
       <div className="min-w-0 flex-1">
         <div
-          className={`inline-block max-w-full rounded-lg px-3.5 py-2.5 ${
-            isUser ? 'bg-muted' : 'border bg-card shadow-1'
+          className={`inline-block max-w-full rounded-sm px-3.5 py-2.5 border ${
+            isUser ? '' : ''
           }`}
         >
           {isUser && message.mediaAttachments && message.mediaAttachments.length > 0 && (

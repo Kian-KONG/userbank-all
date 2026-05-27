@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Pencil, LayoutGrid } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -16,22 +15,15 @@ export function PersonaPanel({ persona }: Props) {
   const traits = persona.traits;
 
   return (
-    <div className="w-72 shrink-0 border-r border-border bg-card/60 backdrop-blur-sm flex flex-col h-full">
+    <div className="w-64 shrink-0 border-r border-border bg-background flex flex-col h-full">
       <div className="flex-1 overflow-y-auto scrollbar-none">
         <div className="p-5 flex flex-col items-center">
           <PersonaAvatar persona={persona} size="md" />
 
           <div className="flex items-center justify-center gap-1.5">
-            <h2 className="text-lg font-bold truncate">{persona.name}</h2>
+            <h2 className="text-base font-bold truncate">{persona.name}</h2>
             <button
-              onClick={() => navigate(ROUTES.PERSONA)}
-              className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
-              aria-label={t('persona.pool.back')}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => navigate(`/persona/edit/${persona.id}`)}
+              onClick={() => navigate(`/persona/management/${persona.id}`)}
               className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
             >
               <Pencil className="h-3.5 w-3.5" />

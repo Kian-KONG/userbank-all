@@ -5,6 +5,7 @@ export const API_ENDPOINTS = {
   CHAT: '/chat',
   CHAT_NATIVE: '/chat/native',
   CONVERSATIONS: '/conversations',
+  SHARED: '/shared',
   // Personas
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
@@ -33,8 +34,8 @@ export const ROUTES = {
   PERSONA_CHAT_CONV: '/persona/chat/:convId',
   PERSONA_CHAT_HISTORY: '/persona/chat/history',
   PERSONA_CHAT_PRODUCT: '/persona/chat/product',
-  PERSONA_EDIT: '/persona/edit',
-  PERSONA_EDIT_NEW: '/persona/edit/new',
-  PERSONA_EDIT_BY_ID: '/persona/edit/:id',
+  PERSONA_MANAGEMENT: '/persona/management',
+  PERSONA_MANAGEMENT_NEW: '/persona/management/new',
+  PERSONA_MANAGEMENT_BY_ID: '/persona/management/:id',
   KNOWLEDGE: '/knowledge',
 } as const;

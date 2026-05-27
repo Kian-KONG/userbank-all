@@ -18,6 +18,14 @@ export interface DocumentChunk {
   content: string;
 }
 
+export interface PaginatedChunks {
+  chunks: DocumentChunk[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 // === API request types ===
 
 export interface UploadKnowledgeRequest {

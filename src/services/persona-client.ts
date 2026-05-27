@@ -31,4 +31,25 @@ export const personaClient = {
     }
     return res.json();
   },
+
+  async generateProfile(generatorId: string, input: string): Promise<{ profile: Record<string, unknown> }> {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+    const res = await fetch(`${baseUrl}/personas/generate-profile`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ generatorId, input }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Generate profile failed (${res.status}): ${text}`);
+    }
+    return res.json();
+  },
+
+  async listGenerators(): Promise<Array<{ id: string; name: string; category: string }>> {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
+    const res = await fetch(`${baseUrl}/personas/generators`);
+    if (!res.ok) throw new Error(`Failed to list generators (${res.status})`);
+    return res.json();
+  },
 };

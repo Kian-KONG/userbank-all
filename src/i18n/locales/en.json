@@ -3,7 +3,7 @@
     "loading": "Loading..."
   },
   "app": {
-    "title": "userbank",
+    "title": "Userbank",
     "version": "userbank v0.1.0"
   },
   "nav": {
@@ -23,11 +23,17 @@
     "newConversation": "New conversation",
     "noConversations": "No conversations yet.",
     "deleteConversation": "Delete conversation",
-    "defaultPersona": "Default (no persona)"
+    "defaultPersona": "Default (no persona)",
+    "copy": "Copy Chat",
+    "copied": "Copied!",
+    "share": "Share Link",
+    "interviewLabel": "Interview",
+    "interviewEmpty": "Ask an interview question.",
+    "thought": "Thought"
   },
   "persona": {
     "pageTitle": "Persona Manager",
-    "heading": "Personas",
+    "heading": "Persona Management",
     "newButton": "New Persona",
     "empty": "No personas yet. Create one to get started.",
     "pool": {
@@ -70,7 +76,10 @@
       "generateBtn": "Generate",
       "generating": "Generating...",
       "preview": "Preview",
-      "usePrompt": "Use This"
+      "usePrompt": "Use This",
+      "generateProfile": "Generate Persona Profile",
+      "generateProfileDesc": "Describe the target audience and research goal...",
+      "generateProfileBtn": "Generate Profile"
     },
     "card": {
       "updated": "Updated {{date}}",
@@ -107,6 +116,8 @@
   },
   "product": {
     "pageTitle": "Product Chat",
+    "evalTitle": "Product Eval",
+    "evalDesc": "Evaluate product concepts from the persona's perspective.",
     "emptyTitle": "Product Assistant",
     "emptyDesc": "Upload images or videos and ask questions about your products.",
     "uploading": "Uploading media...",

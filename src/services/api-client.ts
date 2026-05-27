@@ -282,6 +282,25 @@ class ApiClient {
       usage: usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
     };
   }
+
+  // ─── Share ─────────────────────────────────────────────────────
+
+  async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'POST' });
+    if (!res.ok) throw new Error(`Failed to share conversation (${res.status})`);
+    return res.json();
+  }
+
+  async unshareConversation(id: string): Promise<void> {
+    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'DELETE' });
+    if (!res.ok && res.status !== 204) throw new Error(`Failed to unshare (${res.status})`);
+  }
+
+  async getSharedConversation(shareId: string): Promise<any> {
+    const res = await fetch(this.url(`/shared/${shareId}`));
+    if (!res.ok) throw new Error(`Failed to get shared conversation (${res.status})`);
+    return res.json();
+  }
 }
 
 export const apiClient = new ApiClient(BASE_URL);

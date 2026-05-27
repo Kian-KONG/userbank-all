@@ -29,7 +29,7 @@ export function PersonaEditPage() {
     setError(null);
     try {
       const created = await createPersona(req);
-      navigate(`/persona/edit/${created.id}`, { replace: true });
+      navigate(`/persona/management/${created.id}`, { replace: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create');
     }
@@ -71,10 +71,6 @@ export function PersonaEditPage() {
           <ArrowLeft className="h-3 w-3" />
           {t('persona.backToList')}
         </button>
-
-        <h1 className="text-xl font-semibold mb-6">
-          {isNew ? t('persona.form.create') : persona?.name}
-        </h1>
 
         {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
       </div>

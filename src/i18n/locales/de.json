@@ -3,7 +3,7 @@
     "loading": "Laden..."
   },
   "app": {
-    "title": "userbank",
+    "title": "Userbank",
     "version": "userbank v0.1.0"
   },
   "nav": {
@@ -23,11 +23,17 @@
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
     "deleteConversation": "Unterhaltung löschen",
-    "defaultPersona": "Standard (keine Persona)"
+    "defaultPersona": "Standard (keine Persona)",
+    "copy": "Chat kopieren",
+    "copied": "Kopiert!",
+    "share": "Link teilen",
+    "interviewLabel": "Interview",
+    "interviewEmpty": "Stelle eine Interview-Frage.",
+    "thought": "Gedanke"
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",
-    "heading": "Personas",
+    "heading": "Persona Verwaltung",
     "newButton": "Neue Persona",
     "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
     "pool": {
@@ -70,7 +76,10 @@
       "generateBtn": "Generieren",
       "generating": "Wird generiert...",
       "preview": "Vorschau",
-      "usePrompt": "Diesen Prompt verwenden"
+      "usePrompt": "Diesen Prompt verwenden",
+      "generateProfile": "Persona-Profil generieren",
+      "generateProfileDesc": "Zielgruppe und Forschungsziel beschreiben...",
+      "generateProfileBtn": "Profil generieren"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",
@@ -107,6 +116,8 @@
   },
   "product": {
     "pageTitle": "Produkt-Chat",
+    "evalTitle": "Produktbewertung",
+    "evalDesc": "Bewerte Produktkonzepte aus der Persona-Perspektive.",
     "emptyTitle": "Produkt-Assistent",
     "emptyDesc": "Lade Bilder oder Videos hoch und stelle Fragen zu deinen Produkten.",
     "uploading": "Medien werden hochgeladen...",

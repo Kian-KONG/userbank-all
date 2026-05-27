@@ -38,7 +38,7 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
         disabled={disabled}
         className={cn(
           'flex items-center gap-1.5 h-10 rounded-md border px-3 text-sm transition-colors',
-          'border-border bg-card text-muted-foreground',
+          'border border-border text-muted-foreground',
           'hover:bg-accent/50 disabled:opacity-50',
           open && 'ring-1 ring-ring',
         )}

@@ -3,7 +3,7 @@
     "loading": "加载中..."
   },
   "app": {
-    "title": "userbank",
+    "title": "Userbank",
     "version": "userbank v0.1.0"
   },
   "nav": {
@@ -23,11 +23,17 @@
     "newConversation": "新对话",
     "noConversations": "暂无历史对话。",
     "deleteConversation": "删除对话",
-    "defaultPersona": "默认（无人设）"
+    "defaultPersona": "默认（无人设）",
+    "copy": "复制对话",
+    "copied": "已复制！",
+    "share": "分享链接",
+    "interviewLabel": "用户访谈",
+    "interviewEmpty": "提出一个访谈问题。",
+    "thought": "思考"
   },
   "persona": {
     "pageTitle": "人格管理",
-    "heading": "人格",
+    "heading": "Persona 管理",
     "newButton": "新建人格",
     "empty": "暂无角色人格，创建一个开始使用。",
     "pool": {
@@ -70,7 +76,10 @@
       "generateBtn": "生成",
       "generating": "生成中...",
       "preview": "预览",
-      "usePrompt": "使用此提示词"
+      "usePrompt": "使用此提示词",
+      "generateProfile": "生成人格档案",
+      "generateProfileDesc": "描述目标受众和研究目标...",
+      "generateProfileBtn": "生成档案"
     },
     "card": {
       "updated": "更新于 {{date}}",
@@ -107,6 +116,8 @@
   },
   "product": {
     "pageTitle": "产品对话",
+    "evalTitle": "产品评估",
+    "evalDesc": "从人格视角评估产品概念。",
     "emptyTitle": "产品助手",
     "emptyDesc": "上传图片或视频，询问关于产品的问题。",
     "uploading": "正在上传媒体...",
