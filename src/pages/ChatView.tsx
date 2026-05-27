@@ -110,11 +110,7 @@ export function ChatView() {
 
   const rightPanel = (
     <div className="flex-1 flex flex-col min-w-0">
-      <div className="shrink-0 border-b border-border bg-card px-4 py-2 flex items-center justify-between">
-        <span className="text-sm font-medium truncate">
-          {activePersona.name}
-          <span className="text-muted-foreground font-normal"> · {t('chat.interviewLabel')}</span>
-        </span>
+      <div className="shrink-0 px-4 py-1 flex items-center justify-end">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setLayoutReversed(!layoutReversed)}
