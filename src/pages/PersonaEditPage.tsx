@@ -72,10 +72,6 @@ export function PersonaEditPage() {
           {t('persona.backToList')}
         </button>
 
-        <h1 className="text-xl font-semibold mb-6">
-          {isNew ? t('persona.form.create') : persona?.name}
-        </h1>
-
         {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
       </div>
 

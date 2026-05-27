@@ -134,18 +134,17 @@ export function PersonaEditList() {
           if (!list || list.length === 0) return null;
           return (
             <section key={cat.key} className="mb-8">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <span>{cat.icon}</span>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
                 {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
                 <span className="ml-auto text-xs font-normal normal-case tracking-normal">{list.length}</span>
               </h2>
-              <div className="rounded-sm bg-card overflow-hidden divide-y divide-border">
+              <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
                 {list.map((p) => {
                   const isEditing = editingId === p.id;
                   return (
                     <div key={p.id}>
                       {isEditing ? (
-                        <div className="flex items-start gap-3 px-4 py-3">
+                        <div className="flex items-start gap-3 py-3">
                           <PersonaAvatar persona={p} size="sm" />
                           <div className="flex-1 min-w-0 space-y-2">
                             <Input
@@ -181,7 +180,7 @@ export function PersonaEditList() {
                       ) : (
                         <button
                           onClick={() => navigate(`/persona/edit/${p.id}`)}
-                          className="w-full flex items-center gap-4 px-4 py-3 text-left hover:bg-accent/50 transition-colors group"
+                          className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
                         >
                           <PersonaAvatar persona={p} size="sm" />
                           <div className="flex-1 min-w-0">
@@ -207,18 +206,17 @@ export function PersonaEditList() {
 
         {byCategory.your && byCategory.your.length > 0 && (
           <section className="mb-8">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <span>📋</span>
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
               {t('persona.pool.yourPersonas')}
               <span className="ml-auto text-xs font-normal normal-case tracking-normal">{byCategory.your.length}</span>
             </h2>
-            <div className="rounded-xl border border-border bg-card overflow-hidden divide-y divide-border">
+            <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
               {byCategory.your.map((p) => {
                 const isEditing = editingId === p.id;
                 return (
                   <div key={p.id}>
                     {isEditing ? (
-                      <div className="flex items-start gap-3 px-4 py-3">
+                      <div className="flex items-start gap-3 py-3">
                         <PersonaAvatar persona={p} size="sm" />
                         <div className="flex-1 min-w-0 space-y-2">
                           <Input
@@ -254,7 +252,7 @@ export function PersonaEditList() {
                     ) : (
                       <button
                         onClick={() => navigate(`/persona/edit/${p.id}`)}
-                        className="w-full flex items-center gap-4 px-4 py-3 text-left hover:bg-accent/50 transition-colors group"
+                        className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
                       >
                         <PersonaAvatar persona={p} size="sm" />
                         <div className="flex-1 min-w-0">

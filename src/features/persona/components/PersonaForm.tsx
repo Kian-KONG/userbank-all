@@ -133,10 +133,10 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   };
 
   return (
-    <Card>
+    <Card className="bg-background">
       <form onSubmit={handleSubmit}>
         <CardHeader>
-          <CardTitle>{editing ? t('persona.form.edit') : t('persona.form.create')}</CardTitle>
+          <CardTitle>{editing ? editing.name : t('persona.form.create')}</CardTitle>
         </CardHeader>
         <CardContent className={children ? 'space-y-4 pb-4' : 'space-y-4'}>
 

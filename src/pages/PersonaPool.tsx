@@ -64,7 +64,7 @@ export function PersonaPool() {
   }
 
   return (
-    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto scrollbar-none">
+    <main className="mx-auto max-w-[960px] py-6 h-full overflow-y-auto scrollbar-none">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">{t('persona.pool.title')}</h1>
@@ -96,8 +96,7 @@ export function PersonaPool() {
         if (!list || list.length === 0) return null;
         return (
           <section key={cat.key} className="mb-8">
-            <h2 className="mb-3 text-lg font-semibold flex items-center gap-2">
-              <span>{cat.icon}</span>
+            <h2 className="mb-3 text-lg font-semibold">
               {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
             </h2>
             <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -115,8 +114,7 @@ export function PersonaPool() {
 
       {uncategorized.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-lg font-semibold flex items-center gap-2">
-            <span>📋</span>
+          <h2 className="mb-3 text-lg font-semibold">
             {t('persona.pool.yourPersonas')}
           </h2>
           <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
