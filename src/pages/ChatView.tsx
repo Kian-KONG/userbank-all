@@ -12,7 +12,7 @@ import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { copyToClipboard } from '@/lib/copy';
 import { apiClient } from '@/services/api-client';
-import { ArrowLeftRight, Clock, MessageSquare, Copy, Link, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Clock, MessageSquare, Copy, Link } from 'lucide-react';
 import { ROUTES } from '@/constants';
 
 export function ChatView() {
@@ -30,11 +30,10 @@ export function ChatView() {
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
   const { loadConversation } = useConversationStore();
-  const { loadConversation: loadChatMsgs } = useChatStore();
+  const { loadConversation: loadChatMsgs, interviewStyle, setInterviewStyle } = useChatStore();
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
 
   const [initialized, setInitialized] = useState(false);
-  const [layoutReversed, setLayoutReversed] = useState(true);
   const [copied, setCopied] = useState(false);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
@@ -113,18 +112,20 @@ export function ChatView() {
       <div className="shrink-0 px-4 py-1 flex items-center gap-1">
         <button
           onClick={() => navigate(ROUTES.PERSONA)}
-          className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors mr-auto"
+          className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           aria-label={t('persona.pool.back')}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
         </button>
-          <button
-            onClick={() => setLayoutReversed(!layoutReversed)}
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-          </button>
-          <button
+        <select
+          value={interviewStyle}
+          onChange={(e) => setInterviewStyle(e.target.value)}
+          className="h-7 rounded-sm border border-border bg-transparent px-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring mr-auto"
+        >
+          <option value="interview_b2b">{t('chat.interviewType.b2b')}</option>
+          <option value="interview_b2c">{t('chat.interviewType.b2c')}</option>
+        </select>
+        <button
             onClick={toggleHistory}
             className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           >
@@ -154,7 +155,11 @@ export function ChatView() {
             </span>
           )}
       </div>
-      {rightContent}
+      <div className="flex-1 flex justify-center overflow-hidden">
+        <div className="w-full max-w-[800px] flex flex-col min-h-0">
+          {rightContent}
+        </div>
+      </div>
     </div>
   );
 
@@ -166,8 +171,8 @@ export function ChatView() {
     <div className="relative h-full overflow-hidden">
       {activePersona && <PersonaBackground persona={activePersona} />}
       <div className="relative z-10 h-full flex">
-        {layoutReversed ? rightPanel : personaPanelEl}
-        {layoutReversed ? personaPanelEl : rightPanel}
+        {personaPanelEl}
+        {rightPanel}
       </div>
     </div>
   );

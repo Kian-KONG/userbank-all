@@ -31,7 +31,12 @@
     "share": "Link teilen",
     "interviewLabel": "Interview",
     "interviewEmpty": "Stelle eine Interview-Frage.",
-    "thought": "Gedanke"
+    "thought": "Gedanke",
+    "interviewType": {
+      "interview": "Interview",
+      "b2b": "B2B Interview",
+      "b2c": "B2C Interview"
+    }
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",
@@ -163,6 +168,7 @@
   },
   "knowledge": {
     "pageTitle": "Wissensbasis",
+    "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
     "emptyTitle": "Noch keine Dateien",
     "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
     "uploadButton": "Dateien hochladen",

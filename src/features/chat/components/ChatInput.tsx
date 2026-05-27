@@ -24,7 +24,7 @@ export function ChatInput({ onSend, disabled }: Props) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex items-center gap-2 border-t border-border py-3 px-6"
+      className="flex items-center gap-2 border-t border-border py-3 px-4"
     >
       <Input
         type="text"
@@ -32,7 +32,7 @@ export function ChatInput({ onSend, disabled }: Props) {
         onChange={(e) => setValue(e.target.value)}
         placeholder={t('chat.placeholder')}
         disabled={disabled}
-        className="flex-1"
+        className="flex-1 min-h-[44px] px-4"
       />
       <Button
         type="submit"

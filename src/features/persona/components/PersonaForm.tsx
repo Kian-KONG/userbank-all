@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
 import { personaClient } from '../../../services/persona-client';
@@ -33,15 +33,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [promptDesc, setPromptDesc] = useState('');
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState('');
-  const [generators, setGenerators] = useState<Array<{ id: string; name: string; category: string }>>([]);
-  const [generatorId, setGeneratorId] = useState('b2b');
-  const [genInput, setGenInput] = useState('');
-  const [generatingProfile, setGeneratingProfile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    personaClient.listGenerators().then(setGenerators).catch(() => {});
-  }, []);
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
@@ -113,25 +105,6 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     }
   };
 
-  const handleGenerateProfile = async () => {
-    if (!genInput.trim()) return;
-    setGeneratingProfile(true);
-    try {
-      const res = await personaClient.generateProfile(generatorId, genInput.trim());
-      const p = res.profile as Record<string, unknown>;
-      if (typeof p.Name === 'string') setName(p.Name);
-      if (typeof p.Personality === 'string') setDescription(p.Personality);
-      else if (Array.isArray(p.Personality)) setDescription(p.Personality.join(' '));
-      else if (p.Profession && typeof p.Profession === 'string') setDescription(p.Profession);
-      if (typeof p['Pain Points'] === 'string') setDescription(d => d ? `${d} — ${p['Pain Points']}` : String(p['Pain Points']));
-      setGenInput('');
-    } catch (err) {
-      console.error('Profile generation failed:', err);
-    } finally {
-      setGeneratingProfile(false);
-    }
-  };
-
   return (
     <Card className="bg-background">
       <form onSubmit={handleSubmit}>
@@ -193,41 +166,6 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('persona.form.descriptionPlaceholder')}
             />
-          </div>
-
-          <div className="rounded-sm border border-border p-4 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="text-sm font-medium">{t('persona.form.generateProfile')}</span>
-            </div>
-            <div className="flex gap-2">
-              <select
-                value={generatorId}
-                onChange={(e) => setGeneratorId(e.target.value)}
-                className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0"
-              >
-                {generators.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-              <textarea
-                value={genInput}
-                onChange={(e) => setGenInput(e.target.value)}
-                placeholder={t('persona.form.generateProfileDesc')}
-                rows={2}
-                className="flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
-              />
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={handleGenerateProfile}
-              disabled={generatingProfile || !genInput.trim()}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {generatingProfile ? t('persona.form.generating') : t('persona.form.generateProfileBtn')}
-            </Button>
           </div>
 
           <div className="rounded-sm border border-border p-4 space-y-3">

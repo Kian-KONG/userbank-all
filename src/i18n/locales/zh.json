@@ -31,7 +31,12 @@
     "share": "分享链接",
     "interviewLabel": "用户访谈",
     "interviewEmpty": "提出一个访谈问题。",
-    "thought": "思考"
+    "thought": "思考",
+    "interviewType": {
+      "interview": "Interview",
+      "b2b": "B2B Interview",
+      "b2c": "B2C Interview"
+    }
   },
   "persona": {
     "pageTitle": "人格管理",
@@ -163,6 +168,7 @@
   },
   "knowledge": {
     "pageTitle": "知识库",
+    "subtitle": "上传文档，管理知识库。",
     "emptyTitle": "暂无文件",
     "emptyDesc": "上传文档、图片或其他文件到知识库。",
     "uploadButton": "上传文件",

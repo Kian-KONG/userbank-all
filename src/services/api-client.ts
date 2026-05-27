@@ -32,6 +32,7 @@ class ApiClient {
     if (body.personaId) payload.personaId = body.personaId;
     if (body.conversationId) payload.conversationId = body.conversationId;
     if (body.collection_id) payload.collection_id = body.collection_id;
+    if (body.styleId) payload.styleId = body.styleId;
 
     const res = await fetch(this.url(API_ENDPOINTS.CHAT), {
       method: 'POST',

@@ -5,6 +5,7 @@ export interface ChatRequest {
   collection_id?: string;
   conversationId?: string;
   personaId?: string;
+  styleId?: string;
   stream?: boolean;
 }
 

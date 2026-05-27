@@ -10,6 +10,27 @@ import { Badge } from '../components/ui/badge';
 import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
 import type { CsvUploadResponse } from '../types/product-project';
 
+const PRODUCT_COLORS = ['#E8A87C', '#5BA0B2', '#D4A0A0', '#A8C4A2', '#D4A574', '#6B8CAB', '#C4B7A6', '#B8A9C9'];
+
+function hashCode(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) { hash = ((hash << 5) - hash) + str.charCodeAt(i); hash |= 0; }
+  return Math.abs(hash);
+}
+
+function ProductIcon({ name }: { name: string }) {
+  const color = PRODUCT_COLORS[hashCode(name) % PRODUCT_COLORS.length];
+  return (
+    <div className="h-8 w-8 flex items-center justify-center shrink-0">
+      <svg width={32} height={32} viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="6" width="24" height="20" rx="2" fill={color} />
+        <rect x="4" y="6" width="24" height="6" rx="2" fill={color} opacity={0.6} />
+        <rect x="10" y="17" width="12" height="4" rx="1" fill={color} opacity={0.35} />
+      </svg>
+    </div>
+  );
+}
+
 export function ProductListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -114,7 +135,7 @@ export function ProductListPage() {
             onClick={() => navigate(`/product/test/${p.id}`)}
             className="flex items-center gap-4 py-3 cursor-pointer hover:text-primary transition-colors group"
           >
-            <Table2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <ProductIcon name={p.name} />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{p.name}</p>
               {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}

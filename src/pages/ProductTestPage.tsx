@@ -152,7 +152,7 @@ export function ProductTestPage() {
   );
 
   return (
-    <main className="mx-auto max-w-[960px] h-full flex flex-col">
+    <main className="mx-auto max-w-[1120px] h-full flex flex-col">
       <div className="shrink-0 px-4 py-2 flex items-center gap-1">
         <button
           onClick={() => navigate('/product')}

@@ -31,7 +31,12 @@
     "share": "Share Link",
     "interviewLabel": "Interview",
     "interviewEmpty": "Ask an interview question.",
-    "thought": "Thought"
+    "thought": "Thought",
+    "interviewType": {
+      "interview": "Interview",
+      "b2b": "B2B Interview",
+      "b2c": "B2C Interview"
+    }
   },
   "persona": {
     "pageTitle": "Persona Manager",
@@ -163,6 +168,7 @@
   },
   "knowledge": {
     "pageTitle": "Knowledge Base",
+    "subtitle": "Upload documents and manage your knowledge base.",
     "emptyTitle": "No files yet",
     "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
     "uploadButton": "Upload Files",
