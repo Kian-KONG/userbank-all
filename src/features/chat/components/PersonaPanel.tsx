@@ -16,7 +16,7 @@ export function PersonaPanel({ persona }: Props) {
   const traits = persona.traits;
 
   return (
-    <div className="w-72 shrink-0 border-r border-border bg-card flex flex-col h-full">
+    <div className="w-72 shrink-0 border-r border-border bg-background flex flex-col h-full">
       <div className="flex-1 overflow-y-auto scrollbar-none">
         <div className="p-5 flex flex-col items-center">
           <PersonaAvatar persona={persona} size="md" />

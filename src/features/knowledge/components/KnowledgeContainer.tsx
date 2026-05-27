@@ -50,7 +50,7 @@ export function KnowledgeContainer() {
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className="divide-y divide-[#c3c3c4]">
         {files.map((file) => (
           <FileCard
             key={file.id}
