@@ -1,6 +1,7 @@
 {
   "common": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "cancel": "Cancel"
   },
   "app": {
     "title": "Userbank",
@@ -8,6 +9,7 @@
   },
   "nav": {
     "persona": "Persona",
+    "product": "Product",
     "knowledge": "Knowledge"
   },
   "chat": {
@@ -115,7 +117,37 @@
     "notFound": "Persona not found"
   },
   "product": {
-    "pageTitle": "Product Chat",
+    "pageTitle": "Product Projects",
+    "subtitle": "Upload CSV data and evaluate product concepts.",
+    "empty": "No projects yet. Upload a CSV or create one to get started.",
+    "newProject": "New Project",
+    "uploadCsv": "Upload CSV",
+    "createWithCsv": "Create with this CSV",
+    "create": "Create Project",
+    "backToList": "Back to projects",
+    "draft": "Draft",
+    "tested": "Tested",
+    "runTest": "Run Evaluation",
+    "reRun": "Re-evaluate",
+    "csvPreview": "CSV Preview",
+    "evaluationResults": "Evaluation Results",
+    "overallScore": "Overall Score",
+    "fields": {
+      "name": "Project Name",
+      "description": "Description",
+      "ideaDescription": "Idea Description",
+      "problemStatement": "Problem Statement",
+      "valueProposition": "Value Proposition",
+      "competitiveLandscape": "Competitive Landscape & Differentiation",
+      "salesModel": "Sales Model",
+      "technicalFactors": "Technical Success Factors",
+      "targetAudience": "Target Audience"
+    },
+    "dimensions": {
+      "wtp": "Willingness to Pay",
+      "strategicFit": "Strategic Fit",
+      "feasibility": "Feasibility"
+    },
     "evalTitle": "Product Eval",
     "evalDesc": "Evaluate product concepts from the persona's perspective.",
     "emptyTitle": "Product Assistant",

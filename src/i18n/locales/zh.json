@@ -1,6 +1,7 @@
 {
   "common": {
-    "loading": "加载中..."
+    "loading": "加载中...",
+    "cancel": "取消"
   },
   "app": {
     "title": "Userbank",
@@ -8,6 +9,7 @@
   },
   "nav": {
     "persona": "人格",
+    "product": "产品",
     "knowledge": "知识库"
   },
   "chat": {
@@ -115,7 +117,37 @@
     "notFound": "人格未找到"
   },
   "product": {
-    "pageTitle": "产品对话",
+    "pageTitle": "产品项目",
+    "subtitle": "上传 CSV 数据并评估产品概念。",
+    "empty": "暂无项目。上传 CSV 或创建新项目。",
+    "newProject": "新建项目",
+    "uploadCsv": "上传 CSV",
+    "createWithCsv": "使用此 CSV 创建",
+    "create": "创建项目",
+    "backToList": "返回项目列表",
+    "draft": "草稿",
+    "tested": "已评估",
+    "runTest": "运行评估",
+    "reRun": "重新评估",
+    "csvPreview": "CSV 预览",
+    "evaluationResults": "评估结果",
+    "overallScore": "总分",
+    "fields": {
+      "name": "项目名称",
+      "description": "描述",
+      "ideaDescription": "创意描述",
+      "problemStatement": "问题陈述",
+      "valueProposition": "价值主张",
+      "competitiveLandscape": "竞争格局与差异化",
+      "salesModel": "销售模式",
+      "technicalFactors": "技术成功要素",
+      "targetAudience": "目标受众"
+    },
+    "dimensions": {
+      "wtp": "支付意愿",
+      "strategicFit": "战略匹配",
+      "feasibility": "可行性"
+    },
     "evalTitle": "产品评估",
     "evalDesc": "从人格视角评估产品概念。",
     "emptyTitle": "产品助手",

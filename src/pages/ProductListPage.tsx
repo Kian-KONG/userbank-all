@@ -1,0 +1,136 @@
+import { useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useProductProjectStore } from '../stores/product-projects';
+import { productProjectClient } from '../services/product-project-client';
+import { LoadingSpinner } from '../components/LoadingSpinner';
+import { ErrorMessage } from '../components/ErrorMessage';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
+import type { CsvUploadResponse } from '../types/product-project';
+
+export function ProductListPage() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { projects, loading, error, fetchProjects, deleteProject } = useProductProjectStore();
+  const [csvData, setCsvData] = useState<CsvUploadResponse | null>(null);
+  const [csvUploading, setCsvUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { fetchProjects(); }, [fetchProjects]);
+
+  const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setCsvUploading(true);
+    try {
+      const res = await productProjectClient.uploadCsv(f);
+      setCsvData(res);
+    } catch { /* */ }
+    finally { setCsvUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
+  };
+
+  const handleCreateWithCsv = () => {
+    navigate('/product/new', { state: csvData ?? undefined });
+  };
+
+  const columns = csvData?.rows?.[0] ? Object.keys(csvData.rows[0]) : [];
+
+  if (loading && projects.length === 0) {
+    return <div className="flex justify-center py-16"><LoadingSpinner /></div>;
+  }
+
+  return (
+    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto scrollbar-none">
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-[1.25rem] font-bold">{t('product.pageTitle')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('product.subtitle')}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleCsvUpload}
+            className="hidden"
+          />
+          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={csvUploading}>
+            {csvUploading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            {t('product.uploadCsv')}
+          </Button>
+          <Button size="sm" onClick={() => navigate('/product/new')}>
+            <Plus className="h-4 w-4" />
+            {t('product.newProject')}
+          </Button>
+        </div>
+      </div>
+
+      {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+
+      {csvData && (
+        <div className="mb-6 rounded-sm bg-background overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+            <span className="text-sm font-medium flex items-center gap-2">
+              <Table2 className="h-4 w-4" /> {csvData.filename} ({csvData.count} rows)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" onClick={handleCreateWithCsv}>{t('product.createWithCsv')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setCsvData(null)}>{t('common.cancel')}</Button>
+            </div>
+          </div>
+          <div className="overflow-auto max-h-64">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border">
+                  {columns.map(c => (
+                    <th key={c} className="text-left px-3 py-2 font-medium text-muted-foreground whitespace-nowrap">{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {csvData.rows.slice(0, 50).map((row, i) => (
+                  <tr key={i} className="border-b border-border/50 hover:bg-accent/30">
+                    {columns.map(c => (
+                      <td key={c} className="px-3 py-1.5 whitespace-nowrap truncate max-w-[200px]">{row[c]}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {projects.length === 0 && !csvData && (
+        <p className="py-12 text-center text-muted-foreground">{t('product.empty')}</p>
+      )}
+
+      <div className="divide-y divide-[#c3c3c4]">
+        {projects.map(p => (
+          <div
+            key={p.id}
+            onClick={() => navigate(`/product/test/${p.id}`)}
+            className="flex items-center gap-4 py-3 cursor-pointer hover:text-primary transition-colors group"
+          >
+            <Table2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{p.name}</p>
+              {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
+            </div>
+            <Badge variant={p.status === 'tested' ? 'default' : 'secondary'} className="text-[10px]">
+              {p.status === 'tested' ? t('product.tested') : t('product.draft')}
+            </Badge>
+            <button
+              onClick={e => { e.stopPropagation(); deleteProject(p.id); }}
+              className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </main>
+  );
+}

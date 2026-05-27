@@ -19,6 +19,8 @@ export const API_ENDPOINTS = {
   // Product
   PRODUCT_CHAT: '/product/chat',
   PRODUCT_MEDIA_UPLOAD: '/product/media/upload',
+  PRODUCT_PROJECTS: '/product/projects',
+  PRODUCT_CSV_UPLOAD: '/product/csv/upload',
   MEDIA: '/media',
 } as const;
 
@@ -38,4 +40,5 @@ export const ROUTES = {
   PERSONA_MANAGEMENT_NEW: '/persona/management/new',
   PERSONA_MANAGEMENT_BY_ID: '/persona/management/:id',
   KNOWLEDGE: '/knowledge',
+  PRODUCT: '/product',
 } as const;

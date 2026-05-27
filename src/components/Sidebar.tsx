@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Bot, Database } from 'lucide-react';
+import { Bot, Database, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './ThemeToggle';
@@ -20,6 +20,7 @@ export function Sidebar() {
 
   const navItems = [
     { to: lastPersonaRoute, label: t('nav.persona'), icon: Bot },
+    { to: ROUTES.PRODUCT, label: t('nav.product'), icon: Package },
     { to: ROUTES.KNOWLEDGE, label: t('nav.knowledge'), icon: Database },
   ];
 

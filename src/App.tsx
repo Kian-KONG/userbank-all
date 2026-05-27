@@ -6,6 +6,9 @@ import { ChatView } from './pages/ChatView';
 import { PersonaEditList } from './pages/PersonaEditList';
 import { PersonaEditPage } from './pages/PersonaEditPage';
 import { ProductPage } from './pages/ProductPage';
+import { ProductListPage } from './pages/ProductListPage';
+import { ProductFormPage } from './pages/ProductFormPage';
+import { ProductTestPage } from './pages/ProductTestPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { ChunkPage } from './pages/ChunkPage';
 import { SharePage } from './pages/SharePage';
@@ -28,6 +31,9 @@ export default function App() {
           </Route>
           <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
           <Route path="/knowledge/chunks/:id" element={<ChunkPage />} />
+          <Route path="/product" element={<ProductListPage />} />
+          <Route path="/product/new" element={<ProductFormPage />} />
+          <Route path="/product/test/:id" element={<ProductTestPage />} />
         </Route>
         <Route path="/share/:shareId" element={<SharePage />} />
         <Route path="*" element={<Navigate to={ROUTES.PERSONA} replace />} />

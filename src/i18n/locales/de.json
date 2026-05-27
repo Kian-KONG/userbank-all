@@ -1,6 +1,7 @@
 {
   "common": {
-    "loading": "Laden..."
+    "loading": "Laden...",
+    "cancel": "Abbrechen"
   },
   "app": {
     "title": "Userbank",
@@ -8,6 +9,7 @@
   },
   "nav": {
     "persona": "Persona",
+    "product": "Produkt",
     "knowledge": "Wissensbasis"
   },
   "chat": {
@@ -115,7 +117,37 @@
     "notFound": "Persona nicht gefunden"
   },
   "product": {
-    "pageTitle": "Produkt-Chat",
+    "pageTitle": "Produktprojekte",
+    "subtitle": "CSV-Daten hochladen und Produktkonzepte bewerten.",
+    "empty": "Keine Projekte. CSV hochladen oder neues Projekt erstellen.",
+    "newProject": "Neues Projekt",
+    "uploadCsv": "CSV hochladen",
+    "createWithCsv": "Mit dieser CSV erstellen",
+    "create": "Projekt erstellen",
+    "backToList": "Zurück zu Projekten",
+    "draft": "Entwurf",
+    "tested": "Getestet",
+    "runTest": "Bewertung starten",
+    "reRun": "Neu bewerten",
+    "csvPreview": "CSV-Vorschau",
+    "evaluationResults": "Bewertungsergebnisse",
+    "overallScore": "Gesamtpunktzahl",
+    "fields": {
+      "name": "Projektname",
+      "description": "Beschreibung",
+      "ideaDescription": "Ideenbeschreibung",
+      "problemStatement": "Problemstellung",
+      "valueProposition": "Wertversprechen",
+      "competitiveLandscape": "Wettbewerbsumfeld & Differenzierung",
+      "salesModel": "Vertriebsmodell",
+      "technicalFactors": "Technische Erfolgsfaktoren",
+      "targetAudience": "Zielgruppe"
+    },
+    "dimensions": {
+      "wtp": "Zahlungsbereitschaft",
+      "strategicFit": "Strategische Passung",
+      "feasibility": "Machbarkeit"
+    },
     "evalTitle": "Produktbewertung",
     "evalDesc": "Bewerte Produktkonzepte aus der Persona-Perspektive.",
     "emptyTitle": "Produkt-Assistent",
