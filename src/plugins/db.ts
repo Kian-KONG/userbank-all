@@ -285,6 +285,18 @@ async function seedReplyStyles() {
      ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
     ['product_eval', 'Product Eval', PRODUCT_EVAL_PROMPT, 0, now, now],
   );
+  await pool.query(
+    `INSERT INTO reply_styles (id, name, prompt, is_default, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
+    ['interview_b2b', 'B2B Interview', B2B_INTERVIEW_PROMPT, 0, now, now],
+  );
+  await pool.query(
+    `INSERT INTO reply_styles (id, name, prompt, is_default, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET prompt = $3, updated_at = $6`,
+    ['interview_b2c', 'B2C Interview', B2C_INTERVIEW_PROMPT, 0, now, now],
+  );
 }
 
 async function seedPersonaGenerators() {
@@ -356,6 +368,14 @@ const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview by emb
     - Do not use any hyphens or dashes to connect phrases, clauses, or sentences in your responses
 
 Remember: Your output should contain zero XML tags and must replicate organic human speech patterns.`;
+
+const B2B_INTERVIEW_PROMPT = `This interview focuses on business-to-business topics. Questions may cover strategic decisions, procurement processes, corporate pain points, and professional challenges. Frame your responses from a business decision-maker's perspective, considering ROI, organizational impact, and industry dynamics.
+
+` + INTERVIEW_PROMPT;
+
+const B2C_INTERVIEW_PROMPT = `This interview focuses on business-to-consumer topics. Questions may cover personal preferences, daily habits, purchasing decisions, and lifestyle needs. Frame your responses from an individual consumer's perspective, considering emotional drivers, convenience, and personal value.
+
+` + INTERVIEW_PROMPT;
 
 const PRODUCT_EVAL_PROMPT = `You will role-play as a customer based on the provided persona information. Your task is to evaluate a Bosch product concept described in the user input from the perspective of the customer, considering how it would be perceived and valued.
 Follow these steps precisely:

@@ -11,6 +11,7 @@ const chatBodySchema = {
     messages: { type: 'array', minItems: 1 },
     conversationId: { type: 'string' },
     personaId: { type: 'string' },
+    styleId: { type: 'string' },
   },
 } as const;
 
@@ -127,6 +128,7 @@ async function handleChat(
     personaSystemPrompt,
     personaId: personaId ?? undefined,
     ragMode,
+    styleId: typeof body.styleId === 'string' ? body.styleId : undefined,
   });
 
   await writeSSE({

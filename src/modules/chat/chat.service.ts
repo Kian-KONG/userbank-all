@@ -30,6 +30,7 @@ export interface ChatOptions {
   personaSystemPrompt?: string;
   personaId?: string;
   ragMode?: 'retrieval' | 'native';
+  styleId?: string;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -44,7 +45,7 @@ function hashQuestion(q: string): string {
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
-  const { conversationId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval' } = options;
+  const { conversationId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval', styleId } = options;
   const question = extractQuestion(newMessages);
 
   if (!question.trim()) {
@@ -155,7 +156,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   }
 
   // 5. Build final messages: [system with structured context] + [incoming messages]
-  const interviewStyle = await getReplyStyle('interview');
+  const interviewStyle = await getReplyStyle(styleId || 'interview');
   const stylePrompt = interviewStyle?.prompt || '';
   let systemContent = `${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
