@@ -113,6 +113,26 @@ export const personaGenerators = pgTable('persona_generators', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const productProjects = pgTable('product_projects', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').default(''),
+  ideaDescription: text('idea_description').default(''),
+  problemStatement: text('problem_statement').default(''),
+  valueProposition: text('value_proposition').default(''),
+  competitiveLandscape: text('competitive_landscape').default(''),
+  salesModel: text('sales_model').default(''),
+  technicalFactors: text('technical_factors').default(''),
+  targetAudience: text('target_audience').default(''),
+  csvData: jsonb('csv_data'),
+  csvFilename: text('csv_filename'),
+  personaId: text('persona_id'),
+  status: text('status').default('draft'),
+  evaluation: jsonb('evaluation'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export async function initDB() {
   try {
     await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
@@ -217,6 +237,25 @@ export async function initDB() {
       name TEXT NOT NULL UNIQUE,
       prompt TEXT NOT NULL,
       category TEXT DEFAULT 'general',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS product_projects (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      idea_description TEXT DEFAULT '',
+      problem_statement TEXT DEFAULT '',
+      value_proposition TEXT DEFAULT '',
+      competitive_landscape TEXT DEFAULT '',
+      sales_model TEXT DEFAULT '',
+      technical_factors TEXT DEFAULT '',
+      target_audience TEXT DEFAULT '',
+      csv_data JSONB,
+      csv_filename TEXT,
+      persona_id TEXT,
+      status TEXT DEFAULT 'draft',
+      evaluation JSONB,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,

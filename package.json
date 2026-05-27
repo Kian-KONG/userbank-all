@@ -18,6 +18,7 @@
     "adm-zip": "^0.5.17",
     "ali-oss": "^6.23.0",
     "bullmq": "^5.42.5",
+    "csv-parse": "^6.2.1",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.39.1",
     "fastify": "^5.2.1",
