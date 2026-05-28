@@ -1,6 +1,7 @@
 {
   "common": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "cancel": "Cancel"
   },
   "app": {
     "title": "Userbank",
@@ -8,6 +9,7 @@
   },
   "nav": {
     "persona": "Persona",
+    "product": "Product",
     "knowledge": "Knowledge"
   },
   "chat": {
@@ -29,7 +31,12 @@
     "share": "Share Link",
     "interviewLabel": "Interview",
     "interviewEmpty": "Ask an interview question.",
-    "thought": "Thought"
+    "thought": "Thought",
+    "interviewType": {
+      "interview": "Interview",
+      "b2b": "B2B Interview",
+      "b2c": "B2C Interview"
+    }
   },
   "persona": {
     "pageTitle": "Persona Manager",
@@ -41,13 +48,10 @@
       "subtitle": "Choose a persona to start chatting",
       "manage": "Manage",
       "new": "New",
-      "characters": "Characters",
-      "developers": "Developers",
-      "creative": "Creative",
-      "thinkers": "Thinkers",
-      "yourPersonas": "Your Personas",
       "emptyTitle": "No personas yet",
       "emptyDesc": "Seed personas will appear after server restart.",
+      "builtIn": "Built-in Personas",
+      "yourPersonas": "Your Personas",
       "createFirst": "Create your first persona",
       "startChat": "Start Chat →",
       "back": "Browse Personas"
@@ -71,12 +75,12 @@
       "model": "Model (advanced)",
       "temperature": "Temperature (advanced)",
       "advanced": "Advanced",
-      "generate": "Generate Prompt",
-      "generateDesc": "Describe your persona in plain language...",
+      "autoGenerate": "Auto-generate Persona",
+      "generateDesc": "Describe the persona you want to create. e.g. A senior software engineer at a startup considering freelancing in Berlin...",
       "generateBtn": "Generate",
       "generating": "Generating...",
       "preview": "Preview",
-      "usePrompt": "Use This",
+      "useAll": "Use All",
       "generateProfile": "Generate Persona Profile",
       "generateProfileDesc": "Describe the target audience and research goal...",
       "generateProfileBtn": "Generate Profile"
@@ -115,7 +119,37 @@
     "notFound": "Persona not found"
   },
   "product": {
-    "pageTitle": "Product Chat",
+    "pageTitle": "Product Projects",
+    "subtitle": "Upload CSV data and evaluate product concepts.",
+    "empty": "No projects yet. Upload a CSV or create one to get started.",
+    "newProject": "New Project",
+    "uploadCsv": "Upload CSV",
+    "createWithCsv": "Create with this CSV",
+    "create": "Create Project",
+    "backToList": "Back to projects",
+    "draft": "Draft",
+    "tested": "Tested",
+    "runTest": "Run Evaluation",
+    "reRun": "Re-evaluate",
+    "csvPreview": "CSV Preview",
+    "evaluationResults": "Evaluation Results",
+    "overallScore": "Overall Score",
+    "fields": {
+      "name": "Project Name",
+      "description": "Description",
+      "ideaDescription": "Idea Description",
+      "problemStatement": "Problem Statement",
+      "valueProposition": "Value Proposition",
+      "competitiveLandscape": "Competitive Landscape & Differentiation",
+      "salesModel": "Sales Model",
+      "technicalFactors": "Technical Success Factors",
+      "targetAudience": "Target Audience"
+    },
+    "dimensions": {
+      "wtp": "Willingness to Pay",
+      "strategicFit": "Strategic Fit",
+      "feasibility": "Feasibility"
+    },
     "evalTitle": "Product Eval",
     "evalDesc": "Evaluate product concepts from the persona's perspective.",
     "emptyTitle": "Product Assistant",
@@ -131,6 +165,7 @@
   },
   "knowledge": {
     "pageTitle": "Knowledge Base",
+    "subtitle": "Upload documents and manage your knowledge base.",
     "emptyTitle": "No files yet",
     "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
     "uploadButton": "Upload Files",

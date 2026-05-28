@@ -1,6 +1,7 @@
 {
   "common": {
-    "loading": "Laden..."
+    "loading": "Laden...",
+    "cancel": "Abbrechen"
   },
   "app": {
     "title": "Userbank",
@@ -8,6 +9,7 @@
   },
   "nav": {
     "persona": "Persona",
+    "product": "Produkt",
     "knowledge": "Wissensbasis"
   },
   "chat": {
@@ -29,7 +31,12 @@
     "share": "Link teilen",
     "interviewLabel": "Interview",
     "interviewEmpty": "Stelle eine Interview-Frage.",
-    "thought": "Gedanke"
+    "thought": "Gedanke",
+    "interviewType": {
+      "interview": "Interview",
+      "b2b": "B2B Interview",
+      "b2c": "B2C Interview"
+    }
   },
   "persona": {
     "pageTitle": "Persona-Verwaltung",
@@ -41,13 +48,10 @@
       "subtitle": "Wähle eine Persona zum Chatten",
       "manage": "Verwalten",
       "new": "Neu",
-      "characters": "Charaktere",
-      "developers": "Entwickler",
-      "creative": "Kreativ",
-      "thinkers": "Denker",
-      "yourPersonas": "Deine Personas",
       "emptyTitle": "Noch keine Personas",
       "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart.",
+      "builtIn": "Integrierte Personas",
+      "yourPersonas": "Deine Personas",
       "createFirst": "Erstelle deine erste Persona",
       "startChat": "Chat starten →",
       "back": "Personas durchsuchen"
@@ -71,12 +75,12 @@
       "model": "Modell (erweitert)",
       "temperature": "Temperature (erweitert)",
       "advanced": "Erweitert",
-      "generate": "Prompt generieren",
-      "generateDesc": "Beschreibe deine Persona in natürlicher Sprache...",
+      "autoGenerate": "Persona automatisch generieren",
+      "generateDesc": "Beschreibe die Persona, die du erstellen möchtest. z.B. Ein Senior-Softwareentwickler bei einem Startup, der über Freiberuflichkeit in Berlin nachdenkt...",
       "generateBtn": "Generieren",
       "generating": "Wird generiert...",
       "preview": "Vorschau",
-      "usePrompt": "Diesen Prompt verwenden",
+      "useAll": "Alles übernehmen",
       "generateProfile": "Persona-Profil generieren",
       "generateProfileDesc": "Zielgruppe und Forschungsziel beschreiben...",
       "generateProfileBtn": "Profil generieren"
@@ -115,7 +119,37 @@
     "notFound": "Persona nicht gefunden"
   },
   "product": {
-    "pageTitle": "Produkt-Chat",
+    "pageTitle": "Produktprojekte",
+    "subtitle": "CSV-Daten hochladen und Produktkonzepte bewerten.",
+    "empty": "Keine Projekte. CSV hochladen oder neues Projekt erstellen.",
+    "newProject": "Neues Projekt",
+    "uploadCsv": "CSV hochladen",
+    "createWithCsv": "Mit dieser CSV erstellen",
+    "create": "Projekt erstellen",
+    "backToList": "Zurück zu Projekten",
+    "draft": "Entwurf",
+    "tested": "Getestet",
+    "runTest": "Bewertung starten",
+    "reRun": "Neu bewerten",
+    "csvPreview": "CSV-Vorschau",
+    "evaluationResults": "Bewertungsergebnisse",
+    "overallScore": "Gesamtpunktzahl",
+    "fields": {
+      "name": "Projektname",
+      "description": "Beschreibung",
+      "ideaDescription": "Ideenbeschreibung",
+      "problemStatement": "Problemstellung",
+      "valueProposition": "Wertversprechen",
+      "competitiveLandscape": "Wettbewerbsumfeld & Differenzierung",
+      "salesModel": "Vertriebsmodell",
+      "technicalFactors": "Technische Erfolgsfaktoren",
+      "targetAudience": "Zielgruppe"
+    },
+    "dimensions": {
+      "wtp": "Zahlungsbereitschaft",
+      "strategicFit": "Strategische Passung",
+      "feasibility": "Machbarkeit"
+    },
     "evalTitle": "Produktbewertung",
     "evalDesc": "Bewerte Produktkonzepte aus der Persona-Perspektive.",
     "emptyTitle": "Produkt-Assistent",
@@ -131,6 +165,7 @@
   },
   "knowledge": {
     "pageTitle": "Wissensbasis",
+    "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
     "emptyTitle": "Noch keine Dateien",
     "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
     "uploadButton": "Dateien hochladen",

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react';
+import { useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
 import { personaClient } from '../../../services/persona-client';
@@ -32,19 +32,33 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [saving, setSaving] = useState(false);
   const [promptDesc, setPromptDesc] = useState('');
   const [generating, setGenerating] = useState(false);
-  const [generated, setGenerated] = useState('');
-  const [generators, setGenerators] = useState<Array<{ id: string; name: string; category: string }>>([]);
-  const [generatorId, setGeneratorId] = useState('b2b');
-  const [genInput, setGenInput] = useState('');
-  const [generatingProfile, setGeneratingProfile] = useState(false);
+  const [generated, setGenerated] = useState<{ name: string; description: string; systemPrompt: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    personaClient.listGenerators().then(setGenerators).catch(() => {});
-  }, []);
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
+
+  const handleGenerate = async () => {
+    if (!promptDesc.trim()) return;
+    setGenerating(true);
+    try {
+      const res = await personaClient.generatePrompt(promptDesc.trim(), systemPrompt.trim() || undefined);
+      setGenerated({ name: res.name, description: res.description, systemPrompt: res.systemPrompt });
+      setPromptDesc('');
+    } catch (err) {
+      console.error('Generation failed:', err);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const applyGenerated = () => {
+    if (!generated) return;
+    setName(generated.name);
+    setDescription(generated.description);
+    setSystemPrompt(generated.systemPrompt);
+    setGenerated(null);
+  };
 
   const buildPayload = () => ({
     name: name.trim(),
@@ -60,12 +74,13 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     if (!name.trim() || !systemPrompt.trim()) return;
     setSaving(true);
     try {
-      const payload = buildPayload();
       if (editing) {
-        await onUpdate(editing.id, payload);
+        await onUpdate(editing.id, buildPayload());
       } else {
-        await onSave(payload);
+        await onSave(buildPayload());
       }
+    } catch (err) {
+      console.error('Save failed:', err);
     } finally {
       setSaving(false);
     }
@@ -99,39 +114,6 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     }
   };
 
-  const handleGenerate = async () => {
-    if (!promptDesc.trim()) return;
-    setGenerating(true);
-    try {
-      const res = await personaClient.generatePrompt(promptDesc.trim(), systemPrompt.trim() || undefined);
-      setGenerated(res.systemPrompt);
-      setPromptDesc('');
-    } catch (err) {
-      console.error('Prompt generation failed:', err);
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleGenerateProfile = async () => {
-    if (!genInput.trim()) return;
-    setGeneratingProfile(true);
-    try {
-      const res = await personaClient.generateProfile(generatorId, genInput.trim());
-      const p = res.profile as Record<string, unknown>;
-      if (typeof p.Name === 'string') setName(p.Name);
-      if (typeof p.Personality === 'string') setDescription(p.Personality);
-      else if (Array.isArray(p.Personality)) setDescription(p.Personality.join(' '));
-      else if (p.Profession && typeof p.Profession === 'string') setDescription(p.Profession);
-      if (typeof p['Pain Points'] === 'string') setDescription(d => d ? `${d} — ${p['Pain Points']}` : String(p['Pain Points']));
-      setGenInput('');
-    } catch (err) {
-      console.error('Profile generation failed:', err);
-    } finally {
-      setGeneratingProfile(false);
-    }
-  };
-
   return (
     <Card className="bg-background">
       <form onSubmit={handleSubmit}>
@@ -139,6 +121,66 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           <CardTitle>{editing ? editing.name : t('persona.form.create')}</CardTitle>
         </CardHeader>
         <CardContent className={children ? 'space-y-4 pb-4' : 'space-y-4'}>
+
+          <div className="rounded-sm border border-border p-4 space-y-3">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span className="text-sm font-medium">{t('persona.form.autoGenerate')}</span>
+            </div>
+            <textarea
+              value={promptDesc}
+              onChange={(e) => setPromptDesc(e.target.value)}
+              placeholder={t('persona.form.generateDesc')}
+              rows={3}
+              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={handleGenerate}
+              disabled={generating || !promptDesc.trim()}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {generating ? t('persona.form.generating') : t('persona.form.generateBtn')}
+            </Button>
+          </div>
+
+          {generated && (
+            <div className="rounded-sm border border-primary/30 bg-primary/5 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-primary">{t('persona.form.preview')}</span>
+                <button
+                  type="button"
+                  onClick={() => setGenerated(null)}
+                  className="h-5 w-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.name')}</span>
+                  <p className="text-sm mt-0.5">{generated.name}</p>
+                </div>
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.description')}</span>
+                  <p className="text-sm mt-0.5 text-muted-foreground">{generated.description}</p>
+                </div>
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.systemPrompt')}</span>
+                  <p className="text-xs mt-0.5 text-muted-foreground max-h-24 overflow-y-auto whitespace-pre-wrap">{generated.systemPrompt}</p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={applyGenerated}
+              >
+                {t('persona.form.useAll')}
+              </Button>
+            </div>
+          )}
 
           <div className="flex items-start gap-4">
             <div className="flex flex-col items-center gap-2 shrink-0">
@@ -194,90 +236,6 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               placeholder={t('persona.form.descriptionPlaceholder')}
             />
           </div>
-
-          <div className="rounded-sm border border-border p-4 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="text-sm font-medium">{t('persona.form.generateProfile')}</span>
-            </div>
-            <div className="flex gap-2">
-              <select
-                value={generatorId}
-                onChange={(e) => setGeneratorId(e.target.value)}
-                className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring shrink-0"
-              >
-                {generators.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
-              <textarea
-                value={genInput}
-                onChange={(e) => setGenInput(e.target.value)}
-                placeholder={t('persona.form.generateProfileDesc')}
-                rows={2}
-                className="flex-1 rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
-              />
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={handleGenerateProfile}
-              disabled={generatingProfile || !genInput.trim()}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {generatingProfile ? t('persona.form.generating') : t('persona.form.generateProfileBtn')}
-            </Button>
-          </div>
-
-          <div className="rounded-sm border border-border p-4 space-y-3">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="text-sm font-medium">{t('persona.form.generate')}</span>
-            </div>
-            <textarea
-              value={promptDesc}
-              onChange={(e) => setPromptDesc(e.target.value)}
-              placeholder={t('persona.form.generateDesc')}
-              rows={3}
-              className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={handleGenerate}
-              disabled={generating || !promptDesc.trim()}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {generating ? t('persona.form.generating') : t('persona.form.generateBtn')}
-            </Button>
-          </div>
-
-          {generated && (
-            <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-primary">{t('persona.form.preview')}</span>
-                <button
-                  type="button"
-                  onClick={() => setGenerated('')}
-                  className="h-5 w-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-              <pre className="text-xs text-muted-foreground whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto scrollbar-none">
-                {generated}
-              </pre>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => { setSystemPrompt(generated); setGenerated(''); }}
-              >
-                {t('persona.form.usePrompt')}
-              </Button>
-            </div>
-          )}
 
           <div className="space-y-1.5">
             <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>

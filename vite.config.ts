@@ -9,6 +9,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, 'src'),
     },
   },
+  build: {
+    sourcemap: false,
+    target: 'es2020',
+  },
   server: {
     port: 5173,
     proxy: {

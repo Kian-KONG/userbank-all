@@ -46,10 +46,12 @@ interface ChatState {
   error: string | null;
   conversationId: string | null;
   selectedPersonaId: string;
+  interviewStyle: string;
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
+  setInterviewStyle: (id: string) => void;
   loadConversation: (messages: ChatMessage[], conversationId: string) => void;
 }
 
@@ -59,9 +61,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   error: null,
   conversationId: null,
   selectedPersonaId: '',
+  interviewStyle: 'interview_b2b',
 
   send: async (content, collectionId, personaId) => {
-    const { messages, conversationId, status } = get();
+    const { messages, conversationId, status, interviewStyle } = get();
     if (status === 'streaming') return;
 
     cancelActiveStream();
@@ -100,6 +103,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               collection_id: collectionId,
               conversationId: conversationId ?? undefined,
               personaId,
+              styleId: interviewStyle,
             },
             (chunk: string) => {
               if (ac.signal.aborted) return;
@@ -151,6 +155,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setSelectedPersonaSilent: (id: string) => {
     set({ selectedPersonaId: id });
+  },
+
+  setInterviewStyle: (id: string) => {
+    set({ interviewStyle: id });
   },
 
   loadConversation: (messages, conversationId) => {

@@ -22,7 +22,7 @@ export function SharePage() {
       .then(d => {
         setData(d);
         document.title = d.title || 'userbank';
-        setMeta('og:title', d.title || 'userbank');
+        setMeta('og:title', d.title || 'Userbank');
         setMeta('og:description', d.personaName
           ? `Chat with ${d.personaName} · ${d.messages.length} messages`
           : `${d.messages.length} messages`);
@@ -31,8 +31,8 @@ export function SharePage() {
       .finally(() => setLoading(false));
 
     return () => {
-      document.title = 'userbank';
-      setMeta('og:title', 'userbank');
+      document.title = 'Userbank';
+      setMeta('og:title', 'Userbank');
       setMeta('og:description', 'Shared conversation');
     };
   }, [shareId]);
@@ -54,23 +54,19 @@ export function SharePage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
+    <div className="flex flex-col min-h-dvh bg-background text-foreground">
       <header className="border-b border-border">
-        <div className="mx-auto max-w-[960px] px-4 py-3 flex items-center gap-3">
+        <div className="mx-auto max-w-[960px] px-4 py-3">
           <a
             href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2.5 cursor-pointer group hover:opacity-80 transition-opacity"
+            className="text-[1.25rem] font-bold no-underline hover:opacity-80 transition-opacity"
           >
-            <img src="/favicon.svg" alt="userbank" className="h-5 w-5 shrink-0 rounded-sm" />
-            <span className="text-xs font-bold tracking-tight text-muted-foreground group-hover:text-foreground transition-colors">Userbank</span>
-            <span className="text-[11px] text-muted-foreground/40 group-hover:text-muted-foreground transition-colors">Open →</span>
+            Userbank
           </a>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[960px] px-4 py-10">
+      <main className="flex-1 mx-auto max-w-[960px] px-4 py-6 w-full">
         <div className="mb-10">
           <h1 className="text-[1.25rem] font-bold tracking-tight">{data.title}</h1>
           <div className="flex items-center gap-2 mt-2">
@@ -92,11 +88,7 @@ export function SharePage() {
                 <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">
                   {msg.role === 'user' ? 'You' : data.personaName || 'AI'}
                 </p>
-                <div className={`rounded-sm px-4 py-3 leading-relaxed border ${
-                  msg.role === 'user'
-                    ? ''
-                    : ''
-                }`}>
+                <div className="rounded-sm px-4 py-3 leading-relaxed border">
                   <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                 </div>
               </div>
@@ -106,11 +98,11 @@ export function SharePage() {
             </div>
           ))}
         </div>
-
-        <footer className="mt-14 pt-6 border-t border-border text-center">
-          <p className="text-xs text-muted-foreground">Shared via userbank</p>
-        </footer>
       </main>
+
+      <footer className="border-t border-border text-center py-4">
+        <p className="text-xs text-muted-foreground">Shared via Userbank</p>
+      </footer>
     </div>
   );
 }

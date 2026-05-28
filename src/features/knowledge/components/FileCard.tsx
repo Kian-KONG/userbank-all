@@ -39,48 +39,65 @@ function FileIcon({ name }: { name: string }) {
   const shapes: Record<string, React.ReactNode> = {
     pdf: (
       <g>
-        <polygon points="20,3 36,18 20,18" fill={color} opacity={0.7} />
-        <rect x="6" y="18" width="28" height="22" rx="2" fill={color} />
-        <rect x="10" y="23" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
-        <rect x="10" y="26" width="14" height="1.5" rx="0.5" fill={color} opacity={0.25} />
+        <polygon points="20,2 37,17 20,17" fill={color} opacity={0.55} />
+        <polygon points="20,5 35,17 20,17" fill={color} opacity={0.8} />
+        <rect x="6" y="17" width="28" height="23" rx="2" fill={color} />
+        <rect x="10" y="22" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
+        <rect x="10" y="26" width="14" height="1.5" rx="0.5" fill={color} opacity={0.2} />
+        <rect x="10" y="30" width="18" height="1.5" rx="0.5" fill={color} opacity={0.25} />
+        <rect x="10" y="34" width="10" height="1.5" rx="0.5" fill={color} opacity={0.15} />
+        <circle cx="30" cy="10" r="3" fill={color} opacity={0.25} />
       </g>
     ),
     doc: (
       <g>
-        <rect x="6" y="4" width="28" height="36" rx="2" fill={color} />
-        <rect x="10" y="10" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
-        <rect x="10" y="14" width="16" height="1.5" rx="0.5" fill={color} opacity={0.25} />
-        <rect x="10" y="18" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
-        <rect x="10" y="22" width="12" height="1.5" rx="0.5" fill={color} opacity={0.25} />
+        <rect x="6" y="3" width="28" height="37" rx="2" fill={color} />
+        <rect x="10" y="9" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
+        <rect x="10" y="13" width="16" height="1.5" rx="0.5" fill={color} opacity={0.25} />
+        <rect x="10" y="17" width="20" height="1.5" rx="0.5" fill={color} opacity={0.3} />
+        <rect x="10" y="21" width="12" height="1.5" rx="0.5" fill={color} opacity={0.2} />
+        <rect x="10" y="25" width="18" height="1.5" rx="0.5" fill={color} opacity={0.25} />
+        <rect x="10" y="29" width="8" height="1.5" rx="0.5" fill={color} opacity={0.15} />
+        <rect x="24" y="33" width="6" height="4" rx="0.5" fill={color} opacity={0.2} />
       </g>
     ),
     ppt: (
       <g>
-        <rect x="6" y="4" width="28" height="30" rx="2" fill={color} />
-        <circle cx="20" cy="18" r="6" fill={color} opacity={0.4} />
-        <polygon points="18,15 18,21 24,18" fill={color} opacity={0.5} />
-        <rect x="6" y="34" width="28" height="6" rx="0" fill={color} opacity={0.6} />
+        <rect x="6" y="3" width="28" height="30" rx="2" fill={color} />
+        <circle cx="20" cy="17" r="7" fill={color} opacity={0.35} />
+        <polygon points="17,14 17,20 25,17" fill={color} opacity={0.5} />
+        <rect x="6" y="33" width="28" height="7" rx="0" fill={color} opacity={0.6} />
+        <rect x="21" y="35" width="2" height="3" rx="0.3" fill={color} opacity={0.3} />
+        <rect x="17" y="35" width="2" height="3" rx="0.3" fill={color} opacity={0.2} />
+        <rect x="25" y="35" width="2" height="3" rx="0.3" fill={color} opacity={0.2} />
       </g>
     ),
     txt: (
       <g>
-        <rect x="6" y="8" width="28" height="28" rx="2" fill={color} />
-        <line x1="10" y1="14" x2="30" y2="14" stroke={color} strokeWidth="1.5" opacity={0.3} />
-        <line x1="10" y1="18" x2="26" y2="18" stroke={color} strokeWidth="1.5" opacity={0.25} />
-        <line x1="10" y1="22" x2="30" y2="22" stroke={color} strokeWidth="1.5" opacity={0.3} />
-        <line x1="10" y1="26" x2="20" y2="26" stroke={color} strokeWidth="1.5" opacity={0.25} />
+        <rect x="6" y="7" width="28" height="29" rx="2" fill={color} />
+        <rect x="28" y="4" width="8" height="5" rx="1" fill={color} opacity={0.55} />
+        <line x1="10" y1="13" x2="30" y2="13" stroke={color} strokeWidth="1.5" opacity={0.3} />
+        <line x1="10" y1="17" x2="26" y2="17" stroke={color} strokeWidth="1.5" opacity={0.25} />
+        <line x1="10" y1="21" x2="30" y2="21" stroke={color} strokeWidth="1.5" opacity={0.3} />
+        <line x1="10" y1="25" x2="20" y2="25" stroke={color} strokeWidth="1.5" opacity={0.2} />
+        <line x1="10" y1="29" x2="24" y2="29" stroke={color} strokeWidth="1.5" opacity={0.15} />
+        <circle cx="10" cy="13" r="1" fill={color} opacity={0.4} />
       </g>
     ),
     html: (
       <g>
-        <polygon points="20,3 36,12 32,37 20,40 8,37 4,12" fill={color} opacity={0.8} />
-        <polygon points="20,6 33,13 30,35 20,37 10,35 7,13" fill={color} opacity={0.35} />
+        <polygon points="20,2 37,11 33,37 20,40 7,37 3,11" fill={color} opacity={0.7} />
+        <polygon points="20,5 34,12 31,35 20,37 9,35 6,12" fill={color} opacity={0.35} />
+        <line x1="12" y1="16" x2="20" y2="10" stroke={color} strokeWidth="1.5" opacity={0.3} />
+        <line x1="20" y1="10" x2="28" y2="16" stroke={color} strokeWidth="1.5" opacity={0.3} />
       </g>
     ),
     default: (
       <g>
-        <rect x="8" y="6" width="24" height="30" rx="2" fill={color} />
-        <rect x="14" y="14" width="12" height="14" rx="1" fill={color} opacity={0.35} />
+        <rect x="7" y="5" width="26" height="32" rx="2" fill={color} />
+        <rect x="7" y="5" width="26" height="6" rx="2" fill={color} opacity={0.5} />
+        <rect x="13" y="16" width="14" height="12" rx="1" fill={color} opacity={0.3} />
+        <rect x="13" y="32" width="14" height="1.5" rx="0.5" fill={color} opacity={0.2} />
       </g>
     ),
   };
@@ -129,7 +146,7 @@ export function FileCard({ file, onDelete, onClick }: Props) {
 
   return (
     <Card className={cn('bg-background', onClick && 'cursor-pointer hover:text-primary transition-colors')} onClick={onClick}>
-      <div className="flex items-center gap-4 py-3">
+      <div className="flex items-center gap-4 h-[66px]">
         <div className="shrink-0">
           {file.type.startsWith('image/') ? (
             <img
@@ -175,7 +192,7 @@ export function FileCard({ file, onDelete, onClick }: Props) {
 
 export function FileCardSkeleton() {
   return (
-    <Card className="flex items-center gap-4 py-3">
+    <Card className="flex items-center gap-4 h-[66px]">
       <Skeleton className="h-10 w-10 shrink-0" />
       <div className="flex-1 space-y-1.5">
         <Skeleton className="h-4 w-48" />

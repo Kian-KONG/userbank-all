@@ -51,14 +51,14 @@ export function ChunkPage() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex items-center justify-center">
+      <main className="mx-auto max-w-[1120px] px-4 py-6 h-full flex items-center justify-center">
         <LoadingSpinner />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-[960px] px-4 py-6 h-full flex flex-col">
+    <main className="mx-auto max-w-[1120px] px-4 py-6 h-full flex flex-col">
       <div className="shrink-0 mb-6">
         <button
           onClick={() => navigate(-1)}
