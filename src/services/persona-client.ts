@@ -18,7 +18,7 @@ export const personaClient = {
     return apiClient.deletePersona(id);
   },
 
-  async generatePrompt(description: string, existingPrompt?: string): Promise<{ systemPrompt: string }> {
+  async generatePrompt(description: string, existingPrompt?: string): Promise<{ name: string; description: string; systemPrompt: string }> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
     const res = await fetch(`${baseUrl}/personas/generate-prompt`, {
       method: 'POST',

@@ -21,11 +21,15 @@ function hashCode(str: string): number {
 function ProductIcon({ name }: { name: string }) {
   const color = PRODUCT_COLORS[hashCode(name) % PRODUCT_COLORS.length];
   return (
-    <div className="h-8 w-8 flex items-center justify-center shrink-0">
-      <svg width={32} height={32} viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-        <rect x="4" y="6" width="24" height="20" rx="2" fill={color} />
-        <rect x="4" y="6" width="24" height="6" rx="2" fill={color} opacity={0.6} />
-        <rect x="10" y="17" width="12" height="4" rx="1" fill={color} opacity={0.35} />
+    <div className="h-10 w-10 flex items-center justify-center shrink-0">
+      <svg width={40} height={40} viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="10,18 32,8 54,18 32,28" fill={color} opacity={0.85} />
+        <polygon points="10,18 10,46 32,56 32,28" fill={color} />
+        <polygon points="32,28 32,56 54,46 54,18" fill={color} opacity={0.55} />
+        <rect x="18" y="30" width="28" height="12" rx="1" fill={color} opacity={0.25} />
+        <rect x="18" y="30" width="28" height="1.5" rx="0.5" fill={color} opacity={0.2} />
+        <rect x="18" y="38" width="28" height="1.5" rx="0.5" fill={color} opacity={0.2} />
+        <rect x="28" y="44" width="8" height="5" rx="1" fill={color} opacity={0.35} />
       </svg>
     </div>
   );
@@ -133,7 +137,7 @@ export function ProductListPage() {
           <div
             key={p.id}
             onClick={() => navigate(`/product/test/${p.id}`)}
-            className="flex items-center gap-4 py-3 cursor-pointer hover:text-primary transition-colors group"
+            className="flex items-center gap-4 h-[66px] cursor-pointer hover:text-primary transition-colors group"
           >
             <ProductIcon name={p.name} />
             <div className="flex-1 min-w-0">

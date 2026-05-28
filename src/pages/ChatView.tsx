@@ -30,7 +30,7 @@ export function ChatView() {
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
   const { loadConversation } = useConversationStore();
-  const { loadConversation: loadChatMsgs, interviewStyle, setInterviewStyle } = useChatStore();
+  const { loadConversation: loadChatMsgs } = useChatStore();
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
 
   const [initialized, setInitialized] = useState(false);
@@ -111,23 +111,15 @@ export function ChatView() {
     <div className="flex-1 flex flex-col min-w-0">
       <div className="shrink-0 px-4 py-1 flex items-center gap-1">
         <button
-          onClick={() => navigate(ROUTES.PERSONA)}
+          onClick={() => navigate(-1)}
           className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
           aria-label={t('persona.pool.back')}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
         </button>
-        <select
-          value={interviewStyle}
-          onChange={(e) => setInterviewStyle(e.target.value)}
-          className="h-7 rounded-sm border border-border bg-transparent px-2 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring mr-auto"
-        >
-          <option value="interview_b2b">{t('chat.interviewType.b2b')}</option>
-          <option value="interview_b2c">{t('chat.interviewType.b2c')}</option>
-        </select>
         <button
             onClick={toggleHistory}
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+          className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors mr-auto"
           >
             {showHistory ? (
               <MessageSquare className="h-3.5 w-3.5" />

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { usePersonaStore } from '@/stores/persona';
@@ -11,32 +11,7 @@ import { Plus, ArrowLeft, Pencil, Check, X } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
-const CATEGORIES: { key: string; label: string; icon: string }[] = [
-  { key: 'characters', label: 'Characters', icon: '🎭' },
-  { key: 'developers', label: 'Developers', icon: '💻' },
-  { key: 'creative', label: 'Creative', icon: '✍️' },
-  { key: 'thinkers', label: 'Thinkers', icon: '🧠' },
-];
-
-interface CategorizedPersonas {
-  [category: string]: Persona[];
-}
-
-function getCategory(avatar: string | undefined): string | null {
-  if (avatar?.startsWith('emoji:')) {
-    if (avatar.includes('🎅') || avatar.includes('👨‍💼') || avatar.includes('🎭') || avatar.includes('🏛️')) return 'characters';
-    if (avatar.includes('⚛️') || avatar.includes('🦀') || avatar.includes('🐍')) return 'developers';
-    if (avatar.includes('✍️') || avatar.includes('📝')) return 'creative';
-    if (avatar.includes('🔬')) return 'thinkers';
-  }
-  return null;
-}
-
 function subtitle(p: Persona): string {
-  const t = p.traits;
-  if (t?.style) return t.style;
-  if (t?.identity) return t.identity;
-  if (t?.expertise?.length) return t.expertise[0];
   if (p.description) return p.description;
   return '';
 }
@@ -77,21 +52,75 @@ export function PersonaEditList() {
     }
   }, [editName, editDesc, updatePersona]);
 
-  const byCategory = (() => {
-    const cat: CategorizedPersonas = {};
-    const uncat: Persona[] = [];
-    for (const p of personas) {
-      const c = getCategory(p.avatar);
-      if (c) {
-        if (!cat[c]) cat[c] = [];
-        cat[c].push(p);
-      } else {
-        uncat.push(p);
-      }
-    }
-    if (uncat.length > 0) cat.your = uncat;
-    return cat;
-  })();
+  const { seeded, user } = useMemo(() => {
+    const s = personas.filter(p => p.source === 'seed');
+    const u = personas.filter(p => p.source !== 'seed');
+    return { seeded: s, user: u };
+  }, [personas]);
+
+  const renderRow = (p: Persona) => {
+    const isSeed = p.source === 'seed';
+    const isEditing = editingId === p.id && !isSeed;
+    return (
+      <div key={p.id}>
+        {isEditing ? (
+          <div className="flex items-start gap-3 py-3">
+            <PersonaAvatar persona={p} size="sm" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder={t('persona.form.name')}
+                className="h-7 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') saveEdit(p.id);
+                  if (e.key === 'Escape') cancelEdit();
+                }}
+                autoFocus
+              />
+              <Input
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder={t('persona.form.description')}
+                className="h-7 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') cancelEdit();
+                }}
+              />
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => saveEdit(p.id)} disabled={saving}>
+                <Check className="h-3.5 w-3.5 text-green-500" />
+              </Button>
+              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
+                <X className="h-3.5 w-3.5 text-muted-foreground" />
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => navigate(`/persona/management/${p.id}`)}
+            className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
+          >
+            <PersonaAvatar persona={p} size="sm" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{p.name}</p>
+              <p className="text-xs text-muted-foreground truncate">{subtitle(p)}</p>
+            </div>
+            {!isSeed && (
+              <button
+                onClick={(e) => { e.stopPropagation(); startEdit(p); }}
+                className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground/0 group-hover:text-muted-foreground hover:bg-accent transition-all shrink-0"
+                aria-label={t('persona.form.edit')}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </button>
+        )}
+      </div>
+    );
+  };
 
   if (loading) {
     return (
@@ -129,148 +158,20 @@ export function PersonaEditList() {
           </p>
         )}
 
-        {CATEGORIES.map((cat) => {
-          const list = byCategory[cat.key];
-          if (!list || list.length === 0) return null;
-          return (
-            <section key={cat.key} className="mb-8">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
-                {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
-                <span className="ml-auto text-xs font-normal normal-case tracking-normal">{list.length}</span>
-              </h2>
-              <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
-                {list.map((p) => {
-                  const isEditing = editingId === p.id;
-                  return (
-                    <div key={p.id}>
-                      {isEditing ? (
-                        <div className="flex items-start gap-3 py-3">
-                          <PersonaAvatar persona={p} size="sm" />
-                          <div className="flex-1 min-w-0 space-y-2">
-                            <Input
-                              value={editName}
-                              onChange={(e) => setEditName(e.target.value)}
-                              placeholder={t('persona.form.name')}
-                              className="h-7 text-sm"
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') saveEdit(p.id);
-                                if (e.key === 'Escape') cancelEdit();
-                              }}
-                              autoFocus
-                            />
-                            <Input
-                              value={editDesc}
-                              onChange={(e) => setEditDesc(e.target.value)}
-                              placeholder={t('persona.form.description')}
-                              className="h-7 text-sm"
-                              onKeyDown={(e) => {
-                                if (e.key === 'Escape') cancelEdit();
-                              }}
-                            />
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => saveEdit(p.id)} disabled={saving}>
-                              <Check className="h-3.5 w-3.5 text-green-500" />
-                            </Button>
-                            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
-                              <X className="h-3.5 w-3.5 text-muted-foreground" />
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          onClick={() => navigate(`/persona/management/${p.id}`)}
-                          className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
-                        >
-                          <PersonaAvatar persona={p} size="sm" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate">{p.name}</p>
-                            <p className="text-xs text-muted-foreground truncate">{subtitle(p)}</p>
-                          </div>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); startEdit(p); }}
-                            className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground/0 group-hover:text-muted-foreground hover:bg-accent transition-all shrink-0"
-                            aria-label={t('persona.form.edit')}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-
-        {byCategory.your && byCategory.your.length > 0 && (
+        {seeded.length > 0 && (
           <section className="mb-8">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center">
-              {t('persona.pool.yourPersonas')}
-              <span className="ml-auto text-xs font-normal normal-case tracking-normal">{byCategory.your.length}</span>
-            </h2>
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('persona.pool.builtIn')}</h2>
             <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
-              {byCategory.your.map((p) => {
-                const isEditing = editingId === p.id;
-                return (
-                  <div key={p.id}>
-                    {isEditing ? (
-                      <div className="flex items-start gap-3 py-3">
-                        <PersonaAvatar persona={p} size="sm" />
-                        <div className="flex-1 min-w-0 space-y-2">
-                          <Input
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            placeholder={t('persona.form.name')}
-                            className="h-7 text-sm"
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveEdit(p.id);
-                              if (e.key === 'Escape') cancelEdit();
-                            }}
-                            autoFocus
-                          />
-                          <Input
-                            value={editDesc}
-                            onChange={(e) => setEditDesc(e.target.value)}
-                            placeholder={t('persona.form.description')}
-                            className="h-7 text-sm"
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') cancelEdit();
-                            }}
-                          />
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => saveEdit(p.id)} disabled={saving}>
-                            <Check className="h-3.5 w-3.5 text-green-500" />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
-                            <X className="h-3.5 w-3.5 text-muted-foreground" />
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => navigate(`/persona/management/${p.id}`)}
-                        className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
-                      >
-                        <PersonaAvatar persona={p} size="sm" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{p.name}</p>
-                          <p className="text-xs text-muted-foreground truncate">{subtitle(p)}</p>
-                        </div>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); startEdit(p); }}
-                          className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground/0 group-hover:text-muted-foreground hover:bg-accent transition-all shrink-0"
-                          aria-label={t('persona.form.edit')}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+              {seeded.map(renderRow)}
+            </div>
+          </section>
+        )}
+
+        {user.length > 0 && (
+          <section className="mb-8">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('persona.pool.yourPersonas')}</h2>
+            <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
+              {user.map(renderRow)}
             </div>
           </section>
         )}

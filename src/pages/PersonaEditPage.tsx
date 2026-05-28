@@ -82,7 +82,7 @@ export function PersonaEditPage() {
           onUpdate={handleUpdate}
           onCancel={() => navigate(-1)}
         >
-          {!isNew && persona && (
+          {!isNew && persona && persona.source !== 'seed' && (
             <>
               <PersonaDocumentPanel personaId={persona.id} />
               <div className="mt-6 border-t border-border pt-4">

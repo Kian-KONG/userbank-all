@@ -7,28 +7,6 @@ import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Pencil, Plus } from 'lucide-react';
 import { ROUTES } from '@/constants';
-import type { Persona } from '@/types/persona';
-
-const CATEGORIES: { key: string; label: string; icon: string }[] = [
-  { key: 'characters', label: 'Characters', icon: '🎭' },
-  { key: 'developers', label: 'Developers', icon: '💻' },
-  { key: 'creative', label: 'Creative', icon: '✍️' },
-  { key: 'thinkers', label: 'Thinkers', icon: '🧠' },
-];
-
-interface CategorizedPersonas {
-  [category: string]: Persona[];
-}
-
-function getCategory(avatar: string | undefined): string | null {
-  if (avatar?.startsWith('emoji:')) {
-    if (avatar.includes('🎅') || avatar.includes('👨‍💼') || avatar.includes('🎭') || avatar.includes('🏛️')) return 'characters';
-    if (avatar.includes('⚛️') || avatar.includes('🦀') || avatar.includes('🐍')) return 'developers';
-    if (avatar.includes('✍️') || avatar.includes('📝')) return 'creative';
-    if (avatar.includes('🔬')) return 'thinkers';
-  }
-  return null;
-}
 
 export function PersonaPool() {
   const { t } = useTranslation();
@@ -39,20 +17,10 @@ export function PersonaPool() {
     fetchPersonas();
   }, [fetchPersonas]);
 
-  const { categorized, uncategorized } = useMemo(() => {
-    const cat: CategorizedPersonas = {};
-    const uncat: Persona[] = [];
-
-    for (const p of personas) {
-      const category = getCategory(p.avatar);
-      if (category) {
-        if (!cat[category]) cat[category] = [];
-        cat[category].push(p);
-      } else {
-        uncat.push(p);
-      }
-    }
-    return { categorized: cat, uncategorized: uncat };
+  const { seeded, user } = useMemo(() => {
+    const s = personas.filter(p => p.source === 'seed');
+    const u = personas.filter(p => p.source !== 'seed');
+    return { seeded: s, user: u };
   }, [personas]);
 
   if (loading) {
@@ -91,34 +59,21 @@ export function PersonaPool() {
         </div>
       </div>
 
-      {CATEGORIES.map((cat) => {
-        const list = categorized[cat.key];
-        if (!list || list.length === 0) return null;
-        return (
-          <section key={cat.key} className="mb-8">
-            <h2 className="mb-3 text-base font-semibold">
-              {t(`persona.pool.${cat.key as 'characters' | 'developers' | 'creative' | 'thinkers'}`)}
-            </h2>
-            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {list.map((p) => (
-                <PersonaPoolCard
-                  key={p.id}
-                  persona={p}
-                  onClick={() => navigate(`/persona/chat?persona=${p.id}`)}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      {personas.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <p className="text-muted-foreground mb-4">{t('persona.pool.emptyDesc')}</p>
+          <Button onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
+            <Plus className="h-4 w-4" />
+            {t('persona.pool.createFirst')}
+          </Button>
+        </div>
+      )}
 
-      {uncategorized.length > 0 && (
+      {seeded.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-base font-semibold">
-            {t('persona.pool.yourPersonas')}
-          </h2>
+          <h2 className="mb-3 text-base font-semibold">{t('persona.pool.builtIn')}</h2>
           <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {uncategorized.map((p) => (
+            {seeded.map((p) => (
               <PersonaPoolCard
                 key={p.id}
                 persona={p}
@@ -129,14 +84,19 @@ export function PersonaPool() {
         </section>
       )}
 
-      {personas.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <p className="text-muted-foreground mb-4">{t('persona.pool.emptyDesc')}</p>
-          <Button onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
-            <Plus className="h-4 w-4" />
-            {t('persona.pool.createFirst')}
-          </Button>
-        </div>
+      {user.length > 0 && (
+        <section className="mb-8">
+          <h2 className="mb-3 text-base font-semibold">{t('persona.pool.yourPersonas')}</h2>
+          <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {user.map((p) => (
+              <PersonaPoolCard
+                key={p.id}
+                persona={p}
+                onClick={() => navigate(`/persona/chat?persona=${p.id}`)}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </main>
   );

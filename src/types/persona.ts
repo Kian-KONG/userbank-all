@@ -17,6 +17,7 @@ export interface Persona {
   temperature?: number;
   avatar?: string;
   traits?: PersonaTraits;
+  source?: string;
   createdAt: number;
   updatedAt: number;
 }
