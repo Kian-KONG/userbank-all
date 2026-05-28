@@ -50,6 +50,7 @@ export const personas = pgTable('personas', {
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
   traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
+  source: text('source').default('user'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -171,9 +172,11 @@ export async function initDB() {
       temperature REAL DEFAULT 0.7,
       avatar TEXT,
       traits JSONB DEFAULT '{}',
+      source TEXT DEFAULT 'user',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
     `CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY,
       title TEXT DEFAULT '',
@@ -325,8 +328,8 @@ async function seedPersonasFromJSON() {
 
     for (const p of data.personas) {
       await pool.query(
-        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, model, temperature, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, model, temperature, source, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'seed', $9, $10)
          ON CONFLICT (id) DO NOTHING`,
         [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), 'deepseek-v4-pro', 0.7, now, now],
       );

@@ -19,6 +19,7 @@ export interface Persona {
   temperature: number;
   avatar: string | null;
   traits: PersonaTraits;
+  source: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -63,6 +64,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     temperature: input.temperature ?? 0.7,
     avatar: input.avatar ?? null,
     traits: input.traits ?? {},
+    source: 'user',
     createdAt: now,
     updatedAt: now,
   };
@@ -93,6 +95,7 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
 export async function deletePersona(id: string): Promise<boolean> {
   const existing = await getPersona(id);
   if (!existing) return false;
+  if (existing.source === 'seed') return false;
   await db.transaction(async (tx) => {
     await tx.delete(personaDocuments).where(eq(personaDocuments.personaId, id));
     await tx.delete(personas).where(eq(personas.id, id));
