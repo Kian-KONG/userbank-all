@@ -38,6 +38,10 @@ services:
       NODE_ENV: production
     volumes:
       - ./data:/app/data
+    networks:
+      default:
+        aliases:
+          - api
     depends_on:
       postgres:
         condition: service_healthy
