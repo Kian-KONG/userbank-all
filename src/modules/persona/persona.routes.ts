@@ -197,18 +197,19 @@ export async function personaRoutes(app: FastifyInstance) {
       ? `\n\nExisting prompt (improve this, keeping its strengths):\n${existing}`
       : '';
 
-    const response = await fetch(env.LLM_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${env.LLM_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: env.LLM_MODEL,
-        messages: [
-          {
-            role: 'system',
-            content: `You are an expert persona designer. Based on the user's description, generate a complete persona profile.${existingContext}
+    try {
+      const response = await fetch(env.LLM_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${env.LLM_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: env.LLM_MODEL,
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert persona designer. Based on the user's description, generate a complete persona profile.${existingContext}
 
 Output ONLY a valid JSON object with these exact keys:
 {
@@ -218,34 +219,37 @@ Output ONLY a valid JSON object with these exact keys:
 }
 
 No markdown, no XML tags, no explanation — just the JSON object.`,
-          },
-          { role: 'user', content: `Create a persona for: ${description}` },
-        ],
-        temperature: 0.7,
-        max_tokens: 2000,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
-    }
-
-    const data = await response.json() as any;
-    const content = data?.choices?.[0]?.message?.content?.trim();
-    if (!content) return reply.status(502).send({ error: 'No content in LLM response' });
-
-    try {
-      const profile = JSON.parse(content);
-      return reply.send({
-        name: profile.name ?? '',
-        description: profile.description ?? '',
-        systemPrompt: profile.systemPrompt ?? content,
+            },
+            { role: 'user', content: `Create a persona for: ${description}` },
+          ],
+          temperature: 0.7,
+          max_tokens: 2000,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(30_000),
       });
-    } catch {
-      return reply.send({ name: '', description: '', systemPrompt: content });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+      }
+
+      const data = await response.json() as any;
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (!content) return reply.status(502).send({ error: 'No content in LLM response' });
+
+      try {
+        const profile = JSON.parse(content);
+        return reply.send({
+          name: profile.name ?? '',
+          description: profile.description ?? '',
+          systemPrompt: profile.systemPrompt ?? content,
+        });
+      } catch {
+        return reply.send({ name: '', description: '', systemPrompt: content });
+      }
+    } catch (err) {
+      return reply.status(502).send({ error: `LLM request failed: ${(err as Error).message || 'Unknown'}` });
     }
   });
 

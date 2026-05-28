@@ -48,6 +48,9 @@ export async function buildApp() {
 
   app.get('/data/avatars/:filename', async (request, reply) => {
     const { filename } = request.params as { filename: string };
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return reply.status(400).send({ error: 'Invalid filename' });
+    }
     const filePath = join(process.cwd(), 'data', 'avatars', filename);
 
     const ext = filename.split('.').pop()?.toLowerCase() || 'png';
