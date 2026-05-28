@@ -12,7 +12,8 @@ export async function parseChatSSE(
   onChunk?: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<SSEChatResult> {
-  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  if (!response.body) throw new Error('Response has no body');
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let answer = '';
   let conversationId: string | undefined;
   let citations: Citation[] = [];
