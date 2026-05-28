@@ -9,6 +9,7 @@ import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
+import { getGenerator, listGenerators } from './persona-generator.service.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -68,6 +69,9 @@ export async function personaRoutes(app: FastifyInstance) {
 
   app.delete('/personas/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
+    const persona = await getPersona(id);
+    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
+    if (persona.source === 'seed') return reply.status(403).send({ error: 'Built-in personas cannot be deleted' });
     const deleted = await deletePersona(id);
     if (!deleted) return reply.status(404).send({ error: 'Persona not found' });
     return reply.status(204).send();
@@ -189,9 +193,88 @@ export async function personaRoutes(app: FastifyInstance) {
     if (!description) return reply.status(400).send({ error: 'description is required' });
 
     const existing = body.existingPrompt?.trim();
-    const userContent = existing
-      ? `Description: ${description}\n\nExisting prompt (improve this, keeping its strengths):\n${existing}`
-      : `Create a system prompt for: ${description}`;
+    const existingContext = existing
+      ? `\n\nExisting prompt (improve this, keeping its strengths):\n${existing}`
+      : '';
+
+    try {
+      const response = await fetch(env.LLM_API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${env.LLM_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: env.LLM_MODEL,
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert persona designer. Based on the user's description, generate a complete persona profile.${existingContext}
+
+Output ONLY a valid JSON object with these exact keys:
+{
+  "name": "a realistic but uncommon full name",
+  "description": "3-4 sentences describing the persona's core identity, profession, personality, and context",
+  "systemPrompt": "a well-structured system prompt for an LLM to role-play this persona. Start with 'You are...', include core principles, thinking models, language style, and key behaviors"
+}
+
+No markdown, no XML tags, no explanation — just the JSON object.`,
+            },
+            { role: 'user', content: `Create a persona for: ${description}` },
+          ],
+          temperature: 0.7,
+          max_tokens: 2000,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(30_000),
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+      }
+
+      const data = await response.json() as any;
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (!content) return reply.status(502).send({ error: 'No content in LLM response' });
+
+      try {
+        const profile = JSON.parse(content);
+        return reply.send({
+          name: profile.name ?? '',
+          description: profile.description ?? '',
+          systemPrompt: profile.systemPrompt ?? content,
+        });
+      } catch {
+        return reply.send({ name: '', description: '', systemPrompt: content });
+      }
+    } catch (err) {
+      return reply.status(502).send({ error: `LLM request failed: ${(err as Error).message || 'Unknown'}` });
+    }
+  });
+
+  // ─── Persona generation ───
+
+  app.get('/personas/generators', async (_request, reply) => {
+    return reply.send(await listGenerators());
+  });
+
+  const generateProfileBodySchema = {
+    type: 'object',
+    required: ['generatorId', 'input'],
+    properties: {
+      generatorId: { type: 'string' },
+      input: { type: 'string' },
+    },
+  } as const;
+
+  app.post('/personas/generate-profile', { schema: { body: generateProfileBodySchema } }, async (request, reply) => {
+    const body = request.body as { generatorId: string; input: string };
+    const input = body.input?.trim();
+    if (!input) return reply.status(400).send({ error: 'input is required' });
+
+    const generator = await getGenerator(body.generatorId);
+    if (!generator) return reply.status(404).send({ error: 'Generator not found' });
 
     const response = await fetch(env.LLM_API_URL, {
       method: 'POST',
@@ -202,11 +285,8 @@ export async function personaRoutes(app: FastifyInstance) {
       body: JSON.stringify({
         model: env.LLM_MODEL,
         messages: [
-          {
-            role: 'system',
-            content: `You are an expert prompt engineer. Convert a user's persona description into a well-structured system prompt. If an existing prompt is provided, improve it based on the description rather than starting from scratch. Output ONLY the system prompt, no explanations.\n\nStructure:\n1. Start with "You are [role/identity]"\n2. Include core principles and thinking models (2-4 items)\n3. Define language style and tone\n4. Mention key behaviors or constraints`,
-          },
-          { role: 'user', content: userContent },
+          { role: 'system', content: generator.prompt },
+          { role: 'user', content: `Target Audience: ${input}` },
         ],
         temperature: 0.7,
         max_tokens: 2000,
@@ -221,10 +301,15 @@ export async function personaRoutes(app: FastifyInstance) {
     }
 
     const data = await response.json() as any;
-    const systemPrompt = data?.choices?.[0]?.message?.content?.trim();
-    if (!systemPrompt) return reply.status(502).send({ error: 'No content in LLM response' });
+    const content = data?.choices?.[0]?.message?.content?.trim();
+    if (!content) return reply.status(502).send({ error: 'No content in LLM response' });
 
-    return reply.send({ systemPrompt });
+    try {
+      const profile = JSON.parse(content);
+      return reply.send({ profile });
+    } catch {
+      return reply.send({ profile: { raw: content } });
+    }
   });
 
   // ─── Skills list ───

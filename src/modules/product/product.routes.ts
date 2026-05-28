@@ -8,6 +8,10 @@ import { getPersona } from '../persona/persona.service.js';
 import { createConversation, saveMessage } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+import { getReplyStyle } from '../chat/reply-styles.service.js';
+import { listProjects, getProject, createProject, updateProject, deleteProject } from './product-project.service.js';
+import { parse } from 'csv-parse/sync';
+import { env } from '../../config/env.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -95,7 +99,9 @@ export async function productRoutes(app: FastifyInstance) {
 
     const messages = [...newMessages];
     if (personaSystemPrompt) {
-      messages.unshift({ role: 'system', content: personaSystemPrompt });
+      const evalStyle = await getReplyStyle('product_eval');
+      const stylePrompt = evalStyle?.prompt || '';
+      messages.unshift({ role: 'system', content: `${stylePrompt}\n\n${personaSystemPrompt}` });
     }
 
     const result = await analyzeProduct(messages);
@@ -113,5 +119,146 @@ export async function productRoutes(app: FastifyInstance) {
         }
       },
     });
+  });
+
+  // ─── Project CRUD ───
+
+  app.get('/product/projects', async (_request, reply) => {
+    return reply.send(await listProjects());
+  });
+
+  app.get('/product/projects/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const project = await getProject(id);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+    return reply.send(project);
+  });
+
+  const projectBodySchema = {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string' },
+      description: { type: 'string' },
+      ideaDescription: { type: 'string' },
+      problemStatement: { type: 'string' },
+      valueProposition: { type: 'string' },
+      competitiveLandscape: { type: 'string' },
+      salesModel: { type: 'string' },
+      technicalFactors: { type: 'string' },
+      targetAudience: { type: 'string' },
+      csvData: {},
+      csvFilename: { type: 'string' },
+      personaId: { type: 'string' },
+    },
+  } as const;
+
+  app.post('/product/projects', { schema: { body: projectBodySchema } }, async (request, reply) => {
+    const project = await createProject(request.body as any);
+    return reply.status(201).send(project);
+  });
+
+  app.put('/product/projects/:id', { schema: { body: projectBodySchema } }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const project = await updateProject(id, request.body as any);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+    return reply.send(project);
+  });
+
+  app.delete('/product/projects/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const deleted = await deleteProject(id);
+    if (!deleted) return reply.status(404).send({ error: 'Project not found' });
+    return reply.status(204).send();
+  });
+
+  // ─── CSV Upload ───
+
+  app.post('/product/csv/upload', async (request, reply) => {
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+    if (!data.filename.endsWith('.csv')) return reply.status(400).send({ error: 'Only .csv files allowed' });
+    const buf = await data.toBuffer();
+    const text = buf.toString('utf-8');
+    try {
+      const rows = parse(text, { columns: true, skip_empty_lines: true, trim: true });
+      return reply.send({ filename: data.filename, rows, count: rows.length });
+    } catch {
+      return reply.status(400).send({ error: 'Failed to parse CSV' });
+    }
+  });
+
+  // ─── Test (Evaluation) ───
+
+  app.post('/product/projects/:id/test', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const project = await getProject(id);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+
+    const body = request.body as { personaId?: string };
+    let personaPrompt = '';
+    if (body.personaId) {
+      const { getPersona } = await import('../persona/persona.service.js');
+      const persona = await getPersona(body.personaId);
+      if (persona?.systemPrompt) personaPrompt = persona.systemPrompt;
+    }
+
+    const evalStyle = await getReplyStyle('product_eval');
+    const evalPrompt = evalStyle?.prompt || '';
+
+    const productText = [
+      project.name ? `Product Name: ${project.name}` : '',
+      project.ideaDescription ? `Idea Description: ${project.ideaDescription}` : '',
+      project.problemStatement ? `Problem Statement: ${project.problemStatement}` : '',
+      project.valueProposition ? `Value Proposition: ${project.valueProposition}` : '',
+      project.competitiveLandscape ? `Competitive Landscape: ${project.competitiveLandscape}` : '',
+      project.salesModel ? `Sales Model: ${project.salesModel}` : '',
+      project.technicalFactors ? `Technical Factors: ${project.technicalFactors}` : '',
+      project.targetAudience ? `Target Audience: ${project.targetAudience}` : '',
+    ].filter(Boolean).join('\n');
+
+    const systemContent = personaPrompt
+      ? `${evalPrompt}\n\nPersona: ${personaPrompt}\n\nProduct Concept:\n${productText}`
+      : `${evalPrompt}\n\nProduct Concept:\n${productText}`;
+
+    const response = await fetch(env.LLM_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${env.LLM_API_KEY}` },
+      body: JSON.stringify({
+        model: env.LLM_MODEL,
+        messages: [
+          { role: 'system', content: systemContent },
+          { role: 'user', content: 'Evaluate this product concept. At the end of your response, output a JSON block:\n```json\n{"scores":{"willingness_to_pay":<0-100>,"strategic_fit":<0-100>,"feasibility":<0-100>},"overall":<0-100>,"summary":"<1 sentence>"}\n```' },
+        ],
+        temperature: 0.3,
+        max_tokens: 3000,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+    }
+
+    const data = await response.json() as any;
+    const fullText = data?.choices?.[0]?.message?.content?.trim();
+    if (!fullText) return reply.status(502).send({ error: 'No content in LLM response' });
+
+    const jsonMatch = fullText.match(/```json\s*([\s\S]*?)\s*```/);
+    let evaluation: Record<string, unknown> | null = null;
+    if (jsonMatch) {
+      try { evaluation = JSON.parse(jsonMatch[1]); } catch { /* ignore */ }
+    }
+
+    const outputText = jsonMatch ? fullText.replace(/```json[\s\S]*?```/, '').trim() : fullText;
+
+    await updateProject(id, {
+      status: 'tested',
+      evaluation: evaluation || { raw: fullText },
+    });
+
+    return reply.send({ text: outputText, evaluation: evaluation || { raw: fullText } });
   });
 }
