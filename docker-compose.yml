@@ -1,3 +1,5 @@
+name: userbank-dev
+
 services:
   postgres:
     image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:pg17
