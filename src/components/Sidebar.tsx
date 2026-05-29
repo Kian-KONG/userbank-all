@@ -5,6 +5,7 @@ import { Bot, Database, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './ThemeToggle';
+import { GroupSwitcher } from './GroupSwitcher';
 import { ROUTES } from '@/constants';
 
 export function Sidebar() {
@@ -49,6 +50,8 @@ export function Sidebar() {
           </NavLink>
         ))}
       </nav>
+
+      <GroupSwitcher />
 
       <div className="border-t border-border p-3 space-y-2">
         <div className="flex items-center justify-between">
