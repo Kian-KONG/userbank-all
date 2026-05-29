@@ -107,6 +107,7 @@ class ApiClient {
   async deletePersona(id: string): Promise<void> {
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
       method: 'DELETE',
+      headers: this.authHeaders(),
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete persona (${res.status})`);
