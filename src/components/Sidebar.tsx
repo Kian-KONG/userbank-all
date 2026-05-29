@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Bot, Database, Package } from 'lucide-react';
+import { Bot, Database, Package, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeToggle } from './ThemeToggle';
-import { GroupSwitcher } from './GroupSwitcher';
+import { useAuthStore } from '../stores/auth';
 import { ROUTES } from '@/constants';
 
 export function Sidebar() {
   const { t } = useTranslation();
   const location = useLocation();
   const [lastPersonaRoute, setLastPersonaRoute] = useState<string>(ROUTES.PERSONA);
+  const user = useAuthStore(s => s.user);
 
   useEffect(() => {
     if (location.pathname === '/persona' || location.pathname.startsWith('/persona/chat')) {
@@ -49,9 +50,23 @@ export function Sidebar() {
             {label}
           </NavLink>
         ))}
+        {user?.role === 'admin' && (
+          <NavLink
+            to="/admin"
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 py-3 px-3 text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-primary',
+              )
+            }
+          >
+            <Settings className="h-5 w-5 shrink-0" />
+            Admin
+          </NavLink>
+        )}
       </nav>
-
-      <GroupSwitcher />
 
       <div className="border-t border-border p-3 space-y-2">
         <div className="flex items-center justify-between">

@@ -13,6 +13,7 @@ import { ProductTestPage } from './pages/ProductTestPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { ChunkPage } from './pages/ChunkPage';
 import { SharePage } from './pages/SharePage';
+import { AdminPage } from './pages/AdminPage';
 import { ROUTES } from '@/constants';
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/product" element={<ProductListPage />} />
             <Route path="/product/new" element={<ProductFormPage />} />
             <Route path="/product/test/:id" element={<ProductTestPage />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Route>
         <Route path="/share/:shareId" element={<SharePage />} />
