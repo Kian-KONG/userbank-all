@@ -1,4 +1,4 @@
-# Development Infrastructure — PostgreSQL + pgvector, Redis
+# Development Infrastructure — PostgreSQL + pgvector, Redis, LogTo
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
@@ -16,6 +16,7 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
       interval: 5s
@@ -34,6 +35,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  logto:
+    image: ghcr.io/logto-io/logto:latest
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+      - "3001:3001"
+    environment:
+      ENDPOINT: http://localhost:3002
+      ADMIN_ENDPOINT: http://localhost:3001
+      DB_URL_DEFAULT: postgresql://postgres:postgres@postgres:5432/logto
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:

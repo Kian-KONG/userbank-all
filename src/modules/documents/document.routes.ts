@@ -9,22 +9,22 @@ import os from 'node:os';
 import { getRedis } from '../../plugins/queue.js';
 import { pool } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
-import { authMiddleware } from '../auth/auth.middleware.js';
-import type { AuthUser } from '../auth/auth.middleware.js';
+import { logtoMiddleware } from '../auth/logto.js';
+import type { LogtoUser } from '../auth/logto.js';
 
 export async function documentRoutes(app: FastifyInstance) {
-  app.get('/documents', { preHandler: [authMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    const docs = await listDocuments(user.groupId);
+  app.get('/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const docs = await listDocuments(user.orgId);
     return reply.send(docs);
   });
 
-  app.delete('/documents/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
+  app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const doc = await getDocumentById(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (doc.groupId && user.groupId !== doc.groupId) {
+    if (doc.groupId && user.orgId !== doc.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deleteDocument(id);
@@ -32,8 +32,8 @@ export async function documentRoutes(app: FastifyInstance) {
     return reply.status(204).send();
   });
 
-  app.post('/documents/upload', { preHandler: [authMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: AuthUser };
+  app.post('/documents/upload', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
     const data = await request.file();
     if (!data) {
       return reply.status(400).send({ error: 'No file uploaded' });
@@ -47,7 +47,7 @@ export async function documentRoutes(app: FastifyInstance) {
     try {
       const size = buffer.length;
       const mimeType = data.mimetype;
-      const result = await uploadDocument(data.filename, tmpFile, user.groupId, size, mimeType);
+      const result = await uploadDocument(data.filename, tmpFile, user.orgId, size, mimeType);
       return reply.send(result);
     } catch (err) {
       await unlink(tmpFile).catch(() => {});
@@ -58,19 +58,29 @@ export async function documentRoutes(app: FastifyInstance) {
     // The worker calls unlink(filePath) after processing (or on final failure).
   });
 
-  app.get('/documents/status/:taskId', async (request, reply) => {
+  app.get('/documents/status/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
+    const { user } = request as { user: LogtoUser };
     const result = await getTaskStatus(taskId);
     if (!result) {
       return reply.status(404).send({ error: 'Task not found' });
+    }
+    const doc = await getDocumentById(taskId);
+    if (doc?.groupId && user.orgId !== doc.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
     }
     return reply.send(result);
   });
 
   // ─── Chunks ───
 
-  app.get('/documents/:id/chunks', async (request, reply) => {
+  app.get('/documents/:id/chunks', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: LogtoUser };
+    const doc = await getDocumentById(id);
+    if (doc?.groupId && user.orgId !== doc.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const q = request.query as { page?: string; pageSize?: string };
     const page = Math.max(1, parseInt(q.page || '1', 10) || 1);
     const pageSize = Math.min(100, Math.max(1, parseInt(q.pageSize || '10', 10) || 10));
@@ -94,8 +104,13 @@ export async function documentRoutes(app: FastifyInstance) {
     });
   });
 
-  app.put('/documents/:id/chunks/:chunkIndex', async (request, reply) => {
+  app.put('/documents/:id/chunks/:chunkIndex', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id, chunkIndex } = request.params as { id: string; chunkIndex: string };
+    const { user } = request as { user: LogtoUser };
+    const doc = await getDocumentById(id);
+    if (doc?.groupId && user.orgId !== doc.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const body = request.body as { content?: string };
     const content = body.content?.trim();
     if (!content) return reply.status(400).send({ error: 'content is required' });
@@ -117,9 +132,13 @@ export async function documentRoutes(app: FastifyInstance) {
   });
 
   // Diagnostics: trace full pipeline state for a document
-  app.get('/documents/diagnostics/:taskId', async (request, reply) => {
+  app.get('/documents/diagnostics/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
-    const [doc] = await db.select().from(documents).where(eq(documents.id, taskId)).limit(1);
+    const { user } = request as { user: LogtoUser };
+    const doc = await getDocumentById(taskId);
+    if (doc?.groupId && user.orgId !== doc.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
 
     if (!doc) {
       return reply.status(404).send({ error: 'Document not found', hint: 'Use the ID from POST /documents/upload response (taskId = documentId)' });

@@ -37,8 +37,7 @@ const envSchema = z.object({
 
   CORS_ORIGIN: z.string().default('*'),
 
-  JWT_SECRET: z.string().default('dev-secret-change-in-production'),
-  DEV_USER_EMAIL: z.string().optional(),
+  LOGTO_ENDPOINT: z.string().default('http://localhost:3002'),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),

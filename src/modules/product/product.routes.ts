@@ -12,8 +12,8 @@ import { getReplyStyle } from '../chat/reply-styles.service.js';
 import { listProjects, getProject, createProject, updateProject, deleteProject } from './product-project.service.js';
 import { parse } from 'csv-parse/sync';
 import { env } from '../../config/env.js';
-import { authMiddleware } from '../auth/auth.middleware.js';
-import type { AuthUser } from '../auth/auth.middleware.js';
+import { logtoMiddleware } from '../auth/logto.js';
+import type { LogtoUser } from '../auth/logto.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -68,7 +68,8 @@ export async function productRoutes(app: FastifyInstance) {
     }
   });
 
-  app.post('/product/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
+  app.post('/product/chat', { preHandler: [logtoMiddleware], schema: { body: chatBodySchema } }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
     const body = request.body as { messages: unknown[]; conversationId?: string; personaId?: string };
 
     if (!Array.isArray(body.messages) || body.messages.length === 0) {
@@ -81,7 +82,7 @@ export async function productRoutes(app: FastifyInstance) {
     if (!conversationId) {
       const firstMsg = newMessages.find(m => m.role === 'user');
       const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'Product chat';
-      const conv = await createConversation(title, body.personaId);
+      const conv = await createConversation(title, body.personaId, user.orgId);
       conversationId = conv.id;
     }
 
@@ -125,17 +126,17 @@ export async function productRoutes(app: FastifyInstance) {
 
   // ─── Project CRUD ───
 
-  app.get('/product/projects', { preHandler: [authMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    return reply.send(await listProjects(user.groupId));
+  app.get('/product/projects', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    return reply.send(await listProjects(user.orgId));
   });
 
-  app.get('/product/projects/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
+  app.get('/product/projects/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const project = await getProject(id);
     if (!project) return reply.status(404).send({ error: 'Project not found' });
-    if (project.groupId && user.groupId !== project.groupId) {
+    if (project.groupId && user.orgId !== project.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     return reply.send(project);
@@ -160,30 +161,30 @@ export async function productRoutes(app: FastifyInstance) {
     },
   } as const;
 
-  app.post('/product/projects', { preHandler: [authMiddleware], schema: { body: projectBodySchema } }, async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    const project = await createProject({ ...(request.body as any), groupId: user.groupId });
+  app.post('/product/projects', { preHandler: [logtoMiddleware], schema: { body: projectBodySchema } }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const project = await createProject({ ...(request.body as any), groupId: user.orgId });
     return reply.status(201).send(project);
   });
 
-  app.put('/product/projects/:id', { preHandler: [authMiddleware], schema: { body: projectBodySchema } }, async (request, reply) => {
+  app.put('/product/projects/:id', { preHandler: [logtoMiddleware], schema: { body: projectBodySchema } }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
-    if (existing.groupId && user.groupId !== existing.groupId) {
+    if (existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const project = await updateProject(id, request.body as any);
     return reply.send(project);
   });
 
-  app.delete('/product/projects/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
+  app.delete('/product/projects/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
-    if (existing.groupId && user.groupId !== existing.groupId) {
+    if (existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deleteProject(id);
