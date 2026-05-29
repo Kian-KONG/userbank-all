@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db, documents, tasks } from '../../plugins/db.js';
 import { getQueue } from '../../plugins/queue.js';
-import { eq } from 'drizzle-orm';
+import { eq, inArray, or, isNull } from 'drizzle-orm';
 import { deleteMarkdown } from '../indexing/storage.client.js';
 import { deleteDocumentVectors } from '../indexing/vectorStore.client.js';
 
@@ -30,10 +30,16 @@ export interface DocumentRow {
   errorMessage: string | null;
   size: number;
   mimeType: string | null;
+  groupId: string | null;
   createdAt: string;
 }
 
-export async function listDocuments(): Promise<DocumentRow[]> {
+export async function listDocuments(groupIds?: string[]): Promise<DocumentRow[]> {
+  if (groupIds && groupIds.length > 0) {
+    return await db.select().from(documents)
+      .where(or(inArray(documents.groupId, groupIds), isNull(documents.groupId)))
+      .orderBy(documents.createdAt) as DocumentRow[];
+  }
   return await db.select().from(documents) as DocumentRow[];
 }
 
@@ -55,7 +61,12 @@ export async function deleteDocument(id: string): Promise<boolean> {
   return true;
 }
 
-export async function uploadDocument(filename: string, filePath: string, size?: number, mimeType?: string): Promise<UploadResult> {
+export async function getDocumentById(id: string): Promise<DocumentRow | null> {
+  const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
+  return (doc ?? null) as DocumentRow | null;
+}
+
+export async function uploadDocument(filename: string, filePath: string, groupId?: string | null, size?: number, mimeType?: string): Promise<UploadResult> {
   const documentId = randomUUID();
   const now = new Date().toISOString();
 
@@ -65,6 +76,7 @@ export async function uploadDocument(filename: string, filePath: string, size?: 
     status: 'pending',
     size: size ?? 0,
     mimeType: mimeType ?? null,
+    groupId: groupId ?? null,
     createdAt: now,
   });
 
