@@ -2,8 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { pgTable, text, integer, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { readFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { env } from '../config/env.js';
 
 export const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -29,6 +28,7 @@ export const documents = pgTable('documents', {
   errorMessage: text('error_message'),
   size: integer('size').default(0),
   mimeType: text('mime_type'),
+  groupId: text('group_id'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -51,6 +51,7 @@ export const personas = pgTable('personas', {
   avatar: text('avatar'),
   traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   source: text('source').default('user'),
+  groupId: text('group_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -68,6 +69,7 @@ export const conversations = pgTable('conversations', {
   id: text('id').primaryKey(),
   title: text('title').default(''),
   personaId: text('persona_id'),
+  groupId: text('group_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -114,6 +116,22 @@ export const personaGenerators = pgTable('persona_generators', {
   updatedAt: text('updated_at').notNull(),
 });
 
+export const users = pgTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  name: text('name').notNull().default(''),
+  role: text('role').notNull().default('member'),
+  groupId: text('group_id'),
+  createdAt: text('created_at').notNull(),
+});
+
+export const groups = pgTable('groups', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 export const productProjects = pgTable('product_projects', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -128,6 +146,7 @@ export const productProjects = pgTable('product_projects', {
   csvData: jsonb('csv_data'),
   csvFilename: text('csv_filename'),
   personaId: text('persona_id'),
+  groupId: text('group_id'),
   status: text('status').default('draft'),
   evaluation: jsonb('evaluation'),
   createdAt: text('created_at').notNull(),
@@ -175,6 +194,22 @@ export async function initDB() {
       source TEXT DEFAULT 'user',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT 'member',
+      group_id TEXT,
+      created_at TEXT NOT NULL
+    )`,
+    `ALTER TABLE users DROP COLUMN IF EXISTS active_group_id`,
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `CREATE TABLE IF NOT EXISTS groups (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
     )`,
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
     `CREATE TABLE IF NOT EXISTS conversations (
@@ -262,6 +297,10 @@ export async function initDB() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
   ];
 
   for (const stmt of stmts) {
@@ -269,9 +308,20 @@ export async function initDB() {
   }
 
   // Seed data
+  await seedAdminGroup();
   await seedReplyStyles();
   await seedPersonaGenerators();
   await seedPersonasFromJSON();
+}
+
+async function seedAdminGroup() {
+  const now = new Date().toISOString();
+  await pool.query(
+    `INSERT INTO groups (id, name, created_by, created_at)
+     VALUES ('seed-admin', 'Admin', 'system', $1)
+     ON CONFLICT (id) DO NOTHING`,
+    [now],
+  );
 }
 
 async function seedReplyStyles() {
@@ -320,16 +370,15 @@ async function seedPersonaGenerators() {
 
 async function seedPersonasFromJSON() {
   try {
-    const __dirname = dirname(fileURLToPath(import.meta.url));
-    const filePath = join(__dirname, '..', 'data', 'seed-personas.json');
+    const filePath = join(process.cwd(), 'data', 'seed-personas.json');
     const raw = await readFile(filePath, 'utf-8');
     const data = JSON.parse(raw) as { personas: Array<{ id: string; name: string; description: string; emoji: string; systemPrompt: string; traits: Record<string, unknown> }> };
     const now = new Date().toISOString();
 
     for (const p of data.personas) {
       await pool.query(
-        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, model, temperature, source, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'seed', $9, $10)
+        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, model, temperature, source, group_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'seed', 'seed-admin', $9, $10)
          ON CONFLICT (id) DO NOTHING`,
         [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), 'deepseek-v4-pro', 0.7, now, now],
       );

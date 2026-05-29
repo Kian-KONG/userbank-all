@@ -20,6 +20,7 @@ export interface Persona {
   avatar: string | null;
   traits: PersonaTraits;
   source: string;
+  groupId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,6 +33,7 @@ export interface CreatePersonaInput {
   temperature?: number;
   avatar?: string;
   traits?: PersonaTraits;
+  groupId?: string | null;
 }
 
 export interface UpdatePersonaInput {
@@ -44,7 +46,12 @@ export interface UpdatePersonaInput {
   traits?: PersonaTraits;
 }
 
-export async function listPersonas(): Promise<Persona[]> {
+export async function listPersonas(groupId?: string | null): Promise<Persona[]> {
+  if (groupId) {
+    return await db.select().from(personas)
+      .where(eq(personas.groupId, groupId))
+      .orderBy(personas.createdAt) as Persona[];
+  }
   return await db.select().from(personas) as Persona[];
 }
 
@@ -65,6 +72,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     avatar: input.avatar ?? null,
     traits: input.traits ?? {},
     source: 'user',
+    groupId: input.groupId ?? null,
     createdAt: now,
     updatedAt: now,
   };

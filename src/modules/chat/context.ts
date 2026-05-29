@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, conversations, messages, memories, sharedConversations } from '../../plugins/db.js';
-import { eq, asc, isNotNull, desc } from 'drizzle-orm';
+import { eq, asc, isNotNull, desc, and } from 'drizzle-orm';
 
 export interface ChatCitation {
   id: string;
@@ -14,6 +14,7 @@ export interface ConversationRow {
   id: string;
   title: string;
   personaId: string | null;
+  groupId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,10 +30,10 @@ export interface MessageRow {
 
 // --- Conversation CRUD ---
 
-export async function createConversation(title?: string, personaId?: string): Promise<ConversationRow> {
+export async function createConversation(title?: string, personaId?: string, groupId?: string | null): Promise<ConversationRow> {
   const now = new Date().toISOString();
   const id = randomUUID();
-  const row = { id, title: title || '', personaId: personaId || null, createdAt: now, updatedAt: now };
+  const row = { id, title: title || '', personaId: personaId || null, groupId: groupId ?? null, createdAt: now, updatedAt: now };
   await db.insert(conversations).values(row);
   return row;
 }
@@ -48,10 +49,14 @@ export async function updateConversationPersona(conversationId: string, personaI
     .where(eq(conversations.id, conversationId));
 }
 
-export async function listConversations(): Promise<ConversationRow[]> {
+export async function listConversations(groupId?: string | null): Promise<ConversationRow[]> {
+  const conditions = [isNotNull(conversations.personaId)];
+  if (groupId) {
+    conditions.push(eq(conversations.groupId, groupId));
+  }
   return await db.select()
     .from(conversations)
-    .where(isNotNull(conversations.personaId))
+    .where(and(...conditions))
     .orderBy(desc(conversations.updatedAt)) as ConversationRow[];
 }
 

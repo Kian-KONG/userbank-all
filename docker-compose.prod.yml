@@ -1,3 +1,5 @@
+name: userbank-prod
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -52,6 +54,8 @@ services:
     build:
       context: ../userbank-web
       dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
     restart: unless-stopped
     depends_on:
       - app

@@ -10,6 +10,8 @@ import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
+import { authMiddleware } from '../auth/auth.middleware.js';
+import type { AuthUser } from '../auth/auth.middleware.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -44,34 +46,46 @@ const distillBodySchema = {
 } as const;
 
 export async function personaRoutes(app: FastifyInstance) {
-  app.get('/personas', async (_request, reply) => {
-    const list = await listPersonas();
+  app.get('/personas', { preHandler: [authMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: AuthUser };
+    const list = await listPersonas(user.groupId);
     return reply.send(list);
   });
 
-  app.post('/personas', { schema: { body: personaBodySchema } }, async (request, reply) => {
+  app.post('/personas', { preHandler: [authMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
     const body = request.body as { name: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
     const name = body.name.trim();
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
-    const persona = await createPersona(body);
+    const { user } = request as { user: AuthUser };
+    const persona = await createPersona({ ...body, groupId: user.groupId });
     return reply.status(201).send(persona);
   });
 
-  app.put('/personas/:id', { schema: { body: personaBodySchema } }, async (request, reply) => {
+  app.put('/personas/:id', { preHandler: [authMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: AuthUser };
     const body = request.body as { name?: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
 
+    const existing = await getPersona(id);
+    if (!existing) return reply.status(404).send({ error: 'Persona not found' });
+    if (existing.source !== 'seed' && existing.groupId && user.groupId !== existing.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
+
     const persona = await updatePersona(id, body);
-    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     return reply.send(persona);
   });
 
-  app.delete('/personas/:id', async (request, reply) => {
+  app.delete('/personas/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: AuthUser };
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     if (persona.source === 'seed') return reply.status(403).send({ error: 'Built-in personas cannot be deleted' });
+    if (persona.groupId && user.groupId !== persona.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const deleted = await deletePersona(id);
     if (!deleted) return reply.status(404).send({ error: 'Persona not found' });
     return reply.status(204).send();

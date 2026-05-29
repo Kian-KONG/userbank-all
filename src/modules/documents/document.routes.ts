@@ -1,5 +1,5 @@
 import { FastifyInstance } from 'fastify';
-import { uploadDocument, getTaskStatus, listDocuments, deleteDocument } from './document.service.js';
+import { uploadDocument, getTaskStatus, listDocuments, deleteDocument, getDocumentById } from './document.service.js';
 import { db, documents, tasks } from '../../plugins/db.js';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -9,21 +9,31 @@ import os from 'node:os';
 import { getRedis } from '../../plugins/queue.js';
 import { pool } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
+import { authMiddleware } from '../auth/auth.middleware.js';
+import type { AuthUser } from '../auth/auth.middleware.js';
 
 export async function documentRoutes(app: FastifyInstance) {
-  app.get('/documents', async (_request, reply) => {
-    const docs = await listDocuments();
+  app.get('/documents', { preHandler: [authMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: AuthUser };
+    const docs = await listDocuments(user.groupId);
     return reply.send(docs);
   });
 
-  app.delete('/documents/:id', async (request, reply) => {
+  app.delete('/documents/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: AuthUser };
+    const doc = await getDocumentById(id);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (doc.groupId && user.groupId !== doc.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const deleted = await deleteDocument(id);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });
     return reply.status(204).send();
   });
 
-  app.post('/documents/upload', async (request, reply) => {
+  app.post('/documents/upload', { preHandler: [authMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: AuthUser };
     const data = await request.file();
     if (!data) {
       return reply.status(400).send({ error: 'No file uploaded' });
@@ -37,7 +47,7 @@ export async function documentRoutes(app: FastifyInstance) {
     try {
       const size = buffer.length;
       const mimeType = data.mimetype;
-      const result = await uploadDocument(data.filename, tmpFile, size, mimeType);
+      const result = await uploadDocument(data.filename, tmpFile, user.groupId, size, mimeType);
       return reply.send(result);
     } catch (err) {
       await unlink(tmpFile).catch(() => {});

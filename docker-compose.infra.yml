@@ -2,6 +2,8 @@
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
+name: userbank-infra
+
 services:
   postgres:
     image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:pg17

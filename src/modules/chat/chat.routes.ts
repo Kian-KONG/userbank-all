@@ -3,6 +3,8 @@ import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShare } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
+import { authMiddleware } from '../auth/auth.middleware.js';
+import type { AuthUser } from '../auth/auth.middleware.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -16,22 +18,33 @@ const chatBodySchema = {
 } as const;
 
 export async function chatRoutes(app: FastifyInstance) {
-  app.get('/conversations', async (_request, reply) => {
-    const list = await listConversations();
+  app.get('/conversations', { preHandler: [authMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: AuthUser };
+    const list = await listConversations(user.groupId);
     return reply.send(list);
   });
 
-  app.delete('/conversations/:id', async (request, reply) => {
+  app.delete('/conversations/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: AuthUser };
+    const conv = await getConversation(id);
+    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
+    if (conv.groupId && user.groupId !== conv.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const deleted = await deleteConversation(id);
     if (!deleted) return reply.status(404).send({ error: 'Conversation not found' });
     return reply.status(204).send();
   });
 
-  app.get('/conversations/:id/messages', async (request, reply) => {
+  app.get('/conversations/:id/messages', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const { user } = request as { user: AuthUser };
     const conv = await getConversation(id);
     if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
+    if (conv.groupId && user.groupId !== conv.groupId) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
     const msgs = await getMessages(id);
     return reply.send(msgs);
   });
@@ -77,11 +90,11 @@ export async function chatRoutes(app: FastifyInstance) {
 
   // ─── Chat ───
 
-  app.post('/chat', { schema: { body: chatBodySchema } }, async (request, reply) => {
+  app.post('/chat', { preHandler: [authMiddleware], schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'retrieval');
   });
 
-  app.post('/chat/native', { schema: { body: chatBodySchema } }, async (request, reply) => {
+  app.post('/chat/native', { preHandler: [authMiddleware], schema: { body: chatBodySchema } }, async (request, reply) => {
     return handleChat(request, reply, 'native');
   });
 }
@@ -108,7 +121,8 @@ async function handleChat(
     }
     const firstMsg = newMessages.find(m => m.role === 'user');
     const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
-    const conv = await createConversation(title, personaId);
+    const { user } = request as { user: AuthUser };
+    const conv = await createConversation(title, personaId, user.groupId);
     conversationId = conv.id;
   } else if (personaId) {
     await updateConversationPersona(conversationId, personaId);

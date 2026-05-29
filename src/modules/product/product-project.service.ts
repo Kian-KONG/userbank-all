@@ -6,8 +6,13 @@ import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 export type ProductProject = InferSelectModel<typeof productProjects>;
 export type ProductProjectInput = Omit<InferInsertModel<typeof productProjects>, 'id' | 'createdAt' | 'updatedAt'>;
 
-export async function listProjects(): Promise<ProductProject[]> {
-  return await db.select().from(productProjects).orderBy(productProjects.updatedAt);
+export async function listProjects(groupId?: string | null): Promise<ProductProject[]> {
+  if (groupId) {
+    return await db.select().from(productProjects)
+      .where(eq(productProjects.groupId, groupId))
+      .orderBy(productProjects.updatedAt) as ProductProject[];
+  }
+  return await db.select().from(productProjects).orderBy(productProjects.updatedAt) as ProductProject[];
 }
 
 export async function getProject(id: string): Promise<ProductProject | null> {
@@ -31,6 +36,7 @@ export async function createProject(input: Partial<ProductProjectInput> & Pick<P
     csvData: input.csvData ?? null,
     csvFilename: input.csvFilename ?? null,
     personaId: input.personaId ?? null,
+    groupId: input.groupId ?? null,
     status: input.status ?? 'draft',
     evaluation: input.evaluation ?? null,
     createdAt: now,
