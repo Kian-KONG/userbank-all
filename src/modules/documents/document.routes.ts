@@ -15,7 +15,7 @@ import type { AuthUser } from '../auth/auth.middleware.js';
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { user } = request as { user: AuthUser };
-    const docs = await listDocuments(user.groupIds);
+    const docs = await listDocuments(user.groupId);
     return reply.send(docs);
   });
 
@@ -24,7 +24,7 @@ export async function documentRoutes(app: FastifyInstance) {
     const { user } = request as { user: AuthUser };
     const doc = await getDocumentById(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (doc.groupId && !user.groupIds.includes(doc.groupId)) {
+    if (doc.groupId && user.groupId !== doc.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deleteDocument(id);
@@ -47,7 +47,7 @@ export async function documentRoutes(app: FastifyInstance) {
     try {
       const size = buffer.length;
       const mimeType = data.mimetype;
-      const result = await uploadDocument(data.filename, tmpFile, user.activeGroupId, size, mimeType);
+      const result = await uploadDocument(data.filename, tmpFile, user.groupId, size, mimeType);
       return reply.send(result);
     } catch (err) {
       await unlink(tmpFile).catch(() => {});

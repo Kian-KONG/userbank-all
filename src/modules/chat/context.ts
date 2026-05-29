@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, conversations, messages, memories, sharedConversations } from '../../plugins/db.js';
-import { eq, asc, isNotNull, desc, inArray, or, isNull, and, SQL } from 'drizzle-orm';
+import { eq, asc, isNotNull, desc, and } from 'drizzle-orm';
 
 export interface ChatCitation {
   id: string;
@@ -49,10 +49,10 @@ export async function updateConversationPersona(conversationId: string, personaI
     .where(eq(conversations.id, conversationId));
 }
 
-export async function listConversations(groupIds?: string[]): Promise<ConversationRow[]> {
-  const conditions: SQL[] = [isNotNull(conversations.personaId)];
-  if (groupIds && groupIds.length > 0) {
-    conditions.push(or(inArray(conversations.groupId, groupIds), isNull(conversations.groupId)) as SQL);
+export async function listConversations(groupId?: string | null): Promise<ConversationRow[]> {
+  const conditions = [isNotNull(conversations.personaId)];
+  if (groupId) {
+    conditions.push(eq(conversations.groupId, groupId));
   }
   return await db.select()
     .from(conversations)

@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { db, users, groups, userGroups } from '../../plugins/db.js';
-import { eq, and } from 'drizzle-orm';
+import { db, users, groups } from '../../plugins/db.js';
+import { eq } from 'drizzle-orm';
 
 export interface User {
   id: string;
   email: string;
   name: string;
   role: string;
-  activeGroupId: string | null;
+  groupId: string | null;
   createdAt: string;
 }
 
@@ -18,25 +18,21 @@ export interface Group {
   createdAt: string;
 }
 
-export interface JWTPayload {
-  sub: string;
-  email: string;
-  groupIds: string[];
-  activeGroupId: string | null;
-  role: string;
-}
-
 export async function findOrCreateUser(email: string, name?: string): Promise<User> {
   const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (existing) return existing as User;
 
   const now = new Date().toISOString();
-  const role = 'member';
+  const isFirstUser = (await db.select().from(users)).length === 0;
+  const role = isFirstUser ? 'admin' : 'member';
+  const groupId = isFirstUser ? 'seed-admin' : null;
+
   const user: typeof users.$inferInsert = {
     id: randomUUID(),
     email,
     name: name ?? email.split('@')[0],
     role,
+    groupId,
     createdAt: now,
   };
   await db.insert(users).values(user);
@@ -48,20 +44,11 @@ export async function getUserById(id: string): Promise<User | null> {
   return (user ?? null) as User | null;
 }
 
-export async function getUserGroups(userId: string): Promise<{ groupId: string; groupName: string; role: string }[]> {
-  const rows = await db.select({
-    groupId: groups.id,
-    groupName: groups.name,
-    role: userGroups.role,
-  })
-    .from(userGroups)
-    .innerJoin(groups, eq(userGroups.groupId, groups.id))
-    .where(eq(userGroups.userId, userId));
-  return rows as any[];
-}
-
-export async function setActiveGroup(userId: string, groupId: string): Promise<void> {
-  await db.update(users).set({ activeGroupId: groupId }).where(eq(users.id, userId));
+export async function getUserGroup(userId: string): Promise<{ groupId: string; groupName: string } | null> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user?.groupId) return null;
+  const [grp] = await db.select().from(groups).where(eq(groups.id, user.groupId)).limit(1);
+  return grp ? { groupId: grp.id, groupName: grp.name } : null;
 }
 
 export async function createGroup(name: string, createdBy: string): Promise<Group> {
@@ -73,51 +60,45 @@ export async function createGroup(name: string, createdBy: string): Promise<Grou
     createdAt: now,
   };
   await db.insert(groups).values(grp);
-
-  await db.insert(userGroups).values({
-    userId: createdBy,
-    groupId: grp.id,
-    role: 'admin',
-    createdAt: now,
-  });
-
   return grp as Group;
 }
 
-export async function joinGroup(userId: string, groupId: string): Promise<boolean> {
-  const [existing] = await db.select().from(userGroups).where(
-    and(eq(userGroups.userId, userId), eq(userGroups.groupId, groupId)),
-  ).limit(1);
-  if (existing) return false;
+export async function assignToGroup(userId: string, groupId: string): Promise<void> {
+  await db.update(users).set({ groupId }).where(eq(users.id, userId));
+}
 
-  const now = new Date().toISOString();
-  await db.insert(userGroups).values({ userId, groupId, role: 'member', createdAt: now });
+export async function listGroups(): Promise<Group[]> {
+  return await db.select().from(groups).orderBy(groups.createdAt) as Group[];
+}
+
+export async function deleteGroup(groupId: string): Promise<boolean> {
+  if (groupId === 'seed-admin') return false;
+  const [grp] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);
+  if (!grp) return false;
+
+  await db.update(users).set({ groupId: null }).where(eq(users.groupId, groupId));
+  await db.delete(groups).where(eq(groups.id, groupId));
   return true;
 }
 
-export async function listGroupMembers(groupId: string): Promise<{ userId: string; email: string; name: string; role: string }[]> {
+export async function listGroupMembers(groupId: string): Promise<{ id: string; email: string; name: string; role: string }[]> {
   const rows = await db.select({
-    userId: users.id,
+    id: users.id,
     email: users.email,
     name: users.name,
-    role: userGroups.role,
+    role: users.role,
   })
-    .from(userGroups)
-    .innerJoin(users, eq(userGroups.userId, users.id))
-    .where(eq(userGroups.groupId, groupId));
+    .from(users)
+    .where(eq(users.groupId, groupId))
+    .orderBy(users.createdAt);
   return rows as any[];
 }
 
-export async function getUserGroupIds(userId: string): Promise<string[]> {
-  const rows = await db.select({ groupId: userGroups.groupId })
-    .from(userGroups)
-    .where(eq(userGroups.userId, userId));
-  return rows.map(r => r.groupId);
+export async function removeMember(userId: string): Promise<void> {
+  await db.update(users).set({ groupId: null }).where(eq(users.id, userId));
 }
 
-export async function userIsInGroup(userId: string, groupId: string): Promise<boolean> {
-  const [row] = await db.select().from(userGroups)
-    .where(and(eq(userGroups.userId, userId), eq(userGroups.groupId, groupId)))
-    .limit(1);
-  return !!row;
+export async function getGroupById(groupId: string): Promise<Group | null> {
+  const [grp] = await db.select().from(groups).where(eq(groups.id, groupId)).limit(1);
+  return (grp ?? null) as Group | null;
 }

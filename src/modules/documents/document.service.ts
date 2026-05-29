@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db, documents, tasks } from '../../plugins/db.js';
 import { getQueue } from '../../plugins/queue.js';
-import { eq, inArray, or, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { deleteMarkdown } from '../indexing/storage.client.js';
 import { deleteDocumentVectors } from '../indexing/vectorStore.client.js';
 
@@ -34,10 +34,10 @@ export interface DocumentRow {
   createdAt: string;
 }
 
-export async function listDocuments(groupIds?: string[]): Promise<DocumentRow[]> {
-  if (groupIds && groupIds.length > 0) {
+export async function listDocuments(groupId?: string | null): Promise<DocumentRow[]> {
+  if (groupId) {
     return await db.select().from(documents)
-      .where(or(inArray(documents.groupId, groupIds), isNull(documents.groupId)))
+      .where(eq(documents.groupId, groupId))
       .orderBy(documents.createdAt) as DocumentRow[];
   }
   return await db.select().from(documents) as DocumentRow[];

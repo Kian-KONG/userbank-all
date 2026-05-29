@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments } from '../../plugins/db.js';
-import { eq, inArray, or, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 export interface PersonaTraits {
   identity?: string;
@@ -46,10 +46,10 @@ export interface UpdatePersonaInput {
   traits?: PersonaTraits;
 }
 
-export async function listPersonas(groupIds?: string[]): Promise<Persona[]> {
-  if (groupIds && groupIds.length > 0) {
+export async function listPersonas(groupId?: string | null): Promise<Persona[]> {
+  if (groupId) {
     return await db.select().from(personas)
-      .where(or(inArray(personas.groupId, groupIds), isNull(personas.groupId)))
+      .where(eq(personas.groupId, groupId))
       .orderBy(personas.createdAt) as Persona[];
   }
   return await db.select().from(personas) as Persona[];

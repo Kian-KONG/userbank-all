@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { db, productProjects } from '../../plugins/db.js';
-import { eq, inArray, or, isNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 
 export type ProductProject = InferSelectModel<typeof productProjects>;
 export type ProductProjectInput = Omit<InferInsertModel<typeof productProjects>, 'id' | 'createdAt' | 'updatedAt'>;
 
-export async function listProjects(groupIds?: string[]): Promise<ProductProject[]> {
-  if (groupIds && groupIds.length > 0) {
+export async function listProjects(groupId?: string | null): Promise<ProductProject[]> {
+  if (groupId) {
     return await db.select().from(productProjects)
-      .where(or(inArray(productProjects.groupId, groupIds), isNull(productProjects.groupId)))
+      .where(eq(productProjects.groupId, groupId))
       .orderBy(productProjects.updatedAt) as ProductProject[];
   }
   return await db.select().from(productProjects).orderBy(productProjects.updatedAt) as ProductProject[];

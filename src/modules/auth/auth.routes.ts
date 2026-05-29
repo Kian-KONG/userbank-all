@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { env } from '../../config/env.js';
-import { findOrCreateUser, createGroup, joinGroup, setActiveGroup, getUserGroups, listGroupMembers } from './auth.service.js';
-import { generateJWT } from './auth.middleware.js';
+import { findOrCreateUser, createGroup, assignToGroup, listGroups, deleteGroup, listGroupMembers, removeMember, getUserGroup, getGroupById } from './auth.service.js';
+import { generateJWT, authMiddleware, adminMiddleware } from './auth.middleware.js';
 import type { AuthUser } from './auth.middleware.js';
 
 export async function authRoutes(app: FastifyInstance) {
@@ -16,60 +16,59 @@ export async function authRoutes(app: FastifyInstance) {
 
     const user = await findOrCreateUser(email);
     const token = await generateJWT(user);
-    const groupList = await getUserGroups(user.id);
+    const group = await getUserGroup(user.id);
 
     return reply.send({
       token,
-      user: { id: user.id, email: user.email, name: user.name, role: user.role, activeGroupId: user.activeGroupId },
-      groups: groupList,
+      user: { id: user.id, email: user.email, name: user.name, role: user.role, groupId: user.groupId },
+      group,
     });
   });
 
-  app.put('/auth/active-group', async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    const body = request.body as { groupId?: string };
-    const groupId = body.groupId;
-    if (!groupId) return reply.status(400).send({ error: 'groupId is required' });
+  // ─── Admin ───
 
-    const belongs = user.groupIds.includes(groupId);
-    if (!belongs) return reply.status(403).send({ error: 'Not a member of this group' });
-
-    await setActiveGroup(user.id, groupId);
-    const token = await generateJWT({ id: user.id, email: user.email, role: user.role, activeGroupId: groupId });
-    return reply.send({ token, activeGroupId: groupId });
+  app.get('/admin/groups', { preHandler: [authMiddleware, adminMiddleware] }, async (_request, reply) => {
+    return reply.send(await listGroups());
   });
 
-  app.post('/groups', async (request, reply) => {
+  app.post('/admin/groups', { preHandler: [authMiddleware, adminMiddleware] }, async (request, reply) => {
     const { user } = request as { user: AuthUser };
     const body = request.body as { name?: string };
     const name = body.name?.trim();
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
     const group = await createGroup(name, user.id);
-    const token = await generateJWT({ id: user.id, email: user.email, role: user.role, activeGroupId: group.id });
-    const groupList = await getUserGroups(user.id);
-    return reply.status(201).send({ group, token, activeGroupId: group.id, groups: groupList });
+    return reply.status(201).send(group);
   });
 
-  app.post('/groups/join', async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    const body = request.body as { groupId?: string };
-    const groupId = body.groupId;
-    if (!groupId) return reply.status(400).send({ error: 'groupId is required' });
-
-    const ok = await joinGroup(user.id, groupId);
-    if (!ok) return reply.send({ message: 'Already a member' });
-
-    const groupList = await getUserGroups(user.id);
-    const token = await generateJWT({ id: user.id, email: user.email, role: user.role, activeGroupId: user.activeGroupId });
-    return reply.send({ message: 'Joined', groups: groupList, token });
-  });
-
-  app.get('/groups/:id/members', async (request, reply) => {
+  app.delete('/admin/groups/:id', { preHandler: [authMiddleware, adminMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
-    if (!user.groupIds.includes(id)) return reply.status(403).send({ error: 'Not a member of this group' });
+    const deleted = await deleteGroup(id);
+    if (!deleted) return reply.status(400).send({ error: 'Cannot delete admin group' });
+    return reply.status(204).send();
+  });
 
+  app.put('/admin/groups/:id/members', { preHandler: [authMiddleware, adminMiddleware] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = request.body as { userId?: string };
+    const userId = body.userId;
+    if (!userId) return reply.status(400).send({ error: 'userId is required' });
+
+    const group = await getGroupById(id);
+    if (!group) return reply.status(404).send({ error: 'Group not found' });
+
+    await assignToGroup(userId, id);
+    return reply.send({ message: 'Member assigned' });
+  });
+
+  app.delete('/admin/groups/:id/members/:userId', { preHandler: [authMiddleware, adminMiddleware] }, async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    await removeMember(userId);
+    return reply.status(204).send();
+  });
+
+  app.get('/admin/groups/:id/members', { preHandler: [authMiddleware, adminMiddleware] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
     return reply.send(await listGroupMembers(id));
   });
 }

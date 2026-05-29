@@ -48,7 +48,7 @@ const distillBodySchema = {
 export async function personaRoutes(app: FastifyInstance) {
   app.get('/personas', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { user } = request as { user: AuthUser };
-    const list = await listPersonas(user.groupIds);
+    const list = await listPersonas(user.groupId);
     return reply.send(list);
   });
 
@@ -58,7 +58,7 @@ export async function personaRoutes(app: FastifyInstance) {
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
     const { user } = request as { user: AuthUser };
-    const persona = await createPersona({ ...body, groupId: user.activeGroupId });
+    const persona = await createPersona({ ...body, groupId: user.groupId });
     return reply.status(201).send(persona);
   });
 
@@ -69,7 +69,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const existing = await getPersona(id);
     if (!existing) return reply.status(404).send({ error: 'Persona not found' });
-    if (existing.source !== 'seed' && existing.groupId && !user.groupIds.includes(existing.groupId)) {
+    if (existing.source !== 'seed' && existing.groupId && user.groupId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -83,7 +83,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     if (persona.source === 'seed') return reply.status(403).send({ error: 'Built-in personas cannot be deleted' });
-    if (persona.groupId && !user.groupIds.includes(persona.groupId)) {
+    if (persona.groupId && user.groupId !== persona.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deletePersona(id);

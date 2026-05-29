@@ -56,6 +56,7 @@ services:
     build:
       context: ../userbank-web
       args:
+        - VITE_API_BASE_URL: /api
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}
         - NO_PROXY=${NO_PROXY:-}

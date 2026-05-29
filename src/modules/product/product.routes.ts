@@ -127,7 +127,7 @@ export async function productRoutes(app: FastifyInstance) {
 
   app.get('/product/projects', { preHandler: [authMiddleware] }, async (request, reply) => {
     const { user } = request as { user: AuthUser };
-    return reply.send(await listProjects(user.groupIds));
+    return reply.send(await listProjects(user.groupId));
   });
 
   app.get('/product/projects/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
@@ -135,7 +135,7 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: AuthUser };
     const project = await getProject(id);
     if (!project) return reply.status(404).send({ error: 'Project not found' });
-    if (project.groupId && !user.groupIds.includes(project.groupId)) {
+    if (project.groupId && user.groupId !== project.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     return reply.send(project);
@@ -162,7 +162,7 @@ export async function productRoutes(app: FastifyInstance) {
 
   app.post('/product/projects', { preHandler: [authMiddleware], schema: { body: projectBodySchema } }, async (request, reply) => {
     const { user } = request as { user: AuthUser };
-    const project = await createProject({ ...(request.body as any), groupId: user.activeGroupId });
+    const project = await createProject({ ...(request.body as any), groupId: user.groupId });
     return reply.status(201).send(project);
   });
 
@@ -171,7 +171,7 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: AuthUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
-    if (existing.groupId && !user.groupIds.includes(existing.groupId)) {
+    if (existing.groupId && user.groupId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const project = await updateProject(id, request.body as any);
@@ -183,7 +183,7 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: AuthUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
-    if (existing.groupId && !user.groupIds.includes(existing.groupId)) {
+    if (existing.groupId && user.groupId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deleteProject(id);
