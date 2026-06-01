@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LogtoProvider, useHandleSignInCallback, useLogto, type LogtoConfig } from '@logto/react';
+import { LogtoProvider, UserScope, useHandleSignInCallback, useLogto, type LogtoConfig } from '@logto/react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { BlockBar } from '@/features/chat/components/BlockBar';
 import { useAuthStore } from '@/stores/auth';
 
+const logtoResource = import.meta.env.VITE_LOGTO_RESOURCE?.trim();
+
 const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
+  scopes: [UserScope.Email],
+  ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
 
 function InnerGuard() {
@@ -18,6 +22,7 @@ function InnerGuard() {
   const [tokenError, setTokenError] = useState(false);
   const isCallbackRoute = location.pathname === '/callback';
   const redirectUri = import.meta.env.VITE_LOGTO_REDIRECT ?? window.location.origin + '/callback';
+  const postLogoutRedirectUri = import.meta.env.VITE_LOGTO_POST_LOGOUT_REDIRECT ?? window.location.origin;
 
   useHandleSignInCallback();
 
@@ -25,16 +30,16 @@ function InnerGuard() {
     setToken(token);
     setTokenError(false);
     setSignOutFn(() => {
-      signOut(redirectUri);
+      signOut(postLogoutRedirectUri);
     });
     if (isCallbackRoute) {
       navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [isCallbackRoute, navigate, redirectUri, setSignOutFn, setToken, signOut]);
+  }, [isCallbackRoute, navigate, postLogoutRedirectUri, setSignOutFn, setToken, signOut]);
 
   const requestAccessToken = useCallback(() => {
     setTokenError(false);
-    getAccessToken().then((token) => {
+    getAccessToken(logtoResource).then((token) => {
       if (token) {
         handleToken(token);
       } else {
