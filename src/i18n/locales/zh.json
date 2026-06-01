@@ -83,7 +83,17 @@
       "useAll": "全部使用",
       "generateProfile": "生成人格档案",
       "generateProfileDesc": "描述目标受众和研究目标...",
-      "generateProfileBtn": "生成档案"
+      "generateProfileBtn": "生成档案",
+      "newsEnabled": "每日自动更新新闻",
+      "newsEnabledDesc": "查看此人格或定时任务运行时，系统会自动刷新新闻。",
+      "newsQuery": "新闻搜索词",
+      "newsQueryPlaceholder": "如：雷军 小米 小米汽车 SU7",
+      "newsAliases": "别名",
+      "newsAliasesPlaceholder": "用逗号分隔，如：Lei Jun, 小米创始人",
+      "newsTopics": "关注话题",
+      "newsTopicsPlaceholder": "用逗号分隔，如：小米汽车, AIoT",
+      "newsLocale": "地区/语言",
+      "newsLocalePlaceholder": "如：zh-CN"
     },
     "card": {
       "updated": "更新于 {{date}}",
@@ -116,7 +126,14 @@
     },
     "nowPlaying": "正在播放",
     "nowPlaying.close": "关闭",
-    "notFound": "人格未找到"
+    "notFound": "人格未找到",
+    "news": {
+      "title": "最新动态",
+      "empty": "暂无相关新闻",
+      "loadError": "新闻加载失败。",
+      "refresh": "刷新",
+      "refreshing": "刷新中..."
+    }
   },
   "product": {
     "pageTitle": "产品项目",

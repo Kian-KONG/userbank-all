@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePersonaStore } from '@/stores/persona';
-import { PersonaForm } from '@/features/persona/components/PersonaForm';
-import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
-import { ErrorMessage } from '@/components/ErrorMessage';
-import { Button } from '@/components/ui/button';
+import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import type { CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
+import { ErrorMessage } from '@/components/ErrorMessage';
+import { NewsList } from '@/components/news/NewsList';
+import { Button } from '@/components/ui/button';
+import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
+import { PersonaForm } from '@/features/persona/components/PersonaForm';
+import { personaClient } from '@/services/persona-client';
+import { usePersonaStore } from '@/stores/persona';
+import type { CreatePersonaRequest, UpdatePersonaRequest, PersonaNews } from '@/types/persona';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
@@ -16,6 +18,10 @@ export function PersonaEditPage() {
   const { personas, fetchPersonas, createPersona, updatePersona, deletePersona } = usePersonaStore();
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [news, setNews] = useState<PersonaNews[]>([]);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
+  const newsRequestRef = useRef(0);
 
   const isNew = !id || id === 'new';
 
@@ -24,6 +30,46 @@ export function PersonaEditPage() {
   }, []);
 
   const persona = isNew ? null : personas.find((p) => p.id === id) ?? null;
+
+  const loadNews = useCallback(async (personaId: string, enabled: boolean) => {
+    const requestId = newsRequestRef.current + 1;
+    newsRequestRef.current = requestId;
+    setNews([]);
+    setNewsError(null);
+
+    if (!enabled) {
+      setNewsLoading(false);
+      return;
+    }
+
+    setNewsLoading(true);
+    try {
+      const items = await personaClient.getNews(personaId);
+      if (newsRequestRef.current === requestId) {
+        setNews(items);
+      }
+    } catch {
+      if (newsRequestRef.current === requestId) {
+        setNews([]);
+        setNewsError(t('persona.news.loadError'));
+      }
+    } finally {
+      if (newsRequestRef.current === requestId) {
+        setNewsLoading(false);
+      }
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (persona) {
+      loadNews(persona.id, Boolean(persona.newsEnabled));
+    } else {
+      newsRequestRef.current += 1;
+      setNews([]);
+      setNewsError(null);
+      setNewsLoading(false);
+    }
+  }, [persona?.id, persona?.newsEnabled, loadNews]);
 
   const handleSave = async (req: CreatePersonaRequest) => {
     setError(null);
@@ -38,7 +84,8 @@ export function PersonaEditPage() {
   const handleUpdate = async (personaId: string, req: UpdatePersonaRequest) => {
     setError(null);
     try {
-      await updatePersona(personaId, req);
+      const updated = await updatePersona(personaId, req);
+      await loadNews(updated.id, Boolean(updated.newsEnabled));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update');
     }
@@ -59,6 +106,14 @@ export function PersonaEditPage() {
 
   if (!isNew && !persona && personas.length > 0) {
     return <ErrorMessage message={t('persona.notFound')} />;
+  }
+
+  if (!isNew && !persona) {
+    return (
+      <main className="mx-auto max-w-[1120px] px-4 py-6">
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      </main>
+    );
   }
 
   return (
@@ -82,19 +137,28 @@ export function PersonaEditPage() {
           onUpdate={handleUpdate}
           onCancel={() => navigate(-1)}
         >
-          {!isNew && persona && persona.source !== 'seed' && (
+          {!isNew && persona && (
             <>
-              <PersonaDocumentPanel personaId={persona.id} />
-              <div className="mt-6 border-t border-border pt-4">
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleDelete}
-                  disabled={deleting}
-                >
-                  {deleting ? '...' : t('persona.deletePersona')}
-                </Button>
-              </div>
+              {(persona.newsEnabled || news.length > 0 || newsError) && (
+                <div className="mt-6">
+                  <NewsList items={news} loading={newsLoading} errorText={newsError} />
+                </div>
+              )}
+              {persona.source !== 'seed' && (
+                <PersonaDocumentPanel personaId={persona.id} />
+              )}
+              {persona.source !== 'seed' && (
+                <div className="mt-6 border-t border-border pt-4">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleDelete}
+                    disabled={deleting}
+                  >
+                    {deleting ? '...' : t('persona.deletePersona')}
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </PersonaForm>

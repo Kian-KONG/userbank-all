@@ -1,11 +1,11 @@
-import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
-import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
-import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
-import { parseChatSSE } from './sse-parser';
-import { mapPersona, mapDocument } from './adapters';
 import { getAuthToken } from '../stores/auth';
+import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
+import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
+import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
+import { mapPersona, mapDocument } from './adapters';
+import { parseChatSSE } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -80,6 +80,8 @@ class ApiClient {
         model: req.model,
         temperature: req.temperature,
         avatar: req.avatar,
+        newsEnabled: req.newsEnabled,
+        context: req.context,
       }),
     });
     if (!res.ok) throw new Error(`Failed to create persona (${res.status})`);
@@ -94,6 +96,8 @@ class ApiClient {
     if (req.model !== undefined) body.model = req.model;
     if (req.temperature !== undefined) body.temperature = req.temperature;
     if (req.avatar !== undefined) body.avatar = req.avatar;
+    if (req.newsEnabled !== undefined) body.newsEnabled = req.newsEnabled;
+    if (req.context !== undefined) body.context = req.context;
 
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
       method: 'PUT',
@@ -133,6 +137,7 @@ class ApiClient {
 
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/upload`, {
       method: 'POST',
+      headers: this.authHeaders(),
       body: formData,
     });
     onProgress?.(90);
@@ -149,6 +154,7 @@ class ApiClient {
   async deletePersonaDocument(personaId: string, docId: string): Promise<void> {
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
       method: 'DELETE',
+      headers: this.authHeaders(),
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete document (${res.status})`);

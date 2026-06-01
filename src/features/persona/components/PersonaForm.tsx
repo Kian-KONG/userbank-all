@@ -1,13 +1,13 @@
-import { useState, useRef, type FormEvent } from 'react';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '../../../types/persona';
-import { personaClient } from '../../../services/persona-client';
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import { PersonaAvatar } from '../../../components/PersonaAvatar';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '../../../components/ui/card';
 import { ChevronDown, Upload, Sparkles, X } from 'lucide-react';
-import { cn } from '../../../lib/utils';
+import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+import { personaClient } from '@/services/persona-client';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 interface Props {
   editing?: Persona | null;
@@ -27,6 +27,11 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [avatarUrl, setAvatarUrl] = useState(editing?.avatar ?? '');
   const [model, setModel] = useState(editing?.model ?? 'deepseek-v4-pro');
   const [temperature, setTemperature] = useState(editing?.temperature?.toString() ?? '0.7');
+  const [newsEnabled, setNewsEnabled] = useState(editing?.newsEnabled ?? false);
+  const [newsQuery, setNewsQuery] = useState(editing?.context?.newsQuery ?? '');
+  const [newsAliases, setNewsAliases] = useState((editing?.context?.aliases ?? []).join(', '));
+  const [newsTopics, setNewsTopics] = useState((editing?.context?.topics ?? []).join(', '));
+  const [newsLocale, setNewsLocale] = useState(editing?.context?.locale ?? '');
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,6 +42,20 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
+
+  useEffect(() => {
+    setName(editing?.name ?? '');
+    setDescription(editing?.description ?? '');
+    setSystemPrompt(editing?.systemPrompt ?? '');
+    setAvatarUrl(editing?.avatar ?? '');
+    setModel(editing?.model ?? 'deepseek-v4-pro');
+    setTemperature(editing?.temperature?.toString() ?? '0.7');
+    setNewsEnabled(editing?.newsEnabled ?? false);
+    setNewsQuery(editing?.context?.newsQuery ?? '');
+    setNewsAliases((editing?.context?.aliases ?? []).join(', '));
+    setNewsTopics((editing?.context?.topics ?? []).join(', '));
+    setNewsLocale(editing?.context?.locale ?? '');
+  }, [editing?.id]);
 
   const handleGenerate = async () => {
     if (!promptDesc.trim()) return;
@@ -60,14 +79,27 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     setGenerated(null);
   };
 
-  const buildPayload = () => ({
-    name: name.trim(),
-    description: description.trim(),
-    systemPrompt: systemPrompt.trim(),
-    avatar: avatarUrl.trim() || undefined,
-    model: model || undefined,
-    temperature: temperature ? parseFloat(temperature) : undefined,
-  });
+  const splitList = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
+
+  const buildPayload = () => {
+    const context = {
+      newsQuery: newsQuery.trim() || undefined,
+      aliases: splitList(newsAliases),
+      topics: splitList(newsTopics),
+      locale: newsLocale.trim() || undefined,
+    };
+
+    return {
+      name: name.trim(),
+      description: description.trim(),
+      systemPrompt: systemPrompt.trim(),
+      avatar: avatarUrl.trim() || undefined,
+      model: model || undefined,
+      temperature: temperature ? parseFloat(temperature) : undefined,
+      newsEnabled,
+      context,
+    };
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -92,18 +124,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
 
     setAvatarUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-      const res = await fetch(`${baseUrl}/personas/${editing.id}/avatar`, {
-        method: 'POST',
-        body: formData,
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`Upload failed (${res.status}): ${text}`);
-      }
-      const data = await res.json();
+      const data = await personaClient.uploadAvatar(editing.id, file);
       setAvatarUrl(data.avatar);
       await onUpdate(editing.id, { avatar: data.avatar });
     } catch (err) {
@@ -288,6 +309,56 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                     <span className="text-sm text-muted-foreground w-8 text-right tabular-nums">
                       {temperature}
                     </span>
+                  </div>
+                </div>
+                <div className="rounded-sm border border-border p-3 space-y-3">
+                  <label className="flex items-start gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      checked={newsEnabled}
+                      onChange={(e) => setNewsEnabled(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span>
+                      {t('persona.form.newsEnabled')}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        {t('persona.form.newsEnabledDesc')}
+                      </span>
+                    </span>
+                  </label>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">{t('persona.form.newsQuery')}</label>
+                    <Input
+                      value={newsQuery}
+                      onChange={(e) => setNewsQuery(e.target.value)}
+                      placeholder={t('persona.form.newsQueryPlaceholder')}
+                    />
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">{t('persona.form.newsAliases')}</label>
+                      <Input
+                        value={newsAliases}
+                        onChange={(e) => setNewsAliases(e.target.value)}
+                        placeholder={t('persona.form.newsAliasesPlaceholder')}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium">{t('persona.form.newsTopics')}</label>
+                      <Input
+                        value={newsTopics}
+                        onChange={(e) => setNewsTopics(e.target.value)}
+                        placeholder={t('persona.form.newsTopicsPlaceholder')}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium">{t('persona.form.newsLocale')}</label>
+                    <Input
+                      value={newsLocale}
+                      onChange={(e) => setNewsLocale(e.target.value)}
+                      placeholder={t('persona.form.newsLocalePlaceholder')}
+                    />
                   </div>
                 </div>
               </div>

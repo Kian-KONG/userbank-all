@@ -83,7 +83,17 @@
       "useAll": "Alles übernehmen",
       "generateProfile": "Persona-Profil generieren",
       "generateProfileDesc": "Zielgruppe und Forschungsziel beschreiben...",
-      "generateProfileBtn": "Profil generieren"
+      "generateProfileBtn": "Profil generieren",
+      "newsEnabled": "Tägliche automatische Nachrichten",
+      "newsEnabledDesc": "Das System aktualisiert Nachrichten, wenn diese Persona angezeigt wird oder ein geplanter Job läuft.",
+      "newsQuery": "Nachrichten-Suchbegriff",
+      "newsQueryPlaceholder": "z.B. Lei Jun Xiaomi Xiaomi Auto SU7",
+      "newsAliases": "Aliasse",
+      "newsAliasesPlaceholder": "Durch Kommas getrennt, z.B. Lei Jun, Xiaomi-Gründer",
+      "newsTopics": "Themen",
+      "newsTopicsPlaceholder": "Durch Kommas getrennt, z.B. Xiaomi Auto, AIoT",
+      "newsLocale": "Locale",
+      "newsLocalePlaceholder": "z.B. zh-CN"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",
@@ -116,7 +126,14 @@
     },
     "nowPlaying": "Jetzt läuft",
     "nowPlaying.close": "Schließen",
-    "notFound": "Persona nicht gefunden"
+    "notFound": "Persona nicht gefunden",
+    "news": {
+      "title": "Aktuelle Nachrichten",
+      "empty": "Keine aktuellen Nachrichten gefunden",
+      "loadError": "Nachrichten konnten nicht geladen werden.",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert..."
+    }
   },
   "product": {
     "pageTitle": "Produktprojekte",

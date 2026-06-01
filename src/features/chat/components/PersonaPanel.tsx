@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import type { Persona } from '@/types/persona';
+import { NewsList } from '@/components/news/NewsList';
+import { personaClient } from '@/services/persona-client';
+import type { Persona, PersonaNews } from '@/types/persona';
 
 interface Props {
   persona: Persona;
@@ -13,6 +16,41 @@ export function PersonaPanel({ persona }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const traits = persona.traits;
+  const [news, setNews] = useState<PersonaNews[]>([]);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError, setNewsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setNews([]);
+    setNewsError(null);
+
+    if (!persona.newsEnabled) {
+      setNewsLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    setNewsLoading(true);
+    personaClient.getNews(persona.id)
+      .then((items) => {
+        if (!cancelled) setNews(items);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNews([]);
+          setNewsError(t('persona.news.loadError'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setNewsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [persona.id, persona.newsEnabled, t]);
 
   return (
     <div className="w-80 shrink-0 border-r border-border bg-background flex flex-col h-full">
@@ -78,6 +116,11 @@ export function PersonaPanel({ persona }: Props) {
                 <p className="text-sm">{traits.style}</p>
               </div>
             )}
+          </div>
+        )}
+        {(persona.newsEnabled || news.length > 0 || newsError) && (
+          <div className="px-5 pb-5">
+            <NewsList items={news} loading={newsLoading} errorText={newsError} />
           </div>
         )}
       </div>
