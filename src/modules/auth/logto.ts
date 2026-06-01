@@ -49,7 +49,58 @@ function base64UrlDecode(str: string): Uint8Array {
   return Uint8Array.from(Buffer.from(str, 'base64'));
 }
 
-async function verifyLogtoToken(token: string): Promise<LogtoUser> {
+function extractOrgId(payload: any): string | null {
+  const organizationData = payload.organization_data;
+  if (Array.isArray(organizationData)) {
+    return organizationData[0]?.id ?? null;
+  }
+  if (organizationData?.id) {
+    return organizationData.id;
+  }
+
+  const organizations = payload.organizations;
+  if (Array.isArray(organizations)) {
+    const first = organizations[0];
+    return typeof first === 'string' ? first : (first?.id ?? null);
+  }
+  if (typeof organizations === 'string') {
+    return organizations;
+  }
+
+  return organizations?.id ?? null;
+}
+
+function claimsToUser(payload: any): LogtoUser {
+  if (!payload.sub) {
+    throw new Error('Invalid user claims');
+  }
+
+  return {
+    sub: payload.sub,
+    email: payload.email || payload.sub,
+    orgId: extractOrgId(payload),
+  };
+}
+
+async function verifyUserInfoToken(token: string): Promise<LogtoUser> {
+  let res: Response;
+  try {
+    res = await fetch(`${env.LOGTO_ENDPOINT}/oidc/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error('LogTo userinfo endpoint unreachable');
+  }
+
+  if (!res.ok) {
+    throw new Error(`LogTo userinfo failed: ${res.status}`);
+  }
+
+  return claimsToUser(await res.json());
+}
+
+async function verifyJwtToken(token: string): Promise<LogtoUser> {
   const [headerB64, payloadB64, signatureB64] = token.split('.');
   if (!headerB64 || !payloadB64 || !signatureB64) {
     throw new Error('Invalid token format');
@@ -119,14 +170,13 @@ async function verifyLogtoToken(token: string): Promise<LogtoUser> {
   );
   if (!valid) throw new Error('Invalid signature');
 
-  const orgClaim = payload.organization_data || payload.organizations;
-  const orgId = Array.isArray(orgClaim) ? orgClaim[0]?.id ?? null : (orgClaim?.id ?? null);
+  return claimsToUser(payload);
+}
 
-  return {
-    sub: payload.sub,
-    email: payload.email || payload.sub,
-    orgId,
-  };
+async function verifyLogtoToken(token: string): Promise<LogtoUser> {
+  return token.split('.').length === 3
+    ? verifyJwtToken(token)
+    : verifyUserInfoToken(token);
 }
 
 export async function logtoMiddleware(request: FastifyRequest, reply: FastifyReply) {

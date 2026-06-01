@@ -37,7 +37,7 @@ const envSchema = z.object({
 
   CORS_ORIGIN: z.string().default('*'),
 
-  LOGTO_ENDPOINT: z.string().default('http://localhost:3002'),
+  LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
 

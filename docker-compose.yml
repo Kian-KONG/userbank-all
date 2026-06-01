@@ -77,6 +77,7 @@ services:
       CORS_ORIGIN: "*"
       LOGTO_ENDPOINT: http://logto:3001
       LOGTO_ISSUER: http://localhost:8080/logto/oidc
+      LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
     volumes:
       - ./data:/app/data
     depends_on:
@@ -95,6 +96,8 @@ services:
         - VITE_LOGTO_ENDPOINT=/logto
         - VITE_LOGTO_APP_ID=${LOGTO_APP_ID:-logto-app-id}
         - VITE_LOGTO_REDIRECT=http://localhost:8080/callback
+        - VITE_LOGTO_POST_LOGOUT_REDIRECT=http://localhost:8080
+        - VITE_LOGTO_RESOURCE=${LOGTO_AUDIENCE:-}
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}
         - NO_PROXY=${NO_PROXY:-}
