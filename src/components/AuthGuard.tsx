@@ -1,65 +1,123 @@
-import { useEffect } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LogtoProvider, LogtoConfig, useLogto } from '@logto/react';
-import { useAuthStore } from '../stores/auth';
-import { BlockBar } from '../features/chat/components/BlockBar';
-import { ROUTES } from '../constants';
+import { useCallback, useEffect, useState } from 'react';
+import { LogtoProvider, useHandleSignInCallback, useLogto, type LogtoConfig } from '@logto/react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/constants';
+import { BlockBar } from '@/features/chat/components/BlockBar';
+import { useAuthStore } from '@/stores/auth';
 
 const logtoConfig: LogtoConfig = {
-  endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3002',
+  endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
 };
 
 function InnerGuard() {
-  const { isAuthenticated, isLoading, signIn, signOut, getAccessToken } = useLogto();
+  const { isAuthenticated, isLoading, signIn, signOut, getAccessToken, error } = useLogto();
   const { setToken, setSignOutFn, isAuthenticated: storeAuthed } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const [tokenError, setTokenError] = useState(false);
+  const isCallbackRoute = location.pathname === '/callback';
+  const redirectUri = import.meta.env.VITE_LOGTO_REDIRECT ?? window.location.origin + '/callback';
+
+  useHandleSignInCallback();
+
+  const handleToken = useCallback((token: string) => {
+    setToken(token);
+    setTokenError(false);
+    setSignOutFn(() => {
+      signOut(redirectUri);
+    });
+    if (isCallbackRoute) {
+      navigate(ROUTES.PERSONA, { replace: true });
+    }
+  }, [isCallbackRoute, navigate, redirectUri, setSignOutFn, setToken, signOut]);
+
+  const requestAccessToken = useCallback(() => {
+    setTokenError(false);
+    getAccessToken().then((token) => {
+      if (token) {
+        handleToken(token);
+      } else {
+        setTokenError(true);
+      }
+    }).catch(() => {
+      setTokenError(true);
+    });
+  }, [getAccessToken, handleToken]);
 
   useEffect(() => {
     if (isAuthenticated && !storeAuthed) {
-      getAccessToken().then((token) => {
-        if (token) {
-          setToken(token);
-          setSignOutFn(() => {
-            signOut(import.meta.env.VITE_LOGTO_REDIRECT ?? window.location.origin + '/callback');
-          });
-          if (location.pathname === '/callback') {
-            navigate(ROUTES.PERSONA, { replace: true });
-          }
-        }
-      }).catch(() => {});
+      requestAccessToken();
     }
-  }, [isAuthenticated, storeAuthed, getAccessToken, setToken, setSignOutFn, signOut, location.pathname, navigate]);
+  }, [isAuthenticated, storeAuthed, requestAccessToken]);
 
   useEffect(() => {
-    if (!isAuthenticated && !isLoading) {
-      navigate('/', { replace: true });
+    if (isAuthenticated && storeAuthed && isCallbackRoute) {
+      navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isAuthenticated, storeAuthed, isCallbackRoute, navigate]);
 
   const handleSignIn = () => {
-    signIn(import.meta.env.VITE_LOGTO_REDIRECT ?? window.location.origin + '/callback');
+    signIn(redirectUri);
   };
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex min-h-dvh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <span>Loading authentication</span>
         <BlockBar />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-xl font-bold">Authentication failed</h1>
+        <p className="max-w-md text-sm text-muted-foreground">{error.message}</p>
+        <button
+          onClick={handleSignIn}
+          className="rounded bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+        >
+          Sign in again
+        </button>
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
         <h1 className="text-xl font-bold">Userbank</h1>
         <button
           onClick={handleSignIn}
-          className="px-6 py-3 bg-bosch-blue text-white rounded text-sm font-medium hover:opacity-90"
+          className="rounded bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
         >
           Sign in
         </button>
+      </div>
+    );
+  }
+
+  if (tokenError || !storeAuthed) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
+        <p className="text-muted-foreground">Getting access token...</p>
+        <button
+          onClick={requestAccessToken}
+          className="rounded bg-primary px-4 py-2 text-sm text-primary-foreground"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (isCallbackRoute) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <span>Completing sign in</span>
+        <BlockBar />
       </div>
     );
   }

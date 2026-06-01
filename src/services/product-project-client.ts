@@ -11,7 +11,7 @@ function authHeaders(): Record<string, string> {
 function authFetch(url: string, init?: RequestInit): Promise<Response> {
   return fetch(url, {
     ...init,
-    headers: { ...authHeaders(), ...((init?.headers as Record<string, string>) ?? {}) },
+    headers: { ...((init?.headers as Record<string, string>) ?? {}), ...authHeaders() },
   });
 }
 
