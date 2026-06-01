@@ -4,7 +4,7 @@ export function BlockBar() {
       {[0, 1, 2].map(i => (
         <span
           key={i}
-          className="w-1 rounded-sm bg-foreground/30 origin-bottom animate-pulse"
+          className="h-2 w-1 rounded-sm bg-foreground/30 origin-bottom animate-pulse"
           style={{ animationDelay: `${i * 200}ms` }}
         />
       ))}

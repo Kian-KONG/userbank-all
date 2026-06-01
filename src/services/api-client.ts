@@ -107,6 +107,7 @@ class ApiClient {
   async deletePersona(id: string): Promise<void> {
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
       method: 'DELETE',
+      headers: this.authHeaders(),
     });
     if (!res.ok && res.status !== 204) {
       throw new Error(`Failed to delete persona (${res.status})`);
@@ -170,6 +171,7 @@ class ApiClient {
     const res = await fetch(this.url(API_ENDPOINTS.DOCUMENTS_UPLOAD), {
       method: 'POST',
       body: formData,
+      headers: this.authHeaders(),
     });
 
     if (!res.ok) {
@@ -201,7 +203,7 @@ class ApiClient {
     }
 
     // Return what we have after polling
-    const statusRes = await fetch(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`));
+    const statusRes = await fetch(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`), { headers: this.authHeaders() });
     const finalStatus = await statusRes.json();
     onProgress?.(100);
     return { file: mapDocument(finalStatus) };

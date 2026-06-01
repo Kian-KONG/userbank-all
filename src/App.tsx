@@ -13,13 +13,13 @@ import { ProductTestPage } from './pages/ProductTestPage';
 import { KnowledgePage } from './pages/KnowledgePage';
 import { ChunkPage } from './pages/ChunkPage';
 import { SharePage } from './pages/SharePage';
-import { AdminPage } from './pages/AdminPage';
 import { ROUTES } from '@/constants';
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/callback" element={<AuthGuard />} />
         <Route element={<AuthGuard />}>
           <Route element={<Layout />}>
             <Route path="/persona" element={<PersonaSectionLayout />}>
@@ -37,10 +37,10 @@ export default function App() {
             <Route path="/product" element={<ProductListPage />} />
             <Route path="/product/new" element={<ProductFormPage />} />
             <Route path="/product/test/:id" element={<ProductTestPage />} />
-            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Route>
         <Route path="/share/:shareId" element={<SharePage />} />
+        <Route path="/" element={<Navigate to={ROUTES.PERSONA} replace />} />
         <Route path="*" element={<Navigate to={ROUTES.PERSONA} replace />} />
       </Routes>
     </BrowserRouter>

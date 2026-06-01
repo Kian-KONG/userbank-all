@@ -1,8 +1,24 @@
 ARG BASE_REGISTRY=docker.io
-FROM --platform=linux/amd64 ${BASE_REGISTRY}/library/node:20-alpine AS builder
+ARG TARGETPLATFORM
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:20-alpine AS builder
 
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
+ARG VITE_LOGTO_ENDPOINT=/logto
+ENV VITE_LOGTO_ENDPOINT=${VITE_LOGTO_ENDPOINT}
+
+ARG VITE_LOGTO_APP_ID=logto-app-id
+ENV VITE_LOGTO_APP_ID=${VITE_LOGTO_APP_ID}
+
+ARG VITE_LOGTO_REDIRECT=https://www.userbank.tech/callback
+ENV VITE_LOGTO_REDIRECT=${VITE_LOGTO_REDIRECT}
+
+ARG VITE_LOGTO_POST_LOGOUT_REDIRECT=https://www.userbank.tech
+ENV VITE_LOGTO_POST_LOGOUT_REDIRECT=${VITE_LOGTO_POST_LOGOUT_REDIRECT}
+
+ARG VITE_LOGTO_RESOURCE=
+ENV VITE_LOGTO_RESOURCE=${VITE_LOGTO_RESOURCE}
 
 # Build-time proxy support (for corporate networks)
 ARG HTTP_PROXY
@@ -18,7 +34,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
-FROM --platform=linux/amd64 ${BASE_REGISTRY}/library/nginx:alpine AS runner
+ARG TARGETPLATFORM
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/nginx:alpine AS runner
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

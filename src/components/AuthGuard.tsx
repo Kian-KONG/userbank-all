@@ -1,18 +1,75 @@
-import { useEffect } from 'react';
-import { Outlet } from 'react-router-dom';
-import { useAuthStore } from '../stores/auth';
-import { BlockBar } from '../features/chat/components/BlockBar';
+import { useCallback, useEffect, useState } from 'react';
+import { LogtoProvider, UserScope, useHandleSignInCallback, useLogto, type LogtoConfig } from '@logto/react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/constants';
+import { BlockBar } from '@/features/chat/components/BlockBar';
+import { useAuthStore } from '@/stores/auth';
 
-export function AuthGuard() {
-  const { loading, error, initAuth } = useAuthStore();
+const logtoResource = import.meta.env.VITE_LOGTO_RESOURCE?.trim();
+
+const logtoConfig: LogtoConfig = {
+  endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
+  appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
+  scopes: [UserScope.Email],
+  ...(logtoResource ? { resources: [logtoResource] } : {}),
+};
+
+function InnerGuard() {
+  const { isAuthenticated, isLoading, signIn, signOut, getAccessToken, error } = useLogto();
+  const { setToken, setSignOutFn, isAuthenticated: storeAuthed } = useAuthStore();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [tokenError, setTokenError] = useState(false);
+  const isCallbackRoute = location.pathname === '/callback';
+  const redirectUri = import.meta.env.VITE_LOGTO_REDIRECT ?? window.location.origin + '/callback';
+  const postLogoutRedirectUri = import.meta.env.VITE_LOGTO_POST_LOGOUT_REDIRECT ?? window.location.origin;
+
+  useHandleSignInCallback();
+
+  const handleToken = useCallback((token: string) => {
+    setToken(token);
+    setTokenError(false);
+    setSignOutFn(() => {
+      signOut(postLogoutRedirectUri);
+    });
+    if (isCallbackRoute) {
+      navigate(ROUTES.PERSONA, { replace: true });
+    }
+  }, [isCallbackRoute, navigate, postLogoutRedirectUri, setSignOutFn, setToken, signOut]);
+
+  const requestAccessToken = useCallback(() => {
+    setTokenError(false);
+    getAccessToken(logtoResource).then((token) => {
+      if (token) {
+        handleToken(token);
+      } else {
+        setTokenError(true);
+      }
+    }).catch(() => {
+      setTokenError(true);
+    });
+  }, [getAccessToken, handleToken]);
 
   useEffect(() => {
-    initAuth();
-  }, [initAuth]);
+    if (isAuthenticated && !storeAuthed) {
+      requestAccessToken();
+    }
+  }, [isAuthenticated, storeAuthed, requestAccessToken]);
 
-  if (loading) {
+  useEffect(() => {
+    if (isAuthenticated && storeAuthed && isCallbackRoute) {
+      navigate(ROUTES.PERSONA, { replace: true });
+    }
+  }, [isAuthenticated, storeAuthed, isCallbackRoute, navigate]);
+
+  const handleSignIn = () => {
+    signIn(redirectUri);
+  };
+
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex min-h-dvh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <span>Loading authentication</span>
         <BlockBar />
       </div>
     );
@@ -20,12 +77,40 @@ export function AuthGuard() {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
-        <p className="text-destructive font-semibold">Authentication failed</p>
-        <p className="text-muted max-w-md">{error}</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-xl font-bold">Authentication failed</h1>
+        <p className="max-w-md text-sm text-muted-foreground">{error.message}</p>
         <button
-          onClick={() => initAuth()}
-          className="px-4 py-2 bg-bosch-blue text-white rounded"
+          onClick={handleSignIn}
+          className="rounded bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+        >
+          Sign in again
+        </button>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
+        <h1 className="text-xl font-bold">Userbank</h1>
+        <button
+          onClick={handleSignIn}
+          className="rounded bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"
+        >
+          Sign in
+        </button>
+      </div>
+    );
+  }
+
+  if (tokenError || !storeAuthed) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
+        <p className="text-muted-foreground">Getting access token...</p>
+        <button
+          onClick={requestAccessToken}
+          className="rounded bg-primary px-4 py-2 text-sm text-primary-foreground"
         >
           Retry
         </button>
@@ -33,5 +118,22 @@ export function AuthGuard() {
     );
   }
 
+  if (isCallbackRoute) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center gap-2 text-sm text-muted-foreground">
+        <span>Completing sign in</span>
+        <BlockBar />
+      </div>
+    );
+  }
+
   return <Outlet />;
+}
+
+export function AuthGuard() {
+  return (
+    <LogtoProvider config={logtoConfig}>
+      <InnerGuard />
+    </LogtoProvider>
+  );
 }
