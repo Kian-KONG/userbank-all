@@ -10,8 +10,8 @@ import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
-import { authMiddleware } from '../auth/auth.middleware.js';
-import type { AuthUser } from '../auth/auth.middleware.js';
+import { logtoMiddleware } from '../auth/logto.js';
+import type { LogtoUser } from '../auth/logto.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -46,30 +46,30 @@ const distillBodySchema = {
 } as const;
 
 export async function personaRoutes(app: FastifyInstance) {
-  app.get('/personas', { preHandler: [authMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: AuthUser };
-    const list = await listPersonas(user.groupId);
+  app.get('/personas', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const list = await listPersonas(user.orgId);
     return reply.send(list);
   });
 
-  app.post('/personas', { preHandler: [authMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
+  app.post('/personas', { preHandler: [logtoMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
     const body = request.body as { name: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
     const name = body.name.trim();
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
-    const { user } = request as { user: AuthUser };
-    const persona = await createPersona({ ...body, groupId: user.groupId });
+    const { user } = request as { user: LogtoUser };
+    const persona = await createPersona({ ...body, groupId: user.orgId });
     return reply.status(201).send(persona);
   });
 
-  app.put('/personas/:id', { preHandler: [authMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
+  app.put('/personas/:id', { preHandler: [logtoMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const body = request.body as { name?: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
 
     const existing = await getPersona(id);
     if (!existing) return reply.status(404).send({ error: 'Persona not found' });
-    if (existing.source !== 'seed' && existing.groupId && user.groupId !== existing.groupId) {
+    if (existing.source !== 'seed' && existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -77,13 +77,13 @@ export async function personaRoutes(app: FastifyInstance) {
     return reply.send(persona);
   });
 
-  app.delete('/personas/:id', { preHandler: [authMiddleware] }, async (request, reply) => {
+  app.delete('/personas/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const { user } = request as { user: AuthUser };
+    const { user } = request as { user: LogtoUser };
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     if (persona.source === 'seed') return reply.status(403).send({ error: 'Built-in personas cannot be deleted' });
-    if (persona.groupId && user.groupId !== persona.groupId) {
+    if (persona.groupId && user.orgId !== persona.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deletePersona(id);
@@ -93,13 +93,13 @@ export async function personaRoutes(app: FastifyInstance) {
 
   // ─── Persona Documents ───
 
-  app.get('/personas/:id/documents', async (request, reply) => {
+  app.get('/personas/:id/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const docs = await listPersonaDocuments(id);
     return reply.send(docs);
   });
 
-  app.post('/personas/:id/documents/upload', async (request, reply) => {
+  app.post('/personas/:id/documents/upload', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
@@ -129,7 +129,7 @@ export async function personaRoutes(app: FastifyInstance) {
     return reply.send(doc);
   });
 
-  app.delete('/personas/:id/documents/:docId', async (request, reply) => {
+  app.delete('/personas/:id/documents/:docId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { docId } = request.params as { docId: string };
     const deleted = await deletePersonaDocument(docId);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });
@@ -138,7 +138,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
   // ─── Avatar upload ───
 
-  app.post('/personas/:id/avatar', async (request, reply) => {
+  app.post('/personas/:id/avatar', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
@@ -179,7 +179,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
   // ─── Skill: distill persona from conversation ───
 
-  app.post('/personas/distill', { schema: { body: distillBodySchema } }, async (request, reply) => {
+  app.post('/personas/distill', { preHandler: [logtoMiddleware], schema: { body: distillBodySchema } }, async (request, reply) => {
     const body = request.body as { conversationId: string; personaId?: string; personaName?: string };
     const conversationId = body.conversationId;
     if (!conversationId) {
@@ -201,7 +201,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
   // ─── Prompt generation ───
 
-  app.post('/personas/generate-prompt', { schema: { body: generateBodySchema } }, async (request, reply) => {
+  app.post('/personas/generate-prompt', { preHandler: [logtoMiddleware], schema: { body: generateBodySchema } }, async (request, reply) => {
     const body = request.body as { description: string; existingPrompt?: string };
     const description = body.description?.trim();
     if (!description) return reply.status(400).send({ error: 'description is required' });
@@ -282,7 +282,7 @@ No markdown, no XML tags, no explanation — just the JSON object.`,
     },
   } as const;
 
-  app.post('/personas/generate-profile', { schema: { body: generateProfileBodySchema } }, async (request, reply) => {
+  app.post('/personas/generate-profile', { preHandler: [logtoMiddleware], schema: { body: generateProfileBodySchema } }, async (request, reply) => {
     const body = request.body as { generatorId: string; input: string };
     const input = body.input?.trim();
     if (!input) return reply.status(400).send({ error: 'input is required' });

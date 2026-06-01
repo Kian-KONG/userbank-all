@@ -1,5 +1,6 @@
 ARG BASE_REGISTRY=docker.io
-FROM --platform=linux/amd64 ${BASE_REGISTRY}/library/node:24-bookworm-slim AS builder
+ARG TARGETPLATFORM
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:24-bookworm-slim AS builder
 
 # Build-time proxy support (for corporate networks)
 ARG HTTP_PROXY
@@ -16,7 +17,8 @@ COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-FROM --platform=linux/amd64 ${BASE_REGISTRY}/library/node:24-bookworm-slim AS runner
+ARG TARGETPLATFORM
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:24-bookworm-slim AS runner
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 COPY --from=builder /app/dist ./dist

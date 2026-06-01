@@ -18,6 +18,21 @@ services:
       timeout: 3s
       retries: 10
 
+  postgres-logto:
+    image: ${DOCKER_MIRROR:-docker.io}/postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
     restart: unless-stopped
@@ -30,6 +45,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  logto:
+    image: ghcr.io/logto-io/logto:latest
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+      - "3001:3001"
+    environment:
+      ENDPOINT: http://localhost:8080/logto
+      ADMIN_ENDPOINT: http://localhost:8080/admin
+      DB_URL: postgresql://postgres:postgres@postgres-logto:5432/logto
+    depends_on:
+      postgres-logto:
+        condition: service_healthy
 
   app:
     build:
@@ -46,6 +75,8 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: "*"
+      LOGTO_ENDPOINT: http://logto:3001
+      LOGTO_ISSUER: http://localhost:8080/logto/oidc
     volumes:
       - ./data:/app/data
     depends_on:
@@ -53,12 +84,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      logto:
+        condition: service_started
 
   web:
     build:
       context: ../userbank-web
       args:
-        - VITE_API_BASE_URL: /api
+        - VITE_API_BASE_URL=/api
+        - VITE_LOGTO_ENDPOINT=/logto
+        - VITE_LOGTO_APP_ID=${LOGTO_APP_ID:-logto-app-id}
+        - VITE_LOGTO_REDIRECT=http://localhost:8080/callback
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}
         - NO_PROXY=${NO_PROXY:-}
@@ -67,7 +103,9 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - app
+      - logto
 
 volumes:
   postgres_data:
+  postgres_logto_data:
   redis_data:

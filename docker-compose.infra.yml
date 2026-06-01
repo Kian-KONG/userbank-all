@@ -1,4 +1,4 @@
-# Development Infrastructure — PostgreSQL + pgvector, Redis
+# Development Infrastructure — PostgreSQL + pgvector, Redis, LogTo
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
@@ -22,6 +22,21 @@ services:
       timeout: 3s
       retries: 10
 
+  postgres-logto:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   redis:
     image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
     restart: unless-stopped
@@ -35,6 +50,21 @@ services:
       timeout: 3s
       retries: 5
 
+  logto:
+    image: ghcr.io/logto-io/logto:latest
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+      - "3001:3001"
+    environment:
+      ENDPOINT: http://localhost:3001
+      ADMIN_ENDPOINT: http://localhost:3002
+      DB_URL: postgresql://postgres:postgres@postgres-logto:5432/logto
+    depends_on:
+      postgres-logto:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  postgres_logto_data:
   redis_data:
