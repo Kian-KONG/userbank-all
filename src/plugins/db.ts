@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { pgTable, text, integer, doublePrecision, jsonb } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, jsonb, boolean } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -50,8 +50,11 @@ export const personas = pgTable('personas', {
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
   traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
+  context: jsonb('context').$type<{ newsQuery?: string; aliases?: string[]; topics?: string[]; locale?: string }>().default({}),
+  newsEnabled: boolean('news_enabled').notNull().default(false),
   source: text('source').default('user'),
   groupId: text('group_id'),
+  lastNewsFetchAt: text('last_news_fetch_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -63,6 +66,38 @@ export const personaDocuments = pgTable('persona_documents', {
   content: text('content').notNull().default(''),
   structure: text('structure'),
   createdAt: text('created_at').notNull(),
+});
+
+export const personaNews = pgTable('persona_news', {
+  id: text('id').primaryKey(),
+  personaId: text('persona_id').notNull().references(() => personas.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  snippet: text('snippet').default(''),
+  source: text('source').notNull().default('exa'),
+  provider: text('provider').notNull().default('exa'),
+  publishedAt: text('published_at'),
+  fetchedAt: text('fetched_at'),
+  raw: jsonb('raw'),
+  groupId: text('group_id'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const apiUsageMonthly = pgTable('api_usage_monthly', {
+  provider: text('provider').notNull(),
+  month: text('month').notNull(),
+  count: integer('count').notNull().default(0),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const personaNewsFetches = pgTable('persona_news_fetches', {
+  personaId: text('persona_id').notNull().references(() => personas.id, { onDelete: 'cascade' }),
+  fetchDate: text('fetch_date').notNull(),
+  groupId: text('group_id'),
+  status: text('status').notNull().default('skipped'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
 });
 
 export const conversations = pgTable('conversations', {
@@ -175,11 +210,15 @@ export async function initDB() {
       temperature REAL DEFAULT 0.7,
       avatar TEXT,
       traits JSONB DEFAULT '{}',
+      context JSONB DEFAULT '{}',
+      news_enabled BOOLEAN NOT NULL DEFAULT false,
       source TEXT DEFAULT 'user',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS context JSONB DEFAULT '{}'`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS news_enabled BOOLEAN NOT NULL DEFAULT false`,
     `CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY,
       title TEXT DEFAULT '',
@@ -265,7 +304,49 @@ export async function initDB() {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS persona_news (
+      id TEXT PRIMARY KEY,
+      persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      snippet TEXT DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'exa',
+      provider TEXT NOT NULL DEFAULT 'exa',
+      published_at TEXT,
+      fetched_at TEXT,
+      raw JSONB,
+      group_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `ALTER TABLE persona_news ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'exa'`,
+    `ALTER TABLE persona_news ADD COLUMN IF NOT EXISTS fetched_at TEXT`,
+    `ALTER TABLE persona_news ADD COLUMN IF NOT EXISTS raw JSONB`,
+    `UPDATE persona_news SET provider = source WHERE provider IS NULL`,
+    `DELETE FROM persona_news a USING persona_news b
+      WHERE a.ctid < b.ctid
+      AND a.persona_id = b.persona_id
+      AND a.url = b.url`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS persona_news_persona_url_idx ON persona_news (persona_id, url)`,
+    `CREATE INDEX IF NOT EXISTS persona_news_persona_published_idx ON persona_news (persona_id, published_at DESC, created_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS api_usage_monthly (
+      provider TEXT NOT NULL,
+      month TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (provider, month)
+    )`,
+    `CREATE TABLE IF NOT EXISTS persona_news_fetches (
+      persona_id TEXT NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+      fetch_date TEXT NOT NULL,
+      group_id TEXT,
+      status TEXT NOT NULL DEFAULT 'skipped',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (persona_id, fetch_date)
+    )`,
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS last_news_fetch_at TEXT`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
@@ -329,15 +410,15 @@ async function seedPersonasFromJSON() {
   try {
     const filePath = join(process.cwd(), 'data', 'seed-personas.json');
     const raw = await readFile(filePath, 'utf-8');
-    const data = JSON.parse(raw) as { personas: Array<{ id: string; name: string; description: string; emoji: string; systemPrompt: string; traits: Record<string, unknown> }> };
+    const data = JSON.parse(raw) as { personas: Array<{ id: string; name: string; description: string; emoji: string; systemPrompt: string; traits: Record<string, unknown>; context?: Record<string, unknown>; newsEnabled?: boolean }> };
     const now = new Date().toISOString();
 
     for (const p of data.personas) {
       await pool.query(
-        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, model, temperature, source, group_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'seed', NULL, $9, $10)
+        `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', NULL, $11, $12)
          ON CONFLICT (id) DO NOTHING`,
-        [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), 'deepseek-v4-pro', 0.7, now, now],
+        [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), JSON.stringify(p.context ?? {}), p.newsEnabled ?? false, 'deepseek-v4-pro', 0.7, now, now],
       );
     }
   } catch { /* seed file missing — personas managed via API */ }
