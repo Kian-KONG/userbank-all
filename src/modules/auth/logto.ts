@@ -62,8 +62,21 @@ async function verifyLogtoToken(token: string): Promise<LogtoUser> {
   if (payload.nbf && payload.nbf > now) throw new Error('Token not yet valid');
   if (payload.exp && payload.exp < now) throw new Error('Token expired');
 
-  const expectedIssuer = env.LOGTO_ENDPOINT + '/oidc';
-  if (payload.iss !== expectedIssuer) throw new Error('Invalid issuer');
+  const expectedIssuer = env.LOGTO_ISSUER ?? `${env.LOGTO_ENDPOINT}/oidc`;
+  if (payload.iss !== expectedIssuer) {
+    throw new Error('Invalid issuer');
+  }
+
+  if (env.LOGTO_AUDIENCE && payload.aud) {
+    const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!audiences.includes(env.LOGTO_AUDIENCE)) {
+      throw new Error('Invalid audience');
+    }
+  }
+
+  if (env.LOGTO_AUDIENCE && !payload.aud) {
+    throw new Error('Invalid audience');
+  }
 
   const jwks = await getJwks();
   const key = jwks.keys.find((k: any) => k.kid === header.kid);
@@ -71,15 +84,27 @@ async function verifyLogtoToken(token: string): Promise<LogtoUser> {
 
   let cryptoKey: any;
   try {
-    const algo = key.alg.startsWith('ES') ? 'ECDSA' : 'RSASSA-PKCS1-v1_5';
-    const hash = key.alg.endsWith('384') ? 'SHA-384' : key.alg.endsWith('512') ? 'SHA-512' : 'SHA-256';
-    cryptoKey = await crypto.subtle.importKey(
-      'jwk',
-      { kty: key.kty, n: key.n, e: key.e, crv: key.crv, x: key.x, y: key.y },
-      { name: algo, hash },
-      false,
-      ['verify'],
-    );
+    const { alg } = key;
+    let algo: string;
+    let hash: string;
+    if (alg.startsWith('ES')) {
+      algo = 'ECDSA';
+    } else if (alg.startsWith('PS')) {
+      algo = 'RSA-PSS';
+    } else if (alg === 'EdDSA') {
+      algo = 'Ed25519';
+    } else {
+      algo = 'RSASSA-PKCS1-v1_5';
+    }
+    if (alg.endsWith('384')) hash = 'SHA-384';
+    else if (alg.endsWith('512')) hash = 'SHA-512';
+    else hash = 'SHA-256';
+
+    const jwkParams: any = { kty: key.kty };
+    if (key.n) { jwkParams.n = key.n; jwkParams.e = key.e; }
+    if (key.crv) { jwkParams.crv = key.crv; jwkParams.x = key.x; jwkParams.y = key.y; }
+
+    cryptoKey = await crypto.subtle.importKey('jwk', jwkParams, { name: algo, hash }, false, ['verify']);
   } catch {
     throw new Error('Invalid JWK key format');
   }

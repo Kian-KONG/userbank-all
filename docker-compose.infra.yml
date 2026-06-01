@@ -16,9 +16,23 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-logto:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -43,13 +57,14 @@ services:
       - "3002:3002"
       - "3001:3001"
     environment:
-      ENDPOINT: http://localhost:3002
-      ADMIN_ENDPOINT: http://localhost:3001
-      DB_URL_DEFAULT: postgresql://postgres:postgres@postgres:5432/logto
+      ENDPOINT: http://localhost:3001
+      ADMIN_ENDPOINT: http://localhost:3002
+      DB_URL: postgresql://postgres:postgres@postgres-logto:5432/logto
     depends_on:
-      postgres:
+      postgres-logto:
         condition: service_healthy
 
 volumes:
   postgres_data:
+  postgres_logto_data:
   redis_data:

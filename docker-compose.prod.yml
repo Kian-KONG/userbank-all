@@ -10,9 +10,23 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-logto:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -34,13 +48,11 @@ services:
     environment:
       ENDPOINT: https://www.userbank.tech/logto
       ADMIN_ENDPOINT: https://www.userbank.tech/admin
-      DB_URL_DEFAULT: postgresql://postgres:${DB_PASSWORD}@postgres:5432/logto
+      DB_URL: postgresql://postgres:${DB_PASSWORD}@postgres-logto:5432/logto
       TRUST_PROXY_HEADER: "1"
     depends_on:
-      postgres:
+      postgres-logto:
         condition: service_healthy
-    ports:
-      - '127.0.0.1:3002:3002'
 
   app:
     build:
@@ -53,7 +65,8 @@ services:
       REDIS_URL: redis://redis:6379
       CORS_ORIGIN: "*"
       NODE_ENV: production
-      LOGTO_ENDPOINT: http://logto:3002
+      LOGTO_ENDPOINT: http://logto:3001
+      LOGTO_ISSUER: https://www.userbank.tech/logto/oidc
     volumes:
       - ./data:/app/data
     networks:
@@ -65,6 +78,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      logto:
+        condition: service_started
 
   web:
     build:
@@ -73,10 +88,12 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_LOGTO_ENDPOINT: /logto
+        VITE_LOGTO_REDIRECT: https://www.userbank.tech/callback
         VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
     restart: unless-stopped
     depends_on:
       - app
+      - logto
 
   tunnel:
     image: cloudflare/cloudflared:latest
@@ -89,4 +106,5 @@ services:
 
 volumes:
   postgres_data:
+  postgres_logto_data:
   redis_data:
