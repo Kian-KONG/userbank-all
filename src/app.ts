@@ -9,6 +9,7 @@ import { documentRoutes } from './modules/documents/document.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { personaRoutes } from './modules/persona/persona.routes.js';
+import { personaNewsRoutes } from './modules/persona/persona-news.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
 
 export async function buildApp() {
@@ -44,6 +45,7 @@ export async function buildApp() {
   await app.register(chatRoutes);
   await app.register(healthRoutes);
   await app.register(personaRoutes);
+  await app.register(personaNewsRoutes);
   await app.register(productRoutes);
 
   app.get('/data/avatars/:filename', async (request, reply) => {

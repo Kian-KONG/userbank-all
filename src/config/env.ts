@@ -37,9 +37,18 @@ const envSchema = z.object({
 
   CORS_ORIGIN: z.string().default('*'),
 
-  LOGTO_ENDPOINT: z.string().default('http://localhost:3002'),
+  LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
+
+  EXA_API_KEY: z.string().default(''),
+  EXA_API_URL: z.string().default('https://api.exa.ai/search'),
+  TAVILY_API_KEY: z.string().default(''),
+  TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
+  NEWS_MONTHLY_PROVIDER_LIMIT: z.coerce.number().default(1000),
+  NEWS_PROVIDER_SOFT_LIMIT: z.coerce.number().default(950),
+  NEWS_DAILY_LIMIT: z.coerce.number().default(3),
+  NEWS_REFRESH_SECRET: z.string().default(''),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),

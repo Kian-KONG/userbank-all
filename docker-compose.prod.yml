@@ -67,6 +67,7 @@ services:
       NODE_ENV: production
       LOGTO_ENDPOINT: http://logto:3001
       LOGTO_ISSUER: https://www.userbank.tech/logto/oidc
+      LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
     volumes:
       - ./data:/app/data
     networks:
@@ -89,7 +90,9 @@ services:
         VITE_API_BASE_URL: /api
         VITE_LOGTO_ENDPOINT: /logto
         VITE_LOGTO_REDIRECT: https://www.userbank.tech/callback
+        VITE_LOGTO_POST_LOGOUT_REDIRECT: https://www.userbank.tech
         VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
+        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-}
     restart: unless-stopped
     depends_on:
       - app

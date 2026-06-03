@@ -23,6 +23,17 @@ const personaBodySchema = {
     model: { type: 'string' },
     temperature: { type: 'number' },
     avatar: { type: 'string' },
+    newsEnabled: { type: 'boolean' },
+    context: {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        newsQuery: { type: 'string' },
+        aliases: { type: 'array', items: { type: 'string' } },
+        topics: { type: 'array', items: { type: 'string' } },
+        locale: { type: 'string' },
+      },
+    },
   },
 } as const;
 
@@ -53,7 +64,7 @@ export async function personaRoutes(app: FastifyInstance) {
   });
 
   app.post('/personas', { preHandler: [logtoMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
-    const body = request.body as { name: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
+    const body = request.body as { name: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string; newsEnabled?: boolean; context?: Record<string, unknown> };
     const name = body.name.trim();
     if (!name) return reply.status(400).send({ error: 'name is required' });
 
@@ -65,7 +76,7 @@ export async function personaRoutes(app: FastifyInstance) {
   app.put('/personas/:id', { preHandler: [logtoMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
-    const body = request.body as { name?: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string };
+    const body = request.body as { name?: string; systemPrompt?: string; description?: string; model?: string; temperature?: number; avatar?: string; newsEnabled?: boolean; context?: Record<string, unknown> };
 
     const existing = await getPersona(id);
     if (!existing) return reply.status(404).send({ error: 'Persona not found' });

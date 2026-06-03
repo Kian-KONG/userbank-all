@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments } from '../../plugins/db.js';
-import { eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 
 export interface PersonaTraits {
   identity?: string;
@@ -8,6 +8,13 @@ export interface PersonaTraits {
   preferences?: string[];
   goals?: string[];
   style?: string;
+}
+
+export interface PersonaContext {
+  newsQuery?: string;
+  aliases?: string[];
+  topics?: string[];
+  locale?: string;
 }
 
 export interface Persona {
@@ -19,6 +26,8 @@ export interface Persona {
   temperature: number;
   avatar: string | null;
   traits: PersonaTraits;
+  context: PersonaContext;
+  newsEnabled: boolean;
   source: string;
   groupId: string | null;
   createdAt: string;
@@ -33,6 +42,8 @@ export interface CreatePersonaInput {
   temperature?: number;
   avatar?: string;
   traits?: PersonaTraits;
+  context?: PersonaContext;
+  newsEnabled?: boolean;
   groupId?: string | null;
 }
 
@@ -44,6 +55,8 @@ export interface UpdatePersonaInput {
   temperature?: number;
   avatar?: string;
   traits?: PersonaTraits;
+  context?: PersonaContext;
+  newsEnabled?: boolean;
 }
 
 export async function listPersonas(groupId?: string | null): Promise<Persona[]> {
@@ -60,6 +73,26 @@ export async function getPersona(id: string): Promise<Persona | null> {
   return (persona ?? null) as Persona | null;
 }
 
+export async function listNewsEnabledPersonas(groupId?: string | null): Promise<Persona[]> {
+  const scope = groupId
+    ? or(eq(personas.groupId, groupId), eq(personas.source, 'seed'))
+    : eq(personas.source, 'seed');
+
+  return await db
+    .select()
+    .from(personas)
+    .where(and(eq(personas.newsEnabled, true), scope))
+    .orderBy(personas.createdAt) as Persona[];
+}
+
+export async function listAllNewsEnabledPersonas(): Promise<Persona[]> {
+  return await db
+    .select()
+    .from(personas)
+    .where(eq(personas.newsEnabled, true))
+    .orderBy(personas.createdAt) as Persona[];
+}
+
 export async function createPersona(input: CreatePersonaInput): Promise<Persona> {
   const now = new Date().toISOString();
   const persona: Persona = {
@@ -71,6 +104,8 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     temperature: input.temperature ?? 0.7,
     avatar: input.avatar ?? null,
     traits: input.traits ?? {},
+    context: input.context ?? {},
+    newsEnabled: input.newsEnabled ?? false,
     source: 'user',
     groupId: input.groupId ?? null,
     createdAt: now,
@@ -93,6 +128,8 @@ export async function updatePersona(id: string, input: UpdatePersonaInput): Prom
     temperature: input.temperature ?? existing.temperature,
     avatar: input.avatar !== undefined ? input.avatar : existing.avatar,
     traits: input.traits !== undefined ? input.traits : existing.traits,
+    context: input.context !== undefined ? input.context : existing.context,
+    newsEnabled: input.newsEnabled !== undefined ? input.newsEnabled : existing.newsEnabled,
     updatedAt: new Date().toISOString(),
   };
 
