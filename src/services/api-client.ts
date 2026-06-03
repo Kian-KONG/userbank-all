@@ -4,7 +4,7 @@ import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } fro
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
-import { mapPersona, mapDocument } from './adapters';
+import { mapPersona, mapDocument, mapConversation } from './adapters';
 import { parseChatSSE } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
@@ -230,7 +230,9 @@ class ApiClient {
   async listConversations(): Promise<Conversation[]> {
     const res = await fetch(this.url(API_ENDPOINTS.CONVERSATIONS), { headers: this.authHeaders() });
     if (!res.ok) throw new Error(`Failed to list conversations (${res.status})`);
-    return res.json();
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.conversations as unknown[]) ?? [];
+    return list.map((item) => mapConversation(item as Record<string, unknown>));
   }
 
   async getConversationMessages(id: string): Promise<ConversationMessage[]> {

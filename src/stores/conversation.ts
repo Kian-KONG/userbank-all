@@ -37,8 +37,7 @@ export const useConversationStore = create<ConversationState>((set) => ({
     set({ loadingConversation: true });
     try {
       const msgs = await apiClient.getConversationMessages(id);
-      set({ activeId: id });
-      return msgs
+      const chatMessages = msgs
         .filter((m) => m.role === 'user' || m.role === 'assistant')
         .map((m) => ({
           id: m.id,
@@ -47,6 +46,17 @@ export const useConversationStore = create<ConversationState>((set) => ({
           citations: m.citations ?? undefined,
           timestamp: new Date(m.createdAt).getTime(),
         }));
+      const lastAssistant = [...chatMessages].reverse().find((m) => m.role === 'assistant');
+      const lastAssistantMessage = lastAssistant?.content.trim();
+      set((s) => ({
+        activeId: id,
+        conversations: s.conversations.map((c) =>
+          c.id === id && lastAssistantMessage
+            ? { ...c, lastAssistantMessage }
+            : c,
+        ),
+      }));
+      return chatMessages;
     } finally {
       set({ loadingConversation: false });
     }

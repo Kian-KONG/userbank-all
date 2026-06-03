@@ -136,15 +136,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (ac.signal.aborted) return;
 
       const newConversationId = res.conversationId ?? conversationId;
-      if (newConversationId) {
-        persistConversationStyle(newConversationId, interviewStyle);
-        if (res.title?.trim()) {
-          useConversationStore
-            .getState()
-            .patchConversation(newConversationId, { title: res.title.trim() });
-        }
-      }
-
       set((s) => ({
         messages: s.messages.map((m) =>
           m.id === assistantId
@@ -155,6 +146,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversationId: newConversationId,
         selectedPersonaId: personaId ?? s.selectedPersonaId,
       }));
+
+      if (newConversationId) {
+        persistConversationStyle(newConversationId, interviewStyle);
+        const updatedMessages = get().messages;
+        const lastAssistant = [...updatedMessages].reverse().find((m) => m.role === 'assistant');
+        const lastAssistantMessage = lastAssistant?.content.trim();
+        useConversationStore.getState().patchConversation(newConversationId, {
+          ...(res.title?.trim() ? { title: res.title.trim() } : {}),
+          ...(lastAssistantMessage ? { lastAssistantMessage } : {}),
+        });
+      }
     } catch (e) {
       if (ac.signal.aborted) return;
       set({
