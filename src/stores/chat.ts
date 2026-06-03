@@ -4,6 +4,7 @@ import {
   persistConversationStyle,
   type InterviewStyle,
 } from '@/lib/interview-style';
+import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
 import { apiClient } from '@/services/api-client';
 import { useConversationStore } from '@/stores/conversation';
 
@@ -28,18 +29,17 @@ async function withRetry<T>(
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (signal.aborted) throw new Error('Aborted');
+    if (signal.aborted) throw new DOMException('Request was cancelled.', 'AbortError');
     try {
       return await fn(signal);
     } catch (e) {
-      lastError = e;
-      if (e instanceof TypeError || (e instanceof DOMException && e.name === 'AbortError')) {
-        if (attempt < maxRetries) {
-          await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
-          continue;
-        }
+      const appError = normalizeError(e, 'Unable to complete the request.');
+      lastError = appError;
+      if (attempt < maxRetries && isRetriableError(appError)) {
+        await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
+        continue;
       }
-      throw e;
+      throw appError;
     }
   }
   throw lastError;
@@ -161,7 +161,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (ac.signal.aborted) return;
       set({
         status: 'error',
-        error: e instanceof Error ? e.message : 'Unknown error',
+        error: getErrorMessage(e, 'Unable to send your message right now.'),
       });
     } finally {
       if (activeAbortController === ac) {

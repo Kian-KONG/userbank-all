@@ -5,6 +5,7 @@ import { useConversationStore } from '@/stores/conversation';
 import { useChatStore } from '@/stores/chat';
 import { usePersonaStore } from '@/stores/persona';
 import { apiClient } from '@/services/api-client';
+import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
 import {
@@ -66,7 +67,7 @@ export function ConversationList({
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
-  const { conversations, loading, activeId, fetchConversations, deleteConversation } =
+  const { conversations, loading, error, activeId, fetchConversations, deleteConversation } =
     useConversationStore();
   const { personas, fetchPersonas } = usePersonaStore();
   const chatMessages = useChatStore((s) => s.messages);
@@ -313,6 +314,8 @@ export function ConversationList({
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-none pb-3">
+        {error && <div className="px-3 pb-2"><ErrorMessage message={error} /></div>}
+
         {loading && conversations.length === 0 && (
           <p className="px-3 py-2 text-xs text-muted-foreground">{t('common.loading')}</p>
         )}

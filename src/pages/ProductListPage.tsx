@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getErrorMessage } from '../lib/errors';
 import { useProductProjectStore } from '../stores/product-projects';
 import { productProjectClient } from '../services/product-project-client';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -40,6 +41,7 @@ export function ProductListPage() {
   const navigate = useNavigate();
   const { projects, loading, error, fetchProjects, deleteProject } = useProductProjectStore();
   const [csvData, setCsvData] = useState<CsvUploadResponse | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
   const [csvUploading, setCsvUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -49,10 +51,13 @@ export function ProductListPage() {
     const f = e.target.files?.[0];
     if (!f) return;
     setCsvUploading(true);
+    setCsvError(null);
     try {
       const res = await productProjectClient.uploadCsv(f);
       setCsvData(res);
-    } catch { /* */ }
+    } catch (err) {
+      setCsvError(getErrorMessage(err, 'Failed to upload the CSV file.'));
+    }
     finally { setCsvUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
   };
 
@@ -93,6 +98,7 @@ export function ProductListPage() {
       </div>
 
       {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+      {!error && csvError && <div className="mb-4"><ErrorMessage message={csvError} /></div>}
 
       {csvData && (
         <div className="mb-6 rounded-sm bg-background overflow-hidden">

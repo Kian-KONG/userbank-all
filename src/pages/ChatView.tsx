@@ -86,19 +86,23 @@ export function ChatView() {
 
     const loadConv = async () => {
       convLoadedRef.current = convId;
-      const conv = useConversationStore.getState().conversations.find((c) => c.id === convId);
-      if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
-      const msgs = await loadConversation(convId);
-      loadChatMsgs(msgs, convId);
-      if (conv) {
-        setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
-      }
-      if (conv?.personaId) {
-        navigate(`${ROUTES.PERSONA_CHAT}/${convId}?persona=${conv.personaId}`, { replace: true });
+      try {
+        const conv = useConversationStore.getState().conversations.find((c) => c.id === convId);
+        if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
+        const msgs = await loadConversation(convId);
+        loadChatMsgs(msgs, convId);
+        if (conv) {
+          setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
+        }
+        if (conv?.personaId) {
+          navigate(`${ROUTES.PERSONA_CHAT}/${convId}?persona=${conv.personaId}`, { replace: true });
+        }
+      } catch {
+        convLoadedRef.current = null;
       }
     };
 
-    loadConv();
+    void loadConv();
   }, [initialized, convId, loadConversation, loadChatMsgs, setSelectedPersonaSilent, navigate]);
 
   const handleSelectPersona = (id: string, options?: { clearMessages?: boolean }) => {
@@ -117,12 +121,16 @@ export function ChatView() {
       setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
     }
     if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
-    const msgs = await loadConversation(id);
-    loadChatMsgs(msgs, id);
-    navigate(
-      `${ROUTES.PERSONA_CHAT}/${id}?persona=${conv?.personaId ?? selectedPersonaId}`,
-      { replace: true },
-    );
+    try {
+      const msgs = await loadConversation(id);
+      loadChatMsgs(msgs, id);
+      navigate(
+        `${ROUTES.PERSONA_CHAT}/${id}?persona=${conv?.personaId ?? selectedPersonaId}`,
+        { replace: true },
+      );
+    } catch {
+      return;
+    }
   };
 
   const handleTrackSelect = (personaId: string, style: InterviewStyle) => {

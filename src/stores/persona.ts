@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getErrorMessage, normalizeError } from '@/lib/errors';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 import { personaClient } from '@/services/persona-client';
 
@@ -23,27 +24,45 @@ export const usePersonaStore = create<PersonaState>((set) => ({
       const res = await personaClient.list();
       set({ personas: res.personas, loading: false });
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Failed to load personas', loading: false });
+      set({ error: getErrorMessage(e, 'Failed to load personas.'), loading: false });
     }
   },
 
   createPersona: async (req) => {
     set({ error: null });
-    const persona = await personaClient.create(req);
-    set((s) => ({ personas: [...s.personas, persona] }));
-    return persona;
+    try {
+      const persona = await personaClient.create(req);
+      set((s) => ({ personas: [...s.personas, persona] }));
+      return persona;
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to create the persona.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 
   updatePersona: async (id, req) => {
     set({ error: null });
-    const updated = await personaClient.update(id, req);
-    set((s) => ({ personas: s.personas.map((p) => (p.id === id ? updated : p)) }));
-    return updated;
+    try {
+      const updated = await personaClient.update(id, req);
+      set((s) => ({ personas: s.personas.map((p) => (p.id === id ? updated : p)) }));
+      return updated;
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to update the persona.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 
   deletePersona: async (id) => {
     set({ error: null });
-    await personaClient.delete(id);
-    set((s) => ({ personas: s.personas.filter((p) => p.id !== id) }));
+    try {
+      await personaClient.delete(id);
+      set((s) => ({ personas: s.personas.filter((p) => p.id !== id) }));
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to delete the persona.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 }));

@@ -7,6 +7,7 @@ import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
 import { PersonaForm } from '@/features/persona/components/PersonaForm';
+import { getErrorMessage } from '@/lib/errors';
 import { personaClient } from '@/services/persona-client';
 import { usePersonaStore } from '@/stores/persona';
 import type { CreatePersonaRequest, UpdatePersonaRequest, PersonaNews } from '@/types/persona';
@@ -77,7 +78,7 @@ export function PersonaEditPage() {
       const created = await createPersona(req);
       navigate(`/persona/management/${created.id}`, { replace: true });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to create');
+      setError(getErrorMessage(e, 'Failed to create the persona.'));
     }
   };
 
@@ -87,7 +88,7 @@ export function PersonaEditPage() {
       const updated = await updatePersona(personaId, req);
       await loadNews(updated.id, Boolean(updated.newsEnabled));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update');
+      setError(getErrorMessage(e, 'Failed to update the persona.'));
     }
   };
 
@@ -98,7 +99,7 @@ export function PersonaEditPage() {
       await deletePersona(persona.id);
       navigate(-1 as any);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to delete');
+      setError(getErrorMessage(e, 'Failed to delete the persona.'));
     } finally {
       setDeleting(false);
     }

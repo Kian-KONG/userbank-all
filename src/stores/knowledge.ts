@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getErrorMessage, normalizeError } from '@/lib/errors';
 import type { KnowledgeFile, KnowledgeStatus } from '@/types/knowledge';
 import { knowledgeClient } from '@/services/knowledge-client';
 
@@ -32,7 +33,7 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
       set({ files: res.files, status: 'idle', initialized: true });
     } catch (e) {
       set({
-        error: e instanceof Error ? e.message : 'Failed to load files',
+        error: getErrorMessage(e, 'Failed to load files.'),
         status: initialized ? 'idle' : 'error',
         initialized: true,
       });
@@ -49,12 +50,13 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
       set((s) => ({ files: [res.file, ...s.files], status: 'idle', uploadProgress: null }));
       return res.file;
     } catch (e) {
+      const error = normalizeError(e, 'Failed to upload the file.');
       set({
-        error: e instanceof Error ? e.message : 'Upload failed',
+        error: error.message,
         status: 'error',
         uploadProgress: null,
       });
-      throw e;
+      throw error;
     }
   },
 
@@ -64,7 +66,7 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
       await knowledgeClient.delete(id);
       set((s) => ({ files: s.files.filter((f) => f.id !== id) }));
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Delete failed' });
+      set({ error: getErrorMessage(e, 'Failed to delete the file.') });
     }
   },
 }));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { getErrorMessage } from '../lib/errors';
 import { useProductProjectStore } from '../stores/product-projects';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
@@ -55,7 +56,7 @@ export function ProductFormPage() {
       });
       navigate(`/product/test/${project.id}`, { replace: true });
     } catch (e) {
-      setError((e as Error).message);
+      setError(getErrorMessage(e, 'Failed to create the project.'));
     } finally {
       setSaving(false);
     }

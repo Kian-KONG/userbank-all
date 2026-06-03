@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getErrorMessage, normalizeError } from '@/lib/errors';
 import type { Conversation, ChatMessage } from '@/types/chat';
 import { apiClient } from '@/services/api-client';
 import { useChatStore } from './chat';
@@ -29,12 +30,12 @@ export const useConversationStore = create<ConversationState>((set) => ({
       const list = await apiClient.listConversations();
       set({ conversations: list, loading: false });
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Failed to load conversations', loading: false });
+      set({ error: getErrorMessage(e, 'Failed to load conversations.'), loading: false });
     }
   },
 
   loadConversation: async (id: string) => {
-    set({ loadingConversation: true });
+    set({ loadingConversation: true, error: null });
     try {
       const msgs = await apiClient.getConversationMessages(id);
       const chatMessages = msgs
@@ -57,20 +58,29 @@ export const useConversationStore = create<ConversationState>((set) => ({
         ),
       }));
       return chatMessages;
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to load the conversation.');
+      set({ error: error.message });
+      throw error;
     } finally {
       set({ loadingConversation: false });
     }
   },
 
   deleteConversation: async (id: string) => {
-    await apiClient.deleteConversation(id);
-    const wasActive = useConversationStore.getState().activeId === id;
-    set((s) => ({
-      conversations: s.conversations.filter((c) => c.id !== id),
-      activeId: s.activeId === id ? null : s.activeId,
-    }));
-    if (wasActive) {
-      useChatStore.getState().clearMessages();
+    set({ error: null });
+    try {
+      await apiClient.deleteConversation(id);
+      const wasActive = useConversationStore.getState().activeId === id;
+      set((s) => ({
+        conversations: s.conversations.filter((c) => c.id !== id),
+        activeId: s.activeId === id ? null : s.activeId,
+      }));
+      if (wasActive) {
+        useChatStore.getState().clearMessages();
+      }
+    } catch (e) {
+      set({ error: getErrorMessage(e, 'Failed to delete the conversation.') });
     }
   },
 

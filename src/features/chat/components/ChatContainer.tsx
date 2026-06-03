@@ -5,6 +5,7 @@ import { useChatStore } from '@/stores/chat';
 import { useConversationStore } from '@/stores/conversation';
 import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
+import { getErrorMessage } from '@/lib/errors';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
@@ -43,6 +44,7 @@ export function ChatContainer({ personas }: Props) {
   const [streamDuration, setStreamDuration] = useState(0);
   const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [uiError, setUiError] = useState<string | null>(null);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
   const activeConversation = conversations.find((c) => c.id === (activeId ?? conversationId));
@@ -82,6 +84,7 @@ export function ChatContainer({ personas }: Props) {
   const handleSend = (content: string) => {
     setStreamDuration(0);
     setMeasuredMsgId(null);
+    setUiError(null);
     send(content, undefined, selectedPersonaId || undefined);
   };
 
@@ -89,7 +92,13 @@ export function ChatContainer({ personas }: Props) {
     const markdown = messages
       .map((m) => `**${m.role === 'user' ? t('chat.you') : activePersona?.name ?? t('chat.ai')}:** ${m.content}`)
       .join('\n\n');
-    await copyToClipboard(markdown);
+    const didCopy = await copyToClipboard(markdown);
+    if (!didCopy) {
+      setUiError('Unable to copy the conversation right now.');
+      return;
+    }
+
+    setUiError(null);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -98,11 +107,17 @@ export function ChatContainer({ personas }: Props) {
     if (!conversationId) return;
     try {
       const share = await apiClient.shareConversation(conversationId);
-      await copyToClipboard(`${window.location.origin}${share.url}`);
+      const didCopy = await copyToClipboard(`${window.location.origin}${share.url}`);
+      if (!didCopy) {
+        setUiError('The share link was created, but copying it failed.');
+        return;
+      }
+
+      setUiError(null);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* ignore */
+    } catch (e) {
+      setUiError(getErrorMessage(e, 'Unable to share this conversation right now.'));
     }
   };
 
@@ -183,6 +198,7 @@ export function ChatContainer({ personas }: Props) {
           })}
 
         {status === 'error' && error && <ErrorMessage message={error} />}
+        {status !== 'error' && uiError && <ErrorMessage message={uiError} />}
       </div>
 
       <ChatInput onSend={handleSend} disabled={isBusy} />

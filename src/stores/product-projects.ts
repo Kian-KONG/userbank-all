@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getErrorMessage, normalizeError } from '@/lib/errors';
 import type { ProductProject, CreateProjectRequest, EvaluationResult } from '../types/product-project';
 import { productProjectClient } from '../services/product-project-client';
 
@@ -32,7 +33,7 @@ export const useProductProjectStore = create<ProductProjectState>((set) => ({
       const projects = await productProjectClient.list();
       set({ projects, loading: false });
     } catch (e) {
-      set({ error: (e as Error).message, loading: false });
+      set({ error: getErrorMessage(e, 'Failed to load projects.'), loading: false });
     }
   },
 
@@ -42,30 +43,51 @@ export const useProductProjectStore = create<ProductProjectState>((set) => ({
       const project = await productProjectClient.get(id);
       set({ currentProject: project, evaluation: project.evaluation, loading: false });
     } catch (e) {
-      set({ error: (e as Error).message, loading: false });
+      set({ error: getErrorMessage(e, 'Failed to load the project.'), loading: false });
     }
   },
 
   createProject: async (input: CreateProjectRequest) => {
-    const project = await productProjectClient.create(input);
-    set(s => ({ projects: [...s.projects, project] }));
-    return project;
+    set({ error: null });
+    try {
+      const project = await productProjectClient.create(input);
+      set(s => ({ projects: [...s.projects, project] }));
+      return project;
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to create the project.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 
   updateProject: async (id: string, input: Partial<CreateProjectRequest>) => {
-    const project = await productProjectClient.update(id, input);
-    set(s => ({
-      currentProject: project,
-      projects: s.projects.map(p => p.id === id ? project : p),
-    }));
+    set({ error: null });
+    try {
+      const project = await productProjectClient.update(id, input);
+      set(s => ({
+        currentProject: project,
+        projects: s.projects.map(p => p.id === id ? project : p),
+      }));
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to update the project.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 
   deleteProject: async (id: string) => {
-    await productProjectClient.remove(id);
-    set(s => ({
-      projects: s.projects.filter(p => p.id !== id),
-      currentProject: s.currentProject?.id === id ? null : s.currentProject,
-    }));
+    set({ error: null });
+    try {
+      await productProjectClient.remove(id);
+      set(s => ({
+        projects: s.projects.filter(p => p.id !== id),
+        currentProject: s.currentProject?.id === id ? null : s.currentProject,
+      }));
+    } catch (e) {
+      const error = normalizeError(e, 'Failed to delete the project.');
+      set({ error: error.message });
+      throw error;
+    }
   },
 
   runTest: async (id: string, personaId?: string) => {
@@ -78,7 +100,7 @@ export const useProductProjectStore = create<ProductProjectState>((set) => ({
         testRunning: false,
       }));
     } catch (e) {
-      set({ error: (e as Error).message, testRunning: false });
+      set({ error: getErrorMessage(e, 'Failed to run the project test.'), testRunning: false });
     }
   },
 
