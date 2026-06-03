@@ -32,6 +32,7 @@ export function ChatContainer({ personas, onPersonaChange }: Props) {
   const send = useChatStore((s) => s.send);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
   const conversationId = useChatStore((s) => s.conversationId);
+  const interviewStyle = useChatStore((s) => s.interviewStyle);
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
   const conversations = useConversationStore((s) => s.conversations);
   const activeId = useConversationStore((s) => s.activeId);
@@ -118,7 +119,10 @@ export function ChatContainer({ personas, onPersonaChange }: Props) {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-background">
+    <div
+      className="flex-1 flex flex-col min-h-0 bg-background"
+      data-interview-style={interviewStyle}
+    >
       <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 border-b border-border/60">
         <div className="flex items-start justify-between gap-4">
           <div className="shrink-0 w-[180px] hidden sm:block">
@@ -189,6 +193,7 @@ export function ChatContainer({ personas, onPersonaChange }: Props) {
                 key={msg.id}
                 message={msg}
                 persona={activePersona}
+                audience={interviewStyle}
                 isStreaming={isStreaming && isLastAssistant}
                 streamDuration={duration}
               />

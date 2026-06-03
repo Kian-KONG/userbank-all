@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType } from '@/types/chat';
+import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 import { CitationsList } from './CitationsList';
 import { Markdown } from '@/components/Markdown';
@@ -12,11 +13,12 @@ import { cn } from '@/lib/utils';
 interface Props {
   message: ChatMessageType;
   persona?: Persona;
+  audience?: InterviewStyle;
   isStreaming?: boolean;
   streamDuration?: number;
 }
 
-export function ChatMessage({ message, persona, isStreaming, streamDuration }: Props) {
+export function ChatMessage({ message, persona, audience, isStreaming, streamDuration }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
@@ -51,7 +53,7 @@ export function ChatMessage({ message, persona, isStreaming, streamDuration }: P
     <article className={cn('flex py-2', isUser ? 'justify-end' : 'justify-start gap-3')}>
       {!isUser && persona && (
         <div className="shrink-0 pt-1">
-          <PersonaAvatar persona={persona} size="sm" />
+          <PersonaAvatar persona={persona} size="sm" audience={audience} />
         </div>
       )}
 

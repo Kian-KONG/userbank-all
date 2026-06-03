@@ -1,10 +1,13 @@
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { PersonaAudienceBadge } from '@/components/PersonaAudienceBadge';
 import { avatarColor, avatarInitials, avatarShapeIndex } from '@/lib/avatar-utils';
+import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
   size?: 'sm' | 'md' | 'lg';
+  audience?: InterviewStyle;
 }
 
 const sizeMap = {
@@ -13,25 +16,35 @@ const sizeMap = {
   lg: { container: 'h-24 w-24', shape: 96 },
 } as const;
 
-export function PersonaAvatar({ persona, size = 'md' }: Props) {
+export function PersonaAvatar({ persona, size = 'md', audience }: Props) {
   const color = avatarColor(persona.name);
   const initials = avatarInitials(persona.name);
   const shapeIndex = avatarShapeIndex(persona.name);
   const s = sizeMap[size];
 
-  if (persona.avatar?.startsWith('emoji:')) {
-    return <MvShape color={color} shapeIndex={shapeIndex} className={s.container} />;
-  }
-
-  return (
+  const avatarNode = persona.avatar?.startsWith('emoji:') ? (
+    <MvShape color={color} shapeIndex={shapeIndex} className={s.container} />
+  ) : (
     <Avatar className={`${s.container} ring-1 ring-border shrink-0`}>
       {persona.avatar ? (
         <AvatarImage src={persona.avatar} alt={persona.name} />
       ) : null}
-      <AvatarFallback className={size === 'sm' ? 'text-xs' : size === 'lg' ? 'text-2xl' : 'text-lg'} style={{ backgroundColor: color, color: '#fff' }}>
+      <AvatarFallback
+        className={size === 'sm' ? 'text-xs' : size === 'lg' ? 'text-2xl' : 'text-lg'}
+        style={{ backgroundColor: color, color: '#fff' }}
+      >
         {initials}
       </AvatarFallback>
     </Avatar>
+  );
+
+  if (!audience) return avatarNode;
+
+  return (
+    <div className="relative shrink-0">
+      {avatarNode}
+      <PersonaAudienceBadge style={audience} />
+    </div>
   );
 }
 

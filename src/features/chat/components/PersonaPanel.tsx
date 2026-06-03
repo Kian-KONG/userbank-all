@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { personaClient } from '@/services/persona-client';
 import { hashCode } from '@/lib/avatar-utils';
+import { useChatStore } from '@/stores/chat';
+import { INTERVIEW_THEME } from '@/lib/interview-style';
 import type { Persona, PersonaNews } from '@/types/persona';
 
 interface Props {
@@ -20,6 +22,8 @@ function formatNewsDate(iso: string | null): string {
 export function PersonaPanel({ persona }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const theme = INTERVIEW_THEME[interviewStyle];
   const traits = persona.traits;
   const [news, setNews] = useState<PersonaNews[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
@@ -97,7 +101,7 @@ export function PersonaPanel({ persona }: Props) {
     <div className="h-full flex flex-col bg-sidebar">
       <div className="flex-1 overflow-y-auto scrollbar-none px-5 py-5">
         <div className="flex flex-col items-center text-center">
-          <PersonaAvatar persona={persona} size="md" />
+          <PersonaAvatar persona={persona} size="md" audience={interviewStyle} />
           <div className="mt-3 flex items-center justify-center gap-1.5">
             <h2 className="text-lg font-bold">{persona.name}</h2>
             <button
@@ -134,7 +138,8 @@ export function PersonaPanel({ persona }: Props) {
           {hashtagTags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center rounded-[var(--radius-sm)] bg-tag px-2 py-1 text-xs font-medium text-primary"
+              className="inline-flex items-center rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium"
+              style={{ backgroundColor: theme.soft, color: theme.solid }}
             >
               {tag}
             </span>

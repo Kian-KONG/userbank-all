@@ -13,6 +13,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Interview audience themes (toB blue / toC green) */
+[data-interview-style='interview_b2b'] {
+  --color-bg-message-user: #007bc0;
+  --color-bg-button: #007bc0;
+  --color-bg-active: #e9f7ff;
+  --color-bg-highlight: #c8ecff;
+  --color-text-link: #007bc0;
+}
+
+[data-interview-style='interview_b2c'] {
+  --color-bg-message-user: #2eb1a5;
+  --color-bg-button: #2eb1a5;
+  --color-bg-active: #def2f1;
+  --color-bg-highlight: #b8e8e3;
+  --color-text-link: #2eb1a5;
+}
+
 @layer base {
   * {
     @apply border-border;

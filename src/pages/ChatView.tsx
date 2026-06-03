@@ -11,6 +11,7 @@ import { PersonaPanelPlaceholder } from '@/features/chat/components/PersonaPanel
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ROUTES } from '@/constants';
+import { resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
 
 export function ChatView() {
   const navigate = useNavigate();
@@ -21,6 +22,7 @@ export function ChatView() {
   const setSelectedPersonaSilent = useChatStore((s) => s.setSelectedPersonaSilent);
   const setInterviewStyle = useChatStore((s) => s.setInterviewStyle);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
+  const interviewStyle = useChatStore((s) => s.interviewStyle);
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
   const { loadConversation, fetchConversations } = useConversationStore();
@@ -88,6 +90,9 @@ export function ChatView() {
       if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
       const msgs = await loadConversation(convId);
       loadChatMsgs(msgs, convId);
+      if (conv) {
+        setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
+      }
       if (conv?.personaId) {
         navigate(`${ROUTES.PERSONA_CHAT}/${convId}?persona=${conv.personaId}`, { replace: true });
       }
@@ -112,6 +117,9 @@ export function ChatView() {
 
   const handleSelectConversation = async (id: string) => {
     const conv = useConversationStore.getState().conversations.find((c) => c.id === id);
+    if (conv) {
+      setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
+    }
     if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
     const msgs = await loadConversation(id);
     loadChatMsgs(msgs, id);
@@ -121,7 +129,15 @@ export function ChatView() {
     );
   };
 
-  const handleNewConversation = (style: 'interview_b2b' | 'interview_b2c') => {
+  const handleTrackSelect = (personaId: string, style: InterviewStyle) => {
+    if (!isValidPersona(personaId)) return;
+    setInterviewStyle(style);
+    setSelectedPersonaSilent(personaId);
+    clearMessages();
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
+  };
+
+  const handleNewConversation = (style: InterviewStyle) => {
     if (!activePersona) return;
     setInterviewStyle(style);
     clearMessages();
@@ -139,9 +155,10 @@ export function ChatView() {
   const listPanel = (
     <ConversationList
       selectedPersonaId={selectedPersonaId}
+      activeInterviewStyle={interviewStyle}
       onSelect={handleSelectConversation}
       onNew={handleNewConversation}
-      onPersonaSelect={handleSwitchPersona}
+      onTrackSelect={handleTrackSelect}
       loadingConversation={loadingConversation}
     />
   );
