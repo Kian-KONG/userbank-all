@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronUp, Bot } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import type { Persona } from '@/types/persona';
@@ -35,59 +35,47 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        disabled={disabled}
+        disabled={disabled || !selected}
         className={cn(
-          'flex items-center gap-1.5 h-10 rounded-md border px-3 text-sm transition-colors',
-          'border border-border text-muted-foreground',
-          'hover:bg-accent/50 disabled:opacity-50',
+          'flex items-center gap-2 h-9 rounded-md border px-2.5 text-sm transition-colors max-w-[180px]',
+          'border-border bg-background text-foreground',
+          'hover:bg-sidebar-hover disabled:opacity-50',
           open && 'ring-1 ring-ring',
         )}
       >
-        <span className="truncate max-w-[120px]">
-          {selected ? selected.name : t('chat.defaultPersona')}
+        {selected && <PersonaAvatar persona={selected} size="sm" />}
+        <span className="truncate flex-1 text-left">
+          {selected?.name ?? t('chat.defaultPersona')}
         </span>
-        <ChevronUp className={cn('h-4 w-4 shrink-0 transition-transform duration-150', open && 'rotate-180')} />
+        <ChevronDown
+          className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+        />
       </button>
 
       {open && (
-        <div className="absolute bottom-full left-0 mb-1 w-64 rounded-md border border-border bg-card shadow-2 z-50 py-1">
-          <button
-            type="button"
-            onClick={() => { onChange(''); setOpen(false); }}
-            className={cn(
-              'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1 flex items-center gap-2',
-              !selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
-            )}
-          >
-            <span className="flex h-6 w-6 items-center justify-center shrink-0">
-              <Bot className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="font-medium">{t('chat.defaultPersona')}</div>
-            </div>
-          </button>
-          <div className="mx-1 my-0.5 border-t border-border" />
-          {personas.map((p) => {
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => { onChange(p.id); setOpen(false); }}
-                className={cn(
-                  'w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors rounded-md mx-1 flex items-center gap-2',
-                  p.id === selectedId ? 'text-primary font-medium bg-primary/5' : 'text-muted-foreground',
+        <div className="absolute top-full left-0 mt-1 w-72 rounded-md border border-border bg-card shadow-lg z-50 py-1 max-h-64 overflow-y-auto">
+          {personas.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                onChange(p.id);
+                setOpen(false);
+              }}
+              className={cn(
+                'w-full text-left px-3 py-2 text-sm hover:bg-sidebar-hover transition-colors flex items-center gap-2',
+                p.id === selectedId ? 'bg-sidebar-active font-medium' : 'text-muted-foreground',
+              )}
+            >
+              <PersonaAvatar persona={p} size="sm" />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium truncate">{p.name}</div>
+                {p.description && (
+                  <div className="text-xs text-muted-foreground truncate mt-0.5">{p.description}</div>
                 )}
-              >
-                <PersonaAvatar persona={p} size="sm" />
-                <div>
-                  <div className="font-medium truncate">{p.name}</div>
-                  {p.description && (
-                    <div className="text-xs text-muted-foreground/70 truncate mt-0.5">{p.description}</div>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+              </div>
+            </button>
+          ))}
         </div>
       )}
     </div>

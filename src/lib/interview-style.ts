@@ -1,0 +1,83 @@
+export type InterviewStyle = 'interview_b2b' | 'interview_b2c';
+
+export const INTERVIEW_STYLES: InterviewStyle[] = ['interview_b2b', 'interview_b2c'];
+
+const CONV_STYLE_STORAGE_KEY = 'ub_conversation_styles';
+
+export function isInterviewB2B(style: string | null | undefined): style is 'interview_b2b' {
+  return style === 'interview_b2b';
+}
+
+export function isInterviewB2C(style: string | null | undefined): style is 'interview_b2c' {
+  return style === 'interview_b2c';
+}
+
+export function normalizeInterviewStyle(style: string | null | undefined): InterviewStyle | null {
+  if (isInterviewB2B(style) || isInterviewB2C(style)) return style;
+  return null;
+}
+
+export function audienceBadge(style: InterviewStyle): 'B' | 'C' {
+  return isInterviewB2B(style) ? 'B' : 'C';
+}
+
+export function audienceLabel(style: InterviewStyle): 'tob' | 'toc' {
+  return isInterviewB2B(style) ? 'tob' : 'toc';
+}
+
+/** B2B blue / B2C green — matches design spec */
+export const INTERVIEW_THEME = {
+  interview_b2b: {
+    badge: 'B' as const,
+    solid: '#007BC0',
+    soft: '#E9F7FF',
+    border: '#007BC0',
+  },
+  interview_b2c: {
+    badge: 'C' as const,
+    solid: '#2EB1A5',
+    soft: '#DEF2F1',
+    border: '#2EB1A5',
+  },
+} satisfies Record<InterviewStyle, { badge: 'B' | 'C'; solid: string; soft: string; border: string }>;
+
+function readStyleMap(): Record<string, InterviewStyle> {
+  try {
+    const raw = localStorage.getItem(CONV_STYLE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const out: Record<string, InterviewStyle> = {};
+    for (const [id, style] of Object.entries(parsed)) {
+      const normalized = normalizeInterviewStyle(style);
+      if (normalized) out[id] = normalized;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function getConversationStyle(
+  conversationId: string,
+  apiStyleId?: string | null,
+): InterviewStyle | null {
+  return normalizeInterviewStyle(apiStyleId) ?? readStyleMap()[conversationId] ?? null;
+}
+
+export function persistConversationStyle(conversationId: string, style: InterviewStyle): void {
+  const map = readStyleMap();
+  map[conversationId] = style;
+  localStorage.setItem(CONV_STYLE_STORAGE_KEY, JSON.stringify(map));
+}
+
+export function resolveConversationStyle(
+  conversationId: string | undefined,
+  apiStyleId?: string | null,
+  fallback: InterviewStyle = 'interview_b2b',
+): InterviewStyle {
+  if (conversationId) {
+    const stored = getConversationStyle(conversationId, apiStyleId);
+    if (stored) return stored;
+  }
+  return normalizeInterviewStyle(apiStyleId) ?? fallback;
+}

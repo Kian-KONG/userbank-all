@@ -1,19 +1,48 @@
 {
   "common": {
     "loading": "Laden...",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "app": {
-    "title": "Userbank",
-    "version": "userbank v0.1.0"
+    "title": "User Bank",
+    "version": "User Bank v0.1.0",
+    "workspace": "User Bank 0.9 for BBX",
+    "notifications": "Benachrichtigungen"
   },
   "nav": {
+    "home": "Start",
+    "chats": "Chats",
+    "productIdeas": "Produktideen",
+    "personaLibrary": "Persona-Bibliothek",
+    "knowledgeLibrary": "Wissensbibliothek",
+    "settings": "Einstellungen",
+    "collapseSidebar": "Seitenleiste einklappen",
+    "expandSidebar": "Seitenleiste ausklappen",
     "persona": "Persona",
     "product": "Produkt",
     "knowledge": "Wissensbasis"
   },
+  "landing": {
+    "hero": {
+      "title": "Erstellen Sie eine neue Persona und starten Sie Ihre Recherche",
+      "placeholder": "Was ist Ihr Forschungsziel und mit wem möchten Sie sprechen?",
+      "create": "Persona erstellen"
+    },
+    "recent": {
+      "title": "Kürzlich gechattet",
+      "continue": "Unterhaltung fortsetzen",
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "daysAgo": "Vor {{count}} Tagen"
+    },
+    "northStar": {
+      "title": "Business Persona North Star",
+      "defaultLabel": "Demanding"
+    }
+  },
   "chat": {
-    "pageTitle": "userbank",
+    "pageTitle": "User Bank",
     "empty": "Starte eine Unterhaltung.",
     "placeholder": "Stelle eine Frage...",
     "send": "Senden",
@@ -22,6 +51,35 @@
     "tokens": "Tokens",
     "sources": "Quellen",
     "newChat": "Neuer Chat",
+    "history": "Chat-Verlauf",
+    "chatsTitle": "Chats",
+    "newB2BChat": "Neuer B2B-Chat",
+    "newB2CChat": "Neuer B2C-Chat",
+    "continueChat": "Chat fortsetzen",
+    "generatedTitle": "Von KI generierter Chat-Titel",
+    "sessionPreview": "Sitzungsvorschau",
+    "output": {
+      "title": "Ausgabe"
+    },
+    "theyKnow": {
+      "title": "Sie wissen",
+      "mock1": "Branchentrends und Wettbewerbslandschaft",
+      "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"
+    },
+    "personaMeta": {
+      "male": "Männlich",
+      "female": "Weiblich"
+    },
+    "nav": {
+      "label": "Chat-Navigation",
+      "team": "Team",
+      "favorites": "Favoriten",
+      "chat": "Chat",
+      "ideas": "Ideen",
+      "groups": "Gruppen",
+      "library": "Bibliothek",
+      "settings": "Einstellungen"
+    },
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
     "deleteConversation": "Unterhaltung löschen",
@@ -36,6 +94,13 @@
       "interview": "Interview",
       "b2b": "B2B Interview",
       "b2c": "B2C Interview"
+    },
+    "pickPersona": {
+      "title": "Persona zum Chatten wählen",
+      "subtitle": "Wähle unten eine Persona oder durchsuche die Bibliothek.",
+      "browseLibrary": "Persona-Bibliothek durchsuchen →",
+      "panelPlaceholder": "Wähle eine Persona, um Profil und Kontext anzuzeigen.",
+      "inputPlaceholder": "Wähle zuerst eine Persona, um zu chatten..."
     }
   },
   "persona": {
@@ -83,7 +148,17 @@
       "useAll": "Alles übernehmen",
       "generateProfile": "Persona-Profil generieren",
       "generateProfileDesc": "Zielgruppe und Forschungsziel beschreiben...",
-      "generateProfileBtn": "Profil generieren"
+      "generateProfileBtn": "Profil generieren",
+      "newsEnabled": "Tägliche automatische Nachrichten",
+      "newsEnabledDesc": "Das System aktualisiert Nachrichten, wenn diese Persona angezeigt wird oder ein geplanter Job läuft.",
+      "newsQuery": "Nachrichten-Suchbegriff",
+      "newsQueryPlaceholder": "z.B. Lei Jun Xiaomi Xiaomi Auto SU7",
+      "newsAliases": "Aliasse",
+      "newsAliasesPlaceholder": "Durch Kommas getrennt, z.B. Lei Jun, Xiaomi-Gründer",
+      "newsTopics": "Themen",
+      "newsTopicsPlaceholder": "Durch Kommas getrennt, z.B. Xiaomi Auto, AIoT",
+      "newsLocale": "Locale",
+      "newsLocalePlaceholder": "z.B. zh-CN"
     },
     "card": {
       "updated": "Aktualisiert {{date}}",
@@ -116,7 +191,14 @@
     },
     "nowPlaying": "Jetzt läuft",
     "nowPlaying.close": "Schließen",
-    "notFound": "Persona nicht gefunden"
+    "notFound": "Persona nicht gefunden",
+    "news": {
+      "title": "Aktuelle Nachrichten",
+      "empty": "Keine aktuellen Nachrichten gefunden",
+      "loadError": "Nachrichten konnten nicht geladen werden.",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert..."
+    }
   },
   "product": {
     "pageTitle": "Produktprojekte",

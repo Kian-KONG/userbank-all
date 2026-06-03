@@ -1,6 +1,6 @@
-# userbank-web
+# User Bank (userbank-web)
 
-RAG-powered chat frontend for **userbank** — a minimal React SPA that sends conversation queries
+RAG-powered chat frontend for **User Bank** — a minimal React SPA that sends conversation queries
 to `userbank-gateway` and renders answers with inline citation sources.
 
 ## Quick start

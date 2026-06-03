@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LogtoProvider, UserScope, useHandleSignInCallback, useLogto, type LogtoConfig } from '@logto/react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ROUTES } from '@/constants';
+import { AppLogo } from '@/components/AppLogo';
+import { APP_NAME, ROUTES } from '@/constants';
 import { BlockBar } from '@/features/chat/components/BlockBar';
 import { useAuthStore } from '@/stores/auth';
 
@@ -93,7 +94,8 @@ function InnerGuard() {
   if (!isAuthenticated) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4">
-        <h1 className="text-xl font-bold">Userbank</h1>
+        <AppLogo className="h-16 w-16" />
+        <h1 className="text-xl font-bold">{APP_NAME}</h1>
         <button
           onClick={handleSignIn}
           className="rounded bg-primary px-6 py-3 text-sm font-medium text-primary-foreground hover:opacity-90"

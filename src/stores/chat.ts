@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import type { ChatMessage, ChatStatus, Message } from '@/types/chat';
+import {
+  persistConversationStyle,
+  type InterviewStyle,
+} from '@/lib/interview-style';
 import { apiClient } from '@/services/api-client';
+import { useConversationStore } from '@/stores/conversation';
 
 let nextId = 1;
 function makeId(): string {
@@ -40,18 +45,28 @@ async function withRetry<T>(
   throw lastError;
 }
 
+const LAST_PERSONA_KEY = 'lastPersonaId';
+
+function persistLastPersona(id: string) {
+  if (id) localStorage.setItem(LAST_PERSONA_KEY, id);
+}
+
+export function getLastPersonaId(): string | null {
+  return localStorage.getItem(LAST_PERSONA_KEY);
+}
+
 interface ChatState {
   messages: ChatMessage[];
   status: ChatStatus;
   error: string | null;
   conversationId: string | null;
   selectedPersonaId: string;
-  interviewStyle: string;
+  interviewStyle: InterviewStyle;
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
-  setInterviewStyle: (id: string) => void;
+  setInterviewStyle: (style: InterviewStyle) => void;
   loadConversation: (messages: ChatMessage[], conversationId: string) => void;
 }
 
@@ -120,6 +135,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       if (ac.signal.aborted) return;
 
+      const newConversationId = res.conversationId ?? conversationId;
       set((s) => ({
         messages: s.messages.map((m) =>
           m.id === assistantId
@@ -127,9 +143,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
             : m,
         ),
         status: 'idle',
-        conversationId: res.conversationId ?? conversationId,
+        conversationId: newConversationId,
         selectedPersonaId: personaId ?? s.selectedPersonaId,
       }));
+
+      if (newConversationId) {
+        persistConversationStyle(newConversationId, interviewStyle);
+        const updatedMessages = get().messages;
+        const lastAssistant = [...updatedMessages].reverse().find((m) => m.role === 'assistant');
+        const lastAssistantMessage = lastAssistant?.content.trim();
+        useConversationStore.getState().patchConversation(newConversationId, {
+          ...(res.title?.trim() ? { title: res.title.trim() } : {}),
+          ...(lastAssistantMessage ? { lastAssistantMessage } : {}),
+        });
+      }
     } catch (e) {
       if (ac.signal.aborted) return;
       set({
@@ -150,15 +177,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setSelectedPersona: (id: string) => {
     cancelActiveStream();
+    persistLastPersona(id);
     set({ selectedPersonaId: id, messages: [], conversationId: null });
   },
 
   setSelectedPersonaSilent: (id: string) => {
+    persistLastPersona(id);
     set({ selectedPersonaId: id });
   },
 
-  setInterviewStyle: (id: string) => {
-    set({ interviewStyle: id });
+  setInterviewStyle: (style: InterviewStyle) => {
+    set({ interviewStyle: style });
   },
 
   loadConversation: (messages, conversationId) => {

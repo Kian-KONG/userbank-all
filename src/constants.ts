@@ -10,6 +10,7 @@ export const API_ENDPOINTS = {
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
   PERSONAS_GENERATE: '/personas/generate-prompt',
+  PERSONAS_NEWS: '/personas/:id/news',
   SKILLS: '/skills',
   // Documents (Knowledge Base)
   DOCUMENTS: '/documents',
@@ -32,6 +33,7 @@ export function getApiBaseUrl(): string {
 
 export const ROUTES = {
   PERSONA: '/persona',
+  PERSONA_POOL: '/persona/pool',
   PERSONA_CHAT: '/persona/chat',
   PERSONA_CHAT_CONV: '/persona/chat/:convId',
   PERSONA_CHAT_HISTORY: '/persona/chat/history',
@@ -42,3 +44,8 @@ export const ROUTES = {
   KNOWLEDGE: '/knowledge',
   PRODUCT: '/product',
 } as const;
+
+// ==================== BRANDING ====================
+
+export const APP_NAME = 'User Bank';
+export const APP_LOGO_SRC = '/logo.png';

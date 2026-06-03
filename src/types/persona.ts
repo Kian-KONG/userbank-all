@@ -8,6 +8,13 @@ export interface PersonaTraits {
   style?: string;
 }
 
+export interface PersonaContext {
+  newsQuery?: string;
+  aliases?: string[];
+  topics?: string[];
+  locale?: string;
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -17,6 +24,8 @@ export interface Persona {
   temperature?: number;
   avatar?: string;
   traits?: PersonaTraits;
+  context?: PersonaContext;
+  newsEnabled?: boolean;
   source?: string;
   createdAt: number;
   updatedAt: number;
@@ -31,6 +40,8 @@ export interface CreatePersonaRequest {
   model?: string;
   temperature?: number;
   avatar?: string;
+  context?: PersonaContext;
+  newsEnabled?: boolean;
 }
 
 export interface UpdatePersonaRequest {
@@ -40,6 +51,8 @@ export interface UpdatePersonaRequest {
   model?: string;
   temperature?: number;
   avatar?: string;
+  context?: PersonaContext;
+  newsEnabled?: boolean;
 }
 
 // === API response types ===
@@ -69,3 +82,17 @@ export interface DocTreeNode {
 // === UI state types ===
 
 export type PersonaFormStatus = 'idle' | 'saving' | 'error';
+
+// === Persona News ===
+
+export interface PersonaNews {
+  id: string;
+  personaId: string;
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+  provider?: string;
+  publishedAt: string | null;
+  createdAt: string;
+}

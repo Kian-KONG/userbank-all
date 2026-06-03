@@ -1,5 +1,6 @@
 import type { Persona } from '../types/persona';
 import type { KnowledgeFile } from '../types/knowledge';
+import type { Conversation } from '../types/chat';
 
 export function mapPersona(be: Record<string, unknown>): Persona {
   return {
@@ -11,6 +12,9 @@ export function mapPersona(be: Record<string, unknown>): Persona {
     temperature: typeof be.temperature === 'number' ? be.temperature : undefined,
     avatar: be.avatar as string | undefined,
     traits: (be.traits as Persona['traits']) || undefined,
+    context: (be.context as Persona['context']) || undefined,
+    newsEnabled: Boolean(be.newsEnabled),
+    source: be.source as string | undefined,
     createdAt: new Date(be.createdAt as string).getTime(),
     updatedAt: new Date(be.updatedAt as string).getTime(),
   };
@@ -32,5 +36,28 @@ export function mapDocument(be: Record<string, unknown>): KnowledgeFile {
     status: statusMap[be.status as string] || 'uploading',
     uploadedAt: new Date(be.createdAt as string).getTime(),
     summary: (be.errorMessage as string) || (be.summary as string) || undefined,
+  };
+}
+
+function pickLastAssistantMessage(raw: Record<string, unknown>): string | undefined {
+  const candidate =
+    raw.lastAssistantMessage ??
+    raw.lastAssistantContent ??
+    raw.lastMessage ??
+    raw.last_message ??
+    raw.answerPreview ??
+    raw.preview;
+  return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : undefined;
+}
+
+export function mapConversation(raw: Record<string, unknown>): Conversation {
+  return {
+    id: String(raw.id),
+    title: String(raw.title ?? ''),
+    lastAssistantMessage: pickLastAssistantMessage(raw),
+    personaId: raw.personaId != null ? String(raw.personaId) : null,
+    styleId: (raw.styleId as Conversation['styleId']) ?? null,
+    createdAt: String(raw.createdAt ?? ''),
+    updatedAt: String(raw.updatedAt ?? ''),
   };
 }

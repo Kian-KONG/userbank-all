@@ -1,6 +1,7 @@
-import type { Persona } from '../../../types/persona';
-import { PersonaAvatar } from '../../../components/PersonaAvatar';
-import { cn } from '../../../lib/utils';
+import { useTranslation } from 'react-i18next';
+import type { Persona } from '@/types/persona';
+import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { cn } from '@/lib/utils';
 
 interface Props {
   persona: Persona;
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function PersonaPoolCard({ persona, onClick }: Props) {
+  const { t } = useTranslation();
   return (
     <button
       onClick={onClick}
@@ -32,8 +34,8 @@ export function PersonaPoolCard({ persona, onClick }: Props) {
         </p>
       )}
 
-      <span className="mt-3 text-xs font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-        Start Chat →
+      <span className="mt-3 text-xs font-medium text-link opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        {t('landing.recent.continue')}
       </span>
     </button>
   );

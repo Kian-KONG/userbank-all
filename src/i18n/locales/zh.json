@@ -1,19 +1,48 @@
 {
   "common": {
     "loading": "加载中...",
-    "cancel": "取消"
+    "cancel": "取消",
+    "close": "关闭"
   },
   "app": {
-    "title": "Userbank",
-    "version": "userbank v0.1.0"
+    "title": "User Bank",
+    "version": "User Bank v0.1.0",
+    "workspace": "User Bank 0.9 for BBX",
+    "notifications": "通知"
   },
   "nav": {
+    "home": "首页",
+    "chats": "聊天",
+    "productIdeas": "产品创意",
+    "personaLibrary": "Persona 库",
+    "knowledgeLibrary": "知识库",
+    "settings": "设置",
+    "collapseSidebar": "折叠侧边栏",
+    "expandSidebar": "展开侧边栏",
     "persona": "人格",
     "product": "产品",
     "knowledge": "知识库"
   },
+  "landing": {
+    "hero": {
+      "title": "创建新 Persona，开始你的研究",
+      "placeholder": "你的研究目标是什么？你想与哪类人对话？",
+      "create": "创建 Persona"
+    },
+    "recent": {
+      "title": "最近聊天",
+      "continue": "继续对话",
+      "today": "今天",
+      "yesterday": "昨天",
+      "daysAgo": "{{count}} 天前"
+    },
+    "northStar": {
+      "title": "Business Persona North Star",
+      "defaultLabel": "Demanding"
+    }
+  },
   "chat": {
-    "pageTitle": "userbank",
+    "pageTitle": "User Bank",
     "empty": "开始对话。",
     "placeholder": "输入问题...",
     "send": "发送",
@@ -22,6 +51,35 @@
     "tokens": "Token",
     "sources": "来源",
     "newChat": "新对话",
+    "history": "聊天历史",
+    "chatsTitle": "聊天",
+    "newB2BChat": "新建 B2B 对话",
+    "newB2CChat": "新建 B2C 对话",
+    "continueChat": "继续聊天",
+    "generatedTitle": "AI 生成的对话标题",
+    "sessionPreview": "会话预览",
+    "output": {
+      "title": "输出"
+    },
+    "theyKnow": {
+      "title": "他们了解",
+      "mock1": "行业趋势与竞争格局",
+      "mock2": "企业出行领域的客户痛点"
+    },
+    "personaMeta": {
+      "male": "男",
+      "female": "女"
+    },
+    "nav": {
+      "label": "聊天导航",
+      "team": "团队",
+      "favorites": "收藏",
+      "chat": "聊天",
+      "ideas": "灵感",
+      "groups": "群组",
+      "library": "资料库",
+      "settings": "设置"
+    },
     "newConversation": "新对话",
     "noConversations": "暂无历史对话。",
     "deleteConversation": "删除对话",
@@ -36,6 +94,13 @@
       "interview": "Interview",
       "b2b": "B2B Interview",
       "b2c": "B2C Interview"
+    },
+    "pickPersona": {
+      "title": "选择 Persona 开始对话",
+      "subtitle": "在下方选择一个人格，或浏览资料库开始聊天。",
+      "browseLibrary": "浏览 Persona 资料库 →",
+      "panelPlaceholder": "选择 Persona 后可查看其详情与背景。",
+      "inputPlaceholder": "请先选择 Persona 再开始对话..."
     }
   },
   "persona": {
@@ -83,7 +148,17 @@
       "useAll": "全部使用",
       "generateProfile": "生成人格档案",
       "generateProfileDesc": "描述目标受众和研究目标...",
-      "generateProfileBtn": "生成档案"
+      "generateProfileBtn": "生成档案",
+      "newsEnabled": "每日自动更新新闻",
+      "newsEnabledDesc": "查看此人格或定时任务运行时，系统会自动刷新新闻。",
+      "newsQuery": "新闻搜索词",
+      "newsQueryPlaceholder": "如：雷军 小米 小米汽车 SU7",
+      "newsAliases": "别名",
+      "newsAliasesPlaceholder": "用逗号分隔，如：Lei Jun, 小米创始人",
+      "newsTopics": "关注话题",
+      "newsTopicsPlaceholder": "用逗号分隔，如：小米汽车, AIoT",
+      "newsLocale": "地区/语言",
+      "newsLocalePlaceholder": "如：zh-CN"
     },
     "card": {
       "updated": "更新于 {{date}}",
@@ -116,7 +191,14 @@
     },
     "nowPlaying": "正在播放",
     "nowPlaying.close": "关闭",
-    "notFound": "人格未找到"
+    "notFound": "人格未找到",
+    "news": {
+      "title": "最新动态",
+      "empty": "暂无相关新闻",
+      "loadError": "新闻加载失败。",
+      "refresh": "刷新",
+      "refreshing": "刷新中..."
+    }
   },
   "product": {
     "pageTitle": "产品项目",

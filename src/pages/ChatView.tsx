@@ -1,53 +1,144 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { useChatStore } from '@/stores/chat';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
+import { useChatStore, getLastPersonaId } from '@/stores/chat';
 import { usePersonaStore } from '@/stores/persona';
 import { useConversationStore } from '@/stores/conversation';
 import { ChatContainer } from '@/features/chat/components/ChatContainer';
+import { ChatLayout } from '@/features/chat/components/ChatLayout';
+import { ChatPersonaPicker } from '@/features/chat/components/ChatPersonaPicker';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
-import { PersonaBackground } from '@/features/chat/components/PersonaBackground';
-import { PersonaPool } from '@/pages/PersonaPool';
+import { PersonaPanelPlaceholder } from '@/features/chat/components/PersonaPanelPlaceholder';
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { copyToClipboard } from '@/lib/copy';
-import { apiClient } from '@/services/api-client';
-import { ArrowLeft, Clock, MessageSquare, Copy, Link } from 'lucide-react';
 import { ROUTES } from '@/constants';
+import { resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
 
 export function ChatView() {
-  const { t } = useTranslation();
-  const location = useLocation();
   const navigate = useNavigate();
+  const { convId } = useParams();
   const [searchParams] = useSearchParams();
-  const showHistory = location.pathname.endsWith('/history');
 
   const setSelectedPersona = useChatStore((s) => s.setSelectedPersona);
   const setSelectedPersonaSilent = useChatStore((s) => s.setSelectedPersonaSilent);
+  const setInterviewStyle = useChatStore((s) => s.setInterviewStyle);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
-  const messages = useChatStore((s) => s.messages);
-  const conversationId = useChatStore((s) => s.conversationId);
+  const interviewStyle = useChatStore((s) => s.interviewStyle);
   const clearMessages = useChatStore((s) => s.clearMessages);
   const { personas, fetchPersonas } = usePersonaStore();
-  const { loadConversation } = useConversationStore();
+  const { loadConversation, fetchConversations } = useConversationStore();
   const { loadConversation: loadChatMsgs } = useChatStore();
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
 
   const [initialized, setInitialized] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [personaResolved, setPersonaResolved] = useState(false);
+  const convLoadedRef = useRef<string | null>(null);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
+  const isValidPersona = (id: string) => personas.some((p) => p.id === id);
 
   useEffect(() => {
-    fetchPersonas().then(() => setInitialized(true));
-  }, [fetchPersonas]);
+    Promise.all([fetchPersonas(), fetchConversations()]).then(() => setInitialized(true));
+  }, [fetchPersonas, fetchConversations]);
 
   useEffect(() => {
+    if (!initialized || personaResolved || convId) return;
+
     const personaParam = searchParams.get('persona');
-    if (personaParam) {
+
+    if (personaParam && isValidPersona(personaParam)) {
       setSelectedPersona(personaParam);
+      setPersonaResolved(true);
+      return;
     }
-  }, [searchParams, setSelectedPersona]);
+
+    const lastId = getLastPersonaId();
+    if (lastId && isValidPersona(lastId)) {
+      setSelectedPersonaSilent(lastId);
+      navigate(`${ROUTES.PERSONA_CHAT}?persona=${lastId}`, { replace: true });
+      setPersonaResolved(true);
+      return;
+    }
+
+    const conversations = useConversationStore.getState().conversations;
+    const recent = [...conversations].sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    )[0];
+
+    if (recent?.personaId && isValidPersona(recent.personaId)) {
+      setSelectedPersonaSilent(recent.personaId);
+      navigate(`${ROUTES.PERSONA_CHAT}?persona=${recent.personaId}`, { replace: true });
+    }
+
+    setPersonaResolved(true);
+  }, [
+    initialized,
+    personaResolved,
+    convId,
+    searchParams,
+    personas,
+    navigate,
+    setSelectedPersona,
+    setSelectedPersonaSilent,
+  ]);
+
+  useEffect(() => {
+    if (!initialized || !convId || convLoadedRef.current === convId) return;
+
+    const loadConv = async () => {
+      convLoadedRef.current = convId;
+      const conv = useConversationStore.getState().conversations.find((c) => c.id === convId);
+      if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
+      const msgs = await loadConversation(convId);
+      loadChatMsgs(msgs, convId);
+      if (conv) {
+        setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
+      }
+      if (conv?.personaId) {
+        navigate(`${ROUTES.PERSONA_CHAT}/${convId}?persona=${conv.personaId}`, { replace: true });
+      }
+    };
+
+    loadConv();
+  }, [initialized, convId, loadConversation, loadChatMsgs, setSelectedPersonaSilent, navigate]);
+
+  const handleSelectPersona = (id: string, options?: { clearMessages?: boolean }) => {
+    if (!isValidPersona(id)) return;
+    if (options?.clearMessages !== false) {
+      setSelectedPersona(id);
+    } else {
+      setSelectedPersonaSilent(id);
+    }
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${id}`, { replace: true });
+  };
+
+  const handleSelectConversation = async (id: string) => {
+    const conv = useConversationStore.getState().conversations.find((c) => c.id === id);
+    if (conv) {
+      setInterviewStyle(resolveConversationStyle(conv.id, conv.styleId));
+    }
+    if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
+    const msgs = await loadConversation(id);
+    loadChatMsgs(msgs, id);
+    navigate(
+      `${ROUTES.PERSONA_CHAT}/${id}?persona=${conv?.personaId ?? selectedPersonaId}`,
+      { replace: true },
+    );
+  };
+
+  const handleTrackSelect = (personaId: string, style: InterviewStyle) => {
+    if (!isValidPersona(personaId)) return;
+    setInterviewStyle(style);
+    setSelectedPersonaSilent(personaId);
+    clearMessages();
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
+  };
+
+  const handleNewConversation = (style: InterviewStyle) => {
+    if (!activePersona) return;
+    setInterviewStyle(style);
+    clearMessages();
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${activePersona.id}`, { replace: true });
+  };
 
   if (!initialized) {
     return (
@@ -57,132 +148,37 @@ export function ChatView() {
     );
   }
 
-  if (!activePersona) {
-    return <PersonaPool />;
-  }
-
-  const handleSelectConversation = async (id: string) => {
-    const conv = useConversationStore.getState().conversations.find(c => c.id === id);
-    if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
-    const msgs = await loadConversation(id);
-    loadChatMsgs(msgs, id);
-    navigate(ROUTES.PERSONA_CHAT);
-  };
-
-  const handleNewConversation = () => {
-    clearMessages();
-    navigate(ROUTES.PERSONA_CHAT);
-  };
-
-  const handleCopy = async () => {
-    const markdown = formatConversationMarkdown(activePersona.name, messages);
-    await copyToClipboard(markdown);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleShare = async () => {
-    if (!conversationId) return;
-    try {
-      const share = await apiClient.shareConversation(conversationId);
-      await copyToClipboard(`${window.location.origin}${share.url}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch { /* */ }
-  };
-
-  const toggleHistory = () => {
-    navigate(showHistory ? ROUTES.PERSONA_CHAT : ROUTES.PERSONA_CHAT_HISTORY);
-  };
-
-  const rightContent = showHistory ? (
-    <div className="flex-1 min-h-0 overflow-y-auto">
-      <ConversationList
-        onSelect={handleSelectConversation}
-        onNew={handleNewConversation}
-        loadingConversation={loadingConversation}
-      />
-    </div>
-  ) : (
-    <ChatContainer />
-  );
-
-  const rightPanel = (
-    <div className="flex-1 flex flex-col min-w-0">
-      <div className="shrink-0 px-4 py-1 flex items-center gap-1">
-        <button
-          onClick={() => navigate(-1)}
-          className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-          aria-label={t('persona.pool.back')}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-        </button>
-        <button
-            onClick={toggleHistory}
-          className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors mr-auto"
-          >
-            {showHistory ? (
-              <MessageSquare className="h-3.5 w-3.5" />
-            ) : (
-              <Clock className="h-3.5 w-3.5" />
-            )}
-          </button>
-          <button
-            onClick={handleCopy}
-            disabled={!conversationId && messages.length === 0}
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors disabled:opacity-30"
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </button>
-          <button
-            onClick={handleShare}
-            disabled={!conversationId}
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors disabled:opacity-30"
-          >
-            <Link className="h-3.5 w-3.5" />
-          </button>
-          {copied && (
-            <span className="text-xs text-primary font-medium px-2">
-              {t('chat.copied')}
-            </span>
-          )}
-      </div>
-      <div className="flex-1 flex justify-center overflow-hidden">
-        <div className="w-full max-w-[800px] flex flex-col min-h-0">
-          {rightContent}
-        </div>
-      </div>
-    </div>
-  );
-
-  const personaPanelEl = (
-    <PersonaPanel persona={activePersona} />
+  const listPanel = (
+    <ConversationList
+      selectedPersonaId={selectedPersonaId}
+      activeInterviewStyle={interviewStyle}
+      onSelect={handleSelectConversation}
+      onNew={handleNewConversation}
+      onTrackSelect={handleTrackSelect}
+      loadingConversation={loadingConversation}
+    />
   );
 
   return (
-    <div className="relative h-full overflow-hidden">
-      {activePersona && <PersonaBackground persona={activePersona} />}
-      <div className="relative z-10 h-full flex">
-        {personaPanelEl}
-        {rightPanel}
-      </div>
+    <div className="h-full overflow-hidden">
+      <ChatLayout
+        listPanel={listPanel}
+        mainPanel={
+          activePersona ? (
+            <ChatContainer personas={personas} />
+          ) : (
+            <ChatPersonaPicker personas={personas} onSelect={handleSelectPersona} />
+          )
+        }
+        personaPanel={
+          activePersona ? (
+            <PersonaPanel persona={activePersona} />
+          ) : (
+            <PersonaPanelPlaceholder />
+          )
+        }
+        toolbar={null}
+      />
     </div>
   );
-}
-
-function formatConversationMarkdown(personaName: string, msgs: { role: string; content: string }[]): string {
-  const lines = [
-    '**userbank Chat**',
-    `Persona: ${personaName}`,
-    `Date: ${new Date().toLocaleDateString()}`,
-    '',
-    '---',
-    '',
-  ];
-  for (const m of msgs) {
-    const label = m.role === 'user' ? 'You' : personaName;
-    lines.push(`**${label}:** ${m.content}`);
-    lines.push('');
-  }
-  return lines.join('\n');
 }

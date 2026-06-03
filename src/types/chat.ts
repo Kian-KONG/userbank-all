@@ -16,10 +16,14 @@ export interface Message {
 
 // === Conversation types ===
 
+export type InterviewStyleId = 'interview_b2b' | 'interview_b2c';
+
 export interface Conversation {
   id: string;
   title: string;
+  lastAssistantMessage?: string;
   personaId: string | null;
+  styleId?: InterviewStyleId | string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +44,7 @@ export interface ChatResponse {
   citations: Citation[];
   usage: Usage;
   conversationId?: string;
+  title?: string;
 }
 
 export interface Citation {

@@ -1,6 +1,6 @@
 const MV_PASTELS = [
-  '#E8A87C', '#5BA0B2', '#D4A0A0', '#A8C4A2',
-  '#D4A574', '#6B8CAB', '#C4B7A6', '#B8A9C9',
+  '#419E98', '#0096E8', '#37A264', '#E0AE5E',
+  '#D3E2E5', '#007BC0', '#E552DA', '#003253',
 ];
 
 export function hashCode(str: string): number {
