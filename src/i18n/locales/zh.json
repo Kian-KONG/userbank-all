@@ -24,6 +24,34 @@
     "sources": "来源",
     "newChat": "新对话",
     "history": "聊天历史",
+    "chatsTitle": "聊天",
+    "newB2BChat": "新建 B2B 对话",
+    "newB2CChat": "新建 B2C 对话",
+    "continueChat": "继续聊天",
+    "generatedTitle": "AI 生成的对话标题",
+    "sessionPreview": "会话预览",
+    "output": {
+      "title": "输出"
+    },
+    "theyKnow": {
+      "title": "他们了解",
+      "mock1": "行业趋势与竞争格局",
+      "mock2": "企业出行领域的客户痛点"
+    },
+    "personaMeta": {
+      "male": "男",
+      "female": "女"
+    },
+    "nav": {
+      "label": "聊天导航",
+      "team": "团队",
+      "favorites": "收藏",
+      "chat": "聊天",
+      "ideas": "灵感",
+      "groups": "群组",
+      "library": "资料库",
+      "settings": "设置"
+    },
     "newConversation": "新对话",
     "noConversations": "暂无历史对话。",
     "deleteConversation": "删除对话",

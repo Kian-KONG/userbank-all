@@ -24,6 +24,34 @@
     "sources": "Quellen",
     "newChat": "Neuer Chat",
     "history": "Chat-Verlauf",
+    "chatsTitle": "Chats",
+    "newB2BChat": "Neuer B2B-Chat",
+    "newB2CChat": "Neuer B2C-Chat",
+    "continueChat": "Chat fortsetzen",
+    "generatedTitle": "Von KI generierter Chat-Titel",
+    "sessionPreview": "Sitzungsvorschau",
+    "output": {
+      "title": "Ausgabe"
+    },
+    "theyKnow": {
+      "title": "Sie wissen",
+      "mock1": "Branchentrends und Wettbewerbslandschaft",
+      "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"
+    },
+    "personaMeta": {
+      "male": "Männlich",
+      "female": "Weiblich"
+    },
+    "nav": {
+      "label": "Chat-Navigation",
+      "team": "Team",
+      "favorites": "Favoriten",
+      "chat": "Chat",
+      "ideas": "Ideen",
+      "groups": "Gruppen",
+      "library": "Bibliothek",
+      "settings": "Einstellungen"
+    },
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
     "deleteConversation": "Unterhaltung löschen",

@@ -1,7 +1,5 @@
 import { useTranslation } from 'react-i18next';
 import { useState, type FormEvent } from 'react';
-import { SendHorizonal } from 'lucide-react';
-import { useChatStore } from '@/stores/chat';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -12,7 +10,6 @@ interface Props {
 export function ChatInput({ onSend, disabled }: Props) {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
-  const { interviewStyle, setInterviewStyle } = useChatStore();
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -23,49 +20,30 @@ export function ChatInput({ onSend, disabled }: Props) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="shrink-0 p-4 border-t border-border bg-background">
-      <div className="flex flex-wrap gap-2 mb-3">
-        <button
-          type="button"
-          onClick={() => setInterviewStyle('interview_b2b')}
-          className={cn(
-            'px-3 py-1 text-xs font-medium rounded-md transition-colors',
-            interviewStyle === 'interview_b2b'
-              ? 'bg-tag text-tag-foreground'
-              : 'bg-sidebar text-muted-foreground hover:bg-sidebar-hover',
-          )}
-        >
-          {t('chat.interviewType.b2b')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setInterviewStyle('interview_b2c')}
-          className={cn(
-            'px-3 py-1 text-xs font-medium rounded-md transition-colors',
-            interviewStyle === 'interview_b2c'
-              ? 'bg-tag text-tag-foreground'
-              : 'bg-sidebar text-muted-foreground hover:bg-sidebar-hover',
-          )}
-        >
-          {t('chat.interviewType.b2c')}
-        </button>
-      </div>
-      <div className="flex items-center gap-2 rounded-md bg-[var(--color-bg-input)] p-2">
+    <form
+      onSubmit={handleSubmit}
+      className="shrink-0 px-4 lg:px-8 pb-5 pt-2 bg-background"
+    >
+      <div
+        className={cn(
+          'flex items-center gap-2 rounded-[var(--radius-pill)] border border-border bg-[var(--color-bg-input)]',
+          'px-4 py-1.5 shadow-sm',
+        )}
+      >
         <input
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={t('chat.placeholder')}
+          placeholder={t('chat.continueChat')}
           disabled={disabled}
-          className="flex-1 min-h-[40px] bg-transparent px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
+          className="flex-1 min-h-[44px] bg-transparent px-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          aria-label={t('chat.send')}
-          className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-md bg-[var(--color-bg-button)] text-on-dark hover:opacity-90 transition-opacity disabled:opacity-40"
+          className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--color-bg-button)] px-5 py-2 text-sm font-medium text-on-dark hover:opacity-90 transition-opacity disabled:opacity-40"
         >
-          <SendHorizonal className="h-4 w-4" />
+          {t('chat.send')}
         </button>
       </div>
     </form>
