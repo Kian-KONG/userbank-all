@@ -5,6 +5,7 @@ import {
   type InterviewStyle,
 } from '@/lib/interview-style';
 import { apiClient } from '@/services/api-client';
+import { useConversationStore } from '@/stores/conversation';
 
 let nextId = 1;
 function makeId(): string {
@@ -137,6 +138,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const newConversationId = res.conversationId ?? conversationId;
       if (newConversationId) {
         persistConversationStyle(newConversationId, interviewStyle);
+        if (res.title?.trim()) {
+          useConversationStore
+            .getState()
+            .patchConversation(newConversationId, { title: res.title.trim() });
+        }
       }
 
       set((s) => ({

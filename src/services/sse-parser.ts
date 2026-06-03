@@ -3,6 +3,7 @@ import type { Citation, Usage } from '../types/chat';
 export interface SSEChatResult {
   answer: string;
   conversationId?: string;
+  title?: string;
   citations: Citation[];
   usage: Usage;
 }
@@ -16,6 +17,7 @@ export async function parseChatSSE(
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let answer = '';
   let conversationId: string | undefined;
+  let title: string | undefined;
   let citations: Citation[] = [];
   let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   let errorMessage: string | undefined;
@@ -42,10 +44,16 @@ export async function parseChatSSE(
         switch (eventType) {
           case 'meta':
             if (parsed.conversationId) conversationId = parsed.conversationId;
+            if (typeof parsed.title === 'string' && parsed.title.trim()) {
+              title = parsed.title.trim();
+            }
             break;
           case 'result':
             if (parsed.citations) citations = parsed.citations;
             if (parsed.usage) usage = parsed.usage;
+            if (typeof parsed.title === 'string' && parsed.title.trim()) {
+              title = parsed.title.trim();
+            }
             break;
           case 'error':
             errorMessage = parsed.error || 'Unknown server error';
@@ -84,5 +92,5 @@ export async function parseChatSSE(
     throw new Error(errorMessage);
   }
 
-  return { answer, conversationId, citations, usage };
+  return { answer, conversationId, title, citations, usage };
 }

@@ -13,6 +13,7 @@ interface ConversationState {
   loadConversation: (id: string) => Promise<ChatMessage[]>;
   deleteConversation: (id: string) => Promise<void>;
   setActive: (id: string | null) => void;
+  patchConversation: (id: string, patch: Partial<Conversation>) => void;
 }
 
 export const useConversationStore = create<ConversationState>((set) => ({
@@ -65,6 +66,12 @@ export const useConversationStore = create<ConversationState>((set) => ({
 
   setActive: (id: string | null) => {
     set({ activeId: id });
+  },
+
+  patchConversation: (id, patch) => {
+    set((s) => ({
+      conversations: s.conversations.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
   },
 }));
 

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { usePersonaStore } from '@/stores/persona';
 import { PersonaPoolCard } from '@/features/persona/components/PersonaPoolCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
-import { AppTopBar } from '@/components/AppTopBar';
 import { Button } from '@/components/ui/button';
 import { Pencil, Plus } from 'lucide-react';
 import { ROUTES } from '@/constants';
@@ -33,11 +32,7 @@ export function PersonaPool() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <div className="shrink-0 h-16 bg-gradient-to-r from-[#fce7f3]/30 via-[#dbeafe]/30 to-[#fef9c3]/20" />
-      <AppTopBar />
-
-      <main className="flex-1 overflow-y-auto scrollbar-none mx-auto w-full max-w-6xl px-6 lg:px-10 py-8">
+    <main className="h-full overflow-y-auto scrollbar-none mx-auto w-full max-w-6xl px-6 lg:px-10 py-8">
         <div className="mb-8 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold">{t('nav.personaLibrary')}</h1>
@@ -94,7 +89,6 @@ export function PersonaPool() {
             </div>
           </section>
         )}
-      </main>
-    </div>
+    </main>
   );
 }

@@ -80,21 +80,18 @@ export function AppNavSidebar() {
   return (
     <aside
       className={cn(
-        'shrink-0 flex flex-col border-r border-border bg-sidebar transition-[width] duration-200 ease-in-out',
+        'shrink-0 flex flex-col bg-[#eeeeee] transition-[width] duration-200 ease-in-out',
         collapsed ? 'w-14' : 'w-56',
       )}
     >
       <div
         className={cn(
-          'flex items-center border-b border-border shrink-0',
+          'flex items-center shrink-0',
           collapsed ? 'justify-center px-2 py-3' : 'justify-between px-3 py-3',
         )}
       >
-        <div className={cn('flex items-center gap-2 min-w-0', collapsed && 'justify-center')}>
+        <div className={cn('flex items-center min-w-0', collapsed && 'justify-center')}>
           <AppLogo className="h-9 w-9 shrink-0" />
-          {!collapsed && (
-            <span className="text-sm font-semibold truncate">{t('app.title')}</span>
-          )}
         </div>
         {!collapsed && (
           <button
@@ -121,21 +118,25 @@ export function AppNavSidebar() {
 
       <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto scrollbar-none">
         {navItems.map(({ to, label, icon: Icon, isActive }) => (
-          <NavLink
-            key={to}
-            to={to}
-            title={collapsed ? label : undefined}
-            className={cn(
-              'flex items-center rounded-md text-sm font-medium transition-colors',
-              collapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2.5',
-              isActive
-                ? 'bg-sidebar-active text-foreground'
-                : 'text-muted-foreground hover:bg-sidebar-hover hover:text-foreground',
+          <div key={to}>
+            {to === ROUTES.PERSONA_POOL && (
+              <div className="mx-1 mb-2 border-t border-border" role="presentation" />
             )}
-          >
-            <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
-            {!collapsed && <span className="truncate">{label}</span>}
-          </NavLink>
+            <NavLink
+              to={to}
+              title={collapsed ? label : undefined}
+              className={cn(
+                'flex items-center rounded-md text-sm font-medium transition-colors',
+                collapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2.5',
+                isActive
+                  ? 'bg-sidebar-active text-foreground'
+                  : 'text-muted-foreground hover:bg-sidebar-hover hover:text-foreground',
+              )}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+              {!collapsed && <span className="truncate">{label}</span>}
+            </NavLink>
+          </div>
         ))}
       </nav>
 

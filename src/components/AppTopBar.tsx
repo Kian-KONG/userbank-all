@@ -6,7 +6,7 @@ export function AppTopBar() {
   const { t } = useTranslation();
 
   return (
-    <header className="shrink-0 flex items-center justify-between px-6 lg:px-10 py-4 border-b border-border/60 bg-background/80 backdrop-blur-sm">
+    <header className="sticky top-0 z-10 shrink-0 flex items-center justify-between px-6 lg:px-10 py-4">
       <button
         type="button"
         className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:opacity-80 transition-opacity"

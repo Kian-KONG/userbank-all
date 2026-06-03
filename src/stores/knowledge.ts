@@ -5,6 +5,7 @@ import { knowledgeClient } from '@/services/knowledge-client';
 interface KnowledgeState {
   files: KnowledgeFile[];
   status: KnowledgeStatus;
+  initialized: boolean;
   error: string | null;
   uploadProgress: number | null;
   fetchFiles: () => Promise<void>;
@@ -12,19 +13,29 @@ interface KnowledgeState {
   deleteFile: (id: string) => Promise<void>;
 }
 
-export const useKnowledgeStore = create<KnowledgeState>((set) => ({
+export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
   files: [],
   status: 'idle',
+  initialized: false,
   error: null,
   uploadProgress: null,
 
   fetchFiles: async () => {
-    set({ status: 'loading', error: null });
+    const { initialized } = get();
+    if (!initialized) {
+      set({ status: 'loading', error: null });
+    } else {
+      set({ error: null });
+    }
     try {
       const res = await knowledgeClient.list();
-      set({ files: res.files, status: 'idle' });
+      set({ files: res.files, status: 'idle', initialized: true });
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : 'Failed to load files', status: 'error' });
+      set({
+        error: e instanceof Error ? e.message : 'Failed to load files',
+        status: initialized ? 'idle' : 'error',
+        initialized: true,
+      });
     }
   },
 

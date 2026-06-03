@@ -111,10 +111,6 @@ export function ChatView() {
     navigate(`${ROUTES.PERSONA_CHAT}?persona=${id}`, { replace: true });
   };
 
-  const handleSwitchPersona = (id: string) => {
-    handleSelectPersona(id, { clearMessages: true });
-  };
-
   const handleSelectConversation = async (id: string) => {
     const conv = useConversationStore.getState().conversations.find((c) => c.id === id);
     if (conv) {
@@ -164,12 +160,12 @@ export function ChatView() {
   );
 
   return (
-    <div className="h-full overflow-hidden bg-background">
+    <div className="h-full overflow-hidden">
       <ChatLayout
         listPanel={listPanel}
         mainPanel={
           activePersona ? (
-            <ChatContainer personas={personas} onPersonaChange={handleSwitchPersona} />
+            <ChatContainer personas={personas} />
           ) : (
             <ChatPersonaPicker personas={personas} onSelect={handleSelectPersona} />
           )

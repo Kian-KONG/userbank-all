@@ -33,7 +33,7 @@ export function ChatLayout({ listPanel, mainPanel, personaPanel, toolbar }: Prop
 
       <aside
         className={cn(
-          'chat-drawer-panel left-0 w-[300px] xl:w-[340px] border-r',
+          'chat-drawer-panel left-0 w-[300px] xl:w-[340px]',
           listOpen ? 'flex' : 'hidden lg:flex',
         )}
       >
@@ -82,7 +82,7 @@ export function ChatLayout({ listPanel, mainPanel, personaPanel, toolbar }: Prop
 
       <aside
         className={cn(
-          'chat-drawer-panel right-0 w-[300px] xl:w-[340px] border-l bg-sidebar',
+          'chat-drawer-panel right-0 w-[300px] xl:w-[340px] bg-sidebar',
           personaOpen ? 'flex' : 'hidden lg:flex',
         )}
       >

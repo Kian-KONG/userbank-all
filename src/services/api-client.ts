@@ -54,9 +54,9 @@ class ApiClient {
       throw new Error(`Chat request failed (${res.status}): ${text}`);
     }
 
-    const { answer, conversationId, citations, usage } = await parseChatSSE(res, onChunk, signal);
+    const { answer, conversationId, title, citations, usage } = await parseChatSSE(res, onChunk, signal);
 
-    return { answer, citations, usage, conversationId };
+    return { answer, citations, usage, conversationId, title };
   }
 
   // ─── Personas ─────────────────────────────────────────────────

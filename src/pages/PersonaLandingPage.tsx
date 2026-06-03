@@ -72,11 +72,10 @@ export function PersonaLandingPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="shrink-0 h-24 bg-gradient-to-r from-[#fce7f3]/40 via-[#dbeafe]/40 to-[#fef9c3]/30" />
       <AppTopBar />
 
       <main className="flex-1 overflow-y-auto scrollbar-none px-6 lg:px-10 py-8">
-        <section className="mx-auto max-w-4xl text-center">
+        <section className="mx-auto max-w-[42rem] text-center">
           <h1 className="font-serif text-3xl lg:text-4xl font-normal text-foreground leading-tight">
             {t('landing.hero.title')}
           </h1>

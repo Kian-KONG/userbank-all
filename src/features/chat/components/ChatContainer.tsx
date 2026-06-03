@@ -7,14 +7,12 @@ import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
-import { PersonaSelector } from './PersonaSelector';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   personas: Persona[];
-  onPersonaChange: (id: string) => void;
 }
 
 function formatSessionLabel(timestamp: number): string {
@@ -24,7 +22,7 @@ function formatSessionLabel(timestamp: number): string {
   return `${month}-${day} Session 1`;
 }
 
-export function ChatContainer({ personas, onPersonaChange }: Props) {
+export function ChatContainer({ personas }: Props) {
   const { t } = useTranslation();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
@@ -49,17 +47,7 @@ export function ChatContainer({ personas, onPersonaChange }: Props) {
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
   const activeConversation = conversations.find((c) => c.id === (activeId ?? conversationId));
 
-  const chatTitle = useMemo(() => {
-    if (activeConversation?.title?.trim()) return activeConversation.title.trim();
-    if (messages.length > 0) {
-      const firstUser = messages.find((m) => m.role === 'user');
-      if (firstUser?.content) {
-        const trimmed = firstUser.content.trim();
-        return trimmed.length > 60 ? `${trimmed.slice(0, 60)}...` : trimmed;
-      }
-    }
-    return t('chat.generatedTitle');
-  }, [activeConversation, messages, t]);
+  const chatTitle = activeConversation?.title?.trim() ?? '';
 
   const sessionLabel = useMemo(() => {
     const ts = messages[0]?.timestamp ?? Date.now();
@@ -123,22 +111,16 @@ export function ChatContainer({ personas, onPersonaChange }: Props) {
       className="flex-1 flex flex-col min-h-0 bg-background"
       data-interview-style={interviewStyle}
     >
-      <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 border-b border-border/60">
+      <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 relative">
         <div className="flex items-start justify-between gap-4">
-          <div className="shrink-0 w-[180px] hidden sm:block">
-            {activePersona && (
-              <PersonaSelector
-                personas={personas}
-                selectedId={selectedPersonaId}
-                onChange={onPersonaChange}
-                disabled={isBusy}
-              />
-            )}
-          </div>
-          <h1 className="flex-1 text-center text-base lg:text-lg font-bold leading-snug px-2">
-            {chatTitle}
-          </h1>
-          <div className="hidden lg:flex items-center gap-1 shrink-0 -mt-1">
+          {chatTitle ? (
+            <h1 className="flex-1 text-center text-base lg:text-lg font-bold leading-snug px-2 lg:px-16">
+              {chatTitle}
+            </h1>
+          ) : (
+            <div className="flex-1 min-h-[1.75rem]" />
+          )}
+          <div className="hidden lg:flex items-center gap-1 shrink-0 -mt-1 absolute right-4 lg:right-8 top-5">
             <button
               type="button"
               onClick={handleCopy}

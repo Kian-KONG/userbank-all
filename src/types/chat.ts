@@ -43,6 +43,7 @@ export interface ChatResponse {
   citations: Citation[];
   usage: Usage;
   conversationId?: string;
+  title?: string;
 }
 
 export interface Citation {
