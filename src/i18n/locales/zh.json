@@ -94,6 +94,13 @@
       "interview": "Interview",
       "b2b": "B2B Interview",
       "b2c": "B2C Interview"
+    },
+    "pickPersona": {
+      "title": "选择 Persona 开始对话",
+      "subtitle": "在下方选择一个人格，或浏览资料库开始聊天。",
+      "browseLibrary": "浏览 Persona 资料库 →",
+      "panelPlaceholder": "选择 Persona 后可查看其详情与背景。",
+      "inputPlaceholder": "请先选择 Persona 再开始对话..."
     }
   },
   "persona": {

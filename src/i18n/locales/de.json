@@ -94,6 +94,13 @@
       "interview": "Interview",
       "b2b": "B2B Interview",
       "b2c": "B2C Interview"
+    },
+    "pickPersona": {
+      "title": "Persona zum Chatten wählen",
+      "subtitle": "Wähle unten eine Persona oder durchsuche die Bibliothek.",
+      "browseLibrary": "Persona-Bibliothek durchsuchen →",
+      "panelPlaceholder": "Wähle eine Persona, um Profil und Kontext anzuzeigen.",
+      "inputPlaceholder": "Wähle zuerst eine Persona, um zu chatten..."
     }
   },
   "persona": {

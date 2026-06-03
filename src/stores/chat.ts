@@ -40,6 +40,16 @@ async function withRetry<T>(
   throw lastError;
 }
 
+const LAST_PERSONA_KEY = 'lastPersonaId';
+
+function persistLastPersona(id: string) {
+  if (id) localStorage.setItem(LAST_PERSONA_KEY, id);
+}
+
+export function getLastPersonaId(): string | null {
+  return localStorage.getItem(LAST_PERSONA_KEY);
+}
+
 interface ChatState {
   messages: ChatMessage[];
   status: ChatStatus;
@@ -150,10 +160,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setSelectedPersona: (id: string) => {
     cancelActiveStream();
+    persistLastPersona(id);
     set({ selectedPersonaId: id, messages: [], conversationId: null });
   },
 
   setSelectedPersonaSilent: (id: string) => {
+    persistLastPersona(id);
     set({ selectedPersonaId: id });
   },
 

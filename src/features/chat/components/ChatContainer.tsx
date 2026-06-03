@@ -3,13 +3,19 @@ import { useTranslation } from 'react-i18next';
 import { Copy, Link } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { useConversationStore } from '@/stores/conversation';
-import { usePersonaStore } from '@/stores/persona';
 import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
+import { PersonaSelector } from './PersonaSelector';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import type { Persona } from '@/types/persona';
+
+interface Props {
+  personas: Persona[];
+  onPersonaChange: (id: string) => void;
+}
 
 function formatSessionLabel(timestamp: number): string {
   const date = new Date(timestamp);
@@ -18,7 +24,7 @@ function formatSessionLabel(timestamp: number): string {
   return `${month}-${day} Session 1`;
 }
 
-export function ChatContainer() {
+export function ChatContainer({ personas, onPersonaChange }: Props) {
   const { t } = useTranslation();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
@@ -29,7 +35,6 @@ export function ChatContainer() {
   const loadingConversation = useConversationStore((s) => s.loadingConversation);
   const conversations = useConversationStore((s) => s.conversations);
   const activeId = useConversationStore((s) => s.activeId);
-  const { personas } = usePersonaStore();
 
   const isStreaming = status === 'streaming';
   const isBusy = isStreaming || loadingConversation;
@@ -116,7 +121,17 @@ export function ChatContainer() {
     <div className="flex-1 flex flex-col min-h-0 bg-background">
       <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 border-b border-border/60">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="flex-1 text-center text-base lg:text-lg font-bold leading-snug px-8">
+          <div className="shrink-0 w-[180px] hidden sm:block">
+            {activePersona && (
+              <PersonaSelector
+                personas={personas}
+                selectedId={selectedPersonaId}
+                onChange={onPersonaChange}
+                disabled={isBusy}
+              />
+            )}
+          </div>
+          <h1 className="flex-1 text-center text-base lg:text-lg font-bold leading-snug px-2">
             {chatTitle}
           </h1>
           <div className="hidden lg:flex items-center gap-1 shrink-0 -mt-1">

@@ -13,6 +13,7 @@ interface Props {
   selectedPersonaId: string;
   onSelect: (id: string) => Promise<void>;
   onNew: (style: 'interview_b2b' | 'interview_b2c') => void;
+  onPersonaSelect?: (personaId: string) => void;
   loadingConversation: boolean;
 }
 
@@ -42,6 +43,7 @@ export function ConversationList({
   selectedPersonaId,
   onSelect,
   onNew,
+  onPersonaSelect,
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
@@ -122,7 +124,14 @@ export function ConversationList({
       <div key={persona.id} className="space-y-0.5">
         <button
           type="button"
-          onClick={() => togglePersona(persona.id)}
+          onClick={() => {
+            if (persona.id !== selectedPersonaId) {
+              onPersonaSelect?.(persona.id);
+              setExpandedPersonas((prev) => new Set(prev).add(persona.id));
+            } else {
+              togglePersona(persona.id);
+            }
+          }}
           className={cn(
             'group flex w-full items-start gap-3 rounded-md px-3 py-3 text-left transition-colors',
             isSelectedPersona ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover',
@@ -221,7 +230,8 @@ export function ConversationList({
           <button
             type="button"
             onClick={() => onNew('interview_b2b')}
-            className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-2.5 text-xs font-medium text-primary hover:bg-sidebar-hover transition-colors"
+            disabled={!selectedPersonaId}
+            className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-2.5 text-xs font-medium text-primary hover:bg-sidebar-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Briefcase className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t('chat.newB2BChat')}</span>
@@ -229,7 +239,8 @@ export function ConversationList({
           <button
             type="button"
             onClick={() => onNew('interview_b2c')}
-            className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-2.5 text-xs font-medium text-primary hover:bg-sidebar-hover transition-colors"
+            disabled={!selectedPersonaId}
+            className="flex items-center justify-center gap-1.5 rounded-md border border-border bg-background px-2 py-2.5 text-xs font-medium text-primary hover:bg-sidebar-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t('chat.newB2CChat')}</span>
