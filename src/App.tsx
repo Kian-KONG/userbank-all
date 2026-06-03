@@ -25,7 +25,7 @@ export default function App() {
             <Route path="/persona" element={<PersonaSectionLayout />}>
               <Route index element={<PersonaPool />} />
               <Route path="chat" element={<ChatView />} />
-              <Route path="chat/history" element={<ChatView />} />
+              <Route path="chat/history" element={<Navigate to={ROUTES.PERSONA_CHAT} replace />} />
               <Route path="chat/product" element={<ProductPage />} />
               <Route path="chat/:convId" element={<ChatView />} />
               <Route path="management" element={<PersonaEditList />} />

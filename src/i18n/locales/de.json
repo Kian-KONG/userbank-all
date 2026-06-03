@@ -1,7 +1,8 @@
 {
   "common": {
     "loading": "Laden...",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "close": "Schließen"
   },
   "app": {
     "title": "Userbank",
@@ -22,6 +23,7 @@
     "tokens": "Tokens",
     "sources": "Quellen",
     "newChat": "Neuer Chat",
+    "history": "Chat-Verlauf",
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
     "deleteConversation": "Unterhaltung löschen",

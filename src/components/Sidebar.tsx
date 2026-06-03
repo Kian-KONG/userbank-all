@@ -27,22 +27,22 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="border-r border-border bg-background shrink-0 flex flex-col w-64">
+    <aside className="border-r border-border bg-sidebar shrink-0 flex flex-col w-64">
       <div className="border-b border-border flex items-center justify-between p-3">
-        <h1 className="text-lg font-bold tracking-tight">{t('app.title')}</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{t('app.title')}</h1>
       </div>
 
-      <nav className="flex-1 space-y-0.5">
+      <nav className="flex-1 space-y-0.5 p-2">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={label}
             to={to}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 py-3 px-3 text-sm font-medium transition-colors',
+                'flex items-center gap-3 py-2.5 px-3 text-sm font-medium rounded-md transition-colors',
                 isActive
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-primary',
+                  ? 'bg-sidebar-active text-foreground'
+                  : 'text-muted-foreground hover:bg-sidebar-hover hover:text-foreground',
               )
             }
           >

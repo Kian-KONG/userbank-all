@@ -1,7 +1,8 @@
 {
   "common": {
     "loading": "加载中...",
-    "cancel": "取消"
+    "cancel": "取消",
+    "close": "关闭"
   },
   "app": {
     "title": "Userbank",
@@ -22,6 +23,7 @@
     "tokens": "Token",
     "sources": "来源",
     "newChat": "新对话",
+    "history": "聊天历史",
     "newConversation": "新对话",
     "noConversations": "暂无历史对话。",
     "deleteConversation": "删除对话",

@@ -53,16 +53,16 @@ export function PersonaPanel({ persona }: Props) {
   }, [persona.id, persona.newsEnabled, t]);
 
   return (
-    <div className="w-80 shrink-0 border-r border-border bg-background flex flex-col h-full">
+    <div className="h-full flex flex-col bg-background border-l border-border lg:border-l-0">
       <div className="flex-1 overflow-y-auto scrollbar-none">
         <div className="p-5 flex flex-col items-center">
           <PersonaAvatar persona={persona} size="md" />
 
-          <div className="flex items-center justify-center gap-1.5">
-            <h2 className="text-base font-bold truncate">{persona.name}</h2>
+          <div className="flex items-center justify-center gap-1.5 mt-2">
+            <h2 className="text-base font-semibold truncate">{persona.name}</h2>
             <button
               onClick={() => navigate(`/persona/management/${persona.id}`)}
-              className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
+              className="h-6 w-6 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-hover transition-colors shrink-0"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -76,43 +76,59 @@ export function PersonaPanel({ persona }: Props) {
           <div className="px-5 pb-5 space-y-3">
             {traits.identity && (
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('persona.traits.identity')}</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">
+                  {t('persona.traits.identity')}
+                </p>
                 <p className="text-sm">{traits.identity}</p>
               </div>
             )}
             {traits.expertise && traits.expertise.length > 0 && (
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('persona.traits.expertise')}</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">
+                  {t('persona.traits.expertise')}
+                </p>
                 <div className="flex flex-wrap gap-1">
                   {traits.expertise.map((e) => (
-                    <Badge key={e} variant="secondary" className="text-xs">{e}</Badge>
+                    <Badge key={e} variant="default" className="text-xs normal-case">
+                      {e}
+                    </Badge>
                   ))}
                 </div>
               </div>
             )}
             {traits.preferences && traits.preferences.length > 0 && (
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('persona.traits.preferences')}</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">
+                  {t('persona.traits.preferences')}
+                </p>
                 <div className="flex flex-wrap gap-1">
                   {traits.preferences.map((p) => (
-                    <Badge key={p} variant="secondary" className="text-xs">{p}</Badge>
+                    <Badge key={p} variant="default" className="text-xs normal-case">
+                      {p}
+                    </Badge>
                   ))}
                 </div>
               </div>
             )}
             {traits.goals && traits.goals.length > 0 && (
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('persona.traits.goals')}</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">
+                  {t('persona.traits.goals')}
+                </p>
                 <div className="flex flex-wrap gap-1">
                   {traits.goals.map((g) => (
-                    <Badge key={g} variant="secondary" className="text-xs">{g}</Badge>
+                    <Badge key={g} variant="default" className="text-xs normal-case">
+                      {g}
+                    </Badge>
                   ))}
                 </div>
               </div>
             )}
             {traits.style && (
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">{t('persona.traits.style')}</p>
+                <p className="text-xs font-medium text-muted-foreground mb-1">
+                  {t('persona.traits.style')}
+                </p>
                 <p className="text-sm">{traits.style}</p>
               </div>
             )}

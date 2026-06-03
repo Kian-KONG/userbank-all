@@ -1,7 +1,8 @@
 {
   "common": {
     "loading": "Loading...",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "app": {
     "title": "Userbank",
@@ -22,6 +23,7 @@
     "tokens": "Tokens",
     "sources": "Sources",
     "newChat": "New Chat",
+    "history": "Chat History",
     "newConversation": "New conversation",
     "noConversations": "No conversations yet.",
     "deleteConversation": "Delete conversation",
