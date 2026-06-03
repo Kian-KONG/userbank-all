@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Briefcase, ChevronDown, ChevronRight, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
-import { useConversationStore } from '@/stores/conversation';
 import { useChatStore } from '@/stores/chat';
-import { usePersonaStore } from '@/stores/persona';
-import { apiClient } from '@/services/api-client';
+import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConversationPreviewPrefetch';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
@@ -18,9 +16,14 @@ import type { Conversation } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
 interface Props {
+  personas: Persona[];
+  conversations: Conversation[];
+  error: string | null;
   selectedPersonaId: string;
   activeInterviewStyle: InterviewStyle;
+  activeConversationId: string | null;
   onSelect: (id: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
   onNew: (style: InterviewStyle) => void;
   onTrackSelect?: (personaId: string, style: InterviewStyle) => void;
   loadingConversation: boolean;
@@ -59,25 +62,22 @@ function getAnswerPreview(
 }
 
 export function ConversationList({
+  personas,
+  conversations,
+  error,
   selectedPersonaId,
   activeInterviewStyle,
+  activeConversationId,
   onSelect,
+  onDelete,
   onNew,
   onTrackSelect,
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
-  const { conversations, loading, error, activeId, fetchConversations, deleteConversation } =
-    useConversationStore();
-  const { personas, fetchPersonas } = usePersonaStore();
   const chatMessages = useChatStore((s) => s.messages);
   const chatConversationId = useChatStore((s) => s.conversationId);
   const [expandedTracks, setExpandedTracks] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    fetchConversations();
-    fetchPersonas();
-  }, [fetchConversations, fetchPersonas]);
 
   useEffect(() => {
     if (selectedPersonaId) {
@@ -85,38 +85,9 @@ export function ConversationList({
     }
   }, [selectedPersonaId, activeInterviewStyle]);
 
-  useEffect(() => {
-    if (expandedTracks.size === 0) return;
+  useConversationPreviewPrefetch(conversations, expandedTracks);
 
-    let cancelled = false;
-    const prefetchAnswerPreviews = async () => {
-      const { conversations, patchConversation } = useConversationStore.getState();
-      const missing = conversations.filter((conv) => {
-        if (!conv.personaId || conv.lastAssistantMessage?.trim()) return false;
-        const style = convStyle(conv);
-        return expandedTracks.has(trackKey(conv.personaId, style));
-      });
-
-      for (const conv of missing) {
-        if (cancelled) return;
-        try {
-          const msgs = await apiClient.getConversationMessages(conv.id);
-          const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant');
-          const content = lastAssistant?.content.trim();
-          if (content) {
-            patchConversation(conv.id, { lastAssistantMessage: content });
-          }
-        } catch {
-          /* ignore preview fetch errors */
-        }
-      }
-    };
-
-    prefetchAnswerPreviews();
-    return () => {
-      cancelled = true;
-    };
-  }, [expandedTracks, conversations]);
+  const loading = false;
 
   const personaMap = useMemo(() => {
     const map = new Map<string, Persona>();
@@ -162,13 +133,13 @@ export function ConversationList({
   };
 
   const handleSelect = async (id: string) => {
-    if (loadingConversation || activeId === id) return;
+    if (loadingConversation || activeConversationId === id) return;
     await onSelect(id);
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    await deleteConversation(id);
+    await onDelete(id);
   };
 
   const renderTrackRow = (persona: Persona, style: InterviewStyle) => {
@@ -230,10 +201,10 @@ export function ConversationList({
               </button>
             ) : (
               trackConversations.map((conv) => {
-                const isActive = activeId === conv.id;
+                const isActive = activeConversationId === conv.id;
                 const answerPreview = getAnswerPreview(
                   conv,
-                  activeId,
+                  activeConversationId,
                   chatConversationId,
                   chatMessages,
                 );

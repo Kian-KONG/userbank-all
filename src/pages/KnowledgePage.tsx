@@ -1,20 +1,37 @@
 import { useTranslation } from 'react-i18next';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { KnowledgeContainer } from '../features/knowledge/components/KnowledgeContainer';
 import { Button } from '../components/ui/button';
-import { useKnowledgeStore } from '../stores/knowledge';
+import { ErrorMessage } from '../components/ErrorMessage';
+import { useUploadKnowledgeFileMutation } from '../features/knowledge/hooks/useKnowledgeQueries';
+import { getErrorMessage } from '../lib/errors';
 import { Upload, Loader2 } from 'lucide-react';
 
 export function KnowledgePage() {
   const { t } = useTranslation();
-  const { uploadFile, status, uploadProgress } = useKnowledgeStore();
-  const isUploading = status === 'uploading';
+  const uploadFileMutation = useUploadKnowledgeFileMutation();
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const isUploading = uploadFileMutation.isPending;
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    for (const file of Array.from(files)) await uploadFile(file);
+    setUploadError(null);
+    setUploadProgress(0);
+    try {
+      for (const file of Array.from(files)) {
+        await uploadFileMutation.mutateAsync({
+          file,
+          onProgress: setUploadProgress,
+        });
+      }
+    } catch (error) {
+      setUploadError(getErrorMessage(error, 'Failed to upload the file.'));
+    } finally {
+      setUploadProgress(null);
+    }
     if (inputRef.current) inputRef.current.value = '';
   };
 
@@ -40,6 +57,12 @@ export function KnowledgePage() {
           </Button>
         </div>
       </div>
+
+      {uploadError && (
+        <div className="mb-4">
+          <ErrorMessage message={uploadError} />
+        </div>
+      )}
 
       {isUploading && uploadProgress !== null && (
         <div className="mb-4 space-y-1">

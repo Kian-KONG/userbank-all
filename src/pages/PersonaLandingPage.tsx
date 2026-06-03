@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { usePersonaStore } from '@/stores/persona';
-import { useConversationStore } from '@/stores/conversation';
 import { AppTopBar } from '@/components/AppTopBar';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { RecentlyChattedCard } from '@/features/persona/components/RecentlyChattedCard';
 import { NorthStarCard } from '@/features/persona/components/NorthStarCard';
+import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
+import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { ROUTES } from '@/constants';
 
 export function PersonaLandingPage() {
@@ -14,13 +14,11 @@ export function PersonaLandingPage() {
   const navigate = useNavigate();
   const [researchGoal, setResearchGoal] = useState('');
 
-  const { personas, loading, fetchPersonas } = usePersonaStore();
-  const { conversations, fetchConversations } = useConversationStore();
-
-  useEffect(() => {
-    fetchPersonas();
-    fetchConversations();
-  }, [fetchPersonas, fetchConversations]);
+  const personasQuery = usePersonasQuery();
+  const conversationsQuery = useConversationsQuery();
+  const personas = personasQuery.data ?? [];
+  const conversations = conversationsQuery.data ?? [];
+  const loading = personasQuery.isPending && personas.length === 0;
 
   const personaMap = useMemo(() => {
     const map = new Map<string, (typeof personas)[number]>();

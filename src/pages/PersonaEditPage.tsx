@@ -7,28 +7,33 @@ import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
 import { PersonaForm } from '@/features/persona/components/PersonaForm';
+import {
+  useCreatePersonaMutation,
+  useDeletePersonaMutation,
+  usePersonasQuery,
+  useUpdatePersonaMutation,
+} from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
 import { personaClient } from '@/services/persona-client';
-import { usePersonaStore } from '@/stores/persona';
 import type { CreatePersonaRequest, UpdatePersonaRequest, PersonaNews } from '@/types/persona';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { personas, fetchPersonas, createPersona, updatePersona, deletePersona } = usePersonaStore();
+  const personasQuery = usePersonasQuery();
+  const createPersonaMutation = useCreatePersonaMutation();
+  const updatePersonaMutation = useUpdatePersonaMutation();
+  const deletePersonaMutation = useDeletePersonaMutation();
+  const personas = personasQuery.data ?? [];
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [news, setNews] = useState<PersonaNews[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsError, setNewsError] = useState<string | null>(null);
   const newsRequestRef = useRef(0);
 
   const isNew = !id || id === 'new';
-
-  useEffect(() => {
-    if (personas.length === 0) fetchPersonas();
-  }, []);
+  const deleting = deletePersonaMutation.isPending;
 
   const persona = isNew ? null : personas.find((p) => p.id === id) ?? null;
 
@@ -75,7 +80,7 @@ export function PersonaEditPage() {
   const handleSave = async (req: CreatePersonaRequest) => {
     setError(null);
     try {
-      const created = await createPersona(req);
+      const created = await createPersonaMutation.mutateAsync(req);
       navigate(`/persona/management/${created.id}`, { replace: true });
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to create the persona.'));
@@ -85,7 +90,7 @@ export function PersonaEditPage() {
   const handleUpdate = async (personaId: string, req: UpdatePersonaRequest) => {
     setError(null);
     try {
-      const updated = await updatePersona(personaId, req);
+      const updated = await updatePersonaMutation.mutateAsync({ id: personaId, request: req });
       await loadNews(updated.id, Boolean(updated.newsEnabled));
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to update the persona.'));
@@ -94,16 +99,21 @@ export function PersonaEditPage() {
 
   const handleDelete = async () => {
     if (!persona) return;
-    setDeleting(true);
     try {
-      await deletePersona(persona.id);
+      await deletePersonaMutation.mutateAsync(persona.id);
       navigate(-1 as any);
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to delete the persona.'));
-    } finally {
-      setDeleting(false);
     }
   };
+
+  const loadError = personasQuery.error
+    ? getErrorMessage(personasQuery.error, 'Failed to load personas.')
+    : null;
+
+  if (!isNew && loadError && personas.length === 0) {
+    return <ErrorMessage message={loadError} />;
+  }
 
   if (!isNew && !persona && personas.length > 0) {
     return <ErrorMessage message={t('persona.notFound')} />;

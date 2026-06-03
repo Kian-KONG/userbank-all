@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, Link } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
-import { useConversationStore } from '@/stores/conversation';
 import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { getErrorMessage } from '@/lib/errors';
@@ -10,10 +9,14 @@ import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import type { Conversation } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   personas: Persona[];
+  conversations: Conversation[];
+  activeConversationId: string | null;
+  loadingConversation: boolean;
 }
 
 function formatSessionLabel(timestamp: number): string {
@@ -23,7 +26,12 @@ function formatSessionLabel(timestamp: number): string {
   return `${month}-${day} Session 1`;
 }
 
-export function ChatContainer({ personas }: Props) {
+export function ChatContainer({
+  personas,
+  conversations,
+  activeConversationId,
+  loadingConversation,
+}: Props) {
   const { t } = useTranslation();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
@@ -31,10 +39,8 @@ export function ChatContainer({ personas }: Props) {
   const send = useChatStore((s) => s.send);
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
   const conversationId = useChatStore((s) => s.conversationId);
+  const conversationTitle = useChatStore((s) => s.conversationTitle);
   const interviewStyle = useChatStore((s) => s.interviewStyle);
-  const loadingConversation = useConversationStore((s) => s.loadingConversation);
-  const conversations = useConversationStore((s) => s.conversations);
-  const activeId = useConversationStore((s) => s.activeId);
 
   const isStreaming = status === 'streaming';
   const isBusy = isStreaming || loadingConversation;
@@ -47,9 +53,9 @@ export function ChatContainer({ personas }: Props) {
   const [uiError, setUiError] = useState<string | null>(null);
 
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
-  const activeConversation = conversations.find((c) => c.id === (activeId ?? conversationId));
+  const activeConversation = conversations.find((c) => c.id === (activeConversationId ?? conversationId));
 
-  const chatTitle = activeConversation?.title?.trim() ?? '';
+  const chatTitle = conversationTitle?.trim() || activeConversation?.title?.trim() || '';
 
   const sessionLabel = useMemo(() => {
     const ts = messages[0]?.timestamp ?? Date.now();

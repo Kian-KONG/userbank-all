@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useCreateProductProjectMutation } from '../features/product/hooks/useProductProjectQueries';
 import { getErrorMessage } from '../lib/errors';
-import { useProductProjectStore } from '../stores/product-projects';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -26,9 +26,9 @@ export function ProductFormPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const csvState = (location.state as CsvUploadResponse | null);
-  const { createProject } = useProductProjectStore();
-  const [saving, setSaving] = useState(false);
+  const createProjectMutation = useCreateProductProjectMutation();
   const [error, setError] = useState<string | null>(null);
+  const saving = createProjectMutation.isPending;
 
   const [form, setForm] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -38,10 +38,9 @@ export function ProductFormPage() {
 
   const handleSave = async () => {
     if (!form.name.trim()) return;
-    setSaving(true);
     setError(null);
     try {
-      const project = await createProject({
+      const project = await createProjectMutation.mutateAsync({
         name: form.name.trim(),
         description: form.description.trim() || undefined,
         ideaDescription: form.ideaDescription.trim() || undefined,
@@ -57,8 +56,6 @@ export function ProductFormPage() {
       navigate(`/product/test/${project.id}`, { replace: true });
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to create the project.'));
-    } finally {
-      setSaving(false);
     }
   };
 

@@ -1,7 +1,6 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { usePersonaStore } from '@/stores/persona';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -9,6 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, ArrowLeft, Pencil, Check, X } from 'lucide-react';
 import { ROUTES } from '@/constants';
+import { getErrorMessage } from '@/lib/errors';
+import {
+  usePersonasQuery,
+  useUpdatePersonaMutation,
+} from '@/features/persona/hooks/usePersonaQueries';
 import type { Persona } from '@/types/persona';
 
 function subtitle(p: Persona): string {
@@ -19,16 +23,17 @@ function subtitle(p: Persona): string {
 export function PersonaEditList() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { personas, loading, error, fetchPersonas, updatePersona } = usePersonaStore();
-
-  useEffect(() => {
-    fetchPersonas();
-  }, [fetchPersonas]);
+  const personasQuery = usePersonasQuery();
+  const updatePersonaMutation = useUpdatePersonaMutation();
+  const personas = personasQuery.data ?? [];
+  const loading = personasQuery.isPending && personas.length === 0;
+  const [pageError, setPageError] = useState<string | null>(null);
+  const error = pageError ?? (personasQuery.error ? getErrorMessage(personasQuery.error, 'Failed to load personas.') : null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
-  const [saving, setSaving] = useState(false);
+  const saving = updatePersonaMutation.isPending;
 
   const startEdit = useCallback((p: Persona) => {
     setEditingId(p.id);
@@ -43,14 +48,17 @@ export function PersonaEditList() {
   const saveEdit = useCallback(async (id: string) => {
     const name = editName.trim();
     if (!name) return;
-    setSaving(true);
+    setPageError(null);
     try {
-      await updatePersona(id, { name, description: editDesc.trim() || undefined });
+      await updatePersonaMutation.mutateAsync({
+        id,
+        request: { name, description: editDesc.trim() || undefined },
+      });
       setEditingId(null);
-    } finally {
-      setSaving(false);
+    } catch (e) {
+      setPageError(getErrorMessage(e, 'Failed to update the persona.'));
     }
-  }, [editName, editDesc, updatePersona]);
+  }, [editDesc, editName, updatePersonaMutation]);
 
   const { seeded, user } = useMemo(() => {
     const s = personas.filter(p => p.source === 'seed');
