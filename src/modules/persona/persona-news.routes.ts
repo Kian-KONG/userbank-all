@@ -44,10 +44,18 @@ export async function personaNewsRoutes(app: FastifyInstance) {
       const persona = await getPersona(id);
       if (!persona) return reply.status(404).send({ error: 'Persona not found' });
       if (!canAccessPersona(persona, user)) return reply.status(403).send({ error: 'Not authorized' });
-      const news = persona.newsEnabled
-        ? await refreshPersonaNews(persona).then((result) => result.news)
-        : await findPersonaNews(id);
-      return reply.send(news);
+
+      try {
+        const news = persona.newsEnabled
+          ? (await refreshPersonaNews(persona)).news
+          : await findPersonaNews(id);
+        return reply.send(news);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        request.log.warn({ personaId: id, err: message }, 'persona news refresh failed, returning cached news');
+        const cached = await findPersonaNews(id);
+        return reply.send(cached);
+      }
     },
   );
 }
