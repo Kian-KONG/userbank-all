@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -7,6 +7,7 @@ import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
 import { PersonaForm } from '@/features/persona/components/PersonaForm';
+import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import {
   useCreatePersonaMutation,
   useDeletePersonaMutation,
@@ -14,8 +15,7 @@ import {
   useUpdatePersonaMutation,
 } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
-import { personaClient } from '@/services/persona-client';
-import type { CreatePersonaRequest, UpdatePersonaRequest, PersonaNews } from '@/types/persona';
+import type { CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
@@ -27,55 +27,15 @@ export function PersonaEditPage() {
   const deletePersonaMutation = useDeletePersonaMutation();
   const personas = personasQuery.data ?? [];
   const [error, setError] = useState<string | null>(null);
-  const [news, setNews] = useState<PersonaNews[]>([]);
-  const [newsLoading, setNewsLoading] = useState(false);
-  const [newsError, setNewsError] = useState<string | null>(null);
-  const newsRequestRef = useRef(0);
 
   const isNew = !id || id === 'new';
   const deleting = deletePersonaMutation.isPending;
 
   const persona = isNew ? null : personas.find((p) => p.id === id) ?? null;
-
-  const loadNews = useCallback(async (personaId: string, enabled: boolean) => {
-    const requestId = newsRequestRef.current + 1;
-    newsRequestRef.current = requestId;
-    setNews([]);
-    setNewsError(null);
-
-    if (!enabled) {
-      setNewsLoading(false);
-      return;
-    }
-
-    setNewsLoading(true);
-    try {
-      const items = await personaClient.getNews(personaId);
-      if (newsRequestRef.current === requestId) {
-        setNews(items);
-      }
-    } catch {
-      if (newsRequestRef.current === requestId) {
-        setNews([]);
-        setNewsError(t('persona.news.loadError'));
-      }
-    } finally {
-      if (newsRequestRef.current === requestId) {
-        setNewsLoading(false);
-      }
-    }
-  }, [t]);
-
-  useEffect(() => {
-    if (persona) {
-      loadNews(persona.id, Boolean(persona.newsEnabled));
-    } else {
-      newsRequestRef.current += 1;
-      setNews([]);
-      setNewsError(null);
-      setNewsLoading(false);
-    }
-  }, [persona?.id, persona?.newsEnabled, loadNews]);
+  const newsQuery = usePersonaNewsQuery(persona?.id, Boolean(persona?.newsEnabled));
+  const news = newsQuery.data ?? [];
+  const newsLoading = newsQuery.isPending;
+  const newsError = newsQuery.error ? t('persona.news.loadError') : null;
 
   const handleSave = async (req: CreatePersonaRequest) => {
     setError(null);
@@ -90,8 +50,7 @@ export function PersonaEditPage() {
   const handleUpdate = async (personaId: string, req: UpdatePersonaRequest) => {
     setError(null);
     try {
-      const updated = await updatePersonaMutation.mutateAsync({ id: personaId, request: req });
-      await loadNews(updated.id, Boolean(updated.newsEnabled));
+      await updatePersonaMutation.mutateAsync({ id: personaId, request: req });
     } catch (e) {
       setError(getErrorMessage(e, 'Failed to update the persona.'));
     }

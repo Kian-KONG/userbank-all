@@ -1,7 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, Trash2, Search, FolderTree, FileText, ChevronRight, ChevronDown, Loader2 } from 'lucide-react';
-import { apiClient } from '@/services/api-client';
+import { ErrorMessage } from '@/components/ErrorMessage';
+import {
+  useDeletePersonaDocumentMutation,
+  usePersonaDocumentsQuery,
+  useUploadPersonaDocumentMutation,
+} from '@/features/persona/hooks/usePersonaDocumentQueries';
+import { getErrorMessage } from '@/lib/errors';
 import type { PersonaDocument, DocTreeNode } from '@/types/persona';
 import { cn } from '@/lib/utils';
 
@@ -13,47 +19,45 @@ interface Props {
 
 export function PersonaDocumentPanel({ personaId }: Props) {
   const { t } = useTranslation();
-  const [docs, setDocs] = useState<PersonaDocument[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const documentsQuery = usePersonaDocumentsQuery(personaId);
+  const uploadDocumentMutation = useUploadPersonaDocumentMutation(personaId);
+  const deleteDocumentMutation = useDeletePersonaDocumentMutation(personaId);
+  const docs = documentsQuery.data ?? [];
+  const loading = documentsQuery.isPending;
+  const uploading = uploadDocumentMutation.isPending;
+  const error = deleteDocumentMutation.error
+    ? getErrorMessage(deleteDocumentMutation.error, 'Failed to delete the document.')
+    : uploadDocumentMutation.error
+      ? getErrorMessage(uploadDocumentMutation.error, 'Failed to upload the document.')
+      : documentsQuery.error
+        ? getErrorMessage(documentsQuery.error, 'Failed to load persona documents.')
+        : null;
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<PersonaDocument | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('fulltext');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchDocs = async () => {
-    setLoading(true);
-    try {
-      const list = await apiClient.listPersonaDocuments(personaId);
-      setDocs(list);
-    } catch { /* ignore */ }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchDocs();
-  }, [personaId]);
-
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploading(true);
     setUploadProgress(0);
     try {
-      await apiClient.uploadPersonaDocument(personaId, file, setUploadProgress);
-      await fetchDocs();
-    } catch { /* ignore */ }
-    setUploading(false);
-    setUploadProgress(null);
-    e.target.value = '';
+      await uploadDocumentMutation.mutateAsync({ file, onProgress: setUploadProgress });
+    } catch {
+      return;
+    } finally {
+      setUploadProgress(null);
+      e.target.value = '';
+    }
   };
 
   const handleDelete = async (docId: string) => {
     try {
-      await apiClient.deletePersonaDocument(personaId, docId);
+      await deleteDocumentMutation.mutateAsync(docId);
       if (selectedDoc?.id === docId) setSelectedDoc(null);
-      await fetchDocs();
-    } catch { /* ignore */ }
+    } catch {
+      return;
+    }
   };
 
   const searchResults = useMemo(() => {
@@ -72,6 +76,12 @@ export function PersonaDocumentPanel({ personaId }: Props) {
   return (
     <div>
       <h3 className="text-sm font-medium mb-3">{t('persona.documents')}</h3>
+
+      {error && (
+        <div className="mb-3">
+          <ErrorMessage message={error} />
+        </div>
+      )}
 
       {/* Upload + file list row */}
       <div className="flex items-center gap-2 mb-3">

@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
+import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { personaClient } from '@/services/persona-client';
 import { hashCode } from '@/lib/avatar-utils';
 import { useChatStore } from '@/stores/chat';
 import { INTERVIEW_THEME } from '@/lib/interview-style';
-import type { Persona, PersonaNews } from '@/types/persona';
+import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
@@ -25,9 +25,10 @@ export function PersonaPanel({ persona }: Props) {
   const interviewStyle = useChatStore((s) => s.interviewStyle);
   const theme = INTERVIEW_THEME[interviewStyle];
   const traits = persona.traits;
-  const [news, setNews] = useState<PersonaNews[]>([]);
-  const [newsLoading, setNewsLoading] = useState(false);
-  const [newsError, setNewsError] = useState<string | null>(null);
+  const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
+  const news = newsQuery.data ?? [];
+  const newsLoading = newsQuery.isPending;
+  const newsError = newsQuery.error ? t('persona.news.loadError') : null;
 
   const metaTags = useMemo(() => {
     const seed = hashCode(persona.name);
@@ -63,39 +64,6 @@ export function PersonaPanel({ persona }: Props) {
       { text: t('chat.theyKnow.mock2'), date: 'Sep 28' },
     ];
   }, [traits, t]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setNews([]);
-    setNewsError(null);
-
-    if (!persona.newsEnabled) {
-      setNewsLoading(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    setNewsLoading(true);
-    personaClient
-      .getNews(persona.id)
-      .then((items) => {
-        if (!cancelled) setNews(items);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNews([]);
-          setNewsError(t('persona.news.loadError'));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setNewsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [persona.id, persona.newsEnabled, t]);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
