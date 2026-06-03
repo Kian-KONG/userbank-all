@@ -80,9 +80,6 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const existing = await getPersona(id);
     if (!existing) return reply.status(404).send({ error: 'Persona not found' });
-    if (existing.source === 'seed') {
-      return reply.status(403).send({ error: 'Built-in personas cannot be updated' });
-    }
     if (existing.source !== 'seed' && existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
