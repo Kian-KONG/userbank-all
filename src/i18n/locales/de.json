@@ -6,12 +6,40 @@
   },
   "app": {
     "title": "Userbank",
-    "version": "userbank v0.1.0"
+    "version": "userbank v0.1.0",
+    "workspace": "UserBank 0.9 for BBX",
+    "notifications": "Benachrichtigungen"
   },
   "nav": {
+    "home": "Start",
+    "chats": "Chats",
+    "productIdeas": "Produktideen",
+    "personaLibrary": "Persona-Bibliothek",
+    "knowledgeLibrary": "Wissensbibliothek",
+    "settings": "Einstellungen",
+    "collapseSidebar": "Seitenleiste einklappen",
+    "expandSidebar": "Seitenleiste ausklappen",
     "persona": "Persona",
     "product": "Produkt",
     "knowledge": "Wissensbasis"
+  },
+  "landing": {
+    "hero": {
+      "title": "Erstellen Sie eine neue Persona und starten Sie Ihre Recherche",
+      "placeholder": "Was ist Ihr Forschungsziel und mit wem möchten Sie sprechen?",
+      "create": "Persona erstellen"
+    },
+    "recent": {
+      "title": "Kürzlich gechattet",
+      "continue": "Unterhaltung fortsetzen",
+      "today": "Heute",
+      "yesterday": "Gestern",
+      "daysAgo": "Vor {{count}} Tagen"
+    },
+    "northStar": {
+      "title": "Business Persona North Star",
+      "defaultLabel": "Demanding"
+    }
   },
   "chat": {
     "pageTitle": "userbank",

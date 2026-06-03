@@ -11,7 +11,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Rubik', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
-        secondary: ['"Noto Sans"', 'sans-serif'],
+        secondary: ['Georgia', '"Times New Roman"', 'serif'],
+        serif: ['Georgia', '"Times New Roman"', 'serif'],
       },
       fontSize: {
         xs: ['var(--font-size-xs)', { lineHeight: 'var(--line-height-xs)' }],

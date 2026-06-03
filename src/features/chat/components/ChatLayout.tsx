@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelLeft, PanelRight, X } from 'lucide-react';
-import { ChatNavRail } from './ChatNavRail';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -23,8 +22,6 @@ export function ChatLayout({ listPanel, mainPanel, personaPanel, toolbar }: Prop
 
   return (
     <div className="relative h-full flex min-h-0 bg-background">
-      <ChatNavRail />
-
       {(listOpen || personaOpen) && (
         <button
           type="button"
@@ -36,7 +33,7 @@ export function ChatLayout({ listPanel, mainPanel, personaPanel, toolbar }: Prop
 
       <aside
         className={cn(
-          'chat-drawer-panel left-0 md:left-14 w-[300px] xl:w-[340px] border-r',
+          'chat-drawer-panel left-0 w-[300px] xl:w-[340px] border-r',
           listOpen ? 'flex' : 'hidden lg:flex',
         )}
       >

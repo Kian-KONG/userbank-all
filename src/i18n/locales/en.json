@@ -6,12 +6,40 @@
   },
   "app": {
     "title": "Userbank",
-    "version": "userbank v0.1.0"
+    "version": "userbank v0.1.0",
+    "workspace": "UserBank 0.9 for BBX",
+    "notifications": "Notifications"
   },
   "nav": {
+    "home": "Home",
+    "chats": "Chats",
+    "productIdeas": "Product Ideas",
+    "personaLibrary": "Persona Library",
+    "knowledgeLibrary": "Knowledge Library",
+    "settings": "Settings",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
     "persona": "Persona",
     "product": "Product",
     "knowledge": "Knowledge"
+  },
+  "landing": {
+    "hero": {
+      "title": "Build a new persona and start researching",
+      "placeholder": "What is your research goal and people you like to talk to?",
+      "create": "Create Persona"
+    },
+    "recent": {
+      "title": "Recently Chatted",
+      "continue": "Continue Conversation",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "daysAgo": "{{count}} Days Ago"
+    },
+    "northStar": {
+      "title": "Business Persona North Star",
+      "defaultLabel": "Demanding"
+    }
   },
   "chat": {
     "pageTitle": "userbank",

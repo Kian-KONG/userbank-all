@@ -33,6 +33,7 @@ export function getApiBaseUrl(): string {
 
 export const ROUTES = {
   PERSONA: '/persona',
+  PERSONA_POOL: '/persona/pool',
   PERSONA_CHAT: '/persona/chat',
   PERSONA_CHAT_CONV: '/persona/chat/:convId',
   PERSONA_CHAT_HISTORY: '/persona/chat/history',

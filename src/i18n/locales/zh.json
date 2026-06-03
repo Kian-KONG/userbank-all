@@ -6,12 +6,40 @@
   },
   "app": {
     "title": "Userbank",
-    "version": "userbank v0.1.0"
+    "version": "userbank v0.1.0",
+    "workspace": "UserBank 0.9 for BBX",
+    "notifications": "通知"
   },
   "nav": {
+    "home": "首页",
+    "chats": "聊天",
+    "productIdeas": "产品创意",
+    "personaLibrary": "Persona 库",
+    "knowledgeLibrary": "知识库",
+    "settings": "设置",
+    "collapseSidebar": "折叠侧边栏",
+    "expandSidebar": "展开侧边栏",
     "persona": "人格",
     "product": "产品",
     "knowledge": "知识库"
+  },
+  "landing": {
+    "hero": {
+      "title": "创建新 Persona，开始你的研究",
+      "placeholder": "你的研究目标是什么？你想与哪类人对话？",
+      "create": "创建 Persona"
+    },
+    "recent": {
+      "title": "最近聊天",
+      "continue": "继续对话",
+      "today": "今天",
+      "yesterday": "昨天",
+      "daysAgo": "{{count}} 天前"
+    },
+    "northStar": {
+      "title": "Business Persona North Star",
+      "defaultLabel": "Demanding"
+    }
   },
   "chat": {
     "pageTitle": "userbank",

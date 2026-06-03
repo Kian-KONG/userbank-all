@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useChatStore } from '@/stores/chat';
 import { usePersonaStore } from '@/stores/persona';
 import { useConversationStore } from '@/stores/conversation';
 import { ChatContainer } from '@/features/chat/components/ChatContainer';
 import { ChatLayout } from '@/features/chat/components/ChatLayout';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
-import { PersonaPool } from '@/pages/PersonaPool';
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { ROUTES } from '@/constants';
 
 export function ChatView() {
   const navigate = useNavigate();
+  const { convId } = useParams();
   const [searchParams] = useSearchParams();
 
   const setSelectedPersona = useChatStore((s) => s.setSelectedPersona);
@@ -39,6 +40,26 @@ export function ChatView() {
     }
   }, [searchParams, setSelectedPersona]);
 
+  useEffect(() => {
+    if (!initialized) return;
+    if (!selectedPersonaId && !searchParams.get('persona')) {
+      navigate(ROUTES.PERSONA_POOL, { replace: true });
+    }
+  }, [initialized, selectedPersonaId, searchParams, navigate]);
+
+  useEffect(() => {
+    if (!initialized || !convId) return;
+
+    const loadConv = async () => {
+      const conv = useConversationStore.getState().conversations.find((c) => c.id === convId);
+      if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
+      const msgs = await loadConversation(convId);
+      loadChatMsgs(msgs, convId);
+    };
+
+    loadConv();
+  }, [initialized, convId, loadConversation, loadChatMsgs, setSelectedPersonaSilent]);
+
   if (!initialized) {
     return (
       <div className="flex items-center justify-center py-16 h-full">
@@ -48,7 +69,11 @@ export function ChatView() {
   }
 
   if (!activePersona) {
-    return <PersonaPool />;
+    return (
+      <div className="flex items-center justify-center py-16 h-full">
+        <LoadingSpinner />
+      </div>
+    );
   }
 
   const handleSelectConversation = async (id: string) => {
@@ -56,11 +81,15 @@ export function ChatView() {
     if (conv?.personaId) setSelectedPersonaSilent(conv.personaId);
     const msgs = await loadConversation(id);
     loadChatMsgs(msgs, id);
+    navigate(`${ROUTES.PERSONA_CHAT}/${id}?persona=${conv?.personaId ?? activePersona.id}`, {
+      replace: true,
+    });
   };
 
   const handleNewConversation = (style: 'interview_b2b' | 'interview_b2c') => {
     setInterviewStyle(style);
     clearMessages();
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${activePersona.id}`, { replace: true });
   };
 
   return (
@@ -78,7 +107,7 @@ export function ChatView() {
         personaPanel={<PersonaPanel persona={activePersona} />}
         toolbar={
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => navigate(ROUTES.PERSONA_POOL)}
             className="text-sm text-muted-foreground hover:text-foreground"
           >
             ←

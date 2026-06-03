@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthGuard } from './components/AuthGuard';
 import { Layout } from './components/Layout';
 import { PersonaSectionLayout } from './components/PersonaSectionLayout';
+import { PersonaLandingPage } from './pages/PersonaLandingPage';
 import { PersonaPool } from './pages/PersonaPool';
 import { ChatView } from './pages/ChatView';
 import { PersonaEditList } from './pages/PersonaEditList';
@@ -23,7 +24,8 @@ export default function App() {
         <Route element={<AuthGuard />}>
           <Route element={<Layout />}>
             <Route path="/persona" element={<PersonaSectionLayout />}>
-              <Route index element={<PersonaPool />} />
+              <Route index element={<PersonaLandingPage />} />
+              <Route path="pool" element={<PersonaPool />} />
               <Route path="chat" element={<ChatView />} />
               <Route path="chat/history" element={<Navigate to={ROUTES.PERSONA_CHAT} replace />} />
               <Route path="chat/product" element={<ProductPage />} />
