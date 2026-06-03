@@ -44,3 +44,8 @@ export const ROUTES = {
   KNOWLEDGE: '/knowledge',
   PRODUCT: '/product',
 } as const;
+
+// ==================== BRANDING ====================
+
+export const APP_NAME = 'User Bank';
+export const APP_LOGO_SRC = '/logo.png';

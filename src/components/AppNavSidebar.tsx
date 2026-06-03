@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   BookOpen,
-  Bot,
   ChevronLeft,
   ChevronRight,
   Lightbulb,
@@ -11,6 +10,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
+import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
 import { useSidebarStore } from '@/stores/sidebar';
@@ -91,9 +91,7 @@ export function AppNavSidebar() {
         )}
       >
         <div className={cn('flex items-center gap-2 min-w-0', collapsed && 'justify-center')}>
-          <div className="h-9 w-9 shrink-0 rounded-full bg-primary/15 flex items-center justify-center">
-            <Bot className="h-5 w-5 text-primary" />
-          </div>
+          <AppLogo className="h-9 w-9 shrink-0" />
           {!collapsed && (
             <span className="text-sm font-semibold truncate">{t('app.title')}</span>
           )}

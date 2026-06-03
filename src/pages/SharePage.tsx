@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { AppLogo } from '@/components/AppLogo';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { APP_NAME } from '@/constants';
 import { apiClient } from '@/services/api-client';
 
 interface SharedData {
@@ -21,8 +23,8 @@ export function SharePage() {
     apiClient.getSharedConversation(shareId)
       .then(d => {
         setData(d);
-        document.title = d.title || 'userbank';
-        setMeta('og:title', d.title || 'Userbank');
+        document.title = d.title || APP_NAME;
+        setMeta('og:title', d.title || APP_NAME);
         setMeta('og:description', d.personaName
           ? `Chat with ${d.personaName} · ${d.messages.length} messages`
           : `${d.messages.length} messages`);
@@ -31,8 +33,8 @@ export function SharePage() {
       .finally(() => setLoading(false));
 
     return () => {
-      document.title = 'Userbank';
-      setMeta('og:title', 'Userbank');
+      document.title = APP_NAME;
+      setMeta('og:title', APP_NAME);
       setMeta('og:description', 'Shared conversation');
     };
   }, [shareId]);
@@ -59,9 +61,10 @@ export function SharePage() {
         <div className="mx-auto max-w-[960px] px-4 py-3">
           <a
             href="/"
-            className="text-[1.25rem] font-bold no-underline hover:opacity-80 transition-opacity"
+            className="inline-flex items-center gap-2 text-[1.25rem] font-bold no-underline hover:opacity-80 transition-opacity"
           >
-            Userbank
+            <AppLogo className="h-8 w-8" />
+            {APP_NAME}
           </a>
         </div>
       </header>
@@ -101,7 +104,7 @@ export function SharePage() {
       </main>
 
       <footer className="border-t border-border text-center py-4">
-        <p className="text-xs text-muted-foreground">Shared via Userbank</p>
+        <p className="text-xs text-muted-foreground">Shared via {APP_NAME}</p>
       </footer>
     </div>
   );

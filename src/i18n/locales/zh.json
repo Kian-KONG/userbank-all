@@ -5,9 +5,9 @@
     "close": "关闭"
   },
   "app": {
-    "title": "Userbank",
-    "version": "userbank v0.1.0",
-    "workspace": "UserBank 0.9 for BBX",
+    "title": "User Bank",
+    "version": "User Bank v0.1.0",
+    "workspace": "User Bank 0.9 for BBX",
     "notifications": "通知"
   },
   "nav": {
@@ -42,7 +42,7 @@
     }
   },
   "chat": {
-    "pageTitle": "userbank",
+    "pageTitle": "User Bank",
     "empty": "开始对话。",
     "placeholder": "输入问题...",
     "send": "发送",
