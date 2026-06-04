@@ -68,7 +68,9 @@ export async function listPersonas(groupId?: string | null): Promise<Persona[]> 
       .where(or(eq(personas.groupId, groupId), eq(personas.source, 'seed')))
       .orderBy(personas.createdAt) as Persona[];
   }
-  return await db.select().from(personas).orderBy(personas.createdAt) as Persona[];
+  return await db.select().from(personas)
+    .where(eq(personas.source, 'seed'))
+    .orderBy(personas.createdAt) as Persona[];
 }
 
 export async function getPersona(id: string): Promise<Persona | null> {

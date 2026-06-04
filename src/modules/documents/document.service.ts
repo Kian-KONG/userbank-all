@@ -35,12 +35,10 @@ export interface DocumentRow {
 }
 
 export async function listDocuments(groupId?: string | null): Promise<DocumentRow[]> {
-  if (groupId) {
-    return await db.select().from(documents)
-      .where(eq(documents.groupId, groupId))
-      .orderBy(documents.createdAt) as DocumentRow[];
-  }
-  return await db.select().from(documents) as DocumentRow[];
+  if (!groupId) return [];
+  return await db.select().from(documents)
+    .where(eq(documents.groupId, groupId))
+    .orderBy(documents.createdAt) as DocumentRow[];
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {

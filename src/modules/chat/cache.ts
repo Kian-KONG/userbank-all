@@ -10,10 +10,14 @@ function hashKey(text: string): string {
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
+export function buildEmbeddingCacheKey(text: string): string {
+  return `${EMBEDDING_PREFIX}${hashKey(text)}`;
+}
+
 // --- Embedding cache ---
 
 export async function getCachedEmbedding(text: string): Promise<number[] | null> {
-  const key = `${EMBEDDING_PREFIX}${hashKey(text)}`;
+  const key = buildEmbeddingCacheKey(text);
   const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
@@ -24,7 +28,7 @@ export async function getCachedEmbedding(text: string): Promise<number[] | null>
 }
 
 export async function setCachedEmbedding(text: string, embedding: number[]): Promise<void> {
-  const key = `${EMBEDDING_PREFIX}${hashKey(text)}`;
+  const key = buildEmbeddingCacheKey(text);
   await getRedis().set(key, JSON.stringify(embedding), 'EX', EMBEDDING_TTL);
 }
 
@@ -35,8 +39,16 @@ export interface CachedRAG {
   citations: { id: string; title: string; snippet: string }[];
 }
 
-export async function getCachedRAGResults(questionHash: string, personaId?: string): Promise<CachedRAG | null> {
-  const key = `${RAG_PREFIX}${personaId || 'global'}:${questionHash}`;
+function ragScope(groupId: string, personaId?: string): string {
+  return `${groupId}:${personaId || 'global'}`;
+}
+
+export function buildRAGCacheKey(questionHash: string, groupId: string, personaId?: string): string {
+  return `${RAG_PREFIX}${ragScope(groupId, personaId)}:${questionHash}`;
+}
+
+export async function getCachedRAGResults(questionHash: string, groupId: string, personaId?: string): Promise<CachedRAG | null> {
+  const key = buildRAGCacheKey(questionHash, groupId, personaId);
   const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
@@ -49,16 +61,26 @@ export async function getCachedRAGResults(questionHash: string, personaId?: stri
   }
 }
 
-export async function setCachedRAGResults(questionHash: string, personaId: string | undefined, texts: string[], citations: { id: string; title: string; snippet: string }[]): Promise<void> {
-  const key = `${RAG_PREFIX}${personaId || 'global'}:${questionHash}`;
+export async function setCachedRAGResults(
+  questionHash: string,
+  groupId: string,
+  personaId: string | undefined,
+  texts: string[],
+  citations: { id: string; title: string; snippet: string }[],
+): Promise<void> {
+  const key = buildRAGCacheKey(questionHash, groupId, personaId);
   const payload: CachedRAG = { texts, citations };
   await getRedis().set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
 
 // --- Native RAG document chunks cache ---
 
-const DOC_CHUNKS_KEY = 'native:doc-chunks';
+const DOC_CHUNKS_PREFIX = 'native:doc-chunks:';
 const DOC_CHUNKS_TTL = 600; // 10 minutes
+
+export function buildNativeDocChunksCacheKey(groupId: string): string {
+  return `${DOC_CHUNKS_PREFIX}${groupId}`;
+}
 
 export interface CachedDocChunks {
   documentId: string;
@@ -67,8 +89,8 @@ export interface CachedDocChunks {
   index: number;
 }
 
-export async function getCachedDocChunks(): Promise<CachedDocChunks[] | null> {
-  const raw = await getRedis().get(DOC_CHUNKS_KEY);
+export async function getCachedDocChunks(groupId: string): Promise<CachedDocChunks[] | null> {
+  const raw = await getRedis().get(buildNativeDocChunksCacheKey(groupId));
   if (!raw) return null;
   try {
     return JSON.parse(raw) as CachedDocChunks[];
@@ -77,6 +99,6 @@ export async function getCachedDocChunks(): Promise<CachedDocChunks[] | null> {
   }
 }
 
-export async function setCachedDocChunks(chunks: CachedDocChunks[]): Promise<void> {
-  await getRedis().set(DOC_CHUNKS_KEY, JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
+export async function setCachedDocChunks(groupId: string, chunks: CachedDocChunks[]): Promise<void> {
+  await getRedis().set(buildNativeDocChunksCacheKey(groupId), JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
 }

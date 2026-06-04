@@ -26,6 +26,7 @@ export interface AnswerResult extends LLMStreamResult {
 
 export interface ChatOptions {
   conversationId: string;
+  groupId: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
   personaId?: string;
@@ -45,7 +46,7 @@ function hashQuestion(q: string): string {
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
-  const { conversationId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval', styleId } = options;
+  const { conversationId, groupId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval', styleId } = options;
   const question = extractQuestion(newMessages);
 
   if (!question.trim()) {
@@ -89,10 +90,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
-    let allChunks = await getCachedDocChunks();
+    let allChunks = await getCachedDocChunks(groupId);
     if (!allChunks) {
-      allChunks = await getDocumentChunks();
-      setCachedDocChunks(allChunks).catch(() => {});
+      allChunks = await getDocumentChunks(groupId);
+      setCachedDocChunks(groupId, allChunks).catch(() => {});
     }
     nativeRAGChunks = allChunks;
     ragChunks = undefined;
@@ -105,7 +106,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     }
   } else if (questionVector) {
     const qHash = hashQuestion(question);
-    const cachedRAG = await getCachedRAGResults(qHash, personaId);
+    const cachedRAG = await getCachedRAGResults(qHash, groupId, personaId);
 
     if (cachedRAG) {
       ragChunks = cachedRAG.texts;
@@ -115,7 +116,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     } else {
       const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector, conversationId });
       if (trigger.shouldTrigger) {
-        const candidates = await search(questionVector, 10);
+        const candidates = await search(questionVector, groupId, 10);
         const relevantCandidates = candidates.filter(c => c.score >= env.RAG_SEARCH_THRESHOLD);
         if (relevantCandidates.length > 0) {
           const candidateTexts = relevantCandidates.map(c => c.metadata.text);
@@ -137,7 +138,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
               });
             }
             citations = cacheCitations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet, chunkIndex: c.chunkIndex }));
-            await setCachedRAGResults(qHash, personaId, topContexts, cacheCitations);
+            await setCachedRAGResults(qHash, groupId, personaId, topContexts, cacheCitations);
           }
         }
       }

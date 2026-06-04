@@ -50,10 +50,11 @@ export async function updateConversationPersona(conversationId: string, personaI
 }
 
 export async function listConversations(groupId?: string | null): Promise<ConversationRow[]> {
-  const conditions = [isNotNull(conversations.personaId)];
-  if (groupId) {
-    conditions.push(eq(conversations.groupId, groupId));
-  }
+  if (!groupId) return [];
+  const conditions = [
+    isNotNull(conversations.personaId),
+    eq(conversations.groupId, groupId),
+  ];
   return await db.select()
     .from(conversations)
     .where(and(...conditions))
@@ -99,6 +100,14 @@ export async function deleteShare(shareId: string): Promise<boolean> {
   const existing = await getShare(shareId);
   if (!existing) return false;
   await db.delete(sharedConversations).where(eq(sharedConversations.id, shareId));
+  return true;
+}
+
+export async function deleteShareByConversationId(conversationId: string): Promise<boolean> {
+  const [existing] = await db.select().from(sharedConversations)
+    .where(eq(sharedConversations.conversationId, conversationId)).limit(1);
+  if (!existing) return false;
+  await db.delete(sharedConversations).where(eq(sharedConversations.conversationId, conversationId));
   return true;
 }
 

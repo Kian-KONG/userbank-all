@@ -17,6 +17,8 @@ import { registerSkill, type Skill } from './registry.js';
 export interface DistillInput {
   /** Conversation to analyze */
   conversationId: string;
+  /** Organization scope for generated persona ownership */
+  groupId: string;
   /** Existing persona to update (if any) */
   personaId?: string;
   /** Optional name for auto-created persona */
@@ -80,7 +82,7 @@ Return ONLY the system prompt text, no JSON, no markdown.`;
 // ─── Skill implementation ───
 
 async function distillPersona(input: DistillInput): Promise<DistillOutput> {
-  const { conversationId, personaId, personaName } = input;
+  const { conversationId, groupId, personaId, personaName } = input;
 
   // 1. Load conversation history
   const messages = await getMessages(conversationId);
@@ -164,6 +166,7 @@ async function distillPersona(input: DistillInput): Promise<DistillOutput> {
       name: personaName || extracted.identity?.slice(0, 30) || 'Generated Persona',
       systemPrompt,
       traits: extracted,
+      groupId,
     });
     finalPersonaId = persona.id;
     finalName = persona.name;
