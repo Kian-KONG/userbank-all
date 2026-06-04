@@ -98,6 +98,7 @@
     },
     "theyKnow": {
       "title": "They Know",
+      "empty": "No entries yet. Add preferences or goals in the persona profile.",
       "mock1": "Industry trends and competitive landscape",
       "mock2": "Customer pain points in enterprise mobility"
     },

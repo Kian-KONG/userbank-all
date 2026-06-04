@@ -5,7 +5,6 @@ import { Pencil } from 'lucide-react';
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
-import { hashCode } from '@/lib/avatar-utils';
 import { useChatStore } from '@/stores/chat';
 import type { Persona } from '@/types/persona';
 
@@ -32,14 +31,20 @@ export function PersonaPanel({ persona }: Props) {
   const newsError = newsQuery.error ? t('persona.news.loadError') : null;
 
   const metaTags = useMemo(() => {
-    const seed = hashCode(persona.name);
-    const cities = ['Austin', 'Berlin', 'Shanghai', 'London', 'Tokyo'];
-    return [
-      String(28 + (seed % 20)),
-      seed % 2 === 0 ? t('chat.personaMeta.male') : t('chat.personaMeta.female'),
-      cities[seed % cities.length],
-    ];
-  }, [persona.name, t]);
+    const tags: string[] = [];
+    if (typeof traits?.age === 'number' && traits.age > 0) {
+      tags.push(String(traits.age));
+    }
+    if (traits?.gender === 'male') {
+      tags.push(t('chat.personaMeta.male'));
+    } else if (traits?.gender === 'female') {
+      tags.push(t('chat.personaMeta.female'));
+    }
+    if (traits?.location?.trim()) {
+      tags.push(traits.location.trim());
+    }
+    return tags;
+  }, [traits, t]);
 
   const hashtagTags = useMemo(() => {
     const fromTraits = [
@@ -53,18 +58,18 @@ export function PersonaPanel({ persona }: Props) {
   }, [traits, persona]);
 
   const theyKnowItems = useMemo(() => {
-    const items = traits?.preferences ?? traits?.goals ?? [];
-    if (items.length > 0) {
-      return items.slice(0, 4).map((text, i) => ({
-        text,
-        date: formatNewsDate(new Date(Date.now() - i * 86400000 * 7).toISOString()),
-      }));
-    }
-    return [
-      { text: t('chat.theyKnow.mock1'), date: 'Oct 12' },
-      { text: t('chat.theyKnow.mock2'), date: 'Sep 28' },
-    ];
-  }, [traits, t]);
+    const items =
+      (traits?.preferences?.length ? traits.preferences : undefined) ??
+      (traits?.goals?.length ? traits.goals : undefined) ??
+      (traits?.expertise?.length ? traits.expertise : undefined) ??
+      (persona.context?.topics?.length ? persona.context.topics : undefined) ??
+      [];
+    if (items.length === 0) return [];
+    return items.slice(0, 4).map((text, i) => ({
+      text,
+      date: formatNewsDate(new Date(Date.now() - i * 86400000 * 7).toISOString()),
+    }));
+  }, [traits, persona.context?.topics]);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
@@ -125,6 +130,9 @@ export function PersonaPanel({ persona }: Props) {
 
         <section className="mt-6">
           <h3 className="text-sm font-bold mb-3">{t('chat.theyKnow.title')}</h3>
+          {theyKnowItems.length === 0 && (
+            <p className="text-xs text-muted-foreground">{t('chat.theyKnow.empty')}</p>
+          )}
           <ul className="space-y-2">
             {theyKnowItems.map((item) => (
               <li
