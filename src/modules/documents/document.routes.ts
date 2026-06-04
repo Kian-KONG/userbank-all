@@ -122,7 +122,11 @@ export async function documentRoutes(app: FastifyInstance) {
     )).rows as any[];
     if (!chunk) return reply.status(404).send({ error: 'Chunk not found' });
 
-    const [vector] = await embed([content]);
+    const vectors = await embed([content]);
+    if (!vectors) {
+      return reply.status(502).send({ error: 'Embedding service is unavailable' });
+    }
+    const [vector] = vectors;
     await pool.query(
       `UPDATE document_chunks SET content = $1, embedding = $2::vector WHERE document_id = $3 AND chunk_index = $4`,
       [content, JSON.stringify(vector), id, idx],

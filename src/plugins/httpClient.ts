@@ -2,8 +2,9 @@ import { env } from '../config/env.js';
 
 const DEFAULT_TIMEOUT = 30_000;
 const MAX_RETRIES = 2;
+const RETRIABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
-interface HttpClientOptions {
+export interface HttpClientOptions {
   method?: string;
   headers?: Record<string, string>;
   body?: string | FormData | null;
@@ -11,7 +12,7 @@ interface HttpClientOptions {
   retries?: number;
 }
 
-interface HttpClientResponse<T = any> {
+export interface HttpClientResponse<T = any> {
   ok: boolean;
   status: number;
   data: T;
@@ -54,7 +55,14 @@ export async function request<T = any>(
       }
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
+        const httpError = new Error(`HTTP ${response.status}: ${JSON.stringify(data)}`);
+        lastError = httpError;
+        if (RETRIABLE_HTTP_STATUSES.has(response.status) && attempt < retries) {
+          const delay = Math.min(1000 * 2 ** attempt, 8000);
+          await new Promise(r => setTimeout(r, delay));
+          continue;
+        }
+        throw httpError;
       }
 
       return { ok: true, status: response.status, data };

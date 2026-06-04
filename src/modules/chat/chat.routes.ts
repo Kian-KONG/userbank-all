@@ -3,6 +3,7 @@ import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShare } from './context.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
+import { sendChatDependencyError } from './chat-errors.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 
@@ -115,41 +116,46 @@ async function handleChat(
   let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
   const personaId = typeof body.personaId === 'string' && body.personaId ? body.personaId : null;
 
-  if (!conversationId) {
-    if (!personaId) {
-      return reply.status(400).send({ error: 'personaId is required for new conversations' });
+  try {
+    if (!conversationId) {
+      if (!personaId) {
+        return reply.status(400).send({ error: 'personaId is required for new conversations' });
+      }
+      const firstMsg = newMessages.find(m => m.role === 'user');
+      const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
+      const { user } = request as { user: LogtoUser };
+      const conv = await createConversation(title, personaId, user.orgId);
+      conversationId = conv.id;
+    } else if (personaId) {
+      await updateConversationPersona(conversationId, personaId);
     }
-    const firstMsg = newMessages.find(m => m.role === 'user');
-    const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
-    const { user } = request as { user: LogtoUser };
-    const conv = await createConversation(title, personaId, user.orgId);
-    conversationId = conv.id;
-  } else if (personaId) {
-    await updateConversationPersona(conversationId, personaId);
-  }
 
-  let personaSystemPrompt: string | undefined;
-  if (personaId) {
-    const persona = await getPersona(personaId);
-    if (persona?.systemPrompt) {
-      personaSystemPrompt = persona.systemPrompt;
+    let personaSystemPrompt: string | undefined;
+    if (personaId) {
+      const persona = await getPersona(personaId);
+      if (persona?.systemPrompt) {
+        personaSystemPrompt = persona.systemPrompt;
+      }
     }
+
+    const result = await answer({
+      conversationId,
+      newMessages,
+      personaSystemPrompt,
+      personaId: personaId ?? undefined,
+      ragMode,
+      styleId: typeof body.styleId === 'string' ? body.styleId : undefined,
+    });
+
+    await writeSSE({
+      reply,
+      stream: result.stream,
+      abort: result.abort,
+      meta: { conversationId },
+      result: { citations: result.citations, usage: result.usage },
+    });
+  } catch (err) {
+    request.log.error({ err }, 'Chat request failed');
+    return sendChatDependencyError(reply, err);
   }
-
-  const result = await answer({
-    conversationId,
-    newMessages,
-    personaSystemPrompt,
-    personaId: personaId ?? undefined,
-    ragMode,
-    styleId: typeof body.styleId === 'string' ? body.styleId : undefined,
-  });
-
-  await writeSSE({
-    reply,
-    stream: result.stream,
-    abort: result.abort,
-    meta: { conversationId },
-    result: { citations: result.citations, usage: result.usage },
-  });
 }

@@ -126,6 +126,9 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     const texts = chunks.map(c => c.content);
     const vectors = await embed(texts);
+    if (!vectors) {
+      throw new Error('Embedding failed during document indexing');
+    }
 
     const chunkData = chunks.map(c => ({
       content: c.content,

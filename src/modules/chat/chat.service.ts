@@ -2,7 +2,7 @@ import { embed } from '../indexing/embedding.client.js';
 import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { rerank } from './reranker.client.js';
 import { complete } from './llm.client.js';
-import { saveMessage, saveMessages, type ChatCitation } from './context.js';
+import { saveMessage, type ChatCitation } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
@@ -59,23 +59,28 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     };
   }
 
-  // 1. Save user messages
-  const userMsgs = newMessages.filter(m => m.role === 'user');
-  if (userMsgs.length > 0) {
-    await saveMessages(conversationId, userMsgs.map(m => ({
-      role: 'user' as const,
-      content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-    })));
+  // 1. Persist only the latest user turn (client may send full history)
+  const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
+  if (lastUser) {
+    const content = typeof lastUser.content === 'string'
+      ? lastUser.content
+      : JSON.stringify(lastUser.content);
+    await saveMessage(conversationId, 'user', content);
   }
 
-  // 2. Embed question
-  let questionVector: number[];
+  // 2. Embed question (retries + optional degrade without failing the chat)
+  let questionVector: number[] | undefined;
   const cachedEmb = await getCachedEmbedding(question);
   if (cachedEmb) {
     questionVector = cachedEmb;
   } else {
-    [questionVector] = await embed([question]);
-    await setCachedEmbedding(question, questionVector);
+    const vectors = await embed([question], { softFail: true });
+    if (vectors?.[0]) {
+      questionVector = vectors[0];
+      await setCachedEmbedding(question, questionVector);
+    } else {
+      console.warn('Embedding unavailable; continuing without vector RAG and memory retrieval.');
+    }
   }
 
   // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
@@ -98,7 +103,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.index });
       }
     }
-  } else {
+  } else if (questionVector) {
     const qHash = hashQuestion(question);
     const cachedRAG = await getCachedRAGResults(qHash, personaId);
 
@@ -114,7 +119,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         const relevantCandidates = candidates.filter(c => c.score >= env.RAG_SEARCH_THRESHOLD);
         if (relevantCandidates.length > 0) {
           const candidateTexts = relevantCandidates.map(c => c.metadata.text);
-          const ranked = await rerank(question, candidateTexts, 4);
+          const ranked = await rerank(question, candidateTexts, 4, { fallbackToSearchOrder: true });
           const goodRanked = ranked.filter(r => r.score >= env.RAG_RERANK_THRESHOLD);
 
           if (goodRanked.length > 0) {
@@ -145,7 +150,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     incomingMessages: newMessages,
     ragChunks,
     nativeRAGChunks,
-    questionEmbedding: questionVector,
+    questionEmbedding: questionVector ?? undefined,
     personaPrompt: personaSystemPrompt,
   });
 

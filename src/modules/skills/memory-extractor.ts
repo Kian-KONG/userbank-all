@@ -95,7 +95,7 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
   if (validItems.length === 0) return { extracted: extracted, stored: 0 };
 
   const embeddings = embedMemories
-    ? await embed(validItems.map(item => item.content))
+    ? (await embed(validItems.map(item => item.content))) ?? undefined
     : undefined;
 
   for (let i = 0; i < validItems.length; i++) {

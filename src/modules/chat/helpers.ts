@@ -1,6 +1,7 @@
 import type { ChatMessage, MessageContent } from './types.js';
 import type { FastifyReply } from 'fastify';
 import { ServerResponse } from 'node:http';
+import { classifyChatDependencyError } from './chat-errors.js';
 
 // ─── Message Normalization ────────────────────────────────────────
 
@@ -88,9 +89,9 @@ export async function writeSSE(options: SSEOptions): Promise<void> {
     }
   } catch (err) {
     if (!destroyed) {
-      const message = err instanceof Error ? err.message : String(err);
+      const body = classifyChatDependencyError(err);
       try {
-        raw.write(`event: error\ndata: ${JSON.stringify({ error: message })}\n\n`);
+        raw.write(`event: error\ndata: ${JSON.stringify(body)}\n\n`);
       } catch { /* ignore */ }
     }
   } finally {
