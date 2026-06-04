@@ -3,7 +3,7 @@ import type { ChatMessage as ChatMessageType } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 import { CitationsList } from './CitationsList';
-import { Markdown } from '@/components/Markdown';
+import { ChatMessageContent } from './ChatMessageContent';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { ThinkingLabel } from './ThinkingLabel';
@@ -18,57 +18,62 @@ interface Props {
   streamDuration?: number;
 }
 
+/** 与常见 IM 一致：上限 640px，短内容由文字自然撑开宽度 */
+const BUBBLE_CLASS =
+  'box-border max-w-[640px] w-max rounded-[16px] px-5 py-3 text-[14px] leading-relaxed shadow-sm';
+
 export function ChatMessage({ message, persona, audience, isStreaming, streamDuration }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
 
-  const bubble = (
-    <div
+  return (
+    <article
       className={cn(
-        'max-w-[min(85%,640px)] rounded-[16px] px-5 py-3 shadow-sm',
-        isUser
-          ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
-          : 'bg-message-ai text-foreground',
+        'flex w-full py-2',
+        isUser ? 'justify-end' : 'justify-start gap-3',
       )}
     >
-      <div className="min-w-0 break-words text-[14px] leading-relaxed">
-        {message.content && <Markdown content={message.content} />}
-        {isStreaming && (
-          <span className="inline-block w-1.5 h-4 ml-0.5 bg-current opacity-70 animate-pulse align-text-bottom" />
-        )}
-      </div>
-      {message.citations && message.citations.length > 0 && (
-        <CitationsList citations={message.citations} />
-      )}
-      {message.usage && message.usage.total_tokens > 0 && (
-        <Badge variant="secondary" className="mt-2 text-xs normal-case">
-          {t('chat.tokens')}: {message.usage.total_tokens}
-        </Badge>
-      )}
-    </div>
-  );
-
-  return (
-    <article className={cn('flex py-2', isUser ? 'justify-end' : 'justify-start gap-3')}>
       {!isUser && persona && (
         <div className="shrink-0 pt-1">
           <PersonaAvatar persona={persona} size="sm" audience={audience} />
         </div>
       )}
 
-      <div className={cn('flex flex-col min-w-0', isUser ? 'items-end' : 'items-start')}>
+      <div className={cn('flex flex-col', isUser ? 'items-end' : 'items-start min-w-0')}>
         {!isUser && isStreaming && (
-          <p className="text-xs text-muted-foreground mb-1 px-1">
+          <p className="mb-1 px-1 text-xs text-muted-foreground">
             <ThinkingLabel />
           </p>
         )}
         {showThought && (
-          <p className="text-xs text-muted-foreground mb-1 px-1">
+          <p className="mb-1 px-1 text-xs text-muted-foreground">
             {t('chat.thought')} · {streamDuration.toFixed(1)}s
           </p>
         )}
-        {bubble}
+
+        <div
+          className={cn(
+            BUBBLE_CLASS,
+            isUser
+              ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
+              : 'bg-message-ai text-foreground',
+          )}
+        >
+          {message.content && <ChatMessageContent content={message.content} />}
+          {isStreaming && (
+            <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
+          )}
+          {message.citations && message.citations.length > 0 && (
+            <CitationsList citations={message.citations} />
+          )}
+          {message.usage && message.usage.total_tokens > 0 && (
+            <Badge variant="secondary" className="mt-2 text-xs normal-case">
+              {t('chat.tokens')}: {message.usage.total_tokens}
+            </Badge>
+          )}
+        </div>
+
         {!isUser && isStreaming && (
           <p className="mt-1 px-1">
             <BlockBar />

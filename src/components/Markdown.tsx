@@ -46,11 +46,12 @@ const components: Partial<Components> = {
 
 interface Props {
   content: string;
+  components?: Partial<Components>;
 }
 
-export function Markdown({ content }: Props) {
+export function Markdown({ content, components: extraComponents }: Props) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ ...components, ...extraComponents }}>
       {content}
     </ReactMarkdown>
   );

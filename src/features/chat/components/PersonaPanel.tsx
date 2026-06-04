@@ -67,30 +67,31 @@ export function PersonaPanel({ persona }: Props) {
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
-      <div className="flex-1 overflow-y-auto scrollbar-none px-5 py-5">
-        <div className="flex flex-col items-center text-center">
-          <PersonaAvatar persona={persona} size="md" audience={interviewStyle} />
-          <div className="mt-3 flex items-center justify-center gap-1.5">
-            <h2 className="text-lg font-bold">{persona.name}</h2>
+      <div className="flex-1 overflow-y-auto scrollbar-none px-8 py-3 text-left">
+        <div className="flex items-center gap-3">
+          <PersonaAvatar persona={persona} size="sm" audience={interviewStyle} />
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <h2 className="truncate text-lg font-bold">{persona.name}</h2>
             <button
+              type="button"
               onClick={() => navigate(`/persona/management/${persona.id}`)}
-              className="h-6 w-6 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-sidebar-hover transition-colors shrink-0"
+              className="h-6 w-6 inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground transition-colors"
               aria-label={t('persona.form.edit')}
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
           </div>
+        </div>
 
-          <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-            {metaTags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center rounded-[var(--radius-pill)] border border-border bg-background px-2.5 py-0.5 text-xs text-muted-foreground"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {metaTags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center rounded-[var(--radius-pill)] border border-border bg-background px-2.5 py-0.5 text-xs text-muted-foreground"
+            >
+              {tag}
+            </span>
+          ))}
         </div>
 
         {persona.description && (
