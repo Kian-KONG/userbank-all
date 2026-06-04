@@ -18,9 +18,13 @@ interface Props {
   streamDuration?: number;
 }
 
-/** 与常见 IM 一致：上限 640px，短内容由文字自然撑开宽度 */
+/** 不超过聊天主区域 80%（且上限 640px）；AI 行需为头像留出空间 */
 const BUBBLE_CLASS =
-  'box-border max-w-[640px] w-max rounded-[16px] px-5 py-3 text-[14px] leading-relaxed shadow-sm';
+  'box-border w-max max-w-full rounded-[16px] px-5 py-3 text-[14px] leading-relaxed shadow-sm';
+
+const BUBBLE_WRAPPER_USER = 'min-w-0 max-w-[min(80%,640px)]';
+const BUBBLE_WRAPPER_ASSISTANT =
+  'min-w-0 max-w-[min(80%,calc(100%-3.25rem),640px)]';
 
 export function ChatMessage({ message, persona, audience, isStreaming, streamDuration }: Props) {
   const { t } = useTranslation();
@@ -30,7 +34,7 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
   return (
     <article
       className={cn(
-        'flex w-full py-2',
+        'flex w-full min-w-0 py-2',
         isUser ? 'justify-end' : 'justify-start gap-3',
       )}
     >
@@ -40,7 +44,12 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
         </div>
       )}
 
-      <div className={cn('flex flex-col', isUser ? 'items-end' : 'items-start min-w-0')}>
+      <div
+        className={cn(
+          'flex flex-col',
+          isUser ? cn('items-end', BUBBLE_WRAPPER_USER) : cn('items-start', BUBBLE_WRAPPER_ASSISTANT),
+        )}
+      >
         {!isUser && isStreaming && (
           <p className="mb-1 px-1 text-xs text-muted-foreground">
             <ThinkingLabel />
