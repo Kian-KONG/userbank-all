@@ -1,4 +1,5 @@
 import { getApiBaseUrl } from '@/constants';
+import { createHttpError } from '@/lib/errors';
 import { getAuthToken } from '@/stores/auth';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, PersonaNews } from '@/types/persona';
 
@@ -33,10 +34,7 @@ export const personaClient = {
       headers: { ...authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ description, existingPrompt }),
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Generate failed (${res.status}): ${text}`);
-    }
+    if (!res.ok) throw await createHttpError(res, 'Failed to generate the persona prompt.');
     return res.json();
   },
 
@@ -47,17 +45,14 @@ export const personaClient = {
       headers: { ...authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ generatorId, input }),
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Generate profile failed (${res.status}): ${text}`);
-    }
+    if (!res.ok) throw await createHttpError(res, 'Failed to generate the persona profile.');
     return res.json();
   },
 
   async listGenerators(): Promise<Array<{ id: string; name: string; category: string }>> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
     const res = await fetch(`${baseUrl}/personas/generators`);
-    if (!res.ok) throw new Error(`Failed to list generators (${res.status})`);
+    if (!res.ok) throw await createHttpError(res, 'Failed to load persona generators.');
     return res.json();
   },
 
@@ -70,10 +65,7 @@ export const personaClient = {
       headers: authHeaders(),
       body: formData,
     });
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Upload failed (${res.status}): ${text}`);
-    }
+    if (!res.ok) throw await createHttpError(res, 'Failed to upload the avatar.');
     return res.json();
   },
 
@@ -82,7 +74,7 @@ export const personaClient = {
     const res = await fetch(`${baseUrl}/personas/${personaId}/news`, {
       headers: authHeaders(),
     });
-    if (!res.ok) throw new Error(`Failed to load news (${res.status})`);
+    if (!res.ok) throw await createHttpError(res, 'Failed to load persona news.');
     return res.json();
   },
 

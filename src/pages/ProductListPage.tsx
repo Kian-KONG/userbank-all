@@ -1,8 +1,12 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useProductProjectStore } from '../stores/product-projects';
-import { productProjectClient } from '../services/product-project-client';
+import {
+  useDeleteProductProjectMutation,
+  useProductProjectsQuery,
+  useUploadProductCsvMutation,
+} from '../features/product/hooks/useProductProjectQueries';
+import { getErrorMessage } from '../lib/errors';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
@@ -38,22 +42,33 @@ function ProductIcon({ name }: { name: string }) {
 export function ProductListPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { projects, loading, error, fetchProjects, deleteProject } = useProductProjectStore();
+  const projectsQuery = useProductProjectsQuery();
+  const deleteProjectMutation = useDeleteProductProjectMutation();
+  const uploadCsvMutation = useUploadProductCsvMutation();
+  const projects = projectsQuery.data ?? [];
+  const loading = projectsQuery.isPending && projects.length === 0;
+  const error = deleteProjectMutation.error
+    ? getErrorMessage(deleteProjectMutation.error, t('errors.projectDelete'))
+    : projectsQuery.error
+      ? getErrorMessage(projectsQuery.error, t('errors.projectsLoad'))
+      : null;
   const [csvData, setCsvData] = useState<CsvUploadResponse | null>(null);
-  const [csvUploading, setCsvUploading] = useState(false);
+  const [csvError, setCsvError] = useState<string | null>(null);
+  const csvUploading = uploadCsvMutation.isPending;
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { fetchProjects(); }, [fetchProjects]);
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    setCsvUploading(true);
+    setCsvError(null);
     try {
-      const res = await productProjectClient.uploadCsv(f);
+      const res = await uploadCsvMutation.mutateAsync(f);
       setCsvData(res);
-    } catch { /* */ }
-    finally { setCsvUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
+    } catch (err) {
+      setCsvError(getErrorMessage(err, t('errors.csvUpload')));
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleCreateWithCsv = () => {
@@ -93,12 +108,13 @@ export function ProductListPage() {
       </div>
 
       {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+      {!error && csvError && <div className="mb-4"><ErrorMessage message={csvError} /></div>}
 
       {csvData && (
         <div className="mb-6 rounded-sm bg-background overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 border-b border-border">
             <span className="text-sm font-medium flex items-center gap-2">
-              <Table2 className="h-4 w-4" /> {csvData.filename} ({csvData.count} rows)
+              <Table2 className="h-4 w-4" /> {t('product.csvRowCount', { filename: csvData.filename, count: csvData.count })}
             </span>
             <div className="flex items-center gap-2">
               <Button size="sm" onClick={handleCreateWithCsv}>{t('product.createWithCsv')}</Button>
@@ -148,7 +164,7 @@ export function ProductListPage() {
               {p.status === 'tested' ? t('product.tested') : t('product.draft')}
             </Badge>
             <button
-              onClick={e => { e.stopPropagation(); deleteProject(p.id); }}
+              onClick={e => { e.stopPropagation(); void deleteProjectMutation.mutateAsync(p.id); }}
               className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" />

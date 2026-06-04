@@ -5,6 +5,7 @@ import type {
   ProductMessage,
   MediaAttachment,
 } from '@/types/product';
+import { getErrorMessage, normalizeError } from '@/lib/errors';
 import { productClient } from '@/services/product-client';
 
 let nextId = 1;
@@ -62,7 +63,7 @@ export const useProductChatStore = create<ProductChatState>((set, get) => ({
 
       set((s) => ({ messages: [...s.messages, assistantMsg], status: 'idle' }));
     } catch (e) {
-      set({ status: 'error', error: e instanceof Error ? e.message : 'Unknown error' });
+      set({ status: 'error', error: getErrorMessage(e, 'Unable to send your message right now.') });
     }
   },
 
@@ -80,8 +81,9 @@ export const useProductChatStore = create<ProductChatState>((set, get) => ({
         size: file.size,
       };
     } catch (e) {
-      set({ status: 'error', error: e instanceof Error ? e.message : 'Upload failed' });
-      throw e;
+      const error = normalizeError(e, 'Failed to upload the media file.');
+      set({ status: 'error', error: error.message });
+      throw error;
     }
   },
 

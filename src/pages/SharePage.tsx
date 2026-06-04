@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AppLogo } from '@/components/AppLogo';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { APP_NAME } from '@/constants';
@@ -13,6 +14,7 @@ interface SharedData {
 }
 
 export function SharePage() {
+  const { t } = useTranslation();
   const { shareId } = useParams<{ shareId: string }>();
   const [data, setData] = useState<SharedData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,9 +27,12 @@ export function SharePage() {
         setData(d);
         document.title = d.title || APP_NAME;
         setMeta('og:title', d.title || APP_NAME);
-        setMeta('og:description', d.personaName
-          ? `Chat with ${d.personaName} · ${d.messages.length} messages`
-          : `${d.messages.length} messages`);
+        setMeta(
+          'og:description',
+          d.personaName
+            ? t('share.ogDescriptionWithPersona', { persona: d.personaName, count: d.messages.length })
+            : t('share.ogDescription', { count: d.messages.length }),
+        );
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
@@ -35,9 +40,9 @@ export function SharePage() {
     return () => {
       document.title = APP_NAME;
       setMeta('og:title', APP_NAME);
-      setMeta('og:description', 'Shared conversation');
+      setMeta('og:description', t('share.ogDefault'));
     };
-  }, [shareId]);
+  }, [shareId, t]);
 
   if (loading) {
     return (
@@ -50,7 +55,7 @@ export function SharePage() {
   if (error || !data) {
     return (
       <div className="min-h-dvh bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">{error || 'Share not found'}</p>
+        <p className="text-muted-foreground">{error || t('share.notFound')}</p>
       </div>
     );
   }
@@ -89,7 +94,7 @@ export function SharePage() {
             <div key={i} className="group">
               <div className="py-4">
                 <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">
-                  {msg.role === 'user' ? 'You' : data.personaName || 'AI'}
+                  {msg.role === 'user' ? t('chat.you') : data.personaName || t('chat.ai')}
                 </p>
                 <div className="rounded-sm px-4 py-3 leading-relaxed border">
                   <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
@@ -104,7 +109,7 @@ export function SharePage() {
       </main>
 
       <footer className="border-t border-border text-center py-4">
-        <p className="text-xs text-muted-foreground">Shared via {APP_NAME}</p>
+        <p className="text-xs text-muted-foreground">{t('share.sharedVia', { app: APP_NAME })}</p>
       </footer>
     </div>
   );

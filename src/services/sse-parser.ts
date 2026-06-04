@@ -1,4 +1,5 @@
 import type { Citation, Usage } from '../types/chat';
+import { createError } from '@/lib/errors';
 
 export interface SSEChatResult {
   answer: string;
@@ -13,7 +14,12 @@ export async function parseChatSSE(
   onChunk?: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<SSEChatResult> {
-  if (!response.body) throw new Error('Response has no body');
+  if (!response.body) {
+    throw createError('The server returned an empty response.', {
+      code: 'server',
+      retriable: true,
+    });
+  }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let answer = '';
   let conversationId: string | undefined;
@@ -56,7 +62,7 @@ export async function parseChatSSE(
             }
             break;
           case 'error':
-            errorMessage = parsed.error || 'Unknown server error';
+            errorMessage = parsed.error || parsed.message || 'Unknown server error';
             break;
           default:
             if (parsed.chunk) {
@@ -89,7 +95,7 @@ export async function parseChatSSE(
   if (buffer.trim()) processEvent(buffer);
 
   if (errorMessage) {
-    throw new Error(errorMessage);
+    throw createError(errorMessage, { code: 'server' });
   }
 
   return { answer, conversationId, title, citations, usage };

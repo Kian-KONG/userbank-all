@@ -1,22 +1,28 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useKnowledgeStore } from '@/stores/knowledge';
+import { getErrorMessage } from '@/lib/errors';
+import {
+  useDeleteKnowledgeFileMutation,
+  useKnowledgeFilesQuery,
+} from '@/features/knowledge/hooks/useKnowledgeQueries';
 import { FileCard, FileCardSkeleton } from './FileCard';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
 export function KnowledgeContainer() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { files, status, initialized, error, fetchFiles, deleteFile } = useKnowledgeStore();
+  const filesQuery = useKnowledgeFilesQuery();
+  const deleteFileMutation = useDeleteKnowledgeFileMutation();
+  const files = filesQuery.data ?? [];
+  const isLoading = filesQuery.isPending && files.length === 0;
+  const error = deleteFileMutation.error
+    ? getErrorMessage(deleteFileMutation.error, 'Failed to delete the file.')
+    : filesQuery.error
+      ? getErrorMessage(filesQuery.error, 'Failed to load files.')
+      : null;
 
-  const isLoading = !initialized || status === 'loading';
-  const showEmpty = initialized && status !== 'loading' && files.length === 0;
+  const showEmpty = !isLoading && files.length === 0;
   const showList = files.length > 0;
-
-  useEffect(() => {
-    fetchFiles();
-  }, [fetchFiles]);
 
   return (
     <div>
@@ -44,7 +50,7 @@ export function KnowledgeContainer() {
             <FileCard
               key={file.id}
               file={file}
-              onDelete={deleteFile}
+              onDelete={(id) => deleteFileMutation.mutateAsync(id)}
               onClick={file.status === 'ready' ? () => navigate(`/knowledge/chunks/${file.id}`) : undefined}
             />
           ))}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useProductProjectStore } from '../stores/product-projects';
+import { useCreateProductProjectMutation } from '../features/product/hooks/useProductProjectQueries';
+import { getErrorMessage } from '../lib/errors';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -25,9 +26,9 @@ export function ProductFormPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const csvState = (location.state as CsvUploadResponse | null);
-  const { createProject } = useProductProjectStore();
-  const [saving, setSaving] = useState(false);
+  const createProjectMutation = useCreateProductProjectMutation();
   const [error, setError] = useState<string | null>(null);
+  const saving = createProjectMutation.isPending;
 
   const [form, setForm] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
@@ -37,10 +38,9 @@ export function ProductFormPage() {
 
   const handleSave = async () => {
     if (!form.name.trim()) return;
-    setSaving(true);
     setError(null);
     try {
-      const project = await createProject({
+      const project = await createProjectMutation.mutateAsync({
         name: form.name.trim(),
         description: form.description.trim() || undefined,
         ideaDescription: form.ideaDescription.trim() || undefined,
@@ -55,9 +55,7 @@ export function ProductFormPage() {
       });
       navigate(`/product/test/${project.id}`, { replace: true });
     } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
+      setError(getErrorMessage(e, t('errors.projectCreate')));
     }
   };
 
@@ -101,7 +99,7 @@ export function ProductFormPage() {
 
           {csvState && (
             <div className="text-xs text-muted-foreground">
-              CSV: {csvState.filename} ({csvState.count} rows)
+              {t('product.csvRowCount', { filename: csvState.filename, count: csvState.count })}
             </div>
           )}
         </div>
@@ -109,7 +107,7 @@ export function ProductFormPage() {
         <div className="flex justify-end gap-2 mt-4 pb-6">
           <Button variant="outline" onClick={() => navigate(-1)}>{t('persona.form.cancel')}</Button>
           <Button onClick={handleSave} disabled={saving || !form.name.trim()}>
-            {saving ? 'Saving...' : t('product.create')}
+            {saving ? t('common.saving') : t('product.create')}
           </Button>
         </div>
       </div>

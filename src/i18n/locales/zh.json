@@ -1,8 +1,39 @@
 {
   "common": {
     "loading": "加载中...",
+    "saving": "保存中...",
     "cancel": "取消",
     "close": "关闭"
+  },
+  "errors": {
+    "personaCreate": "创建人格失败。",
+    "personaUpdate": "更新人格失败。",
+    "personaDelete": "删除人格失败。",
+    "personasLoad": "加载人格列表失败。",
+    "knowledgeUpload": "文件上传失败。",
+    "projectCreate": "创建项目失败。",
+    "projectDelete": "删除项目失败。",
+    "projectTestRun": "运行项目评估失败。",
+    "projectLoad": "加载项目失败。",
+    "projectsLoad": "加载项目列表失败。",
+    "csvUpload": "CSV 上传失败。"
+  },
+  "auth": {
+    "loading": "正在加载认证",
+    "failedTitle": "认证失败",
+    "failedMessage": "无法完成认证。",
+    "signInAgain": "重新登录",
+    "signIn": "登录",
+    "gettingToken": "正在获取访问令牌...",
+    "retry": "重试",
+    "completingSignIn": "正在完成登录"
+  },
+  "share": {
+    "notFound": "分享不存在",
+    "sharedVia": "通过 {{app}} 分享",
+    "ogDescription": "{{count}} 条消息",
+    "ogDescriptionWithPersona": "与 {{persona}} 的对话 · {{count}} 条消息",
+    "ogDefault": "分享的对话"
   },
   "app": {
     "title": "User Bank",
@@ -90,6 +121,7 @@
     "interviewLabel": "用户访谈",
     "interviewEmpty": "提出一个访谈问题。",
     "thought": "思考",
+    "thinking": "思考中",
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",
@@ -208,6 +240,9 @@
     "uploadCsv": "上传 CSV",
     "createWithCsv": "使用此 CSV 创建",
     "create": "创建项目",
+    "notFound": "项目未找到",
+    "csvRowCount": "{{filename}}（{{count}} 行）",
+    "score": "分数",
     "backToList": "返回项目列表",
     "draft": "草稿",
     "tested": "已评估",
@@ -259,7 +294,11 @@
       "error": "错误"
     },
     "deleteAria": "删除 {{name}}",
-    "backToList": "返回列表"
+    "backToList": "返回列表",
+    "chunkCount": "{{count}} 个分块",
+    "pageOf": "第 {{page}} / {{total}} 页",
+    "chunkLabel": "分块 #{{index}}",
+    "editHint": "Ctrl+Enter 保存 · Esc 取消"
   },
   "language": {
     "switch": "语言"

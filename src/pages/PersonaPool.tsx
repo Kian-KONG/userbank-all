@@ -1,21 +1,19 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { usePersonaStore } from '@/stores/persona';
 import { PersonaPoolCard } from '@/features/persona/components/PersonaPoolCard';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Pencil, Plus } from 'lucide-react';
 import { ROUTES } from '@/constants';
+import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 
 export function PersonaPool() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { personas, loading, fetchPersonas } = usePersonaStore();
-
-  useEffect(() => {
-    fetchPersonas();
-  }, [fetchPersonas]);
+  const personasQuery = usePersonasQuery();
+  const personas = personasQuery.data ?? [];
+  const loading = personasQuery.isPending && personas.length === 0;
 
   const { seeded, user } = useMemo(() => {
     const s = personas.filter((p) => p.source === 'seed');

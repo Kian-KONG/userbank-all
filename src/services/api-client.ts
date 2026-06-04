@@ -4,6 +4,7 @@ import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } fro
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
+import { createError, createHttpError } from '@/lib/errors';
 import { mapPersona, mapDocument, mapConversation } from './adapters';
 import { parseChatSSE } from './sse-parser';
 
@@ -25,6 +26,12 @@ class ApiClient {
     const headers: Record<string, string> = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
     return headers;
+  }
+
+  private async ensureOk(response: Response, fallbackMessage: string): Promise<void> {
+    if (!response.ok) {
+      throw await createHttpError(response, fallbackMessage);
+    }
   }
 
   // ─── Chat (SSE with streaming) ────────────────────────────────
@@ -49,10 +56,7 @@ class ApiClient {
       signal,
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Chat request failed (${res.status}): ${text}`);
-    }
+    await this.ensureOk(res, 'Unable to send your message right now.');
 
     const { answer, conversationId, title, citations, usage } = await parseChatSSE(res, onChunk, signal);
 
@@ -63,7 +67,7 @@ class ApiClient {
 
   async listPersonas(): Promise<Persona[]> {
     const res = await fetch(this.url(API_ENDPOINTS.PERSONAS), { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to list personas (${res.status})`);
+    await this.ensureOk(res, 'Failed to load personas.');
     const data = await res.json();
     const list = Array.isArray(data) ? data : data.personas || [];
     return list.map(mapPersona);
@@ -84,7 +88,7 @@ class ApiClient {
         context: req.context,
       }),
     });
-    if (!res.ok) throw new Error(`Failed to create persona (${res.status})`);
+    await this.ensureOk(res, 'Failed to create persona.');
     return mapPersona(await res.json());
   }
 
@@ -104,7 +108,7 @@ class ApiClient {
       headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`Failed to update persona (${res.status})`);
+    await this.ensureOk(res, 'Failed to update persona.');
     return mapPersona(await res.json());
   }
 
@@ -113,16 +117,14 @@ class ApiClient {
       method: 'DELETE',
       headers: this.authHeaders(),
     });
-    if (!res.ok && res.status !== 204) {
-      throw new Error(`Failed to delete persona (${res.status})`);
-    }
+    await this.ensureOk(res, 'Failed to delete persona.');
   }
 
   // ─── Persona Documents ────────────────────────────────────────
 
   async listPersonaDocuments(personaId: string): Promise<PersonaDocument[]> {
     const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents`, { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to list persona documents (${res.status})`);
+    await this.ensureOk(res, 'Failed to load persona documents.');
     const data = await res.json();
     return (data as PersonaDocument[]).map((d) => ({
       ...d,
@@ -142,10 +144,7 @@ class ApiClient {
     });
     onProgress?.(90);
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Upload failed (${res.status}): ${text}`);
-    }
+    await this.ensureOk(res, 'Failed to upload the document.');
     onProgress?.(100);
     const data = await res.json();
     return { ...data, structure: typeof data.structure === 'string' ? JSON.parse(data.structure) : data.structure } as PersonaDocument;
@@ -156,16 +155,14 @@ class ApiClient {
       method: 'DELETE',
       headers: this.authHeaders(),
     });
-    if (!res.ok && res.status !== 204) {
-      throw new Error(`Failed to delete document (${res.status})`);
-    }
+    await this.ensureOk(res, 'Failed to delete the document.');
   }
 
   // ─── Documents ────────────────────────────────────────────────
 
   async listDocuments(): Promise<KnowledgeFile[]> {
     const res = await fetch(this.url(API_ENDPOINTS.DOCUMENTS), { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to list documents (${res.status})`);
+    await this.ensureOk(res, 'Failed to load documents.');
     const data = await res.json();
     return (Array.isArray(data) ? data : data.files || []).map(mapDocument);
   }
@@ -180,10 +177,7 @@ class ApiClient {
       headers: this.authHeaders(),
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Upload failed (${res.status}): ${text}`);
-    }
+    await this.ensureOk(res, 'Failed to upload the document.');
 
     const { taskId } = await res.json();
     onProgress?.(30);
@@ -203,13 +197,17 @@ class ApiClient {
         return { file: mapDocument(status) };
       }
       if (status.status === 'failed') {
-        throw new Error(status.errorMessage || 'Indexing failed');
+        throw createError(status.errorMessage || 'Document indexing failed.', {
+          code: 'server',
+          retriable: true,
+        });
       }
       attempts++;
     }
 
     // Return what we have after polling
     const statusRes = await fetch(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`), { headers: this.authHeaders() });
+    await this.ensureOk(statusRes, 'Failed to read document indexing status.');
     const finalStatus = await statusRes.json();
     onProgress?.(100);
     return { file: mapDocument(finalStatus) };
@@ -220,16 +218,14 @@ class ApiClient {
       method: 'DELETE',
       headers: this.authHeaders(),
     });
-    if (!res.ok && res.status !== 204) {
-      throw new Error(`Failed to delete document (${res.status})`);
-    }
+    await this.ensureOk(res, 'Failed to delete the document.');
   }
 
   // ─── Conversations ────────────────────────────────────────────
 
   async listConversations(): Promise<Conversation[]> {
     const res = await fetch(this.url(API_ENDPOINTS.CONVERSATIONS), { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to list conversations (${res.status})`);
+    await this.ensureOk(res, 'Failed to load conversations.');
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.conversations as unknown[]) ?? [];
     return list.map((item) => mapConversation(item as Record<string, unknown>));
@@ -237,7 +233,7 @@ class ApiClient {
 
   async getConversationMessages(id: string): Promise<ConversationMessage[]> {
     const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`, { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to get messages (${res.status})`);
+    await this.ensureOk(res, 'Failed to load the conversation.');
     return res.json();
   }
 
@@ -246,9 +242,7 @@ class ApiClient {
       method: 'DELETE',
       headers: this.authHeaders(),
     });
-    if (!res.ok && res.status !== 204) {
-      throw new Error(`Failed to delete conversation (${res.status})`);
-    }
+    await this.ensureOk(res, 'Failed to delete the conversation.');
   }
 
   // ─── Product ──────────────────────────────────────────────────
@@ -263,10 +257,7 @@ class ApiClient {
       headers: this.authHeaders(),
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Media upload failed (${res.status}): ${text}`);
-    }
+    await this.ensureOk(res, 'Failed to upload the media file.');
 
     const data = await res.json();
     const ext = file.name.split('.').pop()?.toLowerCase();
@@ -291,10 +282,7 @@ class ApiClient {
       body: JSON.stringify(body),
     });
 
-    if (!res.ok) {
-      const text = await res.text();
-      throw new Error(`Product chat failed (${res.status}): ${text}`);
-    }
+    await this.ensureOk(res, 'Unable to send your product chat message right now.');
 
     const { answer, citations, usage } = await parseChatSSE(res);
 
@@ -309,18 +297,18 @@ class ApiClient {
 
   async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
     const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'POST', headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to share conversation (${res.status})`);
+    await this.ensureOk(res, 'Failed to create a share link.');
     return res.json();
   }
 
   async unshareConversation(id: string): Promise<void> {
     const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'DELETE', headers: this.authHeaders() });
-    if (!res.ok && res.status !== 204) throw new Error(`Failed to unshare (${res.status})`);
+    await this.ensureOk(res, 'Failed to remove the share link.');
   }
 
   async getSharedConversation(shareId: string): Promise<any> {
     const res = await fetch(this.url(`/shared/${shareId}`), { headers: this.authHeaders() });
-    if (!res.ok) throw new Error(`Failed to get shared conversation (${res.status})`);
+    await this.ensureOk(res, 'Failed to load the shared conversation.');
     return res.json();
   }
 }

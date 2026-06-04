@@ -68,7 +68,7 @@ export function ChunkPage() {
           {t('knowledge.backToList')}
         </button>
         <h1 className="text-[1.25rem] font-bold truncate">{filename}</h1>
-        <p className="text-sm text-muted-foreground mt-1">{total} chunks</p>
+        <p className="text-sm text-muted-foreground mt-1">{t('knowledge.chunkCount', { count: total })}</p>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-none space-y-3">
@@ -97,7 +97,7 @@ export function ChunkPage() {
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
+            {t('knowledge.pageOf', { page, total: totalPages })}
           </span>
           <Button
             variant="ghost"
@@ -114,6 +114,7 @@ export function ChunkPage() {
 }
 
 function ChunkRow({ docId, chunk, onUpdate }: { docId: string; chunk: DocumentChunk; onUpdate: (c: DocumentChunk) => void }) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState(chunk.content);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -159,9 +160,9 @@ function ChunkRow({ docId, chunk, onUpdate }: { docId: string; chunk: DocumentCh
   return (
     <div className="rounded-sm border border-border bg-card group">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border/50">
-        <span className="text-xs font-medium text-muted-foreground">Chunk #{chunk.index}</span>
+        <span className="text-xs font-medium text-muted-foreground">{t('knowledge.chunkLabel', { index: chunk.index })}</span>
         {editing && (
-          <span className="text-[11px] text-muted-foreground">Ctrl+Enter to save · Esc to cancel</span>
+          <span className="text-[11px] text-muted-foreground">{t('knowledge.editHint')}</span>
         )}
       </div>
       {editing ? (

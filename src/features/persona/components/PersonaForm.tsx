@@ -1,12 +1,16 @@
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Upload, Sparkles, X } from 'lucide-react';
+import {
+  useGeneratePersonaPromptMutation,
+  useUploadPersonaAvatarMutation,
+} from '@/features/persona/hooks/usePersonaFormActions';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import { personaClient } from '@/services/persona-client';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 interface Props {
@@ -32,13 +36,16 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [newsAliases, setNewsAliases] = useState((editing?.context?.aliases ?? []).join(', '));
   const [newsTopics, setNewsTopics] = useState((editing?.context?.topics ?? []).join(', '));
   const [newsLocale, setNewsLocale] = useState(editing?.context?.locale ?? '');
-  const [avatarUploading, setAvatarUploading] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [promptDesc, setPromptDesc] = useState('');
-  const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState<{ name: string; description: string; systemPrompt: string } | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const generatePromptMutation = useGeneratePersonaPromptMutation();
+  const uploadAvatarMutation = useUploadPersonaAvatarMutation(editing?.id ?? '');
+  const generating = generatePromptMutation.isPending;
+  const avatarUploading = uploadAvatarMutation.isPending;
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
@@ -55,19 +62,21 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     setNewsAliases((editing?.context?.aliases ?? []).join(', '));
     setNewsTopics((editing?.context?.topics ?? []).join(', '));
     setNewsLocale(editing?.context?.locale ?? '');
+    setFormError(null);
   }, [editing?.id]);
 
   const handleGenerate = async () => {
     if (!promptDesc.trim()) return;
-    setGenerating(true);
+    setFormError(null);
     try {
-      const res = await personaClient.generatePrompt(promptDesc.trim(), systemPrompt.trim() || undefined);
+      const res = await generatePromptMutation.mutateAsync({
+        description: promptDesc.trim(),
+        existingPrompt: systemPrompt.trim() || undefined,
+      });
       setGenerated({ name: res.name, description: res.description, systemPrompt: res.systemPrompt });
       setPromptDesc('');
     } catch (err) {
-      console.error('Generation failed:', err);
-    } finally {
-      setGenerating(false);
+      setFormError(getErrorMessage(err, 'Failed to generate a persona draft.'));
     }
   };
 
@@ -105,6 +114,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     e.preventDefault();
     if (!name.trim() || !systemPrompt.trim()) return;
     setSaving(true);
+    setFormError(null);
     try {
       if (editing) {
         await onUpdate(editing.id, buildPayload());
@@ -112,7 +122,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
         await onSave(buildPayload());
       }
     } catch (err) {
-      console.error('Save failed:', err);
+      setFormError(getErrorMessage(err, 'Failed to save the persona.'));
     } finally {
       setSaving(false);
     }
@@ -122,15 +132,13 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     const file = e.target.files?.[0];
     if (!file || !editing) return;
 
-    setAvatarUploading(true);
+    setFormError(null);
     try {
-      const data = await personaClient.uploadAvatar(editing.id, file);
+      const data = await uploadAvatarMutation.mutateAsync(file);
       setAvatarUrl(data.avatar);
-      await onUpdate(editing.id, { avatar: data.avatar });
     } catch (err) {
-      console.error('Avatar upload failed:', err);
+      setFormError(getErrorMessage(err, 'Failed to upload the avatar.'));
     } finally {
-      setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
@@ -142,6 +150,12 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           <CardTitle>{editing ? editing.name : t('persona.form.create')}</CardTitle>
         </CardHeader>
         <CardContent className={children ? 'space-y-4 pb-4' : 'space-y-4'}>
+
+          {formError && (
+            <div className="rounded-sm border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {formError}
+            </div>
+          )}
 
           <div className="rounded-sm border border-border p-4 space-y-3">
             <div className="flex items-center gap-1.5">

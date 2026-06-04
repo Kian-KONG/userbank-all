@@ -1,8 +1,39 @@
 {
   "common": {
     "loading": "Laden...",
+    "saving": "Speichern...",
     "cancel": "Abbrechen",
     "close": "Schließen"
+  },
+  "errors": {
+    "personaCreate": "Persona konnte nicht erstellt werden.",
+    "personaUpdate": "Persona konnte nicht aktualisiert werden.",
+    "personaDelete": "Persona konnte nicht gelöscht werden.",
+    "personasLoad": "Personas konnten nicht geladen werden.",
+    "knowledgeUpload": "Datei konnte nicht hochgeladen werden.",
+    "projectCreate": "Projekt konnte nicht erstellt werden.",
+    "projectDelete": "Projekt konnte nicht gelöscht werden.",
+    "projectTestRun": "Projekttest konnte nicht ausgeführt werden.",
+    "projectLoad": "Projekt konnte nicht geladen werden.",
+    "projectsLoad": "Projekte konnten nicht geladen werden.",
+    "csvUpload": "CSV-Datei konnte nicht hochgeladen werden."
+  },
+  "auth": {
+    "loading": "Authentifizierung wird geladen",
+    "failedTitle": "Authentifizierung fehlgeschlagen",
+    "failedMessage": "Authentifizierung konnte nicht abgeschlossen werden.",
+    "signInAgain": "Erneut anmelden",
+    "signIn": "Anmelden",
+    "gettingToken": "Zugriffstoken wird abgerufen...",
+    "retry": "Erneut versuchen",
+    "completingSignIn": "Anmeldung wird abgeschlossen"
+  },
+  "share": {
+    "notFound": "Freigabe nicht gefunden",
+    "sharedVia": "Geteilt über {{app}}",
+    "ogDescription": "{{count}} Nachrichten",
+    "ogDescriptionWithPersona": "Chat mit {{persona}} · {{count}} Nachrichten",
+    "ogDefault": "Geteilte Unterhaltung"
   },
   "app": {
     "title": "User Bank",
@@ -90,6 +121,7 @@
     "interviewLabel": "Interview",
     "interviewEmpty": "Stelle eine Interview-Frage.",
     "thought": "Gedanke",
+    "thinking": "Denken",
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",
@@ -208,6 +240,9 @@
     "uploadCsv": "CSV hochladen",
     "createWithCsv": "Mit dieser CSV erstellen",
     "create": "Projekt erstellen",
+    "notFound": "Projekt nicht gefunden",
+    "csvRowCount": "{{filename}} ({{count}} Zeilen)",
+    "score": "Punktzahl",
     "backToList": "Zurück zu Projekten",
     "draft": "Entwurf",
     "tested": "Getestet",
@@ -259,7 +294,11 @@
       "error": "Fehler"
     },
     "deleteAria": "{{name}} löschen",
-    "backToList": "Zurück zur Liste"
+    "backToList": "Zurück zur Liste",
+    "chunkCount": "{{count}} Chunks",
+    "pageOf": "Seite {{page}} von {{total}}",
+    "chunkLabel": "Chunk #{{index}}",
+    "editHint": "Strg+Eingabe zum Speichern · Esc zum Abbrechen"
   },
   "language": {
     "switch": "Sprache"
