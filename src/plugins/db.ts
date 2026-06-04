@@ -49,7 +49,7 @@ export const personas = pgTable('personas', {
   model: text('model').default('deepseek-v4-pro'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
-  traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
+  traits: jsonb('traits').$type<{ identity?: string; age?: number; gender?: 'male' | 'female'; location?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   context: jsonb('context').$type<{ newsQuery?: string; aliases?: string[]; topics?: string[]; locale?: string }>().default({}),
   newsEnabled: boolean('news_enabled').notNull().default(false),
   source: text('source').default('user'),
@@ -407,9 +407,20 @@ async function seedPersonaGenerators() {
 }
 
 async function seedPersonasFromJSON() {
+  const candidates = [
+    join(process.cwd(), 'seed', 'seed-personas.json'),
+    join(process.cwd(), 'data', 'seed-personas.json'),
+  ];
+  let raw: string | null = null;
+  for (const filePath of candidates) {
+    try {
+      raw = await readFile(filePath, 'utf-8');
+      break;
+    } catch { /* try next path */ }
+  }
+  if (!raw) return;
+
   try {
-    const filePath = join(process.cwd(), 'data', 'seed-personas.json');
-    const raw = await readFile(filePath, 'utf-8');
     const data = JSON.parse(raw) as { personas: Array<{ id: string; name: string; description: string; emoji: string; systemPrompt: string; traits: Record<string, unknown>; context?: Record<string, unknown>; newsEnabled?: boolean }> };
     const now = new Date().toISOString();
 
@@ -417,11 +428,21 @@ async function seedPersonasFromJSON() {
       await pool.query(
         `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', NULL, $11, $12)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           description = EXCLUDED.description,
+           system_prompt = EXCLUDED.system_prompt,
+           avatar = EXCLUDED.avatar,
+           traits = EXCLUDED.traits,
+           context = EXCLUDED.context,
+           news_enabled = EXCLUDED.news_enabled,
+           model = EXCLUDED.model,
+           temperature = EXCLUDED.temperature,
+           updated_at = EXCLUDED.updated_at`,
         [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), JSON.stringify(p.context ?? {}), p.newsEnabled ?? false, 'deepseek-v4-pro', 0.7, now, now],
       );
     }
-  } catch { /* seed file missing — personas managed via API */ }
+  } catch { /* invalid seed file — personas managed via API */ }
 }
 
 const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview by embodying the provided persona. Your responses must mirror natural human conversation with realistic feedback, emotions, and conversational flow. You can refer to the relevant knowledge when answering the questions. Follow these steps precisely:

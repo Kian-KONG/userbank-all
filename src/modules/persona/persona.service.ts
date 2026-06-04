@@ -4,6 +4,9 @@ import { and, eq, or } from 'drizzle-orm';
 
 export interface PersonaTraits {
   identity?: string;
+  age?: number;
+  gender?: 'male' | 'female';
+  location?: string;
   expertise?: string[];
   preferences?: string[];
   goals?: string[];
