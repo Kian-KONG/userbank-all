@@ -48,9 +48,9 @@ export function ProductListPage() {
   const projects = projectsQuery.data ?? [];
   const loading = projectsQuery.isPending && projects.length === 0;
   const error = deleteProjectMutation.error
-    ? getErrorMessage(deleteProjectMutation.error, 'Failed to delete the project.')
+    ? getErrorMessage(deleteProjectMutation.error, t('errors.projectDelete'))
     : projectsQuery.error
-      ? getErrorMessage(projectsQuery.error, 'Failed to load projects.')
+      ? getErrorMessage(projectsQuery.error, t('errors.projectsLoad'))
       : null;
   const [csvData, setCsvData] = useState<CsvUploadResponse | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ProductListPage() {
       const res = await uploadCsvMutation.mutateAsync(f);
       setCsvData(res);
     } catch (err) {
-      setCsvError(getErrorMessage(err, 'Failed to upload the CSV file.'));
+      setCsvError(getErrorMessage(err, t('errors.csvUpload')));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -114,7 +114,7 @@ export function ProductListPage() {
         <div className="mb-6 rounded-sm bg-background overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 border-b border-border">
             <span className="text-sm font-medium flex items-center gap-2">
-              <Table2 className="h-4 w-4" /> {csvData.filename} ({csvData.count} rows)
+              <Table2 className="h-4 w-4" /> {t('product.csvRowCount', { filename: csvData.filename, count: csvData.count })}
             </span>
             <div className="flex items-center gap-2">
               <Button size="sm" onClick={handleCreateWithCsv}>{t('product.createWithCsv')}</Button>

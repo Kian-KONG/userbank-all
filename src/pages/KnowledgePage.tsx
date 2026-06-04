@@ -28,7 +28,7 @@ export function KnowledgePage() {
         });
       }
     } catch (error) {
-      setUploadError(getErrorMessage(error, 'Failed to upload the file.'));
+      setUploadError(getErrorMessage(error, t('errors.knowledgeUpload')));
     } finally {
       setUploadProgress(null);
     }

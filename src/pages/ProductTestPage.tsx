@@ -28,11 +28,11 @@ export function ProductTestPage() {
   const loading = productProjectQuery.isPending && !currentProject;
   const testRunning = runTestMutation.isPending;
   const error = deleteProjectMutation.error
-    ? getErrorMessage(deleteProjectMutation.error, 'Failed to delete the project.')
+    ? getErrorMessage(deleteProjectMutation.error, t('errors.projectDelete'))
     : runTestMutation.error
-      ? getErrorMessage(runTestMutation.error, 'Failed to run the project test.')
+      ? getErrorMessage(runTestMutation.error, t('errors.projectTestRun'))
       : productProjectQuery.error
-        ? getErrorMessage(productProjectQuery.error, 'Failed to load the project.')
+        ? getErrorMessage(productProjectQuery.error, t('errors.projectLoad'))
         : null;
   const hasEvaluation = Boolean(evaluation);
 
@@ -51,7 +51,7 @@ export function ProductTestPage() {
   }
 
   if (!currentProject) {
-    return <ErrorMessage message={error ?? 'Project not found'} />;
+    return <ErrorMessage message={error ?? t('product.notFound')} />;
   }
 
   const content = (

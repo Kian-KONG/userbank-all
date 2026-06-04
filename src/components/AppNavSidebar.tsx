@@ -39,6 +39,14 @@ function isSettingsPath(pathname: string): boolean {
   return pathname.startsWith('/persona/management');
 }
 
+function navItemClassName(collapsed: boolean, isActive: boolean): string {
+  return cn(
+    'flex items-center rounded-[10px] text-sm text-foreground transition-colors',
+    collapsed ? 'justify-center h-12 w-12 mx-auto' : 'h-12 gap-3 px-3',
+    isActive ? 'bg-[#e4e4e4] font-bold' : 'font-normal hover:bg-[#e9e9e9]',
+  );
+}
+
 export function AppNavSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -81,7 +89,7 @@ export function AppNavSidebar() {
     <aside
       className={cn(
         'shrink-0 flex flex-col bg-[#eeeeee] transition-[width] duration-200 ease-in-out',
-        collapsed ? 'w-14' : 'w-56',
+        collapsed ? 'w-14' : 'w-[189px]',
       )}
     >
       <div
@@ -97,7 +105,7 @@ export function AppNavSidebar() {
           <button
             type="button"
             onClick={toggle}
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground transition-colors"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
             aria-label={t('nav.collapseSidebar')}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -109,7 +117,7 @@ export function AppNavSidebar() {
         <button
           type="button"
           onClick={toggle}
-          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground transition-colors"
+          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
           aria-label={t('nav.expandSidebar')}
         >
           <ChevronRight className="h-4 w-4" />
@@ -125,13 +133,7 @@ export function AppNavSidebar() {
             <NavLink
               to={to}
               title={collapsed ? label : undefined}
-              className={cn(
-                'flex items-center rounded-md text-sm font-medium transition-colors',
-                collapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2.5',
-                isActive
-                  ? 'bg-sidebar-active text-foreground'
-                  : 'text-muted-foreground hover:bg-sidebar-hover hover:text-foreground',
-              )}
+              className={navItemClassName(collapsed, isActive)}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               {!collapsed && <span className="truncate">{label}</span>}
@@ -144,13 +146,7 @@ export function AppNavSidebar() {
         <NavLink
           to={ROUTES.PERSONA_MANAGEMENT}
           title={collapsed ? t('nav.settings') : undefined}
-          className={cn(
-            'flex items-center rounded-md text-sm font-medium transition-colors',
-            collapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-3 px-3 py-2.5',
-            isSettingsPath(pathname)
-              ? 'bg-sidebar-active text-foreground'
-              : 'text-muted-foreground hover:bg-sidebar-hover hover:text-foreground',
-          )}
+          className={navItemClassName(collapsed, isSettingsPath(pathname))}
         >
           <Settings className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
           {!collapsed && <span className="truncate">{t('nav.settings')}</span>}

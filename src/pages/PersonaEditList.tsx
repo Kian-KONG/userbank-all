@@ -28,7 +28,7 @@ export function PersonaEditList() {
   const personas = personasQuery.data ?? [];
   const loading = personasQuery.isPending && personas.length === 0;
   const [pageError, setPageError] = useState<string | null>(null);
-  const error = pageError ?? (personasQuery.error ? getErrorMessage(personasQuery.error, 'Failed to load personas.') : null);
+  const error = pageError ?? (personasQuery.error ? getErrorMessage(personasQuery.error, t('errors.personasLoad')) : null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -56,7 +56,7 @@ export function PersonaEditList() {
       });
       setEditingId(null);
     } catch (e) {
-      setPageError(getErrorMessage(e, 'Failed to update the persona.'));
+      setPageError(getErrorMessage(e, t('errors.personaUpdate')));
     }
   }, [editDesc, editName, updatePersonaMutation]);
 

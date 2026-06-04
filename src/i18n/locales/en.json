@@ -1,8 +1,39 @@
 {
   "common": {
     "loading": "Loading...",
+    "saving": "Saving...",
     "cancel": "Cancel",
     "close": "Close"
+  },
+  "errors": {
+    "personaCreate": "Failed to create the persona.",
+    "personaUpdate": "Failed to update the persona.",
+    "personaDelete": "Failed to delete the persona.",
+    "personasLoad": "Failed to load personas.",
+    "knowledgeUpload": "Failed to upload the file.",
+    "projectCreate": "Failed to create the project.",
+    "projectDelete": "Failed to delete the project.",
+    "projectTestRun": "Failed to run the project test.",
+    "projectLoad": "Failed to load the project.",
+    "projectsLoad": "Failed to load projects.",
+    "csvUpload": "Failed to upload the CSV file."
+  },
+  "auth": {
+    "loading": "Loading authentication",
+    "failedTitle": "Authentication failed",
+    "failedMessage": "Authentication could not be completed.",
+    "signInAgain": "Sign in again",
+    "signIn": "Sign in",
+    "gettingToken": "Getting access token...",
+    "retry": "Retry",
+    "completingSignIn": "Completing sign in"
+  },
+  "share": {
+    "notFound": "Share not found",
+    "sharedVia": "Shared via {{app}}",
+    "ogDescription": "{{count}} messages",
+    "ogDescriptionWithPersona": "Chat with {{persona}} · {{count}} messages",
+    "ogDefault": "Shared conversation"
   },
   "app": {
     "title": "User Bank",
@@ -90,6 +121,7 @@
     "interviewLabel": "Interview",
     "interviewEmpty": "Ask an interview question.",
     "thought": "Thought",
+    "thinking": "Thinking",
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",
@@ -208,6 +240,9 @@
     "uploadCsv": "Upload CSV",
     "createWithCsv": "Create with this CSV",
     "create": "Create Project",
+    "notFound": "Project not found",
+    "csvRowCount": "{{filename}} ({{count}} rows)",
+    "score": "Score",
     "backToList": "Back to projects",
     "draft": "Draft",
     "tested": "Tested",
@@ -259,7 +294,11 @@
       "error": "Error"
     },
     "deleteAria": "Delete {{name}}",
-    "backToList": "Back to list"
+    "backToList": "Back to list",
+    "chunkCount": "{{count}} chunks",
+    "pageOf": "Page {{page}} of {{total}}",
+    "chunkLabel": "Chunk #{{index}}",
+    "editHint": "Ctrl+Enter to save · Esc to cancel"
   },
   "language": {
     "switch": "Language"

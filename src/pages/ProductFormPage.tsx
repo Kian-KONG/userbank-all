@@ -55,7 +55,7 @@ export function ProductFormPage() {
       });
       navigate(`/product/test/${project.id}`, { replace: true });
     } catch (e) {
-      setError(getErrorMessage(e, 'Failed to create the project.'));
+      setError(getErrorMessage(e, t('errors.projectCreate')));
     }
   };
 
@@ -99,7 +99,7 @@ export function ProductFormPage() {
 
           {csvState && (
             <div className="text-xs text-muted-foreground">
-              CSV: {csvState.filename} ({csvState.count} rows)
+              {t('product.csvRowCount', { filename: csvState.filename, count: csvState.count })}
             </div>
           )}
         </div>
@@ -107,7 +107,7 @@ export function ProductFormPage() {
         <div className="flex justify-end gap-2 mt-4 pb-6">
           <Button variant="outline" onClick={() => navigate(-1)}>{t('persona.form.cancel')}</Button>
           <Button onClick={handleSave} disabled={saving || !form.name.trim()}>
-            {saving ? 'Saving...' : t('product.create')}
+            {saving ? t('common.saving') : t('product.create')}
           </Button>
         </div>
       </div>

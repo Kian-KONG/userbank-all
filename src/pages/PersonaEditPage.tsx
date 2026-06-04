@@ -43,7 +43,7 @@ export function PersonaEditPage() {
       const created = await createPersonaMutation.mutateAsync(req);
       navigate(`/persona/management/${created.id}`, { replace: true });
     } catch (e) {
-      setError(getErrorMessage(e, 'Failed to create the persona.'));
+      setError(getErrorMessage(e, t('errors.personaCreate')));
     }
   };
 
@@ -52,7 +52,7 @@ export function PersonaEditPage() {
     try {
       await updatePersonaMutation.mutateAsync({ id: personaId, request: req });
     } catch (e) {
-      setError(getErrorMessage(e, 'Failed to update the persona.'));
+      setError(getErrorMessage(e, t('errors.personaUpdate')));
     }
   };
 
@@ -62,12 +62,12 @@ export function PersonaEditPage() {
       await deletePersonaMutation.mutateAsync(persona.id);
       navigate(-1 as any);
     } catch (e) {
-      setError(getErrorMessage(e, 'Failed to delete the persona.'));
+      setError(getErrorMessage(e, t('errors.personaDelete')));
     }
   };
 
   const loadError = personasQuery.error
-    ? getErrorMessage(personasQuery.error, 'Failed to load personas.')
+    ? getErrorMessage(personasQuery.error, t('errors.personasLoad'))
     : null;
 
   if (!isNew && loadError && personas.length === 0) {
@@ -125,7 +125,7 @@ export function PersonaEditPage() {
                     onClick={handleDelete}
                     disabled={deleting}
                   >
-                    {deleting ? '...' : t('persona.deletePersona')}
+                    {deleting ? t('common.loading') : t('persona.deletePersona')}
                   </Button>
                 </div>
               )}

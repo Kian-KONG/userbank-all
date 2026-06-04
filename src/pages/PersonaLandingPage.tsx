@@ -29,7 +29,7 @@ export function PersonaLandingPage() {
   const recentChats = useMemo(() => {
     return [...conversations]
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 4)
+      .slice(0, 12)
       .map((conv) => ({
         conv,
         persona: conv.personaId ? personaMap.get(conv.personaId) : undefined,
@@ -42,7 +42,7 @@ export function PersonaLandingPage() {
   const northStarPersonas = useMemo(() => {
     const seeded = personas.filter((p) => p.source === 'seed');
     const source = seeded.length > 0 ? seeded : personas;
-    return source.slice(0, 5);
+    return source;
   }, [personas]);
 
   const handleCreatePersona = () => {
@@ -72,7 +72,7 @@ export function PersonaLandingPage() {
     <div className="flex h-full flex-col overflow-hidden">
       <AppTopBar />
 
-      <main className="flex-1 overflow-y-auto scrollbar-none px-6 lg:px-10 py-8">
+      <main className="flex-1 overflow-y-auto scrollbar-none py-8 pl-8 pr-6">
         <section className="mx-auto max-w-[42rem] text-center">
           <h1 className="font-serif text-3xl lg:text-4xl font-normal text-foreground leading-tight">
             {t('landing.hero.title')}
@@ -99,9 +99,9 @@ export function PersonaLandingPage() {
         </section>
 
         {recentChats.length > 0 && (
-          <section className="mx-auto max-w-6xl mt-12">
-            <h2 className="text-lg font-bold mb-4">{t('landing.recent.title')}</h2>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="mt-12 w-full">
+            <h2 className="mb-4 text-left text-lg font-bold">{t('landing.recent.title')}</h2>
+            <div className="flex flex-wrap justify-start gap-4">
               {recentChats.map(({ conv, persona }) => (
                 <RecentlyChattedCard
                   key={conv.id}
@@ -115,9 +115,11 @@ export function PersonaLandingPage() {
         )}
 
         {northStarPersonas.length > 0 && (
-          <section className="mx-auto max-w-6xl mt-12 pb-8">
-            <h2 className="text-lg font-bold mb-6">{t('landing.northStar.title')}</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
+          <section
+            className={`w-full pb-8 ${recentChats.length > 0 ? 'mt-10' : 'mt-12'}`}
+          >
+            <h2 className="mb-6 text-left text-lg font-bold">{t('landing.northStar.title')}</h2>
+            <div className="flex flex-wrap justify-start gap-6">
               {northStarPersonas.map((persona) => (
                 <NorthStarCard
                   key={persona.id}
