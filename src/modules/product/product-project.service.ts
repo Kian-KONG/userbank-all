@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, productProjects } from '../../plugins/db.js';
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 
 export type ProductProject = InferSelectModel<typeof productProjects>;
@@ -9,10 +9,12 @@ export type ProductProjectInput = Omit<InferInsertModel<typeof productProjects>,
 export async function listProjects(groupId?: string | null): Promise<ProductProject[]> {
   if (groupId) {
     return await db.select().from(productProjects)
-      .where(eq(productProjects.groupId, groupId))
+      .where(or(eq(productProjects.groupId, groupId), eq(productProjects.source, 'seed')))
       .orderBy(productProjects.updatedAt) as ProductProject[];
   }
-  return await db.select().from(productProjects).orderBy(productProjects.updatedAt) as ProductProject[];
+  return await db.select().from(productProjects)
+    .where(eq(productProjects.source, 'seed'))
+    .orderBy(productProjects.updatedAt) as ProductProject[];
 }
 
 export async function getProject(id: string): Promise<ProductProject | null> {
@@ -37,6 +39,7 @@ export async function createProject(input: Partial<ProductProjectInput> & Pick<P
     csvFilename: input.csvFilename ?? null,
     personaId: input.personaId ?? null,
     groupId: input.groupId ?? null,
+    source: input.source ?? 'user',
     status: input.status ?? 'draft',
     evaluation: input.evaluation ?? null,
     createdAt: now,
@@ -76,6 +79,7 @@ export async function updateProject(id: string, input: Partial<ProductProjectInp
 export async function deleteProject(id: string): Promise<boolean> {
   const existing = await getProject(id);
   if (!existing) return false;
+  if (existing.source === 'seed') return false;
   await db.delete(productProjects).where(eq(productProjects.id, id));
   return true;
 }

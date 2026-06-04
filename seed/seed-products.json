@@ -1,0 +1,32 @@
+{
+  "projects": [
+    {
+      "id": "seed-aiot-hub",
+      "name": "米家 AIoT 家庭中枢",
+      "description": "面向中国家庭的本地化智能家居中枢，以极致性价比整合多品牌设备。",
+      "ideaDescription": "一款售价 299–499 元的家庭 AIoT 中枢：本地语音 + 离线场景联动，通过开放 Matter/米家协议连接灯、空调、门锁、传感器，手机 App 与小爱同学统一控制，并支持 OTA 与家庭隐私本地化处理。",
+      "problemStatement": "多品牌智能设备协议割裂，用户需安装多个 App，场景自动化配置复杂；云端依赖导致断网时核心场景失效；高端 Hub 价格偏高，下沉市场渗透不足。",
+      "valueProposition": "以「一个中枢、全屋联动、断网可用」降低智能家居门槛；复用小米供应链与渠道，把 Hub 做成生态链流量入口，带动灯、传感器等高毛利配件复购。",
+      "competitiveLandscape": "竞品包括 Apple HomePod、绿米 Aqara M2、华为全屋智能主机等；差异化在于性价比、米家生态规模、以及与中国家庭户型（合租、老人房、儿童房）匹配的预设场景包。",
+      "salesModel": "硬件微利 + 配件与订阅（云存储、高级自动化模板）；线上小米商城/直播首发，线下小米之家体验装；B2B2C 与地产精装套餐合作。",
+      "technicalFactors": "边缘 NPU 做本地唤醒与意图识别；Matter/蓝牙 Mesh/Wi-Fi 多模；Home Assistant 兼容层可选；安全启动与家庭数据本地加密；与手机/汽车（小米 SU7）账号体系打通。",
+      "targetAudience": "一二线年轻家庭、小米生态存量用户、租房改造人群、以及希望「少 App、少折腾」的中老年子女代购场景。",
+      "personaId": "seed-lei-jun",
+      "status": "draft"
+    },
+    {
+      "id": "seed-rag-workspace",
+      "name": "UserBank 企业知识助手",
+      "description": "基于 RAG 的企业内部文档问答与产品验证工作台，帮助团队用 Persona 访谈测试产品概念。",
+      "ideaDescription": "SaaS 工作台：上传 PDF/手册后自动解析、分块、向量检索；结合可配置 Persona（如创始人、客户画像）对 Product Idea 做访谈式评估与付费意愿打分，输出结构化评估 JSON 与对话记录。",
+      "problemStatement": "产品团队在概念阶段缺乏低成本、可重复的「用户声音」；内部知识分散在文档与聊天记录中，新人 onboarding 与方案评审效率低；传统调研周期长、样本小。",
+      "valueProposition": "把文档索引、Persona 模拟访谈、Product 概念评估串成一条流水线；用 SSE 流式对话降低等待感；组织级隔离（groupId）满足多团队共用一套后端。",
+      "competitiveLandscape": "Notion AI、Glean、各类 RAG Demo 工具；差异在于 Persona + Product 验证垂直场景、MinerU 解析流水线、以及与现有 Logto 多租户身份集成。",
+      "salesModel": "按席位订阅 + 按解析页数/向量存储用量计费；私有化部署选项面向金融/政务客户；免费层限制 Persona 数量与每月评估次数。",
+      "technicalFactors": "Fastify + BullMQ 异步索引；pgvector 检索 + 重排序；多模型 API（嵌入/LLM/重排）；MinIO 对象存储；需保证 VECTOR_STORE_DIMENSION 与嵌入模型一致。",
+      "targetAudience": "B2B SaaS 产品团队、创新实验室、咨询公司、以及需要做概念测试但无法快速组织真人访谈的中小团队。",
+      "personaId": null,
+      "status": "draft"
+    }
+  ]
+}

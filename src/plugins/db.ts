@@ -166,6 +166,7 @@ export const productProjects = pgTable('product_projects', {
   csvFilename: text('csv_filename'),
   personaId: text('persona_id'),
   groupId: text('group_id'),
+  source: text('source').default('user'),
   status: text('status').default('draft'),
   evaluation: jsonb('evaluation'),
   createdAt: text('created_at').notNull(),
@@ -350,6 +351,7 @@ export async function initDB() {
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
   ];
 
   for (const stmt of stmts) {
@@ -360,6 +362,7 @@ export async function initDB() {
   await seedReplyStyles();
   await seedPersonaGenerators();
   await seedPersonasFromJSON();
+  await seedProductsFromJSON();
 }
 
 async function seedReplyStyles() {
@@ -443,6 +446,82 @@ async function seedPersonasFromJSON() {
       );
     }
   } catch { /* invalid seed file — personas managed via API */ }
+}
+
+async function seedProductsFromJSON() {
+  const candidates = [
+    join(process.cwd(), 'seed', 'seed-products.json'),
+    join(process.cwd(), 'data', 'seed-products.json'),
+  ];
+  let raw: string | null = null;
+  for (const filePath of candidates) {
+    try {
+      raw = await readFile(filePath, 'utf-8');
+      break;
+    } catch { /* try next path */ }
+  }
+  if (!raw) return;
+
+  try {
+    const data = JSON.parse(raw) as {
+      projects: Array<{
+        id: string;
+        name: string;
+        description?: string;
+        ideaDescription?: string;
+        problemStatement?: string;
+        valueProposition?: string;
+        competitiveLandscape?: string;
+        salesModel?: string;
+        technicalFactors?: string;
+        targetAudience?: string;
+        personaId?: string | null;
+        status?: string;
+      }>;
+    };
+    const now = new Date().toISOString();
+
+    for (const p of data.projects) {
+      await pool.query(
+        `INSERT INTO product_projects (
+          id, name, description, idea_description, problem_statement, value_proposition,
+          competitive_landscape, sales_model, technical_factors, target_audience,
+          persona_id, group_id, source, status, created_at, updated_at
+        )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, 'seed', $12, $13, $14)
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           description = EXCLUDED.description,
+           idea_description = EXCLUDED.idea_description,
+           problem_statement = EXCLUDED.problem_statement,
+           value_proposition = EXCLUDED.value_proposition,
+           competitive_landscape = EXCLUDED.competitive_landscape,
+           sales_model = EXCLUDED.sales_model,
+           technical_factors = EXCLUDED.technical_factors,
+           target_audience = EXCLUDED.target_audience,
+           persona_id = EXCLUDED.persona_id,
+           source = 'seed',
+           status = EXCLUDED.status,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          p.id,
+          p.name,
+          p.description ?? '',
+          p.ideaDescription ?? '',
+          p.problemStatement ?? '',
+          p.valueProposition ?? '',
+          p.competitiveLandscape ?? '',
+          p.salesModel ?? '',
+          p.technicalFactors ?? '',
+          p.targetAudience ?? '',
+          p.personaId ?? null,
+          p.status ?? 'draft',
+          now,
+          now,
+        ],
+      );
+    }
+  } catch { /* invalid seed file — products managed via API */ }
 }
 
 const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview by embodying the provided persona. Your responses must mirror natural human conversation with realistic feedback, emotions, and conversational flow. You can refer to the relevant knowledge when answering the questions. Follow these steps precisely:

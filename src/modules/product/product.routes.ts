@@ -172,7 +172,7 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
-    if (existing.groupId && user.orgId !== existing.groupId) {
+    if (existing.source !== 'seed' && existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const project = await updateProject(id, request.body as any);
@@ -184,6 +184,9 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const existing = await getProject(id);
     if (!existing) return reply.status(404).send({ error: 'Project not found' });
+    if (existing.source === 'seed') {
+      return reply.status(403).send({ error: 'Built-in product ideas cannot be deleted' });
+    }
     if (existing.groupId && user.orgId !== existing.groupId) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
