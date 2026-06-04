@@ -6,12 +6,13 @@ import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
-  size?: 'sm' | 'md' | 'lg' | 'recent' | 'northStar';
+  size?: 'sm' | 'md' | 'lg' | 'history' | 'recent' | 'northStar';
   audience?: InterviewStyle;
 }
 
 const sizeMap = {
   sm: { container: 'h-10 w-10', shape: 40, fallback: 'text-xs' },
+  history: { container: 'h-14 w-14', shape: 56, fallback: 'text-sm' },
   md: { container: 'h-20 w-20', shape: 80, fallback: 'text-lg' },
   lg: { container: 'h-24 w-24', shape: 96, fallback: 'text-2xl' },
   recent: { container: 'h-[74px] w-[74px]', shape: 74, fallback: 'text-xl' },

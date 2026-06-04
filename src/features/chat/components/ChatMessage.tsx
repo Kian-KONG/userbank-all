@@ -26,13 +26,13 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
   const bubble = (
     <div
       className={cn(
-        'max-w-[min(85%,640px)] rounded-[var(--radius-lg)] px-5 py-3 shadow-sm',
+        'max-w-[min(85%,640px)] rounded-[16px] px-5 py-3 shadow-sm',
         isUser
-          ? 'bg-message-user text-on-dark rounded-br-md [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
-          : 'bg-message-ai text-foreground rounded-bl-md',
+          ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
+          : 'bg-message-ai text-foreground',
       )}
     >
-      <div className="min-w-0 break-words text-sm leading-relaxed">
+      <div className="min-w-0 break-words text-[14px] leading-relaxed">
         {message.content && <Markdown content={message.content} />}
         {isStreaming && (
           <span className="inline-block w-1.5 h-4 ml-0.5 bg-current opacity-70 animate-pulse align-text-bottom" />

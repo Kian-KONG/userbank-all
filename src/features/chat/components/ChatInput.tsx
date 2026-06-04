@@ -26,8 +26,8 @@ export function ChatInput({ onSend, disabled }: Props) {
     >
       <div
         className={cn(
-          'flex items-center gap-2 rounded-[var(--radius-pill)] border border-border bg-[var(--color-bg-input)]',
-          'px-4 py-1.5 shadow-sm',
+          'flex items-center gap-2 rounded-[10px] border border-border bg-[var(--color-bg-input)]',
+          'py-1.5 pl-3 pr-2 shadow-sm',
         )}
       >
         <input
@@ -36,12 +36,12 @@ export function ChatInput({ onSend, disabled }: Props) {
           onChange={(e) => setValue(e.target.value)}
           placeholder={t('chat.continueChat')}
           disabled={disabled}
-          className="flex-1 min-h-[44px] bg-transparent px-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
+          className="flex-1 min-h-[44px] bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="shrink-0 rounded-[var(--radius-pill)] bg-[var(--color-bg-button)] px-5 py-2 text-sm font-medium text-on-dark hover:opacity-90 transition-opacity disabled:opacity-40"
+          className="shrink-0 rounded-[10px] bg-[var(--color-bg-button)] px-5 py-2 text-[14px] font-medium text-on-dark hover:opacity-90 transition-opacity disabled:opacity-40"
         >
           {t('chat.send')}
         </button>
