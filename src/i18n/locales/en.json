@@ -92,6 +92,10 @@
     "output": {
       "title": "Output"
     },
+    "personaPanel": {
+      "personaDescription": "Persona Description",
+      "highlightTags": "Highlight Tags"
+    },
     "theyKnow": {
       "title": "They Know",
       "mock1": "Industry trends and competitive landscape",

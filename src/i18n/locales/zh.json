@@ -92,6 +92,10 @@
     "output": {
       "title": "输出"
     },
+    "personaPanel": {
+      "personaDescription": "人物描述",
+      "highlightTags": "Highlight Tags"
+    },
     "theyKnow": {
       "title": "他们了解",
       "mock1": "行业趋势与竞争格局",
