@@ -92,8 +92,13 @@
     "output": {
       "title": "Ausgabe"
     },
+    "personaPanel": {
+      "personaDescription": "Persona-Beschreibung",
+      "highlightTags": "Highlight Tags"
+    },
     "theyKnow": {
       "title": "Sie wissen",
+      "empty": "Noch keine Einträge. Ergänzen Sie Präferenzen oder Ziele im Persona-Profil.",
       "mock1": "Branchentrends und Wettbewerbslandschaft",
       "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"
     },

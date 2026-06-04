@@ -129,7 +129,7 @@ export function ChatContainer({
 
   return (
     <div
-      className="flex-1 flex flex-col min-h-0 bg-background"
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
       data-interview-style={interviewStyle}
     >
       <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 relative">
@@ -167,7 +167,7 @@ export function ChatContainer({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
+      <div className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
         {loadingConversation && (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner />
