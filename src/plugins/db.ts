@@ -49,7 +49,7 @@ export const personas = pgTable('personas', {
   model: text('model').default('deepseek-v4-pro'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
-  traits: jsonb('traits').$type<{ identity?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
+  traits: jsonb('traits').$type<{ identity?: string; age?: number; gender?: 'male' | 'female'; location?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   context: jsonb('context').$type<{ newsQuery?: string; aliases?: string[]; topics?: string[]; locale?: string }>().default({}),
   newsEnabled: boolean('news_enabled').notNull().default(false),
   source: text('source').default('user'),
@@ -166,6 +166,7 @@ export const productProjects = pgTable('product_projects', {
   csvFilename: text('csv_filename'),
   personaId: text('persona_id'),
   groupId: text('group_id'),
+  source: text('source').default('user'),
   status: text('status').default('draft'),
   evaluation: jsonb('evaluation'),
   createdAt: text('created_at').notNull(),
@@ -350,6 +351,7 @@ export async function initDB() {
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
   ];
 
   for (const stmt of stmts) {
@@ -360,6 +362,7 @@ export async function initDB() {
   await seedReplyStyles();
   await seedPersonaGenerators();
   await seedPersonasFromJSON();
+  await seedProductsFromJSON();
 }
 
 async function seedReplyStyles() {
@@ -407,9 +410,20 @@ async function seedPersonaGenerators() {
 }
 
 async function seedPersonasFromJSON() {
+  const candidates = [
+    join(process.cwd(), 'seed', 'seed-personas.json'),
+    join(process.cwd(), 'data', 'seed-personas.json'),
+  ];
+  let raw: string | null = null;
+  for (const filePath of candidates) {
+    try {
+      raw = await readFile(filePath, 'utf-8');
+      break;
+    } catch { /* try next path */ }
+  }
+  if (!raw) return;
+
   try {
-    const filePath = join(process.cwd(), 'data', 'seed-personas.json');
-    const raw = await readFile(filePath, 'utf-8');
     const data = JSON.parse(raw) as { personas: Array<{ id: string; name: string; description: string; emoji: string; systemPrompt: string; traits: Record<string, unknown>; context?: Record<string, unknown>; newsEnabled?: boolean }> };
     const now = new Date().toISOString();
 
@@ -417,11 +431,97 @@ async function seedPersonasFromJSON() {
       await pool.query(
         `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', NULL, $11, $12)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           description = EXCLUDED.description,
+           system_prompt = EXCLUDED.system_prompt,
+           avatar = EXCLUDED.avatar,
+           traits = EXCLUDED.traits,
+           context = EXCLUDED.context,
+           news_enabled = EXCLUDED.news_enabled,
+           model = EXCLUDED.model,
+           temperature = EXCLUDED.temperature,
+           updated_at = EXCLUDED.updated_at`,
         [p.id, p.name, p.description, p.systemPrompt, `emoji:${p.emoji}`, JSON.stringify(p.traits), JSON.stringify(p.context ?? {}), p.newsEnabled ?? false, 'deepseek-v4-pro', 0.7, now, now],
       );
     }
-  } catch { /* seed file missing — personas managed via API */ }
+  } catch { /* invalid seed file — personas managed via API */ }
+}
+
+async function seedProductsFromJSON() {
+  const candidates = [
+    join(process.cwd(), 'seed', 'seed-products.json'),
+    join(process.cwd(), 'data', 'seed-products.json'),
+  ];
+  let raw: string | null = null;
+  for (const filePath of candidates) {
+    try {
+      raw = await readFile(filePath, 'utf-8');
+      break;
+    } catch { /* try next path */ }
+  }
+  if (!raw) return;
+
+  try {
+    const data = JSON.parse(raw) as {
+      projects: Array<{
+        id: string;
+        name: string;
+        description?: string;
+        ideaDescription?: string;
+        problemStatement?: string;
+        valueProposition?: string;
+        competitiveLandscape?: string;
+        salesModel?: string;
+        technicalFactors?: string;
+        targetAudience?: string;
+        personaId?: string | null;
+        status?: string;
+      }>;
+    };
+    const now = new Date().toISOString();
+
+    for (const p of data.projects) {
+      await pool.query(
+        `INSERT INTO product_projects (
+          id, name, description, idea_description, problem_statement, value_proposition,
+          competitive_landscape, sales_model, technical_factors, target_audience,
+          persona_id, group_id, source, status, created_at, updated_at
+        )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, 'seed', $12, $13, $14)
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           description = EXCLUDED.description,
+           idea_description = EXCLUDED.idea_description,
+           problem_statement = EXCLUDED.problem_statement,
+           value_proposition = EXCLUDED.value_proposition,
+           competitive_landscape = EXCLUDED.competitive_landscape,
+           sales_model = EXCLUDED.sales_model,
+           technical_factors = EXCLUDED.technical_factors,
+           target_audience = EXCLUDED.target_audience,
+           persona_id = EXCLUDED.persona_id,
+           source = 'seed',
+           status = EXCLUDED.status,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          p.id,
+          p.name,
+          p.description ?? '',
+          p.ideaDescription ?? '',
+          p.problemStatement ?? '',
+          p.valueProposition ?? '',
+          p.competitiveLandscape ?? '',
+          p.salesModel ?? '',
+          p.technicalFactors ?? '',
+          p.targetAudience ?? '',
+          p.personaId ?? null,
+          p.status ?? 'draft',
+          now,
+          now,
+        ],
+      );
+    }
+  } catch { /* invalid seed file — products managed via API */ }
 }
 
 const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview by embodying the provided persona. Your responses must mirror natural human conversation with realistic feedback, emotions, and conversational flow. You can refer to the relevant knowledge when answering the questions. Follow these steps precisely:
