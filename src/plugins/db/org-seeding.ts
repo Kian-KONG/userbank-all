@@ -32,6 +32,7 @@ export async function ensureOrgSeeded(pool: Pool, orgId: string): Promise<void> 
   console.info(`[org-seed] Seeding org=${orgIdTrimmed} pack=${pack}`);
 
   await cleanupLegacyGlobalSeedRows(pool);
+  await cleanupStaleOrgSeedRows(pool, orgIdTrimmed);
   await seedPersonasForOrg(pool, orgIdTrimmed);
   await seedProductsForOrg(pool, orgIdTrimmed);
 }
@@ -45,6 +46,65 @@ export async function seedConfiguredOrganizations(pool: Pool): Promise<void> {
 async function cleanupLegacyGlobalSeedRows(pool: Pool): Promise<void> {
   await pool.query(`DELETE FROM product_projects WHERE source = 'seed' AND group_id IS NULL`);
   await pool.query(`DELETE FROM personas WHERE source = 'seed' AND group_id IS NULL`);
+}
+
+/** Remove seed rows that no longer exist in the org's current pack (e.g. after pack remapping). */
+async function cleanupStaleOrgSeedRows(pool: Pool, orgId: string): Promise<void> {
+  const personaBaseIds = await readSeedBaseIds(orgId, 'personas');
+  const productBaseIds = await readSeedBaseIds(orgId, 'products');
+
+  await deleteStaleSeedRows(pool, 'product_projects', orgId, productBaseIds);
+  await deleteStaleSeedRows(pool, 'personas', orgId, personaBaseIds);
+}
+
+async function deleteStaleSeedRows(
+  pool: Pool,
+  table: 'personas' | 'product_projects',
+  orgId: string,
+  baseIds: string[],
+): Promise<void> {
+  if (baseIds.length === 0) {
+    await pool.query(
+      `DELETE FROM ${table} WHERE source = 'seed' AND group_id = $1`,
+      [orgId],
+    );
+    return;
+  }
+
+  const keepIds = baseIds.map((baseId) => scopedSeedId(orgId, baseId));
+  await pool.query(
+    `DELETE FROM ${table} WHERE source = 'seed' AND group_id = $1 AND NOT (id = ANY($2::text[]))`,
+    [orgId, keepIds],
+  );
+}
+
+export function parseSeedBaseIds(raw: string, resource: SeedResource): string[] {
+  try {
+    const data = JSON.parse(raw) as {
+      personas?: Array<{ id?: string }>;
+      projects?: Array<{ id?: string }>;
+    };
+
+    if (resource === 'personas') {
+      return (data.personas ?? [])
+        .map((entry) => entry.id?.trim())
+        .filter((id): id is string => Boolean(id));
+    }
+
+    return (data.projects ?? [])
+      .map((entry) => entry.id?.trim())
+      .filter((id): id is string => Boolean(id));
+  } catch {
+    return [];
+  }
+}
+
+async function readSeedBaseIds(orgId: string, resource: SeedResource): Promise<string[]> {
+  const raw = await readSeedResource(orgId, resource);
+  if (!raw) {
+    return [];
+  }
+  return parseSeedBaseIds(raw, resource);
 }
 
 async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
