@@ -1,7 +1,27 @@
+# ====================================================================
+# Production Docker Compose — User Bank
+# ====================================================================
+#
+# Modes:
+#   Default (no profile):  Runs all services including infra (PostgreSQL, Redis, Logto).
+#   cloud profile:          Runs only app + web; assumes external managed services
+#                           (RDS, Alibaba Cloud Redis, Logto Cloud).
+#
+# Usage:
+#   Full stack on one ECS:    docker compose -f docker-compose.prod.yml up -d
+#   Cloud (external infra):   docker compose -f docker-compose.prod.yml --profile cloud up -d
+# ====================================================================
+
 name: userbank-prod
 
+x-cloud-warning: &cloud-warning
+  # When using the 'cloud' profile, configure DATABASE_URL, REDIS_URL, LOGTO_ENDPOINT
+  # etc. via .env to point to your Alibaba Cloud RDS, Redis, and Logto instance.
+
 services:
+  # ── PostgreSQL (pgvector) ──────────────────────────────────────
   postgres:
+    profiles: [""]  # default profile only
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
@@ -16,7 +36,9 @@ services:
       timeout: 3s
       retries: 10
 
+  # ── PostgreSQL for Logto ───────────────────────────────────────
   postgres-logto:
+    profiles: [""]
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -31,7 +53,9 @@ services:
       timeout: 3s
       retries: 10
 
+  # ── Redis ──────────────────────────────────────────────────────
   redis:
+    profiles: [""]
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
@@ -42,7 +66,9 @@ services:
       timeout: 3s
       retries: 5
 
+  # ── Logto (self-hosted) ────────────────────────────────────────
   logto:
+    profiles: [""]
     image: ghcr.io/logto-io/logto:latest
     restart: unless-stopped
     environment:
@@ -54,6 +80,7 @@ services:
       postgres-logto:
         condition: service_healthy
 
+  # ── API Backend ────────────────────────────────────────────────
   app:
     build:
       context: .
@@ -61,13 +88,28 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
+      # Database — override via .env for RDS (add DATABASE_SSL=true)
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@postgres:5432/rag_backend
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+
+      # Redis — override via .env for Alibaba Cloud Redis (add REDIS_TLS=true)
       REDIS_URL: redis://redis:6379
-      CORS_ORIGIN: "*"
+      REDIS_TLS: ${REDIS_TLS:-false}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
+      # Auth
       NODE_ENV: production
       LOGTO_ENDPOINT: http://logto:3001
       LOGTO_ISSUER: https://www.userbank.tech/logto/oidc
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
+      LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
+
+      # CORS — restrict to your domain in production
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+
+      # Avatar storage — 'local' (default) or 'oss'
+      AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
     volumes:
       - ./data:/app/data
     networks:
@@ -77,11 +119,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+        required: false
       redis:
         condition: service_healthy
+        required: false
       logto:
         condition: service_started
+        required: false
 
+  # ── Web Frontend ───────────────────────────────────────────────
   web:
     build:
       context: ../userbank-web
@@ -96,9 +142,11 @@ services:
     restart: unless-stopped
     depends_on:
       - app
-      - logto
 
+  # ── Cloudflare Tunnel (optional) ───────────────────────────────
+  # Remove this if using Alibaba Cloud ALB instead
   tunnel:
+    profiles: [""]
     image: cloudflare/cloudflared:latest
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}

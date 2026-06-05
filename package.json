@@ -10,7 +10,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test test/**/*.test.ts"
+    "test": "tsx --test test/**/*.test.ts",
+    "migrate": "npx tsx src/migrate.ts",
+    "migrate:prod": "node dist/migrate.js"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
