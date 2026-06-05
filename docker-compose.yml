@@ -87,6 +87,10 @@ services:
         condition: service_healthy
       logto:
         condition: service_started
+    networks:
+      default:
+        aliases:
+          - api
 
   web:
     build:
