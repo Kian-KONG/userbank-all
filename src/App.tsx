@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LoadingSpinner } from './components/LoadingSpinner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROUTES } from '@/constants';
 
 const AuthGuard = lazy(async () => ({ default: (await import('./components/AuthGuard')).AuthGuard }));
@@ -29,8 +30,9 @@ function RouteFallback() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Suspense fallback={<RouteFallback />}>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/callback" element={<AuthGuard />} />
           <Route element={<AuthGuard />}>
@@ -57,7 +59,8 @@ export default function App() {
           <Route path="/" element={<Navigate to={ROUTES.PERSONA} replace />} />
           <Route path="*" element={<Navigate to={ROUTES.PERSONA} replace />} />
         </Routes>
-      </Suspense>
-    </BrowserRouter>
+        </Suspense>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
