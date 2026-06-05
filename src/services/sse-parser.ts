@@ -61,9 +61,18 @@ export async function parseChatSSE(
               title = parsed.title.trim();
             }
             break;
-          case 'error':
-            errorMessage = parsed.error || parsed.message || 'Unknown server error';
+          case 'error': {
+            const raw = parsed.error || parsed.message || 'Unknown server error';
+            const dep = typeof parsed.dependency === 'string' ? parsed.dependency : undefined;
+            const cause = typeof parsed.cause === 'string' ? parsed.cause : undefined;
+            if (import.meta.env.DEV && (dep || cause)) {
+              const meta = [dep, cause].filter(Boolean).join(' · ');
+              errorMessage = meta ? `${raw} (${meta})` : String(raw);
+            } else {
+              errorMessage = String(raw);
+            }
             break;
+          }
           default:
             if (parsed.chunk) {
               answer += parsed.chunk;
@@ -95,7 +104,7 @@ export async function parseChatSSE(
   if (buffer.trim()) processEvent(buffer);
 
   if (errorMessage) {
-    throw createError(errorMessage, { code: 'server' });
+    throw createError(errorMessage, { code: 'server', retriable: true });
   }
 
   return { answer, conversationId, title, citations, usage };
