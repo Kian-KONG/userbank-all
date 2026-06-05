@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { getRedis } from '../../plugins/queue.js';
 import { pingDB } from '../../plugins/db.js';
 import { pingVectorStore } from '../indexing/vectorStore.client.js';
+import { checkOssConnectivity } from '../../plugins/oss.js';
 
 export async function healthRoutes(app: FastifyInstance) {
   app.get('/health', async (_request, reply) => {
@@ -26,6 +27,15 @@ export async function healthRoutes(app: FastifyInstance) {
       const msg = err instanceof Error ? err.message : String(err);
       app.log.warn({ err: msg }, 'Vector store health check failed');
       checks.vectorStore = `error: ${msg}`;
+    }
+
+    try {
+      await checkOssConnectivity();
+      checks.oss = 'ok';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      app.log.warn({ err: msg }, 'OSS health check failed');
+      checks.oss = `error: ${msg}`;
     }
 
     const allOk = Object.values(checks).every(v => v === 'ok');
