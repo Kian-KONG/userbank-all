@@ -2,8 +2,6 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { env } from './config/env.js';
 import { documentRoutes } from './modules/documents/document.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
@@ -11,6 +9,7 @@ import { healthRoutes } from './modules/health/health.routes.js';
 import { personaRoutes } from './modules/persona/persona.routes.js';
 import { personaNewsRoutes } from './modules/persona/persona-news.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
+import { avatarRoutes } from './modules/avatar/avatar.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -48,26 +47,7 @@ export async function buildApp() {
   await app.register(personaNewsRoutes);
   await app.register(productRoutes);
 
-  app.get('/data/avatars/:filename', async (request, reply) => {
-    const { filename } = request.params as { filename: string };
-    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
-      return reply.status(400).send({ error: 'Invalid filename' });
-    }
-    const filePath = join(process.cwd(), 'data', 'avatars', filename);
-
-    const ext = filename.split('.').pop()?.toLowerCase() || 'png';
-    const mimeTypes: Record<string, string> = {
-      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-      gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
-    };
-
-    try {
-      const data = await readFile(filePath);
-      return reply.header('Content-Type', mimeTypes[ext] || 'image/png').send(data);
-    } catch {
-      return reply.status(404).send({ error: 'Avatar not found' });
-    }
-  });
+  await app.register(avatarRoutes);
 
   return app;
 }
