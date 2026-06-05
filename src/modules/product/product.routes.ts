@@ -14,7 +14,9 @@ import { parse } from 'csv-parse/sync';
 import { env } from '../../config/env.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { requireOrgId, hasGroupAccess, hasSeedOrGroupAccess } from '../auth/guards.js';
+import { pool } from '../../plugins/db.js';
+import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
+import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -28,7 +30,6 @@ const chatBodySchema = {
 
 function canReadProject(project: Awaited<ReturnType<typeof getProject>>, orgId: string): boolean {
   if (!project) return false;
-  if (project.source === 'seed') return true;
   return hasGroupAccess(project.groupId, orgId);
 }
 
@@ -118,7 +119,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!persona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasSeedOrGroupAccess(persona.source, persona.groupId, orgId)) {
+      if (!hasGroupAccess(persona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       personaSystemPrompt = persona.systemPrompt || undefined;
@@ -141,7 +142,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!conversationPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasSeedOrGroupAccess(conversationPersona.source, conversationPersona.groupId, orgId)) {
+      if (!hasGroupAccess(conversationPersona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       personaSystemPrompt = conversationPersona.systemPrompt || undefined;
@@ -186,6 +187,7 @@ export async function productRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
+    await ensureOrgSeeded(pool, orgId);
     return reply.send(await listProjects(orgId));
   });
 
@@ -309,7 +311,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!persona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasSeedOrGroupAccess(persona.source, persona.groupId, orgId)) {
+      if (!hasGroupAccess(persona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       if (persona?.systemPrompt) personaPrompt = persona.systemPrompt;

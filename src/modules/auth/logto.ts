@@ -1,10 +1,13 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
+import type { OrganizationAccessMode } from './organization-scope.js';
 import { AuthServiceUnavailableError, createLogtoAuthAdapter } from './logto-auth-adapter.js';
 
 export interface LogtoUser {
   sub: string;
   email: string;
   orgId: string | null;
+  /** fixed = single BU tenant (default). all = reserved super-org access. */
+  accessMode: OrganizationAccessMode;
 }
 
 declare module 'fastify' {
@@ -14,15 +17,23 @@ declare module 'fastify' {
 }
 
 const authAdapter = createLogtoAuthAdapter();
+const BEARER_PREFIX = 'Bearer ';
+
+function extractBearerToken(header: string | undefined): string | null {
+  if (!header?.startsWith(BEARER_PREFIX)) {
+    return null;
+  }
+  const token = header.slice(BEARER_PREFIX.length).trim();
+  return token.length > 0 ? token : null;
+}
 
 export async function logtoMiddleware(request: FastifyRequest, reply: FastifyReply) {
-  const header = request.headers.authorization;
-  if (!header?.startsWith('Bearer ')) {
+  const token = extractBearerToken(request.headers.authorization);
+  if (!token) {
     return reply.status(401).send({ error: 'Missing authorization token' });
   }
 
   try {
-    const token = header.slice(7);
     request.user = await authAdapter.verifyToken(token);
   } catch (error) {
     if (error instanceof AuthServiceUnavailableError) {

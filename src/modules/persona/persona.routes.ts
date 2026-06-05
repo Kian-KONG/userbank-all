@@ -10,10 +10,12 @@ import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
+import { pool } from '../../plugins/db.js';
+import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { getConversation } from '../chat/context.js';
-import { requireOrgId, hasGroupAccess, hasSeedOrGroupAccess } from '../auth/guards.js';
+import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -74,7 +76,7 @@ const distillBodySchema = {
 
 function canReadPersona(persona: Awaited<ReturnType<typeof getPersona>>, orgId: string): boolean {
   if (!persona) return false;
-  return hasSeedOrGroupAccess(persona.source, persona.groupId, orgId);
+  return hasGroupAccess(persona.groupId, orgId);
 }
 
 function canWritePersona(persona: Awaited<ReturnType<typeof getPersona>>, orgId: string): boolean {
@@ -88,6 +90,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
+    await ensureOrgSeeded(pool, orgId);
     const list = await listPersonas(orgId);
     return reply.send(list);
   });

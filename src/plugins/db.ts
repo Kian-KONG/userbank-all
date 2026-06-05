@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { env } from '../config/env.js';
 import { runDbMigrations } from './db/migrations.js';
+import { seedConfiguredOrganizations } from './db/org-seeding.js';
 import { runDbSeeders } from './db/seeding.js';
 
 export const pool = new Pool({ connectionString: env.DATABASE_URL });
@@ -37,6 +38,7 @@ export {
 export async function initDB(): Promise<void> {
   await runDbMigrations(pool);
   await runDbSeeders(pool);
+  await seedConfiguredOrganizations(pool);
 }
 
 export async function closeDB(): Promise<void> {

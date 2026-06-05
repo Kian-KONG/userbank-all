@@ -34,8 +34,7 @@ export interface DocumentRow {
   createdAt: string;
 }
 
-export async function listDocuments(groupId?: string | null): Promise<DocumentRow[]> {
-  if (!groupId) return [];
+export async function listDocuments(groupId: string): Promise<DocumentRow[]> {
   return await db.select().from(documents)
     .where(eq(documents.groupId, groupId))
     .orderBy(documents.createdAt) as DocumentRow[];
@@ -52,8 +51,8 @@ export async function deleteDocument(id: string): Promise<boolean> {
     await tx.delete(documents).where(eq(documents.id, id));
   });
 
-  if (doc.storagePath) {
-    await deleteMarkdown(id).catch(() => {});
+  if (doc.storagePath && doc.groupId) {
+    await deleteMarkdown(id, doc.groupId).catch(() => {});
   }
 
   return true;
@@ -64,7 +63,7 @@ export async function getDocumentById(id: string): Promise<DocumentRow | null> {
   return (doc ?? null) as DocumentRow | null;
 }
 
-export async function uploadDocument(filename: string, filePath: string, groupId?: string | null, size?: number, mimeType?: string): Promise<UploadResult> {
+export async function uploadDocument(filename: string, filePath: string, groupId: string, size?: number, mimeType?: string): Promise<UploadResult> {
   const documentId = randomUUID();
   const now = new Date().toISOString();
 
@@ -74,7 +73,7 @@ export async function uploadDocument(filename: string, filePath: string, groupId
     status: 'pending',
     size: size ?? 0,
     mimeType: mimeType ?? null,
-    groupId: groupId ?? null,
+    groupId,
     createdAt: now,
   });
 

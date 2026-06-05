@@ -66,6 +66,37 @@ test('logtoMiddleware sets request.user for valid opaque token', async () => {
         sub: 'user-1',
         email: 'user-1@example.com',
         orgId: 'org-a',
+        accessMode: 'fixed',
+      });
+    },
+  );
+});
+
+test('logtoMiddleware accepts organization_id claim shape', async () => {
+  const claims = {
+    sub: 'user-2',
+    email: 'user-2@example.com',
+    organization_id: 'rko7oeoqnt36',
+  };
+
+  await withMockFetch(
+    async () => new Response(JSON.stringify(claims), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+    async () => {
+      const capture = createReplyCapture();
+      const request = { headers: { authorization: 'Bearer opaque-token' } } as any;
+      const reply = createReply(capture);
+
+      await logtoMiddleware(request, reply);
+
+      assert.equal(capture.statusCode, null);
+      assert.deepEqual(request.user, {
+        sub: 'user-2',
+        email: 'user-2@example.com',
+        orgId: 'rko7oeoqnt36',
+        accessMode: 'fixed',
       });
     },
   );

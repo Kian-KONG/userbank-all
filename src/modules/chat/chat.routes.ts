@@ -6,7 +6,7 @@ import { normalizeMessages, writeSSE } from './helpers.js';
 import { sendChatDependencyError } from './chat-errors.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { requireOrgId, hasGroupAccess, hasSeedOrGroupAccess } from '../auth/guards.js';
+import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -149,7 +149,7 @@ async function handleChat(
       if (!requestedPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasSeedOrGroupAccess(requestedPersona.source, requestedPersona.groupId, orgId)) {
+      if (!hasGroupAccess(requestedPersona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
     }
@@ -187,7 +187,7 @@ async function handleChat(
       if (!conversationPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasSeedOrGroupAccess(conversationPersona.source, conversationPersona.groupId, orgId)) {
+      if (!hasGroupAccess(conversationPersona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       if (conversationPersona.systemPrompt) {

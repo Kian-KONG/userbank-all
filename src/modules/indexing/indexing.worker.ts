@@ -118,7 +118,7 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     const parsed = await parseDocument(filePath);
 
-    const storagePath = await uploadMarkdown(documentId, parsed.markdown);
+    const storagePath = await uploadMarkdown(documentId, parsed.markdown, doc.groupId);
 
     await db.update(documents).set({ storagePath }).where(eq(documents.id, documentId));
 

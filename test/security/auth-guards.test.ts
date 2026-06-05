@@ -9,8 +9,9 @@ test('hasGroupAccess only allows exact non-empty group match', () => {
   assert.equal(hasGroupAccess(undefined, 'org-a'), false);
 });
 
-test('hasSeedOrGroupAccess allows seed resources and same-org resources only', () => {
-  assert.equal(hasSeedOrGroupAccess('seed', null, 'org-a'), true);
+test('hasSeedOrGroupAccess requires matching group_id for seed and user resources', () => {
+  assert.equal(hasSeedOrGroupAccess('seed', 'org-a', 'org-a'), true);
+  assert.equal(hasSeedOrGroupAccess('seed', 'org-b', 'org-a'), false);
   assert.equal(hasSeedOrGroupAccess('user', 'org-a', 'org-a'), true);
   assert.equal(hasSeedOrGroupAccess('user', 'org-b', 'org-a'), false);
   assert.equal(hasSeedOrGroupAccess('user', null, 'org-a'), false);
@@ -25,7 +26,7 @@ test('requireOrgId returns org id when present', () => {
     },
   } as any;
 
-  const orgId = requireOrgId({ sub: 'u1', email: 'u1@example.com', orgId: 'org-a' }, reply);
+  const orgId = requireOrgId({ sub: 'u1', email: 'u1@example.com', orgId: 'org-a', accessMode: 'fixed' }, reply);
   assert.equal(orgId, 'org-a');
   assert.equal(statusCalled, false);
 });
@@ -44,7 +45,7 @@ test('requireOrgId sends 403 when org id is missing', () => {
     },
   } as any;
 
-  const orgId = requireOrgId({ sub: 'u1', email: 'u1@example.com', orgId: null }, reply);
+  const orgId = requireOrgId({ sub: 'u1', email: 'u1@example.com', orgId: null, accessMode: 'fixed' }, reply);
   assert.equal(orgId, null);
   assert.equal(statusCode, 403);
   assert.deepEqual(errorBody, { error: 'Organization context is required' });

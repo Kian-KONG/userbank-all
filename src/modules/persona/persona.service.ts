@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments } from '../../plugins/db.js';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 export interface PersonaTraits {
   identity?: string;
@@ -62,14 +62,9 @@ export interface UpdatePersonaInput {
   newsEnabled?: boolean;
 }
 
-export async function listPersonas(groupId?: string | null): Promise<Persona[]> {
-  if (groupId) {
-    return await db.select().from(personas)
-      .where(or(eq(personas.groupId, groupId), eq(personas.source, 'seed')))
-      .orderBy(personas.createdAt) as Persona[];
-  }
+export async function listPersonas(groupId: string): Promise<Persona[]> {
   return await db.select().from(personas)
-    .where(eq(personas.source, 'seed'))
+    .where(eq(personas.groupId, groupId))
     .orderBy(personas.createdAt) as Persona[];
 }
 
@@ -78,15 +73,11 @@ export async function getPersona(id: string): Promise<Persona | null> {
   return (persona ?? null) as Persona | null;
 }
 
-export async function listNewsEnabledPersonas(groupId?: string | null): Promise<Persona[]> {
-  const scope = groupId
-    ? or(eq(personas.groupId, groupId), eq(personas.source, 'seed'))
-    : eq(personas.source, 'seed');
-
+export async function listNewsEnabledPersonas(groupId: string): Promise<Persona[]> {
   return await db
     .select()
     .from(personas)
-    .where(and(eq(personas.newsEnabled, true), scope))
+    .where(and(eq(personas.newsEnabled, true), eq(personas.groupId, groupId)))
     .orderBy(personas.createdAt) as Persona[];
 }
 

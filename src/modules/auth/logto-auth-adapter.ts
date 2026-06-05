@@ -1,6 +1,10 @@
-import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyOptions } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyOptions } from 'jose';
 import { env } from '../../config/env.js';
+import { extractOrgIdFromPayload, type LogtoOrgClaims } from './logto-org-claims.js';
+import type { OrganizationAccessMode } from './organization-scope.js';
 import type { LogtoUser } from './logto.js';
+
+export { extractOrgIdFromPayload } from './logto-org-claims.js';
 
 export class AuthServiceUnavailableError extends Error {
   constructor(message: string) {
@@ -20,12 +24,6 @@ interface LogtoAuthAdapter {
   verifyToken(token: string): Promise<LogtoUser>;
 }
 
-type LogtoClaims = JWTPayload & {
-  email?: string;
-  organization_data?: Array<{ id?: string }> | { id?: string };
-  organizations?: Array<string | { id?: string }> | string | { id?: string };
-};
-
 class JwtLogtoAuthAdapter implements LogtoAuthAdapter {
   private readonly jwks = createRemoteJWKSet(new URL(`${env.LOGTO_ENDPOINT}/oidc/jwks`), {
     timeoutDuration: 10_000,
@@ -41,7 +39,7 @@ class JwtLogtoAuthAdapter implements LogtoAuthAdapter {
 
     try {
       const { payload } = await jwtVerify(token, this.jwks, options);
-      return claimsToUser(payload as LogtoClaims);
+      return claimsToUser(payload as LogtoOrgClaims);
     } catch (error) {
       if (isLikelyNetworkError(error)) {
         throw new AuthServiceUnavailableError('LogTo JWKS endpoint unreachable');
@@ -67,7 +65,7 @@ class UserInfoLogtoAuthAdapter implements LogtoAuthAdapter {
       throw new InvalidTokenError(`LogTo userinfo failed: ${res.status}`);
     }
 
-    return claimsToUser(await res.json() as LogtoClaims);
+    return claimsToUser(await res.json() as LogtoOrgClaims);
   }
 }
 
@@ -91,37 +89,32 @@ export function createLogtoAuthAdapter(): LogtoAuthAdapter {
   );
 }
 
-function claimsToUser(payload: LogtoClaims): LogtoUser {
+function claimsToUser(payload: LogtoOrgClaims): LogtoUser {
   if (!payload.sub) {
     throw new InvalidTokenError('Invalid user claims');
   }
 
+  const orgId = extractOrgIdFromPayload(payload);
+
   return {
     sub: payload.sub,
     email: payload.email || payload.sub,
-    orgId: extractOrgId(payload),
+    orgId,
+    accessMode: resolveAccessMode(orgId),
   };
 }
 
-function extractOrgId(payload: LogtoClaims): string | null {
-  const organizationData = payload.organization_data;
-  if (Array.isArray(organizationData)) {
-    return organizationData[0]?.id ?? null;
-  }
-  if (organizationData?.id) {
-    return organizationData.id;
+function resolveAccessMode(orgId: string | null): OrganizationAccessMode {
+  if (!orgId) {
+    return 'fixed';
   }
 
-  const organizations = payload.organizations;
-  if (Array.isArray(organizations)) {
-    const first = organizations[0];
-    return typeof first === 'string' ? first : (first?.id ?? null);
-  }
-  if (typeof organizations === 'string') {
-    return organizations;
-  }
+  const superOrgIds = env.LOGTO_SUPER_ORG_IDS
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
 
-  return organizations?.id ?? null;
+  return superOrgIds.includes(orgId) ? 'all' : 'fixed';
 }
 
 function isLikelyNetworkError(error: unknown): boolean {
