@@ -1,5 +1,7 @@
 import { logtoOrganizationId, organizationBinding } from '@/features/auth/logto-config';
 
+const LOGTO_ORG_AUD_PREFIX = 'urn:logto:organization:';
+
 /**
  * fixed — one BU deployment, no org switching in the UI.
  * all   — reserved for a future platform BU that may switch/read across orgs.
@@ -80,23 +82,70 @@ export function buildFixedOrganizationContext(orgId: string): OrganizationContex
   };
 }
 
-export function pickFixedOrganizationId(claimOrgIds: string[]): string | null {
+/**
+ * Mirrors backend extractOrgIdFromPayload: prefer explicit organization_id,
+ * then organization_data / organizations, then Logto org token aud.
+ */
+export function extractPrimaryOrgIdFromClaims(claims: unknown): string | null {
+  if (!claims || typeof claims !== 'object') {
+    return null;
+  }
+
+  const record = claims as Record<string, unknown>;
+  const directId =
+    readString(record.organization_id)
+    ?? readString(record.organizationId)
+    ?? readString(record.org_id)
+    ?? readString(record.orgId);
+  if (directId) {
+    return directId;
+  }
+
+  const organizationData = record.organization_data;
+  if (Array.isArray(organizationData) && organizationData.length > 0) {
+    return extractObjectId(organizationData[0]);
+  }
+  const organizationDataId = extractObjectId(organizationData);
+  if (organizationDataId) {
+    return organizationDataId;
+  }
+
+  const organizations = record.organizations;
+  if (Array.isArray(organizations) && organizations.length > 0) {
+    const first = organizations[0];
+    if (typeof first === 'string') {
+      return first;
+    }
+    return extractObjectId(first);
+  }
+  if (typeof organizations === 'string') {
+    return organizations;
+  }
+  const organizationsId = extractObjectId(organizations);
+  if (organizationsId) {
+    return organizationsId;
+  }
+
+  return extractOrgIdFromAudience(record.aud);
+}
+
+export function pickFixedOrganizationId(
+  primaryOrgId: string | null,
+  claimOrgIds: string[] = [],
+): string | null {
   if (organizationBinding === 'env' && logtoOrganizationId) {
     // Single-BU deployment: token claims must include the configured org.
+    if (primaryOrgId && primaryOrgId !== logtoOrganizationId) {
+      return null;
+    }
     if (claimOrgIds.length > 0 && !claimOrgIds.includes(logtoOrganizationId)) {
       return null;
     }
     return logtoOrganizationId;
   }
 
-  // Shared frontend: org comes from the user's Logto membership.
-  if (claimOrgIds.length === 0) {
-    return null;
-  }
-  if (claimOrgIds.length > 1) {
-    return null;
-  }
-  return claimOrgIds[0] ?? null;
+  // Shared frontend: each BU is a separate Logto org; resolve the user's primary org.
+  return primaryOrgId;
 }
 
 export async function resolveOrganizationContext(
@@ -104,11 +153,13 @@ export async function resolveOrganizationContext(
 ): Promise<OrganizationContext | null> {
   try {
     const claims = await getIdTokenClaims();
+    const primaryOrgId = extractPrimaryOrgIdFromClaims(claims);
     const claimOrgIds = extractOrgIdsFromClaims(claims);
-    const orgId = pickFixedOrganizationId(claimOrgIds);
+    const orgId = pickFixedOrganizationId(primaryOrgId, claimOrgIds);
     if (!orgId) {
       authContextDebug('organization resolution failed', {
         organizationBinding,
+        primaryOrgId,
         claimOrgIds,
         configuredOrgId: logtoOrganizationId ?? null,
       });
@@ -146,6 +197,20 @@ function extractObjectId(value: unknown): string | null {
 
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function extractOrgIdFromAudience(aud: unknown): string | null {
+  const audiences = Array.isArray(aud) ? aud : aud ? [aud] : [];
+  for (const entry of audiences) {
+    if (typeof entry !== 'string' || !entry.startsWith(LOGTO_ORG_AUD_PREFIX)) {
+      continue;
+    }
+    const orgId = entry.slice(LOGTO_ORG_AUD_PREFIX.length).trim();
+    if (orgId.length > 0) {
+      return orgId;
+    }
+  }
+  return null;
 }
 
 function authContextDebug(message: string, detail?: Record<string, unknown>): void {

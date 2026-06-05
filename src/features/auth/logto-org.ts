@@ -2,6 +2,7 @@ export {
   buildFixedOrganizationContext,
   createOrganizationContextResolver,
   extractOrgIdsFromClaims,
+  extractPrimaryOrgIdFromClaims,
   pickFixedOrganizationId,
   resolveOrganizationContext,
   type OrganizationAccessMode,
