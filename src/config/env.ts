@@ -11,6 +11,10 @@ const envSchema = z.object({
   REDIS_URL: z.string().default('redis://localhost:6379'),
 
   DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/rag_backend'),
+  DATABASE_SSL: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : undefined),
+  DATABASE_POOL_MAX: z.coerce.number().default(20),
+  REDIS_TLS: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : false),
+  REDIS_PASSWORD: z.string().default(''),
 
   MINERU_MODE: z.enum(['agent', 'precision', 'auto']).default('agent'),
   MINERU_API_URL: z.string().default('https://mineru.net'),
@@ -43,6 +47,7 @@ const envSchema = z.object({
   LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
+  LOGTO_JWKS_TIMEOUT_MS: z.coerce.number().default(10_000),
   // Reserved: comma-separated org ids that receive accessMode=all (platform / super-org BU).
   LOGTO_SUPER_ORG_IDS: z.string().default(''),
   // Comma-separated Logto organization ids pre-seeded on startup.
@@ -68,6 +73,10 @@ const envSchema = z.object({
   OSS_ACCESS_KEY_ID: z.string().optional(),
   OSS_ACCESS_KEY_SECRET: z.string().optional(),
   OSS_ENDPOINT: z.string().optional(),
+  OSS_AVATAR_PATH_PREFIX: z.string().default('avatars/'),
+
+  // File storage backend for avatars: 'local' (default) or 'oss'
+  AVATAR_STORAGE: z.enum(['local', 'oss']).default('local'),
 });
 
 const parsed = envSchema.safeParse(process.env);

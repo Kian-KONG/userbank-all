@@ -9,15 +9,23 @@ let _events: QueueEvents | null = null;
 
 function getConnection(): Redis {
   if (!_connection) {
-    _connection = new Redis(env.REDIS_URL, {
+    const redisOptions: import('ioredis').RedisOptions = {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
       connectTimeout: 5000,
       retryStrategy(times) {
-        if (times > 3) return null;
+        if (times > 10) return null;
         return Math.min(times * 200, 2000);
       },
-    });
+    };
+    // Cloud Redis often needs TLS (e.g. Alibaba Cloud Redis)
+    if (env.REDIS_TLS) {
+      redisOptions.tls = {};
+    }
+    if (env.REDIS_PASSWORD) {
+      redisOptions.password = env.REDIS_PASSWORD;
+    }
+    _connection = new Redis(env.REDIS_URL, redisOptions);
     _connection.on('error', () => {
       // Errors surfaced via ping() check in server.ts
     });
