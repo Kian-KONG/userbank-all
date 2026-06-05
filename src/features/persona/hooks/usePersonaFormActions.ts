@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
+import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { personaClient } from '@/services/persona-client';
 import type { Persona } from '@/types/persona';
 
@@ -18,6 +18,7 @@ export function useGeneratePersonaPromptMutation() {
 }
 
 export function useUploadPersonaAvatarMutation(personaId: string) {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({

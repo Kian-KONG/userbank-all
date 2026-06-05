@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useHandleSignInCallback, useLogto } from '@logto/react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ROUTES } from '@/constants';
-import { useAuthStore } from '@/stores/auth';
+import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
 import {
   getPostLogoutRedirectUri,
   getRedirectUri,
-  logtoResource,
+  warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
+import { ROUTES } from '@/constants';
+import { useAuthStore } from '@/stores/auth';
 
 export type AuthStage =
   | 'loading'
@@ -18,8 +19,16 @@ export type AuthStage =
   | 'ready';
 
 export function useAuthSession() {
-  const { isAuthenticated, isLoading, signIn, signOut, getAccessToken, error } = useLogto();
-  const { setToken, setSignOutFn, isAuthenticated: storeAuthed } = useAuthStore();
+  const {
+    isAuthenticated,
+    isLoading,
+    signIn,
+    signOut,
+    getAccessToken,
+    getIdTokenClaims,
+    error,
+  } = useLogto();
+  const { setSession, setSignOutFn, isAuthenticated: storeAuthed } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [tokenError, setTokenError] = useState(false);
@@ -27,8 +36,12 @@ export function useAuthSession() {
 
   useHandleSignInCallback();
 
-  const handleToken = useCallback((token: string) => {
-    setToken(token);
+  useEffect(() => {
+    warnOnLogtoConfigIssues();
+  }, []);
+
+  const handleToken = useCallback((token: string, organizationId?: string) => {
+    setSession(token, organizationId ?? null);
     setTokenError(false);
     setSignOutFn(() => () => {
       signOut(getPostLogoutRedirectUri());
@@ -37,24 +50,27 @@ export function useAuthSession() {
     if (isCallbackRoute) {
       navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [isCallbackRoute, navigate, setSignOutFn, setToken, signOut]);
+  }, [isCallbackRoute, navigate, setSession, setSignOutFn, signOut]);
 
   const requestAccessToken = useCallback(() => {
-    setTokenError(false);
+    const run = async () => {
+      setTokenError(false);
 
-    getAccessToken(logtoResource)
-      .then((token) => {
-        if (token) {
-          handleToken(token);
-          return;
-        }
+      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
+      authDebug('api access token result', result);
 
-        setTokenError(true);
-      })
-      .catch(() => {
-        setTokenError(true);
-      });
-  }, [getAccessToken, handleToken]);
+      if (result.ok) {
+        handleToken(result.token, result.organizationId);
+        return;
+      }
+
+      setTokenError(true);
+    };
+
+    run().catch(() => {
+      setTokenError(true);
+    });
+  }, [getAccessToken, getIdTokenClaims, handleToken]);
 
   useEffect(() => {
     if (isAuthenticated && !storeAuthed) {
@@ -86,4 +102,13 @@ export function useAuthSession() {
     signIn: () => signIn(getRedirectUri()),
     retryAccessToken: requestAccessToken,
   };
+}
+
+function authDebug(message: string, detail?: Record<string, unknown>): void {
+  if (!import.meta.env.DEV) return;
+  if (detail) {
+    console.info('[auth-session]', message, detail);
+    return;
+  }
+  console.info('[auth-session]', message);
 }

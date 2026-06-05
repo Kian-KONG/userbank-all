@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
+import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
+import { useAuthStore } from '@/stores/auth';
 import { personaClient } from '@/services/persona-client';
 import type { CreatePersonaRequest, Persona, UpdatePersonaRequest } from '@/types/persona';
 
@@ -11,13 +12,18 @@ function updatePersonaList(
 }
 
 export function usePersonasQuery() {
+  const queryKeys = useOrgQueryKeys();
+  const organizationId = useAuthStore((state) => state.organizationId);
+
   return useQuery({
     queryKey: queryKeys.personas,
     queryFn: async () => (await personaClient.list()).personas,
+    enabled: Boolean(organizationId),
   });
 }
 
 export function useCreatePersonaMutation() {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -31,6 +37,7 @@ export function useCreatePersonaMutation() {
 }
 
 export function useUpdatePersonaMutation() {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -47,6 +54,7 @@ export function useUpdatePersonaMutation() {
 }
 
 export function useDeletePersonaMutation() {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({

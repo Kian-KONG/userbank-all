@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
+import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
+import { useAuthStore } from '@/stores/auth';
 import { knowledgeClient } from '@/services/knowledge-client';
 import type { KnowledgeFile } from '@/types/knowledge';
 
@@ -11,13 +12,18 @@ function updateKnowledgeFiles(
 }
 
 export function useKnowledgeFilesQuery() {
+  const queryKeys = useOrgQueryKeys();
+  const organizationId = useAuthStore((state) => state.organizationId);
+
   return useQuery({
     queryKey: queryKeys.knowledgeFiles,
     queryFn: async () => (await knowledgeClient.list()).files,
+    enabled: Boolean(organizationId),
   });
 }
 
 export function useUploadKnowledgeFileMutation() {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -32,6 +38,7 @@ export function useUploadKnowledgeFileMutation() {
 }
 
 export function useDeleteKnowledgeFileMutation() {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({

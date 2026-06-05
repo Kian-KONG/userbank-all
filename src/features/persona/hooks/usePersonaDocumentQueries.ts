@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
+import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 import type { PersonaDocument } from '@/types/persona';
 
@@ -11,6 +11,8 @@ function updatePersonaDocuments(
 }
 
 export function usePersonaDocumentsQuery(personaId: string | undefined) {
+  const queryKeys = useOrgQueryKeys();
+
   return useQuery({
     queryKey: personaId ? queryKeys.personaDocuments(personaId) : ['personas', 'missing', 'documents'],
     queryFn: () => apiClient.listPersonaDocuments(personaId as string),
@@ -19,6 +21,7 @@ export function usePersonaDocumentsQuery(personaId: string | undefined) {
 }
 
 export function useUploadPersonaDocumentMutation(personaId: string) {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -33,6 +36,7 @@ export function useUploadPersonaDocumentMutation(personaId: string) {
 }
 
 export function useDeletePersonaDocumentMutation(personaId: string) {
+  const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
 
   return useMutation({
