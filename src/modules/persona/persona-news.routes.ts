@@ -5,8 +5,7 @@ import { findPersonaNews, refreshDailyPersonaNews, refreshPersonaNews } from './
 import { logtoMiddleware, type LogtoUser } from '../auth/logto.js';
 
 function canAccessPersona(persona: Awaited<ReturnType<typeof getPersona>>, user: LogtoUser): boolean {
-  if (!persona) return false;
-  if (persona.source === 'seed') return true;
+  if (!persona || !user.orgId) return false;
   return persona.groupId === user.orgId;
 }
 

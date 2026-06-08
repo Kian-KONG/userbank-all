@@ -87,23 +87,25 @@ export async function upsertVectors(
     .where(eq(documents.id, docId));
 }
 
-export async function search(vector: number[], topK: number = 10): Promise<SearchResult[]> {
+export async function search(vector: number[], groupId: string, topK: number = 10): Promise<SearchResult[]> {
   if (vector.length !== env.VECTOR_STORE_DIMENSION) {
     throw new Error(`Query vector has dimension ${vector.length}; expected ${env.VECTOR_STORE_DIMENSION}`);
   }
 
   const result = await pool.query<ChunkRow>(
     `SELECT
-        id,
-        document_id,
-        source_file,
-        chunk_index,
-        content,
-        1 - (embedding <=> $1::vector) AS score
-      FROM document_chunks
-      ORDER BY embedding <=> $1::vector
-      LIMIT $2`,
-    [toVectorLiteral(vector), topK],
+        dc.id,
+        dc.document_id,
+        dc.source_file,
+        dc.chunk_index,
+        dc.content,
+        1 - (dc.embedding <=> $1::vector) AS score
+      FROM document_chunks dc
+      JOIN documents d ON d.id = dc.document_id
+      WHERE d.group_id = $2
+      ORDER BY dc.embedding <=> $1::vector
+      LIMIT $3`,
+    [toVectorLiteral(vector), groupId, topK],
   );
 
   return result.rows.map(row => ({
@@ -136,11 +138,14 @@ export interface DocumentChunk {
   index: number;
 }
 
-export async function getDocumentChunks(): Promise<DocumentChunk[]> {
+export async function getDocumentChunks(groupId: string): Promise<DocumentChunk[]> {
   const result = await pool.query<ChunkRow>(
-    `SELECT id, document_id, source_file, chunk_index, content
-     FROM document_chunks
-     ORDER BY document_id, chunk_index`,
+    `SELECT dc.id, dc.document_id, dc.source_file, dc.chunk_index, dc.content
+     FROM document_chunks dc
+     JOIN documents d ON d.id = dc.document_id
+     WHERE d.group_id = $1
+     ORDER BY dc.document_id, dc.chunk_index`,
+    [groupId],
   );
 
   return result.rows.map(row => ({

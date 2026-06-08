@@ -1,0 +1,179 @@
+#!/bin/bash
+set -euo pipefail
+
+# Logto dev initializer — idempotent.
+# Usage: npm run init:logto
+#
+# Requires docker compose infra stack (postgres-logto + logto).
+# Creates schema (via `logto db seed`), dev OAuth app, and API resource.
+#
+# Optional env overrides:
+#   LOGTO_DB_PASSWORD   (default: postgres)
+#   LOGTO_APP_ID        (default: userbank-web-dev)
+#   LOGTO_RESOURCE_ID   (default: userbank-api-dev)
+#   LOGTO_RESOURCE      (default: http://localhost:3000)
+#   LOGTO_REDIRECT_URI  (default: http://localhost:5173/callback)
+#   LOGTO_POST_LOGOUT   (default: http://localhost:5173)
+#   LOGTO_CORS_ORIGIN   (default: http://localhost:5173)
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-postgres}"
+LOGTO_DB_URL="postgresql://postgres:${LOGTO_DB_PASSWORD}@postgres-logto:5432/logto"
+LOGTO_IMAGE="ghcr.io/logto-io/logto:latest"
+LOGTO_POSTGRES_IMAGE="postgres:17-alpine"
+
+TENANT_ID="admin"
+APP_ID="${LOGTO_APP_ID:-userbank-web-dev}"
+RESOURCE_ID="${LOGTO_RESOURCE_ID:-userbank-api-dev}"
+RESOURCE_INDICATOR="${LOGTO_RESOURCE:-http://localhost:3000}"
+REDIRECT_URI="${LOGTO_REDIRECT_URI:-http://localhost:5173/callback}"
+POST_LOGOUT_URI="${LOGTO_POST_LOGOUT:-http://localhost:5173}"
+CORS_ORIGIN="${LOGTO_CORS_ORIGIN:-http://localhost:5173}"
+
+resolve_logto_network() {
+  local container_id network
+  container_id="$(docker ps -q -f name=postgres-logto | head -1)"
+  if [[ -z "$container_id" ]]; then
+    echo "Cannot find postgres-logto container. Start infra first:" >&2
+    echo "  docker compose -f $PROJECT_DIR/docker-compose.infra.yml up -d" >&2
+    exit 1
+  fi
+
+  network="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$container_id" | awk '{print $1}')"
+  if [[ -z "$network" ]]; then
+    echo "Cannot detect docker network for postgres-logto." >&2
+    exit 1
+  fi
+  echo "$network"
+}
+
+run_psql_query() {
+  docker run --rm --network "$LOGTO_NETWORK" \
+    --entrypoint sh \
+    "$LOGTO_POSTGRES_IMAGE" \
+    -c "PGPASSWORD=$LOGTO_DB_PASSWORD psql -h postgres-logto -U postgres -d logto -t -A -c \"$1\""
+}
+
+run_psql_script() {
+  docker run --rm -i --network "$LOGTO_NETWORK" \
+    --entrypoint sh \
+    "$LOGTO_POSTGRES_IMAGE" \
+    -c "PGPASSWORD=$LOGTO_DB_PASSWORD psql -h postgres-logto -U postgres -d logto -t -A"
+}
+
+run_psql_exec() {
+  docker run --rm -i --network "$LOGTO_NETWORK" \
+    --entrypoint sh \
+    "$LOGTO_POSTGRES_IMAGE" \
+    -c "PGPASSWORD=$LOGTO_DB_PASSWORD psql -h postgres-logto -U postgres -d logto"
+}
+
+generate_secret() {
+  if command -v openssl &>/dev/null; then
+    openssl rand -hex 24
+  elif command -v node &>/dev/null; then
+    node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+  else
+    echo "Need openssl or node to generate application secret." >&2
+    exit 1
+  fi
+}
+
+LOGTO_NETWORK="$(resolve_logto_network)"
+
+echo ""
+echo "── Logto Dev Initializer ──────────────────────────────"
+echo "  network: $LOGTO_NETWORK"
+echo ""
+
+if ! run_psql_query "SELECT 1" &>/dev/null; then
+  echo "Cannot reach postgres-logto database." >&2
+  exit 1
+fi
+
+echo "  - Checking if database is seeded..."
+DB_SEEDED="$(run_psql_query "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_name = 'systems');")"
+if [[ "$DB_SEEDED" == "t" ]]; then
+  echo "    Database already seeded, skipping."
+else
+  echo "    Running logto db seed..."
+  docker run --rm --network "$LOGTO_NETWORK" \
+    -e DB_URL="$LOGTO_DB_URL" \
+    --entrypoint sh \
+    "$LOGTO_IMAGE" \
+    -c "cd /etc/logto && npx logto db seed"
+  echo "    Seed complete."
+fi
+
+echo "  - Enabling RLS on Logto tables..."
+run_psql_exec <<-'SQL'
+DO $$
+DECLARE
+  tbl text;
+BEGIN
+  FOR tbl IN
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+  END LOOP;
+END;
+$$;
+SQL
+echo "    RLS enabled."
+
+APP_SECRET="$(generate_secret)"
+
+echo "  - Creating Traditional Web App..."
+INSERTED="$(run_psql_script <<SQL
+INSERT INTO applications (id, name, type, secret, description,
+  oidc_client_metadata, custom_client_metadata, custom_data,
+  is_third_party, app_level_access_control_enabled, created_at, tenant_id)
+SELECT
+  '$APP_ID', 'UserBank Web (Dev)', 'Traditional'::application_type, '$APP_SECRET',
+  'Local development',
+  '{"redirectUris": ["$REDIRECT_URI"], "postLogoutRedirectUris": ["$POST_LOGOUT_URI"], "corsAllowedOrigins": ["$CORS_ORIGIN"]}'::jsonb,
+  '{}'::jsonb, '{}'::jsonb, false, false, now(), '$TENANT_ID'
+WHERE NOT EXISTS (SELECT 1 FROM applications WHERE id = '$APP_ID')
+RETURNING 'inserted';
+SQL
+)"
+APP_CREATED=false
+if [[ "$INSERTED" == "inserted" ]]; then
+  APP_CREATED=true
+  echo "    Created app: $APP_ID"
+else
+  echo "    App already exists: $APP_ID"
+fi
+
+echo "  - Creating API Resource..."
+INSERTED="$(run_psql_script <<SQL
+INSERT INTO resources (id, name, indicator, access_token_ttl, tenant_id)
+SELECT
+  '$RESOURCE_ID', 'UserBank API (Dev)', '$RESOURCE_INDICATOR', 3600, '$TENANT_ID'
+WHERE NOT EXISTS (SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICATOR')
+RETURNING 'inserted';
+SQL
+)"
+if [[ "$INSERTED" == "inserted" ]]; then
+  echo "    Created resource: $RESOURCE_INDICATOR"
+else
+  echo "    Resource already exists: $RESOURCE_INDICATOR"
+fi
+
+echo ""
+echo "── Configuration ────────────────────────────────────"
+echo ""
+echo "Frontend (.env.development):"
+echo "  VITE_LOGTO_APP_ID=$APP_ID"
+echo "  VITE_LOGTO_RESOURCE=$RESOURCE_INDICATOR"
+echo ""
+echo "Backend (.env):"
+echo "  LOGTO_AUDIENCE=$RESOURCE_INDICATOR"
+echo ""
+if [[ "$APP_CREATED" == true ]]; then
+  echo "Application secret (store in a password manager; not needed by the SPA):"
+  echo "  $APP_SECRET"
+  echo ""
+fi

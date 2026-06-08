@@ -1,9 +1,11 @@
 import { env } from '../../config/env.js';
-import { request } from '../../plugins/httpClient.js';
+import { requestResilient, upstreamUrlCandidates } from '../../plugins/upstream-request.js';
 import pLimit from 'p-limit';
 
 const limit = pLimit(5);
 const BATCH_SIZE = 20;
+const BATCH_RETRY_ROUNDS = 2;
+const RETRIES_PER_URL = 2;
 
 interface EmbeddingData {
   embedding: number[];
@@ -16,7 +18,52 @@ interface EmbeddingResponse {
   usage?: { total_tokens: number };
 }
 
-export async function embed(texts: string[]): Promise<number[][]> {
+export interface EmbedOptions {
+  /** When true, return null instead of throwing if all retries fail (chat degradation). */
+  softFail?: boolean;
+}
+
+function embeddingUrls(): string[] {
+  const fallback = process.env.EMBEDDING_API_URL_FALLBACK;
+  return upstreamUrlCandidates(env.EMBEDDING_API_URL, fallback);
+}
+
+async function embedBatch(batch: string[], batchIndex: number): Promise<number[][]> {
+  const { data } = await requestResilient<EmbeddingResponse>({
+    urls: embeddingUrls(),
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.EMBEDDING_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model: env.EMBEDDING_MODEL,
+      input: batch,
+    }),
+    retriesPerUrl: RETRIES_PER_URL,
+    timeout: 45_000,
+  });
+
+  const sorted = [...data.data].sort((a, b) => a.index - b.index);
+
+  if (sorted.length !== batch.length) {
+    throw new Error(`Embedding batch ${batchIndex} returned ${sorted.length}/${batch.length} vectors`);
+  }
+
+  for (const [itemIndex, item] of sorted.entries()) {
+    if (item.index !== itemIndex) {
+      throw new Error(`Embedding batch ${batchIndex} returned unexpected index ${item.index} at position ${itemIndex}`);
+    }
+  }
+
+  return sorted.map(d => d.embedding);
+}
+
+export function embed(texts: string[], options: { softFail: true }): Promise<number[][] | null>;
+export function embed(texts: string[], options?: { softFail?: false }): Promise<number[][]>;
+export async function embed(
+  texts: string[],
+  options?: EmbedOptions,
+): Promise<number[][] | null> {
   if (texts.length === 0) {
     return [];
   }
@@ -26,46 +73,44 @@ export async function embed(texts: string[]): Promise<number[][]> {
     batches.push(texts.slice(i, i + BATCH_SIZE));
   }
 
-  const tasks = batches.map((batch, batchIndex) => limit(async () => {
-    const { data } = await request<EmbeddingResponse>(env.EMBEDDING_API_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${env.EMBEDDING_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: env.EMBEDDING_MODEL,
-        input: batch,
+  const batchResults = new Map<number, number[][]>();
+  let pending = batches.map((batch, batchIndex) => ({ batch, batchIndex }));
+
+  for (let round = 0; round <= BATCH_RETRY_ROUNDS && pending.length > 0; round++) {
+    const tasks = pending.map(({ batch, batchIndex }) =>
+      limit(async () => {
+        const vectors = await embedBatch(batch, batchIndex);
+        return { batchIndex, vectors };
       }),
-      retries: 1,
-    });
+    );
 
-    const sorted = [...data.data].sort((a, b) => a.index - b.index);
+    const results = await Promise.allSettled(tasks);
+    const nextPending: typeof pending = [];
 
-    if (sorted.length !== batch.length) {
-      throw new Error(`Embedding batch ${batchIndex} returned ${sorted.length}/${batch.length} vectors`);
-    }
-
-    for (const [itemIndex, item] of sorted.entries()) {
-      if (item.index !== itemIndex) {
-        throw new Error(`Embedding batch ${batchIndex} returned unexpected index ${item.index} at position ${itemIndex}`);
+    for (let i = 0; i < results.length; i++) {
+      const item = pending[i];
+      const result = results[i];
+      if (result.status === 'fulfilled') {
+        batchResults.set(result.value.batchIndex, result.value.vectors);
+      } else {
+        nextPending.push(item);
       }
     }
 
-    return { batchIndex, vectors: sorted.map(d => d.embedding) };
-  }));
-
-  const results = await Promise.allSettled(tasks);
-  const failures = results
-    .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-    .map(r => r.reason?.message ?? String(r.reason));
-
-  if (failures.length > 0) {
-    throw new Error(`Embedding failed for ${failures.length}/${batches.length} batches: ${failures.join('; ')}`);
+    pending = nextPending;
+    if (pending.length > 0 && round < BATCH_RETRY_ROUNDS) {
+      await new Promise(r => setTimeout(r, 500 * (round + 1)));
+    }
   }
 
-  const sorted = results
-    .filter((r): r is PromiseFulfilledResult<{ batchIndex: number; vectors: number[][] }> => r.status === 'fulfilled')
-    .sort((a, b) => a.value.batchIndex - b.value.batchIndex);
+  if (pending.length > 0) {
+    const message = `Embedding failed for ${pending.length}/${batches.length} batches after retries`;
+    if (options?.softFail) {
+      console.warn(message);
+      return null;
+    }
+    throw new Error(message);
+  }
 
-  return sorted.flatMap(r => r.value.vectors);
+  return batches.flatMap((_, batchIndex) => batchResults.get(batchIndex)!);
 }

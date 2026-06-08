@@ -1,0 +1,18 @@
+{
+  "projects": [
+    {
+      "id": "seed-aiot-hub",
+      "name": "米家 AIoT 家庭中枢",
+      "description": "面向中国家庭的本地化智能家居中枢，以极致性价比整合多品牌设备。",
+      "ideaDescription": "一款售价 299–499 元的家庭 AIoT 中枢：本地语音 + 离线场景联动，通过开放 Matter/米家协议连接灯、空调、门锁、传感器。",
+      "problemStatement": "多品牌智能设备协议割裂，用户需安装多个 App，场景自动化配置复杂。",
+      "valueProposition": "以「一个中枢、全屋联动、断网可用」降低智能家居门槛。",
+      "competitiveLandscape": "竞品包括 Apple HomePod、绿米 Aqara M2、华为全屋智能主机等。",
+      "salesModel": "硬件微利 + 配件与订阅；线上小米商城/直播首发。",
+      "technicalFactors": "边缘 NPU 本地唤醒；Matter/蓝牙 Mesh/Wi-Fi 多模。",
+      "targetAudience": "年轻家庭、小米生态存量用户、租房改造人群。",
+      "personaId": "seed-lei-jun",
+      "status": "draft"
+    }
+  ]
+}

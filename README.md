@@ -35,6 +35,8 @@ cp .env.example .env
 
 Edit `.env` with your API keys and endpoints.
 
+If you are upgrading from an older deployment with legacy rows missing `group_id`, you can set `LEGACY_DEFAULT_GROUP_ID` once to run a controlled startup backfill.
+
 For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
 
 ## Development
@@ -44,6 +46,14 @@ npm run dev
 ```
 
 Server starts at `http://localhost:3000`.
+
+## Testing
+
+```bash
+npm run test
+```
+
+Includes security regression tests for tenant isolation policies and cache key scoping.
 
 ## Build & Production
 

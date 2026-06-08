@@ -118,7 +118,7 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     const parsed = await parseDocument(filePath);
 
-    const storagePath = await uploadMarkdown(documentId, parsed.markdown);
+    const storagePath = await uploadMarkdown(documentId, parsed.markdown, doc.groupId);
 
     await db.update(documents).set({ storagePath }).where(eq(documents.id, documentId));
 
@@ -126,6 +126,9 @@ async function processIndexJob(job: Job<IndexJobData>) {
 
     const texts = chunks.map(c => c.content);
     const vectors = await embed(texts);
+    if (!vectors) {
+      throw new Error('Embedding failed during document indexing');
+    }
 
     const chunkData = chunks.map(c => ({
       content: c.content,

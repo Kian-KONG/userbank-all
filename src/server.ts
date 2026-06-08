@@ -1,7 +1,7 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
-import { isOssEnabled, getOssClient } from './plugins/oss.js';
+import { checkOssConnectivity } from './plugins/oss.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
@@ -37,9 +37,8 @@ async function checkVectorStore(): Promise<void> {
 }
 
 async function checkOss(): Promise<void> {
-  if (!isOssEnabled()) return;
   try {
-    await getOssClient().headBucket(env.OSS_BUCKET!);
+    await checkOssConnectivity();
   } catch {
     console.error('❌ OSS is not reachable.');
     console.error(`   Bucket: ${env.OSS_BUCKET}, Region: ${env.OSS_REGION}`);

@@ -1,19 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { db, productProjects } from '../../plugins/db.js';
-import { eq, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { InferSelectModel, InferInsertModel } from 'drizzle-orm';
 
 export type ProductProject = InferSelectModel<typeof productProjects>;
 export type ProductProjectInput = Omit<InferInsertModel<typeof productProjects>, 'id' | 'createdAt' | 'updatedAt'>;
 
-export async function listProjects(groupId?: string | null): Promise<ProductProject[]> {
-  if (groupId) {
-    return await db.select().from(productProjects)
-      .where(or(eq(productProjects.groupId, groupId), eq(productProjects.source, 'seed')))
-      .orderBy(productProjects.updatedAt) as ProductProject[];
-  }
+export async function listProjects(groupId: string): Promise<ProductProject[]> {
   return await db.select().from(productProjects)
-    .where(eq(productProjects.source, 'seed'))
+    .where(eq(productProjects.groupId, groupId))
     .orderBy(productProjects.updatedAt) as ProductProject[];
 }
 

@@ -130,7 +130,7 @@ export function formatConversationSection(history: ChatMessage[]): string {
 // ─── Master context assembler ───
 
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
-  const { conversationId, incomingMessages, ragChunks, nativeRAGChunks, questionEmbedding, personaPrompt } = options;
+  const { conversationId, ragChunks, nativeRAGChunks, questionEmbedding, personaPrompt } = options;
   const sections: string[] = [];
   let totalTokens = 0;
   let truncated = false;
@@ -166,12 +166,11 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
   }
 
-  // 4. Conversation history
+  // 4. Conversation history (DB only; latest user turn already persisted before this runs)
   const history = await getMessages(conversationId);
-  const allMessages = [
-    ...history.map(m => ({ role: m.role as ChatMessage['role'], content: m.content })),
-    ...incomingMessages,
-  ];
+  const allMessages: ChatMessage[] = history
+    .filter(m => m.role === 'user' || m.role === 'assistant')
+    .map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
   const convSection = formatConversationSection(allMessages);
   const convTokens = estimateTokens(convSection);
   if (convTokens <= remaining()) {

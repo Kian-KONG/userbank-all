@@ -7,6 +7,9 @@ export function isOssEnabled(): boolean {
   return !!env.OSS_BUCKET && !!env.OSS_ACCESS_KEY_ID;
 }
 
+/** Alias for isOssEnabled — used by avatar routes. */
+export const hasOssEnabled = isOssEnabled;
+
 export function getOssClient(): OSS {
   if (!_ossClient) {
     _ossClient = new OSS({
@@ -18,4 +21,10 @@ export function getOssClient(): OSS {
     });
   }
   return _ossClient;
+}
+
+/** Verify OSS bucket accessibility — used by health check. */
+export async function checkOssConnectivity(): Promise<void> {
+  if (!isOssEnabled()) return;
+  await getOssClient().headBucket(env.OSS_BUCKET!);
 }
