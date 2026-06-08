@@ -9,6 +9,7 @@ import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
+import { buildSeedChatForPersona } from './persona-seed-chat.service.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
 import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
@@ -121,6 +122,30 @@ export async function personaRoutes(app: FastifyInstance) {
     await ensureOrgSeeded(pool, orgId);
     const list = await listPersonas(orgId);
     return reply.send(list);
+  });
+
+  app.get('/personas/:id/seed-chat', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const persona = await getPersona(id);
+    if (!persona) return reply.status(404).send({ error: 'Persona not found' });
+    if (!canReadPersona(persona, orgId)) {
+      return reply.status(403).send({ error: 'Not authorized' });
+    }
+
+    const seedChat = buildSeedChatForPersona(persona);
+    if (!seedChat) {
+      return reply.status(400).send({ error: 'Seed chat is only available for seed personas' });
+    }
+
+    return reply.send({
+      personaId: persona.id,
+      source: seedChat.source,
+      messages: seedChat.messages,
+    });
   });
 
   app.post('/personas', { preHandler: [logtoMiddleware], schema: { body: personaBodySchema } }, async (request, reply) => {
