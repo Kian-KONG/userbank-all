@@ -26,7 +26,9 @@
     "signIn": "登录",
     "gettingToken": "正在获取访问令牌...",
     "retry": "重试",
-    "completingSignIn": "正在完成登录"
+    "completingSignIn": "正在完成登录",
+    "devSigningIn": "正在使用本地开发账号登录...",
+    "devFailedMessage": "无法连接本地开发登录接口，请确认后端已启用 DEV_AUTH_ENABLED。"
   },
   "share": {
     "notFound": "分享不存在",
