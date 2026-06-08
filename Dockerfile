@@ -1,6 +1,6 @@
 ARG BASE_REGISTRY=docker.io
 # Pin base image versions to avoid drift; override at build time if needed.
-ARG NODE_VERSION=20.18.1-alpine
+ARG NODE_VERSION=20.19.0-alpine
 ARG NGINX_VERSION=1.27.5-alpine
 ARG TARGETPLATFORM
 FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:${NODE_VERSION} AS builder
