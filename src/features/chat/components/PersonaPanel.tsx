@@ -18,7 +18,7 @@ function formatNewsDate(iso: string | null): string {
 }
 
 const PERSONA_TAG_CLASS =
-  'inline-flex h-[18px] items-center rounded-[12px] bg-[#def2f1] px-2.5 text-[14px] text-[#43464a]';
+  'inline-block max-w-full rounded-[12px] bg-[#def2f1] px-2.5 py-0.5 text-[14px] leading-snug text-[#43464a] break-words';
 
 export function PersonaPanel({ persona }: Props) {
   const { t } = useTranslation();
@@ -73,7 +73,7 @@ export function PersonaPanel({ persona }: Props) {
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
-      <div className="flex-1 overflow-y-auto scrollbar-none px-8 py-3 text-left">
+      <div className="min-w-0 flex-1 overflow-y-auto scrollbar-none px-8 py-3 text-left">
         <div className="flex items-center gap-3">
           <PersonaAvatar persona={persona} size="sm" audience={interviewStyle} />
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -89,12 +89,9 @@ export function PersonaPanel({ persona }: Props) {
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
           {metaTags.map((tag) => (
-            <span
-              key={tag}
-              className={PERSONA_TAG_CLASS}
-            >
+            <span key={tag} className={PERSONA_TAG_CLASS} title={tag}>
               {tag}
             </span>
           ))}
@@ -116,7 +113,7 @@ export function PersonaPanel({ persona }: Props) {
 
         <section className="mt-4">
           <h3 className="mb-2 text-sm font-bold">{t('chat.personaPanel.highlightTags')}</h3>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex min-w-0 flex-wrap gap-1.5">
           {hashtagTags.map((tag) => (
             <span
               key={tag}
