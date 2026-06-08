@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: rag_backend
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -36,7 +36,7 @@ services:
     environment:
       POSTGRES_DB: logto
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_logto_data:/var/lib/postgresql/data
     healthcheck:
@@ -64,7 +64,7 @@ services:
     environment:
       ENDPOINT: ${LOGTO_ENDPOINT:-http://localhost/logto}
       ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
-      DB_URL: postgresql://postgres:${DB_PASSWORD}@postgres-logto:5432/logto
+      DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
       CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
       TRUST_PROXY_HEADER: "1"
     depends_on:
@@ -82,7 +82,7 @@ services:
       PORT: 3000
       HOST: 0.0.0.0
 
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD}@postgres:5432/rag_backend}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
       DATABASE_SSL: ${DATABASE_SSL:-false}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 

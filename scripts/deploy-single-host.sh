@@ -9,6 +9,36 @@ BUILD_FILE="docker-compose.prod.build.yml"
 DEPLOY_PROFILE="${DEPLOY_PROFILE:-full}"
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
 
+load_env_file() {
+  local env_file="$1"
+  local line key value
+
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    # trim leading spaces
+    line="${line#"${line%%[![:space:]]*}"}"
+
+    if [[ -z "$line" || "$line" == \#* ]]; then
+      continue
+    fi
+
+    if [[ ! "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+      echo "Invalid .env line: $line" >&2
+      exit 1
+    fi
+
+    key="${line%%=*}"
+    value="${line#*=}"
+
+    if [[ "$value" =~ ^\".*\"$ ]]; then
+      value="${value:1:${#value}-2}"
+    elif [[ "$value" =~ ^\'.*\'$ ]]; then
+      value="${value:1:${#value}-2}"
+    fi
+
+    export "$key=$value"
+  done < "$env_file"
+}
+
 wait_http() {
   local url="$1"
   local timeout_seconds="$2"
@@ -49,14 +79,18 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
-# Export .env for init script env passthrough.
-set -a
-# shellcheck source=/dev/null
-source .env
-set +a
+load_env_file .env
 
 compose_args=(-f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+  if [[ "$DEPLOY_PROFILE" == "cloud" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
+    export VITE_LOGTO_ENDPOINT="https://userbank.tech"
+  fi
+
+  if [[ "$DEPLOY_PROFILE" == "full" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
+    export VITE_LOGTO_ENDPOINT="/logto"
+  fi
+
   if [[ ! -d "${WEB_SOURCE_DIR:-../userbank-web}" ]]; then
     echo "web source directory not found: ${WEB_SOURCE_DIR:-../userbank-web}" >&2
     echo "Set WEB_SOURCE_DIR or use BUILD_FROM_SOURCE=0 with prebuilt WEB_IMAGE." >&2

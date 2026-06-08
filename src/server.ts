@@ -48,7 +48,11 @@ async function checkOss(): Promise<void> {
 }
 
 async function main() {
-  await initDB();
+  await runStartupCheck(
+    'database',
+    initDB,
+    `Verify DATABASE_URL (${env.DATABASE_URL}) and database network reachability.`,
+  );
   await runStartupCheck(
     'redis',
     checkRedis,
