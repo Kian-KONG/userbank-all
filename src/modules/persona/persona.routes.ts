@@ -36,6 +36,7 @@ const personaBodySchema = {
         category: { type: 'string' },
         lastConversationTime: { type: 'string' },
         conversationCount: { type: 'number' },
+        detailProfile: { type: 'string' },
         identity: { type: 'string' },
         age: { type: 'number' },
         gender: { type: 'string', enum: ['male', 'female'] },

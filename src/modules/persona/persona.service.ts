@@ -7,6 +7,7 @@ export interface PersonaTraits {
   category?: string;
   lastConversationTime?: string;
   conversationCount?: number;
+  detailProfile?: string;
   identity?: string;
   age?: number;
   gender?: 'male' | 'female';

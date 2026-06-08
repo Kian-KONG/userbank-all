@@ -94,6 +94,12 @@ Persona trait field definitions:
 - `traits.category`: persona category label
 - `traits.lastConversationTime`: last conversation display time text
 - `traits.conversationCount`: number of conversations
+- `traits.detailProfile`: long-form persona detail text for detail/edit page display
+
+Persona LLM grounding:
+
+- `systemPrompt` is the final persona prompt injected to the model during chat.
+- For seed personas, `systemPrompt` is generated from the detailed profile and kept in sync with the persona's decision style.
 
 **Response 201** — returns created persona object.
 
