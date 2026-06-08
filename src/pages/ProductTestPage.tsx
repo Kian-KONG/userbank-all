@@ -7,6 +7,7 @@ import {
   useRunProductProjectTestMutation,
 } from '../features/product/hooks/useProductProjectQueries';
 import { ProductEvaluationPanel } from '../features/product/components/ProductEvaluationPanel';
+import { hasDisplayableEvaluation } from '../features/product/lib/evaluation';
 import { ProductProjectDetailsPanel } from '../features/product/components/ProductProjectDetailsPanel';
 import { getErrorMessage } from '../lib/errors';
 import { LoadingSpinner } from '../components/LoadingSpinner';
@@ -34,7 +35,7 @@ export function ProductTestPage() {
       : productProjectQuery.error
         ? getErrorMessage(productProjectQuery.error, t('errors.projectLoad'))
         : null;
-  const hasEvaluation = Boolean(evaluation);
+  const hasEvaluation = hasDisplayableEvaluation(evaluation);
 
   const handleDelete = async () => {
     if (!id) return;
@@ -79,7 +80,10 @@ export function ProductTestPage() {
         {!hasEvaluation && (
           <Button
             size="sm"
-            onClick={() => runTestMutation.mutate({ id: currentProject.id })}
+            onClick={() => runTestMutation.mutate({
+              id: currentProject.id,
+              personaId: currentProject.personaId ?? undefined,
+            })}
             disabled={testRunning}
           >
             {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -90,7 +94,10 @@ export function ProductTestPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => runTestMutation.mutate({ id: currentProject.id })}
+            onClick={() => runTestMutation.mutate({
+              id: currentProject.id,
+              personaId: currentProject.personaId ?? undefined,
+            })}
             disabled={testRunning}
           >
             {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}

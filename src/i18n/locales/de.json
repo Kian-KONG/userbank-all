@@ -258,6 +258,7 @@
     "csvPreview": "CSV-Vorschau",
     "evaluationResults": "Bewertungsergebnisse",
     "overallScore": "Gesamtpunktzahl",
+    "dimensionWeight": "Gewichtung {{value}}%",
     "fields": {
       "name": "Projektname",
       "description": "Beschreibung",
@@ -270,9 +271,8 @@
       "targetAudience": "Zielgruppe"
     },
     "dimensions": {
-      "wtp": "Zahlungsbereitschaft",
-      "strategicFit": "Strategische Passung",
-      "feasibility": "Machbarkeit"
+      "firstImpression": "Erster Eindruck",
+      "wtp": "Zahlungsbereitschaft"
     },
     "evalTitle": "Produktbewertung",
     "evalDesc": "Bewerte Produktkonzepte aus der Persona-Perspektive.",

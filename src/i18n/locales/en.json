@@ -258,6 +258,7 @@
     "csvPreview": "CSV Preview",
     "evaluationResults": "Evaluation Results",
     "overallScore": "Overall Score",
+    "dimensionWeight": "Weight {{value}}%",
     "fields": {
       "name": "Project Name",
       "description": "Description",
@@ -270,9 +271,8 @@
       "targetAudience": "Target Audience"
     },
     "dimensions": {
-      "wtp": "Willingness to Pay",
-      "strategicFit": "Strategic Fit",
-      "feasibility": "Feasibility"
+      "firstImpression": "First Impression",
+      "wtp": "Willingness to Pay"
     },
     "evalTitle": "Product Eval",
     "evalDesc": "Evaluate product concepts from the persona's perspective.",
