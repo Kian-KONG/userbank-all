@@ -6,7 +6,7 @@ import {
 } from '@/lib/interview-style';
 import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
 import { queryClient } from '@/lib/query-client';
-import { queryKeys } from '@/lib/query-keys';
+import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 
 let nextId = 1;
@@ -154,7 +154,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       if (newConversationId) {
         persistConversationStyle(newConversationId, interviewStyle);
-        void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
+        void queryClient.invalidateQueries({ queryKey: getOrgQueryKeys().conversations });
       }
     } catch (e) {
       if (ac.signal.aborted) return;

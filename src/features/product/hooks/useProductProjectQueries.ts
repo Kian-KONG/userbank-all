@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/query-keys';
+import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { productProjectClient } from '@/services/product-project-client';
 import type {
   CreateProjectRequest,
@@ -14,19 +14,9 @@ function updateProjects(
   return updater(current ?? []);
 }
 
-function syncProjectCache(queryClient: ReturnType<typeof useQueryClient>, project: ProductProject) {
-  queryClient.setQueryData<ProductProject>(queryKeys.productProject(project.id), project);
-  queryClient.setQueryData<ProductProject[]>(queryKeys.productProjects, (current) =>
-    updateProjects(current, (items) => {
-      const exists = items.some((item) => item.id === project.id);
-      return exists
-        ? items.map((item) => (item.id === project.id ? project : item))
-        : [...items, project];
-    }),
-  );
-}
-
 export function useProductProjectsQuery() {
+  const queryKeys = useOrgQueryKeys();
+
   return useQuery({
     queryKey: queryKeys.productProjects,
     queryFn: () => productProjectClient.list(),
@@ -34,6 +24,8 @@ export function useProductProjectsQuery() {
 }
 
 export function useProductProjectQuery(id: string | undefined) {
+  const queryKeys = useOrgQueryKeys();
+
   return useQuery({
     queryKey: id ? queryKeys.productProject(id) : ['product-projects', 'missing'],
     queryFn: () => productProjectClient.get(id as string),
@@ -43,29 +35,32 @@ export function useProductProjectQuery(id: string | undefined) {
 
 export function useCreateProductProjectMutation() {
   const queryClient = useQueryClient();
+  const queryKeys = useOrgQueryKeys();
 
   return useMutation({
     mutationFn: (input: CreateProjectRequest) => productProjectClient.create(input),
     onSuccess: (project) => {
-      syncProjectCache(queryClient, project);
+      syncProjectCache(queryClient, queryKeys, project);
     },
   });
 }
 
 export function useUpdateProductProjectMutation() {
   const queryClient = useQueryClient();
+  const queryKeys = useOrgQueryKeys();
 
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: Partial<CreateProjectRequest> }) =>
       productProjectClient.update(id, input),
     onSuccess: (project) => {
-      syncProjectCache(queryClient, project);
+      syncProjectCache(queryClient, queryKeys, project);
     },
   });
 }
 
 export function useDeleteProductProjectMutation() {
   const queryClient = useQueryClient();
+  const queryKeys = useOrgQueryKeys();
 
   return useMutation({
     mutationFn: (id: string) => productProjectClient.remove(id),
@@ -80,6 +75,7 @@ export function useDeleteProductProjectMutation() {
 
 export function useRunProductProjectTestMutation() {
   const queryClient = useQueryClient();
+  const queryKeys = useOrgQueryKeys();
 
   return useMutation({
     mutationFn: ({ id, personaId }: { id: string; personaId?: string }) =>
@@ -88,7 +84,7 @@ export function useRunProductProjectTestMutation() {
       const current = queryClient.getQueryData<ProductProject>(queryKeys.productProject(variables.id));
       if (!current) return;
 
-      syncProjectCache(queryClient, {
+      syncProjectCache(queryClient, queryKeys, {
         ...current,
         evaluation: result.evaluation,
         status: 'tested',
@@ -101,4 +97,20 @@ export function useUploadProductCsvMutation() {
   return useMutation<CsvUploadResponse, Error, File>({
     mutationFn: (file) => productProjectClient.uploadCsv(file),
   });
+}
+
+function syncProjectCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  queryKeys: ReturnType<typeof useOrgQueryKeys>,
+  project: ProductProject,
+) {
+  queryClient.setQueryData<ProductProject>(queryKeys.productProject(project.id), project);
+  queryClient.setQueryData<ProductProject[]>(queryKeys.productProjects, (current) =>
+    updateProjects(current, (items) => {
+      const exists = items.some((item) => item.id === project.id);
+      return exists
+        ? items.map((item) => (item.id === project.id ? project : item))
+        : [...items, project];
+    }),
+  );
 }
