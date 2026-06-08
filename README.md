@@ -62,6 +62,58 @@ npm run build
 npm start
 ```
 
+## Single-Host Deployment (Docker Compose)
+
+For ECS-style deployment where all services run on one host (PostgreSQL, Redis, Logto, API, Web):
+
+```bash
+npm run deploy:single-host
+```
+
+Notes:
+
+- This command uses profile `full` and starts `postgres`, `postgres-logto`, `redis`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml`.
+- It also runs `seed/init-logto.sh` (idempotent) by default.
+- It blocks until reverse proxy and `/api/health` are reachable.
+- To skip Logto init for repeat deploys, use:
+
+```bash
+SKIP_INIT_LOGTO=1 npm run deploy:single-host
+```
+
+### Production Modes
+
+Build from source (same-host repo checkout):
+
+```bash
+npm run deploy:single-host
+```
+
+Use prebuilt images (recommended for stable production deploys):
+
+```bash
+npm run deploy:single-host:image
+```
+
+Cloud mode (managed DB/Redis/Logto):
+
+```bash
+npm run deploy:cloud
+```
+
+### Secret Management
+
+The backend supports both plain env vars and `*_FILE` env vars (for mounted secret files).
+
+Example:
+
+```bash
+LLM_API_KEY_FILE=/run/secrets/llm_api_key
+REDIS_PASSWORD_FILE=/run/secrets/redis_password
+```
+
+When `*_FILE` is present, the app reads and uses the file content at startup.
+
 ## API Endpoints
 
 ### POST /documents/upload

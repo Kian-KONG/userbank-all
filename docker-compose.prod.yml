@@ -1,33 +1,26 @@
 # ====================================================================
 # Production Docker Compose — User Bank
 # ====================================================================
-#
-# Modes:
-#   Default (no profile):  Runs all services including infra (PostgreSQL, Redis, Logto).
-#   cloud profile:          Runs only app + web; assumes external managed services
-#                           (RDS, Alibaba Cloud Redis, Logto Cloud).
+# Profiles:
+#   full  - single-host stack (postgres, redis, logto, app, web, nginx)
+#   cloud - app + web + nginx only, for managed DB/Redis/Logto
 #
 # Usage:
-#   Full stack on one ECS:    docker compose -f docker-compose.prod.yml up -d
-#   Cloud (external infra):   docker compose -f docker-compose.prod.yml --profile cloud up -d
+#   Single host: docker compose -f docker-compose.prod.yml --profile full up -d
+#   Cloud deps:  docker compose -f docker-compose.prod.yml --profile cloud up -d
 # ====================================================================
 
 name: userbank-prod
 
-x-cloud-warning: &cloud-warning
-  # When using the 'cloud' profile, configure DATABASE_URL, REDIS_URL, LOGTO_ENDPOINT
-  # etc. via .env to point to your Alibaba Cloud RDS, Redis, and Logto instance.
-
 services:
-  # ── PostgreSQL (pgvector) ──────────────────────────────────────
   postgres:
-    profiles: [""]  # default profile only
+    profiles: ["full"]
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: rag_backend
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -36,15 +29,14 @@ services:
       timeout: 3s
       retries: 10
 
-  # ── PostgreSQL for Logto ───────────────────────────────────────
   postgres-logto:
-    profiles: [""]
+    profiles: ["full"]
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: logto
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_logto_data:/var/lib/postgresql/data
     healthcheck:
@@ -53,9 +45,8 @@ services:
       timeout: 3s
       retries: 10
 
-  # ── Redis ──────────────────────────────────────────────────────
   redis:
-    profiles: [""]
+    profiles: ["full"]
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
@@ -66,57 +57,68 @@ services:
       timeout: 3s
       retries: 5
 
-  # ── Logto (self-hosted) ────────────────────────────────────────
   logto:
-    profiles: [""]
-    image: ghcr.io/logto-io/logto:latest
+    profiles: ["full"]
+    image: ghcr.io/logto-io/logto:${LOGTO_IMAGE_TAG:-1.29.0}
     restart: unless-stopped
     environment:
-      ENDPOINT: https://www.userbank.tech/logto
-      ADMIN_ENDPOINT: https://www.userbank.tech/admin
-      DB_URL: postgresql://postgres:${DB_PASSWORD}@postgres-logto:5432/logto
-      CORS_ALLOW_ORIGINS: https://www.userbank.tech
+      ENDPOINT: ${LOGTO_ENDPOINT:-http://localhost/logto}
+      ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
+      DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
+      CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
       TRUST_PROXY_HEADER: "1"
     depends_on:
       postgres-logto:
         condition: service_healthy
 
-  # ── API Backend ────────────────────────────────────────────────
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    profiles: ["full", "cloud"]
+    image: ${APP_IMAGE:-userbank/api:local}
+    pull_policy: ${APP_PULL_POLICY:-missing}
     restart: unless-stopped
     env_file: .env
     environment:
-      # Database — override via .env for RDS (add DATABASE_SSL=true)
-      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@postgres:5432/rag_backend
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
       DATABASE_SSL: ${DATABASE_SSL:-false}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 
-      # Redis — override via .env for Alibaba Cloud Redis (add REDIS_TLS=true)
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       REDIS_TLS: ${REDIS_TLS:-false}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
 
-      # Auth
-      NODE_ENV: production
-      LOGTO_ENDPOINT: http://logto:3001
-      LOGTO_ISSUER: https://www.userbank.tech/logto/oidc
+      LOGTO_ENDPOINT: ${LOGTO_ENDPOINT:-http://logto:3001}
+      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
       LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
 
-      # CORS — restrict to your domain in production
-      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
 
-      # Avatar storage — 'local' (default) or 'oss'
       AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
+
+      MINERU_API_KEY_FILE: ${MINERU_API_KEY_FILE:-}
+      EMBEDDING_API_KEY_FILE: ${EMBEDDING_API_KEY_FILE:-}
+      RERANKER_API_KEY_FILE: ${RERANKER_API_KEY_FILE:-}
+      LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
+      EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
+      TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
+      NEWS_REFRESH_SECRET_FILE: ${NEWS_REFRESH_SECRET_FILE:-}
+      OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
     volumes:
       - ./data:/app/data
     networks:
       default:
         aliases:
           - api
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
     depends_on:
       postgres:
         condition: service_healthy
@@ -128,33 +130,47 @@ services:
         condition: service_started
         required: false
 
-  # ── Web Frontend ───────────────────────────────────────────────
   web:
-    build:
-      context: ../userbank-web
-      dockerfile: Dockerfile
-      args:
-        VITE_API_BASE_URL: /api
-        VITE_LOGTO_ENDPOINT: /logto
-        VITE_LOGTO_REDIRECT: https://www.userbank.tech/callback
-        VITE_LOGTO_POST_LOGOUT_REDIRECT: https://www.userbank.tech
-        VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
-        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-}
+    profiles: ["full", "cloud"]
+    image: ${WEB_IMAGE:-userbank/web:local}
+    pull_policy: ${WEB_PULL_POLICY:-missing}
     restart: unless-stopped
     depends_on:
-      - app
+      app:
+        condition: service_healthy
 
-  # ── Cloudflare Tunnel (optional) ───────────────────────────────
-  # Remove this if using Alibaba Cloud ALB instead
+  nginx:
+    profiles: ["full", "cloud"]
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      web:
+        condition: service_started
+      app:
+        condition: service_healthy
+      logto:
+        condition: service_started
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
   tunnel:
-    profiles: [""]
-    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2026.5.0
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
     command: tunnel run
     restart: unless-stopped
     depends_on:
-      - web
+      nginx:
+        condition: service_healthy
 
 volumes:
   postgres_data:
