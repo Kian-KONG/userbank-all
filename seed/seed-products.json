@@ -12,7 +12,7 @@
       "technicalFactors": "Full feasible: All mature communication technologies: BLE 5.2+, Wi-Fi / 5G, Matter over Thread / BLE Mesh, MQTT over TLS / HTTP/2. Mostly feasible: Decision and adaptive control algorithms. Mostly feasible: Strict privacy (physiological and location data).",
       "targetAudience": "Demanding Achiever, Interested Comfort Lover",
       "personaId": "seed-b2c-alexander-schmidt",
-      "status": "draft",
+      "status": "tested",
       "evaluation": {
         "personaId": "seed-b2c-alexander-schmidt",
         "personaName": "Alexander Schmidt",
