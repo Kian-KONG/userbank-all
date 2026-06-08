@@ -3,6 +3,10 @@ import { db, personas, personaDocuments } from '../../plugins/db.js';
 import { and, eq } from 'drizzle-orm';
 
 export interface PersonaTraits {
+  segment?: 'B2C' | 'B2B';
+  category?: string;
+  lastConversationTime?: string;
+  conversationCount?: number;
   identity?: string;
   age?: number;
   gender?: 'male' | 'female';

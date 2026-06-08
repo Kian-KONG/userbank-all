@@ -32,6 +32,10 @@ const personaBodySchema = {
       type: 'object',
       additionalProperties: true,
       properties: {
+        segment: { type: 'string', enum: ['B2C', 'B2B'] },
+        category: { type: 'string' },
+        lastConversationTime: { type: 'string' },
+        conversationCount: { type: 'number' },
         identity: { type: 'string' },
         age: { type: 'number' },
         gender: { type: 'string', enum: ['male', 'female'] },

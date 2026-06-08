@@ -1,18 +1,3 @@
 {
-  "projects": [
-    {
-      "id": "seed-vendor-risk",
-      "name": "供应商风险雷达",
-      "description": "面向集团采购部的供应商合规与风险监控平台。",
-      "ideaDescription": "集中管理供应商资质、ESG 披露、交付履约与信息安全问卷，自动生成采购委员会评审材料。",
-      "problemStatement": "供应商信息分散在邮件和 Excel，合规审查重复劳动，风险事件缺乏预警。",
-      "valueProposition": "把资质审查、合同里程碑、风险信号统一到一套工作台，缩短招采周期并降低合规漏检。",
-      "competitiveLandscape": "SAP Ariba、Coupa 及各类 GRC 工具；差异化在于轻量部署与中国本土合规模板。",
-      "salesModel": "按法人实体订阅 + 供应商门户席位；私有化部署溢价。",
-      "technicalFactors": "SSO/SAML、字段级权限、审计日志、多租户 group_id 隔离、导出委员会 PDF。",
-      "targetAudience": "制造业集团采购部、合规团队、央国企信息化部门。",
-      "personaId": "seed-cio-lisa",
-      "status": "draft"
-    }
-  ]
+  "projects": []
 }

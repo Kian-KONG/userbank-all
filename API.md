@@ -46,10 +46,21 @@ List all personas.
 [
   {
     "id": "uuid",
-    "name": "Default",
-    "systemPrompt": "You are a helpful assistant.",
-    "model": "deepseek-chat",
+    "name": "Alexander Schmidt",
+    "description": "B2C persona, Demanding Achiever from Munich, Germany.",
+    "systemPrompt": "You are Alexander Schmidt...",
+    "model": "deepseek-v4-pro",
     "temperature": 0.7,
+    "traits": {
+      "segment": "B2C",
+      "location": "Munich, Germany",
+      "category": "Demanding Achiever",
+      "lastConversationTime": "15:08 Yesterday",
+      "conversationCount": 8
+    },
+    "context": {
+      "locale": "en"
+    },
     "createdAt": "2026-05-12T...",
     "updatedAt": "2026-05-12T..."
   }
@@ -62,12 +73,27 @@ Create a persona.
 
 ```json
 {
-  "name": "Default",
-  "systemPrompt": "You are a helpful assistant.",
-  "model": "deepseek-chat",
-  "temperature": 0.7
+  "name": "Dealer John",
+  "systemPrompt": "You are Dealer John...",
+  "model": "deepseek-v4-pro",
+  "temperature": 0.7,
+  "traits": {
+    "segment": "B2B",
+    "location": "Berlin, Germany",
+    "category": "Regional dealer",
+    "lastConversationTime": "10:50 3rd June",
+    "conversationCount": 6
+  }
 }
 ```
+
+Persona trait field definitions:
+
+- `traits.segment`: `B2C` or `B2B`
+- `traits.location`: display location string
+- `traits.category`: persona category label
+- `traits.lastConversationTime`: last conversation display time text
+- `traits.conversationCount`: number of conversations
 
 **Response 201** — returns created persona object.
 
