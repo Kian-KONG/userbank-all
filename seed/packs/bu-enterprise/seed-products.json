@@ -1,3 +1,19 @@
 {
-  "projects": []
+  "projects": [
+    {
+      "id": "seed-product-bosch-dealer-program",
+      "name": "Bosch Dealer Program",
+      "description": "Navigating the entire customer journey for dealers",
+      "ideaDescription": "A comprehensive dealer enablement platform that equips regional dealers with structured sales tools, lead nurturing workflows, technical training modules, and co-branded marketing assets to manage the full residential customer journey from initial enquiry through installation to long-term service relationship.",
+      "problemStatement": "Regional dealers lose sales at multiple stages of the customer journey due to inconsistent sales processes, lack of technical confidence for complex systems, limited marketing capability, and no structured follow-up mechanism. Manufacturer brand value is diluted at the dealer touchpoint.",
+      "valueProposition": "Turns regional dealers into trusted local advisors: structured customer journey toolkit, certified training program, co-branded lead generation tools, and a shared CRM pipeline that connects dealer performance to manufacturer support.",
+      "competitiveLandscape": "Competitor dealer programs (Viessmann VitoPartner, Vaillant ProE) focus on technical training but lack integrated sales journey support and digital marketing co-investment. Bosch can differentiate by owning the full dealer-customer journey.",
+      "salesModel": "Dealer program enrollment fee with tiered certification levels; volume-linked rebate scheme that rewards journey completion rates; co-marketing fund contribution model for local demand generation.",
+      "technicalFactors": "Cloud-based dealer portal with CRM, training LMS, and marketing asset library; lead routing from Bosch national campaigns to registered dealers; dashboard for journey stage tracking and performance benchmarking against regional peers.",
+      "targetAudience": "Regional dealer, Newbie Installer",
+      "personaId": "seed-b2b-dealer-john",
+      "status": "draft",
+      "evaluation": null
+    }
+  ]
 }

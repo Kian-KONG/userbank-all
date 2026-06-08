@@ -183,6 +183,7 @@ async function seedProductsForOrg(pool: Pool, orgId: string): Promise<void> {
         targetAudience?: string;
         personaId?: string | null;
         status?: string;
+        evaluation?: unknown;
       }>;
     };
     const now = new Date().toISOString();
@@ -196,9 +197,9 @@ async function seedProductsForOrg(pool: Pool, orgId: string): Promise<void> {
         `INSERT INTO product_projects (
           id, name, description, idea_description, problem_statement, value_proposition,
           competitive_landscape, sales_model, technical_factors, target_audience,
-          persona_id, group_id, source, status, created_at, updated_at
+          persona_id, group_id, source, status, evaluation, created_at, updated_at
         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'seed', $13, $14, $15)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'seed', $13, $14, $15, $16)
          ON CONFLICT (id) DO UPDATE SET
            name = EXCLUDED.name,
            description = EXCLUDED.description,
@@ -213,6 +214,7 @@ async function seedProductsForOrg(pool: Pool, orgId: string): Promise<void> {
            group_id = EXCLUDED.group_id,
            source = 'seed',
            status = EXCLUDED.status,
+           evaluation = EXCLUDED.evaluation,
            updated_at = EXCLUDED.updated_at`,
         [
           scopedSeedId(orgId, project.id),
@@ -228,6 +230,7 @@ async function seedProductsForOrg(pool: Pool, orgId: string): Promise<void> {
           personaId,
           orgId,
           project.status ?? 'draft',
+          project.evaluation ? JSON.stringify(project.evaluation) : null,
           now,
           now,
         ],
