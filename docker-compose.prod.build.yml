@@ -1,0 +1,21 @@
+name: userbank-prod-build
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ${APP_IMAGE:-userbank/api:local}
+
+  web:
+    build:
+      context: ${WEB_SOURCE_DIR:-../userbank-web}
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_LOGTO_ENDPOINT: /logto
+        VITE_LOGTO_REDIRECT: ${VITE_LOGTO_REDIRECT:-http://localhost/callback}
+        VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-http://localhost}
+        VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
+        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-http://localhost/api}
+    image: ${WEB_IMAGE:-userbank/web:local}

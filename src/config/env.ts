@@ -1,7 +1,38 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
+import { readFileSync } from 'node:fs';
 
 dotenv.config();
+
+function loadSecretFromFile(key: string): void {
+  const filePath = process.env[`${key}_FILE`];
+  if (!filePath) return;
+
+  try {
+    const value = readFileSync(filePath, 'utf8').trim();
+    if (!value) {
+      throw new Error('secret file is empty');
+    }
+    process.env[key] = value;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Invalid secret file for ${key}: ${filePath} (${message})`);
+    process.exit(1);
+  }
+}
+
+[
+  'MINERU_API_KEY',
+  'EMBEDDING_API_KEY',
+  'RERANKER_API_KEY',
+  'LLM_API_KEY',
+  'EXA_API_KEY',
+  'TAVILY_API_KEY',
+  'NEWS_REFRESH_SECRET',
+  'OSS_ACCESS_KEY_SECRET',
+  'REDIS_PASSWORD',
+  'DEV_AUTH_SECRET',
+].forEach(loadSecretFromFile);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

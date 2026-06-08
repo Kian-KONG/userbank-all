@@ -14,43 +14,56 @@ import './modules/skills/rag-trigger.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
-async function checkRedis(): Promise<void> {
+async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
+  const startedAt = Date.now();
   try {
-    await getRedis().ping();
-  } catch {
-    console.error('❌ Redis is not running.');
-    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected at: ${env.REDIS_URL}`);
+    await Promise.race([
+      fn(),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`timed out after ${STARTUP_TIMEOUT_MS}ms`)), STARTUP_TIMEOUT_MS);
+      }),
+    ]);
+    const elapsedMs = Date.now() - startedAt;
+    console.info(`[startup] ${name} OK (${elapsedMs}ms)`);
+  } catch (error) {
+    const elapsedMs = Date.now() - startedAt;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`[startup] ${name} check failed after ${elapsedMs}ms`);
+    console.error(`[startup] reason: ${reason}`);
+    console.error(`[startup] hint: ${hint}`);
     process.exit(1);
   }
+}
+
+async function checkRedis(): Promise<void> {
+  await getRedis().ping();
 }
 
 async function checkVectorStore(): Promise<void> {
-  try {
-    await ensureCollection();
-  } catch {
-    console.error('❌ pgvector is not ready.');
-    console.error('   Start it with: docker compose -f docker-compose.infra.yml up -d');
-    console.error(`   Expected PostgreSQL at: ${env.DATABASE_URL}`);
-    process.exit(1);
-  }
+  await ensureCollection();
 }
 
 async function checkOss(): Promise<void> {
-  try {
-    await checkOssConnectivity();
-  } catch {
-    console.error('❌ OSS is not reachable.');
-    console.error(`   Bucket: ${env.OSS_BUCKET}, Region: ${env.OSS_REGION}`);
-    process.exit(1);
-  }
+  await checkOssConnectivity();
 }
 
 async function main() {
   await initDB();
-  await checkRedis();
-  await checkVectorStore();
-  await checkOss();
+  await runStartupCheck(
+    'redis',
+    checkRedis,
+    `Verify REDIS_URL (${env.REDIS_URL}) and REDIS_TLS/REDIS_PASSWORD settings.`,
+  );
+  await runStartupCheck(
+    'pgvector',
+    checkVectorStore,
+    `Verify DATABASE_URL (${env.DATABASE_URL}) and ensure extension 'vector' is available.`,
+  );
+  await runStartupCheck(
+    'oss',
+    checkOss,
+    `If OSS is enabled, verify bucket (${env.OSS_BUCKET}) and region (${env.OSS_REGION}) credentials.`,
+  );
 
   const app = await buildApp();
 
