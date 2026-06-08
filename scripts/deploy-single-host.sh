@@ -93,7 +93,7 @@ if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
 
   if [[ ! -d "${WEB_SOURCE_DIR:-../userbank-web}" ]]; then
     echo "web source directory not found: ${WEB_SOURCE_DIR:-../userbank-web}" >&2
-    echo "Set WEB_SOURCE_DIR or use BUILD_FROM_SOURCE=0 with prebuilt WEB_IMAGE." >&2
+    echo "Set WEB_SOURCE_DIR or use BUILD_FROM_SOURCE=0 with prebuilt WEB_IMAGE_REF." >&2
     exit 1
   fi
   compose_args+=(-f "$BUILD_FILE")

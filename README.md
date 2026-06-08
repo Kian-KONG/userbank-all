@@ -101,6 +101,10 @@ Cloud mode (managed DB/Redis/Logto):
 npm run deploy:cloud
 ```
 
+Image versions are centralized in `.env` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `REDIS_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
+
+For production digest locking, use `.env.prod.locked.example` as the base template and replace each `@sha256:<...>` placeholder with real digests from your registry.
+
 ### Secret Management
 
 The backend supports both plain env vars and `*_FILE` env vars (for mounted secret files).

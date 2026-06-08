@@ -59,7 +59,7 @@ patches:
 images:
   - name: userbank-api
     newName: userbank-api
-    newTag: latest
+    newTag: 20260608-locked
   - name: userbank-web
     newName: userbank-web
-    newTag: latest
+    newTag: 20260608-locked

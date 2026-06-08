@@ -21,8 +21,8 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-${DB_PASSWORD:-postgres}}"
 LOGTO_DB_URL="postgresql://postgres:${LOGTO_DB_PASSWORD}@postgres-logto:5432/logto"
-LOGTO_IMAGE="ghcr.io/logto-io/logto:latest"
-LOGTO_POSTGRES_IMAGE="postgres:17-alpine"
+LOGTO_IMAGE="${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}"
+LOGTO_POSTGRES_IMAGE="${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}"
 
 TENANT_ID="admin"
 APP_ID="${LOGTO_APP_ID:-userbank-web-dev}"
