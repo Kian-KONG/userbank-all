@@ -26,7 +26,9 @@
     "signIn": "Sign in",
     "gettingToken": "Getting access token...",
     "retry": "Retry",
-    "completingSignIn": "Completing sign in"
+    "completingSignIn": "Completing sign in",
+    "devSigningIn": "Signing in with local dev credentials...",
+    "devFailedMessage": "Could not reach the local dev login endpoint. Ensure the API has DEV_AUTH_ENABLED=true."
   },
   "share": {
     "notFound": "Share not found",
@@ -256,6 +258,7 @@
     "csvPreview": "CSV Preview",
     "evaluationResults": "Evaluation Results",
     "overallScore": "Overall Score",
+    "dimensionWeight": "Weight {{value}}%",
     "fields": {
       "name": "Project Name",
       "description": "Description",
@@ -268,9 +271,8 @@
       "targetAudience": "Target Audience"
     },
     "dimensions": {
-      "wtp": "Willingness to Pay",
-      "strategicFit": "Strategic Fit",
-      "feasibility": "Feasibility"
+      "firstImpression": "First Impression",
+      "wtp": "Willingness to Pay"
     },
     "evalTitle": "Product Eval",
     "evalDesc": "Evaluate product concepts from the persona's perspective.",

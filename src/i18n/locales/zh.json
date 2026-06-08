@@ -26,7 +26,9 @@
     "signIn": "登录",
     "gettingToken": "正在获取访问令牌...",
     "retry": "重试",
-    "completingSignIn": "正在完成登录"
+    "completingSignIn": "正在完成登录",
+    "devSigningIn": "正在使用本地开发账号登录...",
+    "devFailedMessage": "无法连接本地开发登录接口，请确认后端已启用 DEV_AUTH_ENABLED。"
   },
   "share": {
     "notFound": "分享不存在",
@@ -256,6 +258,7 @@
     "csvPreview": "CSV 预览",
     "evaluationResults": "评估结果",
     "overallScore": "总分",
+    "dimensionWeight": "权重 {{value}}%",
     "fields": {
       "name": "项目名称",
       "description": "描述",
@@ -268,9 +271,8 @@
       "targetAudience": "目标受众"
     },
     "dimensions": {
-      "wtp": "支付意愿",
-      "strategicFit": "战略匹配",
-      "feasibility": "可行性"
+      "firstImpression": "第一印象",
+      "wtp": "支付意愿"
     },
     "evalTitle": "产品评估",
     "evalDesc": "从人格视角评估产品概念。",

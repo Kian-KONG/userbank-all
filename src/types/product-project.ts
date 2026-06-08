@@ -18,14 +18,23 @@ export interface ProductProject {
   updatedAt: string;
 }
 
+export interface EvaluationDimension {
+  score: number;
+  maxScore: number;
+  notes: string;
+}
+
+/** Matches seed/products evaluation schema. */
 export interface EvaluationResult {
-  scores?: {
-    willingness_to_pay: number;
-    strategic_fit: number;
-    feasibility: number;
-  };
-  overall?: number;
+  personaId?: string;
+  personaName?: string;
+  category?: string;
+  firstImpression?: EvaluationDimension;
+  willingnessToPay?: EvaluationDimension;
   summary?: string;
+  overallScore?: number;
+  formula?: string;
+  calculation?: string;
   raw?: string;
 }
 
