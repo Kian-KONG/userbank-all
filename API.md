@@ -46,14 +46,46 @@ List all personas.
 [
   {
     "id": "uuid",
-    "name": "Default",
-    "systemPrompt": "You are a helpful assistant.",
-    "model": "deepseek-chat",
+    "name": "Alexander Schmidt",
+    "description": "B2C persona, Demanding Achiever from Munich, Germany.",
+    "systemPrompt": "You are Alexander Schmidt...",
+    "model": "deepseek-v4-pro",
     "temperature": 0.7,
+    "traits": {
+      "segment": "B2C",
+      "location": "Munich, Germany",
+      "category": "Demanding Achiever",
+      "lastConversationTime": "15:08 Yesterday",
+      "conversationCount": 8
+    },
+    "context": {
+      "locale": "en"
+    },
     "createdAt": "2026-05-12T...",
     "updatedAt": "2026-05-12T..."
   }
 ]
+```
+
+### `GET /personas/:id/seed-chat`
+
+Get the seed interview transcript for chat-page default rendering.
+
+- For the Alexander seed persona, this returns the curated real transcript.
+- For other seed personas, this returns a generated transcript in a similar interview style.
+- Non-seed personas return `400`.
+
+**Response 200:**
+
+```json
+{
+  "personaId": "org-id::seed-b2c-alexander-schmidt",
+  "source": "real",
+  "messages": [
+    { "role": "user", "content": "What do you think about a theft-protection feature for your heat pump outdoor unit?" },
+    { "role": "assistant", "content": "..." }
+  ]
+}
 ```
 
 ### `POST /personas`
@@ -62,12 +94,33 @@ Create a persona.
 
 ```json
 {
-  "name": "Default",
-  "systemPrompt": "You are a helpful assistant.",
-  "model": "deepseek-chat",
-  "temperature": 0.7
+  "name": "Dealer John",
+  "systemPrompt": "You are Dealer John...",
+  "model": "deepseek-v4-pro",
+  "temperature": 0.7,
+  "traits": {
+    "segment": "B2B",
+    "location": "Berlin, Germany",
+    "category": "Regional dealer",
+    "lastConversationTime": "10:50 3rd June",
+    "conversationCount": 6
+  }
 }
 ```
+
+Persona trait field definitions:
+
+- `traits.segment`: `B2C` or `B2B`
+- `traits.location`: display location string
+- `traits.category`: persona category label
+- `traits.lastConversationTime`: last conversation display time text
+- `traits.conversationCount`: number of conversations
+- `traits.detailProfile`: long-form persona detail text for detail/edit page display
+
+Persona LLM grounding:
+
+- `systemPrompt` is the final persona prompt injected to the model during chat.
+- For seed personas, `systemPrompt` is generated from the detailed profile and kept in sync with the persona's decision style.
 
 **Response 201** — returns created persona object.
 

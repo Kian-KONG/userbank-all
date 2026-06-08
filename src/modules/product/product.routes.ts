@@ -17,6 +17,11 @@ import type { LogtoUser } from '../auth/logto.js';
 import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
 import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import {
+  finalizeEvaluation,
+  parseEvaluationFromLlm,
+  PRODUCT_EVAL_JSON_INSTRUCTION,
+} from './evaluation.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -303,18 +308,19 @@ export async function productRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
-    const body = request.body as { personaId?: string };
+    const body = (request.body ?? {}) as { personaId?: string };
+    const personaId = body.personaId?.trim() || project.personaId?.trim() || '';
     let personaPrompt = '';
-    if (body.personaId) {
-      const { getPersona } = await import('../persona/persona.service.js');
-      const persona = await getPersona(body.personaId);
-      if (!persona) {
+    let personaRecord: Awaited<ReturnType<typeof getPersona>> | null = null;
+    if (personaId) {
+      personaRecord = await getPersona(personaId);
+      if (!personaRecord) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasGroupAccess(persona.groupId, orgId)) {
+      if (!hasGroupAccess(personaRecord.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      if (persona?.systemPrompt) personaPrompt = persona.systemPrompt;
+      if (personaRecord.systemPrompt) personaPrompt = personaRecord.systemPrompt;
     }
 
     const evalStyle = await getReplyStyle('product_eval');
@@ -342,7 +348,7 @@ export async function productRoutes(app: FastifyInstance) {
         model: env.LLM_MODEL,
         messages: [
           { role: 'system', content: systemContent },
-          { role: 'user', content: 'Evaluate this product concept. At the end of your response, output a JSON block:\n```json\n{"scores":{"willingness_to_pay":<0-100>,"strategic_fit":<0-100>,"feasibility":<0-100>},"overall":<0-100>,"summary":"<1 sentence>"}\n```' },
+          { role: 'user', content: PRODUCT_EVAL_JSON_INSTRUCTION },
         ],
         temperature: 0.3,
         max_tokens: 3000,
@@ -360,19 +366,21 @@ export async function productRoutes(app: FastifyInstance) {
     const fullText = data?.choices?.[0]?.message?.content?.trim();
     if (!fullText) return reply.status(502).send({ error: 'No content in LLM response' });
 
-    const jsonMatch = fullText.match(/```json\s*([\s\S]*?)\s*```/);
-    let evaluation: Record<string, unknown> | null = null;
-    if (jsonMatch) {
-      try { evaluation = JSON.parse(jsonMatch[1]); } catch { /* ignore */ }
-    }
-
-    const outputText = jsonMatch ? fullText.replace(/```json[\s\S]*?```/, '').trim() : fullText;
+    const { outputText, evaluation: parsedEvaluation } = parseEvaluationFromLlm(fullText);
+    const evaluation = 'raw' in parsedEvaluation
+      ? parsedEvaluation
+      : finalizeEvaluation(
+          parsedEvaluation,
+          personaRecord
+            ? { id: personaRecord.id, name: personaRecord.name, context: personaRecord.context }
+            : undefined,
+        );
 
     await updateProject(id, {
       status: 'tested',
-      evaluation: evaluation || { raw: fullText },
+      evaluation,
     });
 
-    return reply.send({ text: outputText, evaluation: evaluation || { raw: fullText } });
+    return reply.send({ text: outputText, evaluation });
   });
 }

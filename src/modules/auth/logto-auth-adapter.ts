@@ -1,24 +1,13 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyOptions } from 'jose';
 import { env } from '../../config/env.js';
+import { AuthServiceUnavailableError, InvalidTokenError } from './auth-errors.js';
+import { createDevAuthAdapter, isDevIssuedToken } from './dev-auth-adapter.js';
 import { extractOrgIdFromPayload, type LogtoOrgClaims } from './logto-org-claims.js';
-import type { OrganizationAccessMode } from './organization-scope.js';
 import type { LogtoUser } from './logto.js';
+import { userFromLogtoClaims } from './user-from-claims.js';
 
+export { AuthServiceUnavailableError, InvalidTokenError } from './auth-errors.js';
 export { extractOrgIdFromPayload } from './logto-org-claims.js';
-
-export class AuthServiceUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'AuthServiceUnavailableError';
-  }
-}
-
-export class InvalidTokenError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidTokenError';
-  }
-}
 
 interface LogtoAuthAdapter {
   verifyToken(token: string): Promise<LogtoUser>;
@@ -67,7 +56,7 @@ class JwtLogtoAuthAdapter implements LogtoAuthAdapter {
 
     try {
       const { payload } = await jwtVerify(token, this.getJwks(), options);
-      return claimsToUser(payload as LogtoOrgClaims);
+      return userFromLogtoClaims(payload as LogtoOrgClaims);
     } catch (error) {
       if (isLikelyNetworkError(error)) {
         throw new AuthServiceUnavailableError('Logto JWKS endpoint unreachable');
@@ -94,7 +83,7 @@ class UserInfoLogtoAuthAdapter implements LogtoAuthAdapter {
       throw new InvalidTokenError(`Logto userinfo failed: ${res.status}`);
     }
 
-    return claimsToUser(await res.json() as LogtoOrgClaims);
+    return userFromLogtoClaims(await res.json() as LogtoOrgClaims);
   }
 }
 
@@ -111,39 +100,37 @@ class HybridLogtoAuthAdapter implements LogtoAuthAdapter {
   }
 }
 
-export function createLogtoAuthAdapter(): LogtoAuthAdapter {
+class DevAwareAuthAdapter implements LogtoAuthAdapter {
+  constructor(
+    private readonly logtoAdapter: LogtoAuthAdapter,
+  ) {}
+
+  async verifyToken(token: string): Promise<LogtoUser> {
+    if (isDevIssuedToken(token)) {
+      return createDevAuthAdapter().verifyToken(token);
+    }
+    return this.logtoAdapter.verifyToken(token);
+  }
+}
+
+function createLogtoOnlyAuthAdapter(): LogtoAuthAdapter {
   return new HybridLogtoAuthAdapter(
     new JwtLogtoAuthAdapter(),
     new UserInfoLogtoAuthAdapter(),
   );
 }
 
-function claimsToUser(payload: LogtoOrgClaims): LogtoUser {
-  if (!payload.sub) {
-    throw new InvalidTokenError('Invalid user claims: missing sub');
+export function createAuthAdapter(): LogtoAuthAdapter {
+  const logtoAdapter = createLogtoOnlyAuthAdapter();
+  if (!env.DEV_AUTH_ENABLED) {
+    return logtoAdapter;
   }
-
-  const orgId = extractOrgIdFromPayload(payload);
-
-  return {
-    sub: payload.sub,
-    email: payload.email || payload.sub,
-    orgId,
-    accessMode: resolveAccessMode(orgId),
-  };
+  return new DevAwareAuthAdapter(logtoAdapter);
 }
 
-function resolveAccessMode(orgId: string | null): OrganizationAccessMode {
-  if (!orgId) {
-    return 'fixed';
-  }
-
-  const superOrgIds = env.LOGTO_SUPER_ORG_IDS
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
-
-  return superOrgIds.includes(orgId) ? 'all' : 'fixed';
+/** @deprecated Use createAuthAdapter */
+export function createLogtoAuthAdapter(): LogtoAuthAdapter {
+  return createAuthAdapter();
 }
 
 function isLikelyNetworkError(error: unknown): boolean {

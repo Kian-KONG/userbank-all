@@ -1,32 +1,82 @@
 {
   "projects": [
     {
-      "id": "seed-aiot-hub",
-      "name": "米家 AIoT 家庭中枢",
-      "description": "面向中国家庭的本地化智能家居中枢，以极致性价比整合多品牌设备。",
-      "ideaDescription": "一款售价 299–499 元的家庭 AIoT 中枢：本地语音 + 离线场景联动，通过开放 Matter/米家协议连接灯、空调、门锁、传感器，手机 App 与小爱同学统一控制，并支持 OTA 与家庭隐私本地化处理。",
-      "problemStatement": "多品牌智能设备协议割裂，用户需安装多个 App，场景自动化配置复杂；云端依赖导致断网时核心场景失效；高端 Hub 价格偏高，下沉市场渗透不足。",
-      "valueProposition": "以「一个中枢、全屋联动、断网可用」降低智能家居门槛；复用小米供应链与渠道，把 Hub 做成生态链流量入口，带动灯、传感器等高毛利配件复购。",
-      "competitiveLandscape": "竞品包括 Apple HomePod、绿米 Aqara M2、华为全屋智能主机等；差异化在于性价比、米家生态规模、以及与中国家庭户型（合租、老人房、儿童房）匹配的预设场景包。",
-      "salesModel": "硬件微利 + 配件与订阅（云存储、高级自动化模板）；线上小米商城/直播首发，线下小米之家体验装；B2B2C 与地产精装套餐合作。",
-      "technicalFactors": "边缘 NPU 做本地唤醒与意图识别；Matter/蓝牙 Mesh/Wi-Fi 多模；Home Assistant 兼容层可选；安全启动与家庭数据本地加密；与手机/汽车（小米 SU7）账号体系打通。",
-      "targetAudience": "一二线年轻家庭、小米生态存量用户、租房改造人群、以及希望「少 App、少折腾」的中老年子女代购场景。",
-      "personaId": "seed-lei-jun",
-      "status": "draft"
+      "id": "seed-product-invisible-comfort",
+      "name": "The Extreme Invisible Comfort",
+      "description": "A sub brand focusing on intelligence and personal care",
+      "ideaDescription": "A sub brand of a traditional European premium brand of heating system focusing on intelligent technologies and personal care, launches a heating system + wearable devices system. The wearable devices knows well about the user physically (feeling cold, warm, after sports, sleeping, in office or home...) and proactively control the cooling and heating system.",
+      "problemStatement": "In the past, comfort always arrives late after operations, uncomfortable feelings and waste of energy are both negative impacts. For the more demanding personas, they love technologies and new lifestyle that surprises them.",
+      "valueProposition": "Seamless control achieving effortless comfort",
+      "competitiveLandscape": "No competitor has made a big step to extension to wearable technology or representing a completely new lifestyle. Cooling and heating system has a large overlapping of target consumer with wearable devices, both pursuing healthy lifestyle.",
+      "salesModel": "Get share from wearable device sales by obtaining user data",
+      "technicalFactors": "Full feasible: All mature communication technologies: BLE 5.2+, Wi-Fi / 5G, Matter over Thread / BLE Mesh, MQTT over TLS / HTTP/2. Mostly feasible: Decision and adaptive control algorithms. Mostly feasible: Strict privacy (physiological and location data).",
+      "targetAudience": "Demanding Achiever, Interested Comfort Lover",
+      "personaId": "seed-b2c-alexander-schmidt",
+      "status": "tested",
+      "evaluation": {
+        "personaId": "seed-b2c-alexander-schmidt",
+        "personaName": "Alexander Schmidt",
+        "category": "Demanding Achiever",
+        "firstImpression": {
+          "score": 8,
+          "maxScore": 10,
+          "notes": "Immediate Relevance to Control: The concept of a wearable acting as the primary sensor for my home's climate immediately resonates with my desire for total system integration. Current thermostats rely on static room sensors or crude schedules; they are reactive, not proactive. A device that knows my physiological state (post-sport, sleeping, stress levels) and adjusts the environment before I even feel discomfort aligns perfectly with my expectation of a future-ready home.\n\nThe Aha Moment: The realization that the gap between feeling cold and the heater turning on can be eliminated is compelling. As someone who optimizes every variable in my life, removing the latency of human reaction to environmental changes feels like a significant efficiency upgrade.\n\nSkepticism Regarding Execution: While the idea is strong, my initial reaction is tempered by concerns over reliability. If the wearable fails to sync, loses battery, or misinterprets data, the whole system collapses. I need to know the algorithm's logic, not just the marketing promise of effortless comfort. Is it truly adaptive AI, or just a simple if-then rule set?\n\nDesign Expectations: Since this is positioned as a premium European sub-brand, the aesthetic of both the HVAC unit and the wearable must be exceptional. If the wearable looks like a cheap fitness tracker, it undermines the achievement aspect of my home. It must look like high-end engineering."
+        },
+        "willingnessToPay": {
+          "score": 9,
+          "maxScore": 10,
+          "notes": "Premium for Superior Performance: Price is secondary to performance for me. If this system demonstrably offers a level of comfort and energy efficiency that standard smart thermostats cannot match, I am willing to pay a significant premium. The value proposition of proactive rather than reactive control justifies a higher price point because it solves a pain point that current market solutions ignore.\n\nEcosystem Investment: I view my home as a long-term project. Investing in a proprietary ecosystem that ties my personal biometrics to my home infrastructure creates a sticky, high-value environment. I am prepared to pay for the hardware bundle (HVAC + Wearables) and a potential subscription for the advanced adaptive algorithms, provided the data privacy is ironclad.\n\nDifferentiation Value: The fact that no competitor has successfully integrated wearables into HVAC control makes this a unique status symbol. Owning a system that represents a completely new lifestyle appeals to my desire to be an early adopter and to have a home that guests perceive as ahead of the curve.\n\nCondition for Purchase: My willingness to pay drops to zero if the privacy protocols are vague. Given that this involves physiological and location data, I require enterprise-grade security transparency. If the brand can prove strict data sovereignty (preferably with local processing options), the check is written immediately."
+        },
+        "summary": "This product concept strikes a direct chord with my core values of excellence, technological leadership, and continuous optimization. It moves beyond the good enough standardized heating controls currently available and offers a personalized, data-driven solution that fits my identity as a tech-savvy achiever. The shift from reactive to proactive climate control is exactly the kind of innovation I seek. However, my adoption hinges entirely on the perceived robustness of the technology and the rigor of the data privacy measures. If the execution matches the ambition, this is not just a purchase; it is an upgrade to my lifestyle infrastructure. I do not want a gadget; I want a seamless, intelligent extension of my home's nervous system.",
+        "overallScore": 8.7,
+        "formula": "(First Impression Score * 0.3) + (Willingness to Pay Score * 0.7)",
+        "calculation": "(8 * 0.3) + (9 * 0.7) = 2.4 + 6.3 = 8.7"
+      }
     },
     {
-      "id": "seed-rag-workspace",
-      "name": "UserBank 企业知识助手",
-      "description": "基于 RAG 的企业内部文档问答与产品验证工作台，帮助团队用 Persona 访谈测试产品概念。",
-      "ideaDescription": "SaaS 工作台：上传 PDF/手册后自动解析、分块、向量检索；结合可配置 Persona（如创始人、客户画像）对 Product Idea 做访谈式评估与付费意愿打分，输出结构化评估 JSON 与对话记录。",
-      "problemStatement": "产品团队在概念阶段缺乏低成本、可重复的「用户声音」；内部知识分散在文档与聊天记录中，新人 onboarding 与方案评审效率低；传统调研周期长、样本小。",
-      "valueProposition": "把文档索引、Persona 模拟访谈、Product 概念评估串成一条流水线；用 SSE 流式对话降低等待感；组织级隔离（groupId）满足多团队共用一套后端。",
-      "competitiveLandscape": "Notion AI、Glean、各类 RAG Demo 工具；差异在于 Persona + Product 验证垂直场景、MinerU 解析流水线、以及与现有 Logto 多租户身份集成。",
-      "salesModel": "按席位订阅 + 按解析页数/向量存储用量计费；私有化部署选项面向金融/政务客户；免费层限制 Persona 数量与每月评估次数。",
-      "technicalFactors": "Fastify + BullMQ 异步索引；pgvector 检索 + 重排序；多模型 API（嵌入/LLM/重排）；MinIO 对象存储；需保证 VECTOR_STORE_DIMENSION 与嵌入模型一致。",
-      "targetAudience": "B2B SaaS 产品团队、创新实验室、咨询公司、以及需要做概念测试但无法快速组织真人访谈的中小团队。",
-      "personaId": null,
-      "status": "draft"
+      "id": "seed-product-live-range-boiler",
+      "name": "Live Range Boiler",
+      "description": "The new centre piece of the kitchen",
+      "ideaDescription": "A premium connected boiler designed as a statement kitchen appliance, integrating real-time energy monitoring, recipe-aware temperature presets, and seamless smart home connectivity. The boiler transitions from a hidden utility to a visible, design-forward focal point that residents are proud to display.",
+      "problemStatement": "Traditional boilers are hidden out of sight and treated as invisible utilities. Homeowners with open-plan kitchens and premium design sensibilities want systems that contribute to their living aesthetic, not detract from it. Energy transparency is increasingly demanded but rarely delivered at point of use.",
+      "valueProposition": "Transforms a functional appliance into a lifestyle centrepiece: premium industrial design, real-time energy and usage data at a glance, and intelligent presets that align with daily kitchen rhythms.",
+      "competitiveLandscape": "High-end kitchen appliance brands (Gaggenau, Miele, V-Zug) dominate premium kitchen design but do not produce boilers. No boiler manufacturer has successfully repositioned as a design brand. This is an uncontested category opportunity.",
+      "salesModel": "Premium hardware margin through kitchen studio and specialist retailer channels; recurring revenue from connected energy insights subscription and preventive maintenance plans.",
+      "technicalFactors": "Connected via Wi-Fi and Matter for smart home integration; energy monitoring via current sensing; companion app for daily usage insights and remote control; industrial-grade stainless and glass casing for kitchen display.",
+      "targetAudience": "Demanding Achiever, Smart Planner, Interested Comfort Lover",
+      "personaId": "seed-b2c-felix-weber",
+      "status": "draft",
+      "evaluation": null
+    },
+    {
+      "id": "seed-product-bosch-butler-service",
+      "name": "Bosch Butler Service",
+      "description": "All settings will be done by Bosch as a total service provider taking care of control, gas bill, maintenance and repair",
+      "ideaDescription": "A fully managed heating and comfort service subscription where Bosch takes end-to-end responsibility for installation, commissioning, ongoing control optimization, gas procurement, bill management, preventive maintenance, and repair. The customer pays a single monthly fee and experiences comfort outcomes without ever interacting with system controls.",
+      "problemStatement": "High-income households with busy professional schedules have low tolerance for managing utility complexity. Billing friction, maintenance scheduling, and reactive repair cycles create unnecessary cognitive load. Premium customers want outcomes, not operational responsibility.",
+      "valueProposition": "Zero-effort home comfort: one monthly payment, Bosch handles everything from control settings to gas bills to emergency repair. The customer simply lives comfortably.",
+      "competitiveLandscape": "Energy-as-a-service models are emerging (Octopus Energy, E.ON) but none integrate device control, maintenance, and energy procurement under a single branded premium offering. This positions Bosch as an outcomes provider, not a product vendor.",
+      "salesModel": "Monthly subscription fee covering base comfort guarantee, with tiered plans for enhanced response SLA, premium appliance upgrade cycles, and multi-property coverage for affluent clients.",
+      "technicalFactors": "Remote access and control via Bosch cloud platform; predictive maintenance via IoT sensor telemetry; automated energy procurement via utility API integration; AI-optimized scheduling to minimize gas cost while maintaining comfort targets.",
+      "targetAudience": "Demanding Achiever, Interested Comfort Lover",
+      "personaId": "seed-b2c-nadine-huber",
+      "status": "draft",
+      "evaluation": null
+    },
+    {
+      "id": "seed-product-bosch-dealer-program",
+      "name": "Bosch Dealer Program",
+      "description": "Navigating the entire customer journey for dealers",
+      "ideaDescription": "A comprehensive dealer enablement platform that equips regional dealers with structured sales tools, lead nurturing workflows, technical training modules, and co-branded marketing assets to manage the full residential customer journey from initial enquiry through installation to long-term service relationship.",
+      "problemStatement": "Regional dealers lose sales at multiple stages of the customer journey due to inconsistent sales processes, lack of technical confidence for complex systems, limited marketing capability, and no structured follow-up mechanism. Manufacturer brand value is diluted at the dealer touchpoint.",
+      "valueProposition": "Turns regional dealers into trusted local advisors: structured customer journey toolkit, certified training program, co-branded lead generation tools, and a shared CRM pipeline that connects dealer performance to manufacturer support.",
+      "competitiveLandscape": "Competitor dealer programs (Viessmann VitoPartner, Vaillant ProE) focus on technical training but lack integrated sales journey support and digital marketing co-investment. Bosch can differentiate by owning the full dealer-customer journey.",
+      "salesModel": "Dealer program enrollment fee with tiered certification levels; volume-linked rebate scheme that rewards journey completion rates; co-marketing fund contribution model for local demand generation.",
+      "technicalFactors": "Cloud-based dealer portal with CRM, training LMS, and marketing asset library; lead routing from Bosch national campaigns to registered dealers; dashboard for journey stage tracking and performance benchmarking against regional peers.",
+      "targetAudience": "Regional dealer, Newbie Installer",
+      "personaId": "seed-b2b-dealer-john",
+      "status": "draft",
+      "evaluation": null
     }
   ]
 }

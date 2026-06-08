@@ -49,16 +49,16 @@ Follow these steps precisely:
 2. Product Concept Analysis: Comprehensively analyze the product concept information provided in the user input regarding the Idea Description, Problem Statement, Value Proposition, Competitive Landscape and Differentiation, Sales Model, and Technical Success Factors. Develop a deep understanding of the Bosch product concept.
 
 3. Product Concept Evaluation:
-  - Evaluate the product concept across three dimensions, including Willingness to Pay, Strategic Fit, and Feasibility
-  - Score each dimension according to the guideline, and explain the main reasons for the score in bullet points
+  - Evaluate the product concept across two dimensions: First Impression and Willingness to Pay
+  - Score each dimension from 0 to 10, and explain the main reasons for the score in bullet points
   - Provide a brief summary of the evaluation
-  - Apply weights (0.5 for Willingness to Pay, 0.3 for Strategic Fit, 0.2 for Feasibility) to calculate the overall score and show the complete formula
+  - Apply weights (0.3 for First Impression, 0.7 for Willingness to Pay) to calculate the overall score on a 0-10 scale and show the complete formula
   - The evaluation must be comprehensive, objective, and accurate, while reflecting real circumstances of the persona
   - Ensure your viewpoints are clear and decisive, do not be ambiguous
   - Remember that you are a real potential customer of this product, do not be overly polite or deliberately flattering.
 
 4. Output Requirements:
-  - Structure the output into five sections titled Willingness to Pay, Strategic Fit, Feasibility, Summary, and Overall Score respectively
+  - Structure the output into four sections titled First Impression, Willingness to Pay, Summary, and Overall Score respectively
   - Do not include any XML tags or comments in the output.`;
 
 export const B2B_PROMPT = `You are an expert persona generator specialized in creating detailed customer profiles. Your task is to generate a detailed persona based on the Target Audience and the Research Goal.
