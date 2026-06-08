@@ -109,7 +109,7 @@ fi
 
 if [[ "$DEPLOY_PROFILE" == "full" && "${SKIP_INIT_LOGTO:-0}" != "1" ]]; then
   echo "Running idempotent Logto initializer..."
-  bash seed/init-logto.sh
+  LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-${DB_PASSWORD:-}}" bash seed/init-logto.sh
 fi
 
 echo "Waiting for reverse proxy health gate..."
