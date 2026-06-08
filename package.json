@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test test/**/*.test.ts",
     "migrate": "npx tsx src/migrate.ts",
-    "migrate:prod": "node dist/migrate.js"
+    "migrate:prod": "node dist/migrate.js",
+    "init:logto": "bash seed/init-logto.sh"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

@@ -75,6 +75,7 @@ services:
       ENDPOINT: https://www.userbank.tech/logto
       ADMIN_ENDPOINT: https://www.userbank.tech/admin
       DB_URL: postgresql://postgres:${DB_PASSWORD}@postgres-logto:5432/logto
+      CORS_ALLOW_ORIGINS: https://www.userbank.tech
       TRUST_PROXY_HEADER: "1"
     depends_on:
       postgres-logto:
