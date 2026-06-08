@@ -113,7 +113,7 @@ if [[ "$DEPLOY_PROFILE" == "full" && "${SKIP_INIT_LOGTO:-0}" != "1" ]]; then
 fi
 
 echo "Waiting for reverse proxy health gate..."
-if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}" 180; then
+if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/healthz" 180; then
   echo "nginx health gate failed (timeout 180s)" >&2
   docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" logs --tail=80 nginx app web
   exit 1

@@ -135,12 +135,11 @@ services:
     image: ${WEB_IMAGE_REF:-userbank/web:local}
     pull_policy: ${WEB_PULL_POLICY:-missing}
     restart: unless-stopped
+    # web's nginx resolves logto/api lazily (resolver 127.0.0.11), so it no
+    # longer needs logto to be up at start time. Only gate on app health.
     depends_on:
       app:
         condition: service_healthy
-      logto:
-        condition: service_started
-        required: false
 
   nginx:
     profiles: ["full", "cloud"]
@@ -159,7 +158,7 @@ services:
         condition: service_started
         required: false
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1 || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5
