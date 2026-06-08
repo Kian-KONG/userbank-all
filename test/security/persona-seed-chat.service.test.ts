@@ -14,7 +14,7 @@ test('buildSeedChatForPersona returns canonical real chat for Alexander seed per
   assert.ok(seedChat);
   assert.equal(seedChat?.source, 'real');
   assert.equal(seedChat?.messages.length, 8);
-  assert.match(seedChat?.messages[0].content ?? '', /theft-protection/i);
+  assert.match(seedChat?.messages[1].content ?? '', /Um… theft protection\?/);
 });
 
 test('buildSeedChatForPersona generates similar interview chat for other seed personas', () => {

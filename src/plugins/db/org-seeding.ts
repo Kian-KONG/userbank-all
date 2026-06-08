@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { env } from '../../config/env.js';
+import { buildSeedChatForPersona, type SeedChatMessage } from '../../modules/persona/persona-seed-chat.service.js';
+import type { Persona } from '../../modules/persona/persona.service.js';
 import {
   loadSeedManifest,
   resolveSeedFileCandidates,
@@ -127,6 +130,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
     const now = new Date().toISOString();
 
     for (const persona of data.personas) {
+      const scopedPersonaId = scopedSeedId(orgId, persona.id);
       await pool.query(
         `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12, $13)
@@ -143,7 +147,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
            group_id = EXCLUDED.group_id,
            updated_at = EXCLUDED.updated_at`,
         [
-          scopedSeedId(orgId, persona.id),
+          scopedPersonaId,
           persona.name,
           persona.description,
           persona.systemPrompt,
@@ -158,10 +162,106 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
           now,
         ],
       );
+
+      const seedPersona: Persona = {
+        id: scopedPersonaId,
+        name: persona.name,
+        systemPrompt: persona.systemPrompt,
+        description: persona.description,
+        model: 'deepseek-v4-pro',
+        temperature: 0.7,
+        avatar: `emoji:${persona.emoji}`,
+        traits: persona.traits,
+        context: persona.context ?? {},
+        newsEnabled: persona.newsEnabled ?? false,
+        source: 'seed',
+        groupId: orgId,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const seedChat = buildSeedChatForPersona(seedPersona);
+      if (seedChat) {
+        await upsertSeedConversation(pool, {
+          orgId,
+          personaId: scopedPersonaId,
+          personaName: persona.name,
+          messages: seedChat.messages,
+          forceRefresh: persona.id === 'seed-b2c-alexander-schmidt',
+        });
+      }
     }
   } catch {
     // Invalid seed file - personas are managed via API.
   }
+}
+
+async function upsertSeedConversation(
+  pool: Pool,
+  input: {
+    orgId: string;
+    personaId: string;
+    personaName: string;
+    messages: SeedChatMessage[];
+    forceRefresh?: boolean;
+  },
+): Promise<void> {
+  const conversationId = `${input.personaId}::seed-chat`;
+  const now = new Date().toISOString();
+
+  await pool.query(
+    `INSERT INTO conversations (id, title, persona_id, group_id, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET
+       title = EXCLUDED.title,
+       persona_id = EXCLUDED.persona_id,
+       group_id = EXCLUDED.group_id,
+       updated_at = EXCLUDED.updated_at`,
+    [
+      conversationId,
+      `Seed Interview - ${input.personaName}`,
+      input.personaId,
+      input.orgId,
+      now,
+      now,
+    ],
+  );
+
+  const countResult = await pool.query<{ count: string }>(
+    `SELECT COUNT(*)::text AS count FROM messages WHERE conversation_id = $1`,
+    [conversationId],
+  );
+  const existingCount = Number(countResult.rows[0]?.count ?? '0');
+
+  if (existingCount > 0 && !input.forceRefresh) {
+    return;
+  }
+
+  await pool.query(`DELETE FROM messages WHERE conversation_id = $1`, [conversationId]);
+
+  if (input.messages.length === 0) {
+    return;
+  }
+
+  const messageTime = new Date().toISOString();
+  for (const message of input.messages) {
+    await pool.query(
+      `INSERT INTO messages (id, conversation_id, role, content, created_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        randomUUID(),
+        conversationId,
+        message.role,
+        message.content,
+        messageTime,
+      ],
+    );
+  }
+
+  await pool.query(
+    `UPDATE conversations SET updated_at = $1 WHERE id = $2`,
+    [messageTime, conversationId],
+  );
 }
 
 async function seedProductsForOrg(pool: Pool, orgId: string): Promise<void> {
