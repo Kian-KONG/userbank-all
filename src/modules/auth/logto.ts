@@ -1,6 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import type { OrganizationAccessMode } from './organization-scope.js';
-import { AuthServiceUnavailableError, createLogtoAuthAdapter } from './logto-auth-adapter.js';
+import { AuthServiceUnavailableError, createAuthAdapter } from './logto-auth-adapter.js';
 
 export interface LogtoUser {
   sub: string;
@@ -16,7 +16,7 @@ declare module 'fastify' {
   }
 }
 
-const authAdapter = createLogtoAuthAdapter();
+const authAdapter = createAuthAdapter();
 const BEARER_PREFIX = 'Bearer ';
 
 function extractBearerToken(header: string | undefined): string | null {

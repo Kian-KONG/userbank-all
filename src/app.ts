@@ -10,6 +10,7 @@ import { personaRoutes } from './modules/persona/persona.routes.js';
 import { personaNewsRoutes } from './modules/persona/persona-news.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
 import { avatarRoutes } from './modules/avatar/avatar.routes.js';
+import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -40,6 +41,7 @@ export async function buildApp() {
     timeWindow: '1 minute',
   });
 
+  await app.register(devAuthRoutes);
   await app.register(documentRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);

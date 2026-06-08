@@ -48,6 +48,11 @@ const envSchema = z.object({
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
   LOGTO_JWKS_TIMEOUT_MS: z.coerce.number().default(10_000),
+  // Local-only auth bypass (never enable in production).
+  DEV_AUTH_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  DEV_AUTH_SECRET: z.string().default('dev-only-change-me'),
+  DEV_AUTH_DEFAULT_ORG_ID: z.string().default('local-dev'),
+  DEV_AUTH_DEFAULT_EMAIL: z.string().default('dev@localhost'),
   // Reserved: comma-separated org ids that receive accessMode=all (platform / super-org BU).
   LOGTO_SUPER_ORG_IDS: z.string().default(''),
   // Comma-separated Logto organization ids pre-seeded on startup.
@@ -84,6 +89,17 @@ const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
   console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
   process.exit(1);
+}
+
+if (parsed.data.DEV_AUTH_ENABLED && parsed.data.NODE_ENV === 'production') {
+  console.error('Invalid environment: DEV_AUTH_ENABLED cannot be enabled when NODE_ENV=production');
+  process.exit(1);
+}
+
+if (parsed.data.DEV_AUTH_ENABLED && parsed.data.DEV_AUTH_SECRET === 'dev-only-change-me') {
+  console.warn(
+    '[dev-auth] DEV_AUTH_SECRET is still the default value — fine for local use, but change it if multiple developers share a network',
+  );
 }
 
 export const env = parsed.data;
