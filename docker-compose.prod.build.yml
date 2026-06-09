@@ -1,5 +1,5 @@
-name: userbank-prod-build
-
+# Merged with docker-compose.prod.yml — do not set a separate project `name` here
+# or Docker creates a second volume set (userbank-prod-build_*).
 services:
   app:
     build:
