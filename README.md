@@ -79,6 +79,7 @@ Notes:
 - It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when enabled.
 - Prefer `npm run deploy:single-host` over raw `docker compose ... up -d` (the script also loads build overrides and health gates).
 - Canonical production host is `https://www.userbank.tech`. Bare `userbank.tech` is 301-redirected at nginx; also add a Cloudflare **Bulk Redirect** (`userbank.tech/*` → `https://www.userbank.tech/$1`).
+- Logto runs on dedicated subdomains (recommended): `https://auth.userbank.tech` (Experience/OIDC) and `https://admin.userbank.tech` (Admin Console). See **Cloudflare + subdomain setup** below.
 - To skip Logto init for repeat deploys, use:
 
 ```bash
@@ -108,6 +109,45 @@ npm run deploy:cloud
 Image versions are centralized in `.env` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `REDIS_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
 
 For production digest locking, use `.env.prod.locked.example` as the base template and replace each `@sha256:<...>` placeholder with real digests from your registry.
+
+### Cloudflare + subdomain setup
+
+Traffic path:
+
+```text
+Internet → Cloudflare Tunnel → nginx:80
+  auth.userbank.tech  → logto:3001
+  admin.userbank.tech → logto:3002
+  www.userbank.tech   → web:80 + /api → app:3000
+```
+
+**Cloudflare DNS** (Proxied CNAME → `<tunnel-id>.cfargotunnel.com`):
+
+| Hostname | Purpose |
+|----------|---------|
+| `www.userbank.tech` | UserBank SPA + API |
+| `auth.userbank.tech` | Logto sign-in / OIDC |
+| `admin.userbank.tech` | Logto Admin Console |
+
+**Zero Trust → Tunnels → Public Hostname** (Service URL for all three): `http://nginx:80`
+
+**`.env` production values** (then `bash scripts/deploy-single-host.sh`):
+
+```env
+LOGTO_PUBLIC_ENDPOINT=https://auth.userbank.tech
+LOGTO_ADMIN_ENDPOINT=https://admin.userbank.tech
+LOGTO_ISSUER=https://auth.userbank.tech/oidc
+LOGTO_ENDPOINT=https://auth.userbank.tech
+VITE_LOGTO_ENDPOINT=https://auth.userbank.tech
+VITE_LOGTO_REDIRECT=https://www.userbank.tech/callback
+VITE_LOGTO_POST_LOGOUT_REDIRECT=https://www.userbank.tech
+LOGTO_AUDIENCE=https://www.userbank.tech/api
+CORS_ORIGIN=https://www.userbank.tech
+```
+
+After changing Logto endpoints or `VITE_LOGTO_ENDPOINT`, recreate `logto` and **rebuild `web`**. Run `bash seed/init-logto.sh` to sync OAuth redirect URIs in the Logto DB.
+
+Disable Cloudflare Access on `auth.*` / `admin.*` unless you add explicit bypass rules (Logto has its own admin login).
 
 ### Secret Management
 
