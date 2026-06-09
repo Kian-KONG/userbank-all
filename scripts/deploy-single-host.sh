@@ -8,13 +8,20 @@ COMPOSE_FILE="docker-compose.prod.yml"
 BUILD_FILE="docker-compose.prod.build.yml"
 DEPLOY_PROFILE="${DEPLOY_PROFILE:-full}"
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
+# Stop old containers before redeploy (keeps volumes).
+DEPLOY_CLEAN="${DEPLOY_CLEAN:-1}"
+# Recreate containers even when image tag is unchanged.
+FORCE_RECREATE="${FORCE_RECREATE:-1}"
+# Remove local app/web images before build (forces fresh image layers).
+REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
+# auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
+ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
 
 load_env_file() {
   local env_file="$1"
   local line key value
 
   while IFS= read -r line || [[ -n "$line" ]]; do
-    # trim leading spaces
     line="${line#"${line%%[![:space:]]*}"}"
 
     if [[ -z "$line" || "$line" == \#* ]]; then
@@ -37,6 +44,27 @@ load_env_file() {
 
     export "$key=$value"
   done < "$env_file"
+}
+
+should_enable_tunnel() {
+  case "$ENABLE_TUNNEL" in
+    1|true|yes) return 0 ;;
+    0|false|no) return 1 ;;
+    auto)
+      [[ -n "${CF_TUNNEL_TOKEN:-}" ]]
+      ;;
+    *)
+      echo "Invalid ENABLE_TUNNEL=$ENABLE_TUNNEL (use auto, 1, or 0)" >&2
+      exit 1
+      ;;
+  esac
+}
+
+build_profile_args() {
+  PROFILE_ARGS=(--profile "$DEPLOY_PROFILE")
+  if should_enable_tunnel; then
+    PROFILE_ARGS+=(--profile tunnel)
+  fi
 }
 
 wait_http() {
@@ -80,6 +108,7 @@ if [[ ! -f .env ]]; then
 fi
 
 load_env_file .env
+build_profile_args
 
 compose_args=(-f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
@@ -99,12 +128,38 @@ if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   compose_args+=(-f "$BUILD_FILE")
 fi
 
-echo "Starting stack with profile '$DEPLOY_PROFILE'..."
+profiles_label="$DEPLOY_PROFILE"
+if should_enable_tunnel; then
+  profiles_label="$profiles_label,tunnel"
+fi
+
+echo "Deploy profiles: $profiles_label"
+echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
+
+if [[ "$DEPLOY_CLEAN" == "1" ]]; then
+  echo "Stopping previous stack (volumes preserved)..."
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" down --remove-orphans || true
+fi
+
+if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
+  echo "Removing local app/web images for a clean rebuild..."
+  docker rmi "${APP_IMAGE_REF:-userbank/api:local}" "${WEB_IMAGE_REF:-userbank/web:local}" 2>/dev/null || true
+fi
+
+up_args=(-d)
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
-  docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" up -d --build
+  up_args+=(--build)
+fi
+if [[ "$FORCE_RECREATE" == "1" ]]; then
+  up_args+=(--force-recreate)
+fi
+
+echo "Starting stack..."
+if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
 else
-  docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" pull
-  docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" up -d
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
 fi
 
 if [[ "$DEPLOY_PROFILE" == "full" && "${SKIP_INIT_LOGTO:-0}" != "1" ]]; then
@@ -115,18 +170,35 @@ fi
 echo "Waiting for reverse proxy health gate..."
 if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/healthz" 180; then
   echo "nginx health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" logs --tail=80 nginx app web
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=80 nginx app web logto
   exit 1
 fi
 
 echo "Waiting for API health gate..."
 if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
   echo "api health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" logs --tail=120 app
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app
   exit 1
 fi
 
+if should_enable_tunnel; then
+  echo "Checking Cloudflare tunnel can reach nginx..."
+  if docker compose "${compose_args[@]}" --profile tunnel ps --status running --services 2>/dev/null | grep -qx tunnel; then
+    if ! docker compose "${compose_args[@]}" --profile tunnel exec -T tunnel wget -qO- "http://nginx:80/healthz" >/dev/null 2>&1; then
+      echo "tunnel container is running but cannot reach http://nginx:80/healthz" >&2
+      echo "If Cloudflare Dashboard uses http://nginx:80, public traffic will 502." >&2
+      docker compose "${compose_args[@]}" --profile tunnel logs --tail=50 tunnel
+      exit 1
+    fi
+    echo "  tunnel -> nginx OK"
+  else
+    echo "tunnel profile enabled but tunnel container is not running" >&2
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps
+    exit 1
+  fi
+fi
+
 echo "Current service status:"
-docker compose "${compose_args[@]}" --profile "$DEPLOY_PROFILE" ps
+docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps
 
 echo "Done."
