@@ -15,7 +15,7 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api
-        VITE_LOGTO_ENDPOINT: ${VITE_LOGTO_ENDPOINT:-/logto}
+        VITE_LOGTO_ENDPOINT: ${VITE_LOGTO_ENDPOINT:-https://auth.userbank.tech}
         VITE_LOGTO_REDIRECT: ${VITE_LOGTO_REDIRECT:-https://www.userbank.tech/callback}
         VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-https://www.userbank.tech}
         VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}

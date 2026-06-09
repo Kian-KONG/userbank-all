@@ -77,22 +77,22 @@ validate_logto_env() {
   local issuer="${LOGTO_ISSUER:-}"
 
   if [[ -z "$public_endpoint" || "$public_endpoint" == http://localhost/* ]]; then
-    echo "LOGTO_PUBLIC_ENDPOINT (or LOGTO_ENDPOINT) must be your public https URL, e.g. https://www.userbank.tech/logto" >&2
+    echo "LOGTO_PUBLIC_ENDPOINT (or LOGTO_ENDPOINT) must be your public https URL, e.g. https://auth.userbank.tech" >&2
     exit 1
   fi
 
   if [[ -z "$admin_endpoint" || "$admin_endpoint" == http://localhost/* ]]; then
-    echo "LOGTO_ADMIN_ENDPOINT must be your public https URL, e.g. https://www.userbank.tech/admin" >&2
+    echo "LOGTO_ADMIN_ENDPOINT must be your public https URL, e.g. https://admin.userbank.tech" >&2
     exit 1
   fi
 
   if [[ -z "$issuer" || "$issuer" == http://localhost/* ]]; then
-    echo "LOGTO_ISSUER must be your public issuer, e.g. https://www.userbank.tech/logto/oidc" >&2
+    echo "LOGTO_ISSUER must be your public issuer, e.g. https://auth.userbank.tech/oidc" >&2
     exit 1
   fi
 
-  if [[ "$public_endpoint" != */logto ]]; then
-    echo "Warning: LOGTO_PUBLIC_ENDPOINT should usually end with /logto for path-based routing." >&2
+  if [[ "$issuer" != "${public_endpoint%/}/oidc" ]]; then
+    echo "Warning: LOGTO_ISSUER should be \${LOGTO_PUBLIC_ENDPOINT}/oidc (got issuer=$issuer, endpoint=$public_endpoint)." >&2
   fi
 }
 
@@ -142,12 +142,14 @@ validate_logto_env
 
 compose_args=(-f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
-  if [[ "$DEPLOY_PROFILE" == "cloud" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
-    export VITE_LOGTO_ENDPOINT="https://www.userbank.tech/logto"
-  fi
-
-  if [[ "$DEPLOY_PROFILE" == "full" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
-    export VITE_LOGTO_ENDPOINT="/logto"
+  if [[ -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
+    if [[ -n "${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}" ]]; then
+      export VITE_LOGTO_ENDPOINT="${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}"
+    elif [[ "$DEPLOY_PROFILE" == "cloud" ]]; then
+      export VITE_LOGTO_ENDPOINT="https://auth.userbank.tech"
+    else
+      export VITE_LOGTO_ENDPOINT="/logto"
+    fi
   fi
 
   if [[ ! -d "${WEB_SOURCE_DIR:-../userbank-web}" ]]; then

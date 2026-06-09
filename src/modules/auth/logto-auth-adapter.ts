@@ -16,7 +16,7 @@ interface LogtoAuthAdapter {
 /**
  * Build the issuer URL to verify against the JWT 'iss' claim.
  * In production, LOGTO_ISSUER must match the Logto server's configured ENDPOINT + /oidc,
- * e.g. https://www.userbank.tech/logto/oidc.
+ * e.g. https://auth.userbank.tech/oidc.
  * The LOGTO_ENDPOINT is used for JWKS fetching (internal Docker or public URL).
  */
 function resolveIssuer(): string {
