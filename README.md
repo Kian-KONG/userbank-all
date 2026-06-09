@@ -78,6 +78,7 @@ Notes:
 - It also runs `seed/init-logto.sh` (idempotent) by default.
 - It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when enabled.
 - Prefer `npm run deploy:single-host` over raw `docker compose ... up -d` (the script also loads build overrides and health gates).
+- Canonical production host is `https://www.userbank.tech`. Bare `userbank.tech` is 301-redirected at nginx; also add a Cloudflare **Bulk Redirect** (`userbank.tech/*` → `https://www.userbank.tech/$1`).
 - To skip Logto init for repeat deploys, use:
 
 ```bash

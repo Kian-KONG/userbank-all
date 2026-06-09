@@ -67,6 +67,35 @@ build_profile_args() {
   fi
 }
 
+validate_logto_env() {
+  if [[ "$DEPLOY_PROFILE" != "full" ]]; then
+    return 0
+  fi
+
+  local public_endpoint="${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}"
+  local admin_endpoint="${LOGTO_ADMIN_ENDPOINT:-}"
+  local issuer="${LOGTO_ISSUER:-}"
+
+  if [[ -z "$public_endpoint" || "$public_endpoint" == http://localhost/* ]]; then
+    echo "LOGTO_PUBLIC_ENDPOINT (or LOGTO_ENDPOINT) must be your public https URL, e.g. https://www.userbank.tech/logto" >&2
+    exit 1
+  fi
+
+  if [[ -z "$admin_endpoint" || "$admin_endpoint" == http://localhost/* ]]; then
+    echo "LOGTO_ADMIN_ENDPOINT must be your public https URL, e.g. https://www.userbank.tech/admin" >&2
+    exit 1
+  fi
+
+  if [[ -z "$issuer" || "$issuer" == http://localhost/* ]]; then
+    echo "LOGTO_ISSUER must be your public issuer, e.g. https://www.userbank.tech/logto/oidc" >&2
+    exit 1
+  fi
+
+  if [[ "$public_endpoint" != */logto ]]; then
+    echo "Warning: LOGTO_PUBLIC_ENDPOINT should usually end with /logto for path-based routing." >&2
+  fi
+}
+
 wait_http() {
   local url="$1"
   local timeout_seconds="$2"
@@ -109,11 +138,12 @@ fi
 
 load_env_file .env
 build_profile_args
+validate_logto_env
 
 compose_args=(-f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   if [[ "$DEPLOY_PROFILE" == "cloud" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
-    export VITE_LOGTO_ENDPOINT="https://userbank.tech"
+    export VITE_LOGTO_ENDPOINT="https://www.userbank.tech/logto"
   fi
 
   if [[ "$DEPLOY_PROFILE" == "full" && -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
