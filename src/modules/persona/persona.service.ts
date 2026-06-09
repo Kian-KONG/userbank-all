@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { db, personas, personaDocuments } from '../../plugins/db.js';
-import { and, eq } from 'drizzle-orm';
+import { db, personas, personaDocuments, conversations } from '../../plugins/db.js';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 
 export interface PersonaTraits {
   // ── Classification ──────────────────────────────────────────────────
@@ -113,9 +113,35 @@ export interface UpdatePersonaInput {
 }
 
 export async function listPersonas(groupId: string): Promise<Persona[]> {
-  return await db.select().from(personas)
+  const list = await db.select().from(personas)
     .where(eq(personas.groupId, groupId))
     .orderBy(personas.createdAt) as Persona[];
+
+  const conversationStats = await db
+    .select({
+      personaId: conversations.personaId,
+      conversationCount: sql<number>`count(*)::int`,
+      lastConversationTime: sql<string | null>`max(${conversations.updatedAt})`,
+    })
+    .from(conversations)
+    .where(and(eq(conversations.groupId, groupId), isNotNull(conversations.personaId)))
+    .groupBy(conversations.personaId);
+
+  const statsByPersona = new Map(
+    conversationStats.map((stat) => [stat.personaId, stat]),
+  );
+
+  return list.map((persona) => {
+    const stats = statsByPersona.get(persona.id);
+    return {
+      ...persona,
+      traits: {
+        ...persona.traits,
+        conversationCount: stats?.conversationCount ?? 0,
+        lastConversationTime: stats?.lastConversationTime ?? undefined,
+      },
+    };
+  });
 }
 
 export async function getPersona(id: string): Promise<Persona | null> {
