@@ -1,6 +1,6 @@
-ARG BASE_REGISTRY=docker.io
+ARG NODE_IMAGE_REF=docker.io/library/node:24.11.1-bookworm-slim
 ARG TARGETPLATFORM
-FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:24-bookworm-slim AS builder
+FROM --platform=${TARGETPLATFORM} ${NODE_IMAGE_REF} AS builder
 
 # Build-time proxy support (for corporate networks)
 ARG HTTP_PROXY
@@ -18,7 +18,7 @@ COPY src/ ./src/
 RUN npm run build
 
 ARG TARGETPLATFORM
-FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:24-bookworm-slim AS runner
+FROM --platform=${TARGETPLATFORM} ${NODE_IMAGE_REF} AS runner
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 COPY --from=builder /app/dist ./dist

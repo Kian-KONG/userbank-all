@@ -19,10 +19,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-postgres}"
+LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-${DB_PASSWORD:-postgres}}"
 LOGTO_DB_URL="postgresql://postgres:${LOGTO_DB_PASSWORD}@postgres-logto:5432/logto"
-LOGTO_IMAGE="ghcr.io/logto-io/logto:latest"
-LOGTO_POSTGRES_IMAGE="postgres:17-alpine"
+LOGTO_IMAGE="${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}"
+LOGTO_POSTGRES_IMAGE="${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}"
 
 TENANT_ID="admin"
 APP_ID="${LOGTO_APP_ID:-userbank-web-dev}"
@@ -88,10 +88,21 @@ echo "── Logto Dev Initializer ───────────────
 echo "  network: $LOGTO_NETWORK"
 echo ""
 
-if ! run_psql_query "SELECT 1" &>/dev/null; then
-  echo "Cannot reach postgres-logto database." >&2
-  exit 1
-fi
+echo "  - Waiting for postgres-logto readiness..."
+for i in {1..30}; do
+  if run_psql_query "SELECT 1" &>/dev/null; then
+    echo "    postgres-logto is reachable."
+    break
+  fi
+
+  if [[ "$i" -eq 30 ]]; then
+    echo "Cannot reach postgres-logto database after retries." >&2
+    echo "Hint: ensure LOGTO_DB_PASSWORD or DB_PASSWORD matches postgres-logto password." >&2
+    exit 1
+  fi
+
+  sleep 2
+done
 
 echo "  - Checking if database is seeded..."
 DB_SEEDED="$(run_psql_query "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_name = 'systems');")"

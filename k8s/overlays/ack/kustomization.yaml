@@ -12,7 +12,7 @@ patches:
 images:
   - name: userbank-api
     newName: registry.cn-hangzhou.aliyuncs.com/usebank/api  # api-image
-    newTag: latest  # api-tag
+    newTag: 20260608-locked  # api-tag
   - name: userbank-web
     newName: registry.cn-hangzhou.aliyuncs.com/usebank/web  # web-image
-    newTag: latest  # web-tag
+    newTag: 20260608-locked  # web-tag

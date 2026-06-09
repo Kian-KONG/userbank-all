@@ -1,7 +1,9 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
-import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShareByConversationId } from './context.js';
+import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShareByConversationId, saveMessage } from './context.js';
+import { generateConversationTitle } from './title-generator.js';
+import { runSkill } from '../skills/registry.js';
 import { normalizeMessages, writeSSE } from './helpers.js';
 import { sendChatDependencyError } from './chat-errors.js';
 import { logtoMiddleware } from '../auth/logto.js';
@@ -154,16 +156,13 @@ async function handleChat(
       }
     }
 
+    const isNewConversation = !conversationId;
+
     let conversation: Awaited<ReturnType<typeof getConversation>> = null;
-    if (!conversationId) {
+    if (isNewConversation) {
       if (!requestedPersonaId) {
         return reply.status(400).send({ error: 'personaId is required for new conversations' });
       }
-      const firstMsg = newMessages.find(m => m.role === 'user');
-      const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'New conversation';
-      const conv = await createConversation(title, requestedPersonaId, orgId);
-      conversationId = conv.id;
-      conversation = conv;
     } else {
       conversation = await getConversation(conversationId);
       if (!conversation) {
@@ -196,21 +195,48 @@ async function handleChat(
     }
 
     const result = await answer({
-      conversationId,
+      conversationId: conversationId || undefined,
       groupId: orgId,
       newMessages,
       personaSystemPrompt,
       personaId: effectivePersonaId ?? undefined,
       ragMode,
       styleId: typeof body.styleId === 'string' ? body.styleId : undefined,
+      deferPersistence: isNewConversation,
     });
+
+    const sseResult: Record<string, unknown> = {
+      citations: result.citations,
+      usage: result.usage,
+    };
 
     await writeSSE({
       reply,
       stream: result.stream,
       abort: result.abort,
-      meta: { conversationId },
-      result: { citations: result.citations, usage: result.usage },
+      meta: isNewConversation ? undefined : { conversationId },
+      result: sseResult,
+      onDone: async (fullText) => {
+        if (!isNewConversation || !fullText.trim() || !requestedPersonaId) return;
+
+        const firstUser = newMessages.find(m => m.role === 'user');
+        const userContent = typeof firstUser?.content === 'string'
+          ? firstUser.content
+          : JSON.stringify(firstUser?.content ?? '');
+
+        const title = await generateConversationTitle(userContent, fullText);
+        const conv = await createConversation(title, requestedPersonaId, orgId);
+        await saveMessage(conv.id, 'user', userContent);
+        await saveMessage(conv.id, 'assistant', fullText, result.citations);
+        runSkill('memory-extractor', {
+          conversationId: conv.id,
+          userMessage: userContent,
+          assistantResponse: fullText,
+        }).catch((err) => request.log.warn({ err }, 'Memory extraction failed'));
+
+        sseResult.conversationId = conv.id;
+        sseResult.title = title;
+      },
     });
   } catch (err) {
     request.log.error({ err }, 'Chat request failed');

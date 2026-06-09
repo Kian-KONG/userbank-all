@@ -22,7 +22,7 @@ export interface NativeRAGChunk {
 }
 
 export interface BuildStructuredContextOptions {
-  conversationId: string;
+  conversationId?: string;
   incomingMessages: ChatMessage[];
   ragChunks?: string[];
   nativeRAGChunks?: NativeRAGChunk[];
@@ -166,32 +166,34 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
   }
 
-  // 4. Conversation history (DB only; latest user turn already persisted before this runs)
-  const history = await getMessages(conversationId);
-  const allMessages: ChatMessage[] = history
-    .filter(m => m.role === 'user' || m.role === 'assistant')
-    .map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
-  const convSection = formatConversationSection(allMessages);
-  const convTokens = estimateTokens(convSection);
-  if (convTokens <= remaining()) {
-    sections.push(convSection);
-  } else {
-    truncated = true;
-    const truncatedMessages: ChatMessage[] = [];
-    let used = 0;
-    for (let i = allMessages.length - 1; i >= 0; i--) {
-      const m = allMessages[i];
-      const mt = estimateTokens(typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
-      if (used + mt > remaining()) break;
-      truncatedMessages.unshift(m);
-      used += mt;
-    }
-    if (truncatedMessages.length > 0) {
-      sections.push(wrapSection('conversation_history', { truncated: 'true' },
-        truncatedMessages.map(m => {
-          const content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-          return `  <message role="${m.role}">${escapeAttr(content)}</message>`;
-        }).join('\n')));
+  // 4. Conversation history (DB only; skipped for unsaved new conversations)
+  if (conversationId) {
+    const history = await getMessages(conversationId);
+    const allMessages: ChatMessage[] = history
+      .filter(m => m.role === 'user' || m.role === 'assistant')
+      .map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
+    const convSection = formatConversationSection(allMessages);
+    const convTokens = estimateTokens(convSection);
+    if (convTokens <= remaining()) {
+      sections.push(convSection);
+    } else {
+      truncated = true;
+      const truncatedMessages: ChatMessage[] = [];
+      let used = 0;
+      for (let i = allMessages.length - 1; i >= 0; i--) {
+        const m = allMessages[i];
+        const mt = estimateTokens(typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
+        if (used + mt > remaining()) break;
+        truncatedMessages.unshift(m);
+        used += mt;
+      }
+      if (truncatedMessages.length > 0) {
+        sections.push(wrapSection('conversation_history', { truncated: 'true' },
+          truncatedMessages.map(m => {
+            const content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
+            return `  <message role="${m.role}">${escapeAttr(content)}</message>`;
+          }).join('\n')));
+      }
     }
   }
 

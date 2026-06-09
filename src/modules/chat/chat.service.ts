@@ -25,13 +25,14 @@ export interface AnswerResult extends LLMStreamResult {
 // ─── Options ────────────────────────────────────────────────────────
 
 export interface ChatOptions {
-  conversationId: string;
+  conversationId?: string;
   groupId: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
   personaId?: string;
   ragMode?: 'retrieval' | 'native';
   styleId?: string;
+  deferPersistence?: boolean;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -46,7 +47,16 @@ function hashQuestion(q: string): string {
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
-  const { conversationId, groupId, newMessages, personaSystemPrompt, personaId, ragMode = 'retrieval', styleId } = options;
+  const {
+    conversationId,
+    groupId,
+    newMessages,
+    personaSystemPrompt,
+    personaId,
+    ragMode = 'retrieval',
+    styleId,
+    deferPersistence = false,
+  } = options;
   const question = extractQuestion(newMessages);
 
   if (!question.trim()) {
@@ -62,7 +72,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 1. Persist only the latest user turn (client may send full history)
   const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
-  if (lastUser) {
+  if (lastUser && conversationId && !deferPersistence) {
     const content = typeof lastUser.content === 'string'
       ? lastUser.content
       : JSON.stringify(lastUser.content);
@@ -114,7 +124,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet }));
       }
     } else {
-      const trigger = await runSkill('rag-trigger', { questionEmbedding: questionVector, conversationId });
+      const trigger = await runSkill('rag-trigger', {
+        questionEmbedding: questionVector,
+        conversationId: conversationId || undefined,
+      });
       if (trigger.shouldTrigger) {
         const candidates = await search(questionVector, groupId, 10);
         const relevantCandidates = candidates.filter(c => c.score >= env.RAG_SEARCH_THRESHOLD);
@@ -180,7 +193,16 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   // 6. LLM call
   const llmResult = complete(contextMessages);
 
-  // 7. Wrap for persistence + memory extraction
+  // 7. Wrap for persistence + memory extraction (skipped when deferring to route handler)
+  if (deferPersistence || !conversationId) {
+    return {
+      stream: llmResult.stream,
+      abort: llmResult.abort,
+      get usage() { return llmResult.usage; },
+      citations,
+    };
+  }
+
   const result = wrapStreamWithMemory(llmResult, conversationId, question, citations);
 
   return {
