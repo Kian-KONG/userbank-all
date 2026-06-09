@@ -149,6 +149,15 @@ After changing Logto endpoints or `VITE_LOGTO_ENDPOINT`, recreate `logto` and **
 
 Disable Cloudflare Access on `auth.*` / `admin.*` unless you add explicit bypass rules (Logto has its own admin login).
 
+**Verify OIDC after deploy** (must not show `logto:3001`):
+
+```bash
+curl -s https://auth.userbank.tech/oidc/.well-known/openid-configuration | grep authorization_endpoint
+# Expected: "authorization_endpoint":"https://auth.userbank.tech/oidc/auth"
+```
+
+First-time Admin setup: open `https://admin.userbank.tech/console/welcome` (not `/` alone).
+
 ### Secret Management
 
 The backend supports both plain env vars and `*_FILE` env vars (for mounted secret files).
