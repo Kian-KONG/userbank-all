@@ -73,8 +73,11 @@ npm run deploy:single-host
 Notes:
 
 - This command uses profile `full` and starts `postgres`, `postgres-logto`, `redis`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml`.
+- When `CF_TUNNEL_TOKEN` is set in `.env`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
+- It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
-- It blocks until reverse proxy and `/api/health` are reachable.
+- It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when enabled.
+- Prefer `npm run deploy:single-host` over raw `docker compose ... up -d` (the script also loads build overrides and health gates).
 - To skip Logto init for repeat deploys, use:
 
 ```bash
