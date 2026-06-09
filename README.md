@@ -158,6 +158,8 @@ curl -s https://auth.userbank.tech/oidc/.well-known/openid-configuration | grep 
 
 First-time Admin setup: open `https://admin.userbank.tech/console/welcome` (not `/` alone).
 
+**Admin Console `/api/*` returns 500:** Logto validates admin tokens by fetching `https://admin.userbank.tech/oidc/...` from inside the container. nginx must expose internal `:443` (self-signed cert in `docker/nginx/certs/`) and register network aliases `auth.userbank.tech` / `admin.userbank.tech` so the logto container reaches nginx, not the host. `logto` sets `NODE_TLS_REJECT_UNAUTHORIZED=0` for that internal hop only.
+
 ### Secret Management
 
 The backend supports both plain env vars and `*_FILE` env vars (for mounted secret files).
