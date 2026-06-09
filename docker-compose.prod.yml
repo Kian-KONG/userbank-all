@@ -61,15 +61,15 @@ services:
     profiles: ["full"]
     image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
     restart: unless-stopped
-    extra_hosts:
-      - "${LOGTO_AUTH_HOST:-auth.userbank.tech}:host-gateway"
-      - "${LOGTO_ADMIN_HOST:-admin.userbank.tech}:host-gateway"
     environment:
       ENDPOINT: ${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-http://localhost/logto}}
       ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
       DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
       CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
       TRUST_PROXY_HEADER: "1"
+      # Logto validates admin tokens by fetching OIDC metadata over HTTPS to
+      # ADMIN_ENDPOINT from inside the container (via nginx network aliases + :443).
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
     depends_on:
       postgres-logto:
         condition: service_healthy
@@ -152,6 +152,12 @@ services:
       - "${NGINX_HTTP_PORT:-80}:80"
     volumes:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      default:
+        aliases:
+          - auth.userbank.tech
+          - admin.userbank.tech
     depends_on:
       web:
         condition: service_started
