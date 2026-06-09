@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { PersonaTag } from '@/components/PersonaTag';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
 import type { Persona } from '@/types/persona';
@@ -16,9 +17,6 @@ function formatNewsDate(iso: string | null): string {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
-
-const PERSONA_TAG_CLASS =
-  'inline-block max-w-full rounded-[12px] bg-[#def2f1] px-2.5 py-0.5 text-[14px] leading-snug text-[#43464a] break-words';
 
 export function PersonaPanel({ persona }: Props) {
   const { t } = useTranslation();
@@ -91,9 +89,9 @@ export function PersonaPanel({ persona }: Props) {
 
         <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
           {metaTags.map((tag) => (
-            <span key={tag} className={PERSONA_TAG_CLASS} title={tag}>
+            <PersonaTag key={tag} title={tag}>
               {tag}
-            </span>
+            </PersonaTag>
           ))}
         </div>
 
@@ -115,12 +113,12 @@ export function PersonaPanel({ persona }: Props) {
           <h3 className="mb-2 text-sm font-bold">{t('chat.personaPanel.highlightTags')}</h3>
           <div className="flex min-w-0 flex-wrap gap-1.5">
           {hashtagTags.map((tag) => (
-            <span
+            <PersonaTag
               key={tag}
-              className={cn(PERSONA_TAG_CLASS, 'font-medium')}
+              className="font-medium"
             >
               {tag}
-            </span>
+            </PersonaTag>
           ))}
           </div>
         </section>

@@ -62,6 +62,7 @@ interface ChatState {
   error: string | null;
   conversationId: string | null;
   conversationTitle: string | null;
+  draftConversation: { personaId: string; style: InterviewStyle } | null;
   selectedPersonaId: string;
   interviewStyle: InterviewStyle;
   send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
@@ -69,6 +70,8 @@ interface ChatState {
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
   setInterviewStyle: (style: InterviewStyle) => void;
+  startDraftConversation: (personaId: string, style: InterviewStyle) => void;
+  clearDraftConversation: () => void;
   loadConversation: (messages: ChatMessage[], conversationId: string, title?: string) => void;
 }
 
@@ -78,6 +81,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   error: null,
   conversationId: null,
   conversationTitle: null,
+  draftConversation: null,
   selectedPersonaId: '',
   interviewStyle: 'interview_b2b',
 
@@ -105,7 +109,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    set({ messages: [...messages, userMsg, assistantMsg], status: 'streaming', error: null });
+    set({
+      messages: [...messages, userMsg, assistantMsg],
+      status: 'streaming',
+      error: null,
+      draftConversation: null,
+    });
 
     try {
       const apiMessages: Message[] = [
@@ -177,6 +186,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       error: null,
       conversationId: null,
       conversationTitle: null,
+      draftConversation: null,
     });
   },
 
@@ -188,16 +198,36 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: [],
       conversationId: null,
       conversationTitle: null,
+      draftConversation: null,
     });
   },
 
   setSelectedPersonaSilent: (id: string) => {
     persistLastPersona(id);
-    set({ selectedPersonaId: id });
+    set({ selectedPersonaId: id, draftConversation: null });
   },
 
   setInterviewStyle: (style: InterviewStyle) => {
     set({ interviewStyle: style });
+  },
+
+  startDraftConversation: (personaId, style) => {
+    cancelActiveStream();
+    persistLastPersona(personaId);
+    set({
+      selectedPersonaId: personaId,
+      interviewStyle: style,
+      messages: [],
+      status: 'idle',
+      error: null,
+      conversationId: null,
+      conversationTitle: null,
+      draftConversation: { personaId, style },
+    });
+  },
+
+  clearDraftConversation: () => {
+    set({ draftConversation: null });
   },
 
   loadConversation: (messages, conversationId, title) => {
@@ -206,6 +236,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages,
       conversationId,
       conversationTitle: title ?? null,
+      draftConversation: null,
       status: 'idle',
       error: null,
     });
