@@ -212,8 +212,18 @@ if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
 fi
 
 if should_enable_tunnel; then
+  echo "Waiting for Cloudflare tunnel container..."
+  tunnel_ready=false
+  for _ in $(seq 1 30); do
+    if docker compose "${compose_args[@]}" --profile tunnel ps --status running --services 2>/dev/null | grep -qx tunnel; then
+      tunnel_ready=true
+      break
+    fi
+    sleep 2
+  done
+
   echo "Checking Cloudflare tunnel can reach nginx..."
-  if docker compose "${compose_args[@]}" --profile tunnel ps --status running --services 2>/dev/null | grep -qx tunnel; then
+  if [[ "$tunnel_ready" == true ]]; then
     if ! docker compose "${compose_args[@]}" --profile tunnel exec -T tunnel wget -qO- "http://nginx:80/healthz" >/dev/null 2>&1; then
       echo "tunnel container is running but cannot reach http://nginx:80/healthz" >&2
       echo "If Cloudflare Dashboard uses http://nginx:80, public traffic will 502." >&2

@@ -26,7 +26,9 @@ LOGTO_POSTGRES_IMAGE="${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}"
 
 TENANT_ID="admin"
 APP_ID="${LOGTO_APP_ID:-userbank-web-dev}"
+APP_NAME="${LOGTO_APP_NAME:-UserBank Web}"
 RESOURCE_ID="${LOGTO_RESOURCE_ID:-userbank-api-dev}"
+RESOURCE_NAME="${LOGTO_RESOURCE_NAME:-UserBank API}"
 RESOURCE_INDICATOR="${LOGTO_RESOURCE:-http://localhost:3000}"
 REDIRECT_URI="${LOGTO_REDIRECT_URI:-http://localhost:5173/callback}"
 POST_LOGOUT_URI="${LOGTO_POST_LOGOUT:-http://localhost:5173}"
@@ -135,34 +137,66 @@ SQL
 echo "    RLS enabled."
 
 APP_SECRET="$(generate_secret)"
+APP_CREATED=false
 
 echo "  - Creating Traditional Web App..."
 INSERTED="$(run_psql_script <<SQL
-INSERT INTO applications (id, name, type, secret, description,
+INSERT INTO applications (
+  tenant_id, id, name, type, secret, description,
   oidc_client_metadata, custom_client_metadata, custom_data,
-  is_third_party, app_level_access_control_enabled, created_at, tenant_id)
+  is_third_party, created_at
+)
 SELECT
-  '$APP_ID', 'UserBank Web (Dev)', 'Traditional'::application_type, '$APP_SECRET',
-  'Local development',
-  '{"redirectUris": ["$REDIRECT_URI"], "postLogoutRedirectUris": ["$POST_LOGOUT_URI"], "corsAllowedOrigins": ["$CORS_ORIGIN"]}'::jsonb,
-  '{}'::jsonb, '{}'::jsonb, false, false, now(), '$TENANT_ID'
+  '$TENANT_ID', '$APP_ID', '$APP_NAME', 'Traditional'::application_type, '$APP_SECRET',
+  'UserBank OAuth client',
+  jsonb_build_object(
+    'redirectUris', jsonb_build_array('$REDIRECT_URI'),
+    'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
+  ),
+  jsonb_build_object('corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')),
+  '{}'::jsonb,
+  false,
+  now()
 WHERE NOT EXISTS (SELECT 1 FROM applications WHERE id = '$APP_ID')
 RETURNING 'inserted';
 SQL
-)"
-APP_CREATED=false
-if [[ "$INSERTED" == "inserted" ]]; then
+)" || true
+
+if [[ "${INSERTED:-}" == "inserted" ]]; then
+  run_psql_script <<SQL
+INSERT INTO application_secrets (tenant_id, application_id, name, value)
+SELECT '$TENANT_ID', '$APP_ID', 'default', '$APP_SECRET'
+WHERE NOT EXISTS (
+  SELECT 1 FROM application_secrets
+  WHERE application_id = '$APP_ID' AND name = 'default'
+);
+SQL
   APP_CREATED=true
   echo "    Created app: $APP_ID"
+elif run_psql_query "SELECT 1 FROM applications WHERE id = '$APP_ID'" | grep -q 1; then
+  echo "    App already exists: $APP_ID (updating OAuth metadata)"
+  run_psql_exec <<SQL
+UPDATE applications
+SET
+  oidc_client_metadata = jsonb_build_object(
+    'redirectUris', jsonb_build_array('$REDIRECT_URI'),
+    'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
+  ),
+  custom_client_metadata = jsonb_build_object(
+    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')
+  )
+WHERE id = '$APP_ID';
+SQL
 else
-  echo "    App already exists: $APP_ID"
+  echo "    Failed to create app: $APP_ID" >&2
+  exit 1
 fi
 
 echo "  - Creating API Resource..."
 INSERTED="$(run_psql_script <<SQL
-INSERT INTO resources (id, name, indicator, access_token_ttl, tenant_id)
+INSERT INTO resources (tenant_id, id, name, indicator, access_token_ttl)
 SELECT
-  '$RESOURCE_ID', 'UserBank API (Dev)', '$RESOURCE_INDICATOR', 3600, '$TENANT_ID'
+  '$TENANT_ID', '$RESOURCE_ID', '$RESOURCE_NAME', '$RESOURCE_INDICATOR', 3600
 WHERE NOT EXISTS (SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICATOR')
 RETURNING 'inserted';
 SQL
