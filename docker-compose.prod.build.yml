@@ -16,8 +16,8 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_LOGTO_ENDPOINT: ${VITE_LOGTO_ENDPOINT:-/logto}
-        VITE_LOGTO_REDIRECT: ${VITE_LOGTO_REDIRECT:-https://userbank.tech/callback}
-        VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-https://userbank.tech}
+        VITE_LOGTO_REDIRECT: ${VITE_LOGTO_REDIRECT:-https://www.userbank.tech/callback}
+        VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-https://www.userbank.tech}
         VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
-        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-https://userbank.tech/api}
+        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-https://www.userbank.tech/api}
     image: ${WEB_IMAGE_REF:-userbank/web:local}

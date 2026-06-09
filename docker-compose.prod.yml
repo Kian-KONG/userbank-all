@@ -62,7 +62,7 @@ services:
     image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
     restart: unless-stopped
     environment:
-      ENDPOINT: ${LOGTO_ENDPOINT:-http://localhost/logto}
+      ENDPOINT: ${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-http://localhost/logto}}
       ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
       DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
       CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
@@ -91,7 +91,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
 
-      LOGTO_ENDPOINT: ${LOGTO_ENDPOINT:-http://logto:3001}
+      LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
       LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
       LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
