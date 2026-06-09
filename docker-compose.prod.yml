@@ -61,6 +61,9 @@ services:
     profiles: ["full"]
     image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
     restart: unless-stopped
+    extra_hosts:
+      - "${LOGTO_AUTH_HOST:-auth.userbank.tech}:host-gateway"
+      - "${LOGTO_ADMIN_HOST:-admin.userbank.tech}:host-gateway"
     environment:
       ENDPOINT: ${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-http://localhost/logto}}
       ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
