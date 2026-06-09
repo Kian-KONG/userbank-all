@@ -2,6 +2,10 @@
 
 export interface PersonaTraits {
   identity?: string;
+  segment?: 'B2C' | 'B2B';
+  category?: string;
+  lastConversationTime?: string;
+  conversationCount?: number;
   age?: number;
   gender?: 'male' | 'female';
   location?: string;

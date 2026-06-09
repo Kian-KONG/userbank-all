@@ -40,6 +40,7 @@ export function ChatContainer({
   const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
   const conversationId = useChatStore((s) => s.conversationId);
   const conversationTitle = useChatStore((s) => s.conversationTitle);
+  const draftConversation = useChatStore((s) => s.draftConversation);
   const interviewStyle = useChatStore((s) => s.interviewStyle);
 
   const isStreaming = status === 'streaming';
@@ -55,7 +56,12 @@ export function ChatContainer({
   const activePersona = personas.find((p) => p.id === selectedPersonaId);
   const activeConversation = conversations.find((c) => c.id === (activeConversationId ?? conversationId));
 
-  const chatTitle = conversationTitle?.trim() || activeConversation?.title?.trim() || '';
+  const chatTitle =
+    conversationTitle?.trim()
+    || activeConversation?.title?.trim()
+    || (!conversationId && selectedPersonaId && (draftConversation || messages.length > 0)
+      ? t('chat.newConversation')
+      : '');
 
   const sessionLabel = useMemo(() => {
     const ts = messages[0]?.timestamp ?? Date.now();

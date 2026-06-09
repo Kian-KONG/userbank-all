@@ -71,7 +71,11 @@
     },
     "northStar": {
       "title": "Business Persona North Star",
-      "defaultLabel": "Demanding"
+      "defaultLabel": "Demanding",
+      "uncategorized": "未分类",
+      "unknownSegment": "B2B/B2C",
+      "noConversations": "暂无对话",
+      "conversationCount": "{{count}} 次对话"
     }
   },
   "chat": {
@@ -88,6 +92,11 @@
     "chatsTitle": "聊天",
     "newB2BChat": "新建 B2B 对话",
     "newB2CChat": "新建 B2C 对话",
+    "newChatModal": {
+      "titleB2B": "新建 B2B 对话",
+      "titleB2C": "新建 B2C 对话",
+      "subtitle": "选择一个人物开始对话"
+    },
     "continueChat": "继续聊天",
     "generatedTitle": "AI 生成的对话标题",
     "sessionPreview": "会话预览",
@@ -120,6 +129,7 @@
     },
     "newConversation": "新对话",
     "noConversations": "暂无历史对话。",
+    "historyEmptyHint": "发送第一条消息后，历史会显示在这里。",
     "deleteConversation": "删除对话",
     "defaultPersona": "默认（无人设）",
     "copy": "复制对话",

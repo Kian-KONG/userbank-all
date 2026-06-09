@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Briefcase, ChevronDown, ChevronRight, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConversationPreviewPrefetch';
+import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ interface Props {
   activeConversationId: string | null;
   onSelect: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onNew: (style: InterviewStyle) => void;
+  onNew: (style: InterviewStyle, personaId: string) => void;
   onTrackSelect?: (personaId: string, style: InterviewStyle) => void;
   loadingConversation: boolean;
 }
@@ -61,6 +62,16 @@ function getAnswerPreview(
   return '';
 }
 
+function hasConversationRecord(
+  conv: Conversation,
+  activeId: string | null,
+  chatConversationId: string | null,
+  chatMessages: { role: string; content: string }[],
+): boolean {
+  if (getAnswerPreview(conv, activeId, chatConversationId, chatMessages)) return true;
+  return Boolean(conv.title.trim());
+}
+
 export function ConversationList({
   personas,
   conversations,
@@ -77,7 +88,17 @@ export function ConversationList({
   const { t } = useTranslation();
   const chatMessages = useChatStore((s) => s.messages);
   const chatConversationId = useChatStore((s) => s.conversationId);
+  const draftConversation = useChatStore((s) => s.draftConversation);
   const [expandedTracks, setExpandedTracks] = useState<Set<string>>(new Set());
+  const [pendingNewStyle, setPendingNewStyle] = useState<InterviewStyle | null>(null);
+
+  const recordedConversations = useMemo(
+    () =>
+      conversations.filter((conv) =>
+        hasConversationRecord(conv, activeConversationId, chatConversationId, chatMessages),
+      ),
+    [conversations, activeConversationId, chatConversationId, chatMessages],
+  );
 
   useEffect(() => {
     if (selectedPersonaId) {
@@ -85,7 +106,7 @@ export function ConversationList({
     }
   }, [selectedPersonaId, activeInterviewStyle]);
 
-  useConversationPreviewPrefetch(conversations, expandedTracks);
+  useConversationPreviewPrefetch(recordedConversations, expandedTracks);
 
   const loading = false;
 
@@ -97,7 +118,7 @@ export function ConversationList({
 
   const groupedByPersonaAndStyle = useMemo(() => {
     const map = new Map<string, Conversation[]>();
-    for (const conv of conversations) {
+    for (const conv of recordedConversations) {
       if (!conv.personaId) continue;
       const style = convStyle(conv);
       const key = trackKey(conv.personaId, style);
@@ -109,19 +130,26 @@ export function ConversationList({
       list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
     }
     return map;
-  }, [conversations]);
+  }, [recordedConversations]);
+
+  const visibleDraftConversation =
+    draftConversation && !chatConversationId && chatMessages.length === 0
+      ? draftConversation
+      : null;
 
   const personaIds = useMemo(() => {
     const ids = new Set<string>();
-    if (selectedPersonaId) ids.add(selectedPersonaId);
-    for (const conv of conversations) {
+    for (const conv of recordedConversations) {
       if (conv.personaId) ids.add(conv.personaId);
+    }
+    if (visibleDraftConversation) {
+      ids.add(visibleDraftConversation.personaId);
     }
     return Array.from(ids)
       .map((id) => personaMap.get(id))
       .filter((p): p is Persona => Boolean(p))
       .sort((a, b) => (a.name > b.name ? 1 : -1));
-  }, [selectedPersonaId, conversations, personaMap]);
+  }, [recordedConversations, personaMap, visibleDraftConversation]);
 
   const toggleTrack = (key: string) => {
     setExpandedTracks((prev) => {
@@ -148,7 +176,9 @@ export function ConversationList({
     const isExpanded = expandedTracks.has(key);
     const isActiveTrack =
       persona.id === selectedPersonaId && style === activeInterviewStyle;
-    const theme = INTERVIEW_THEME[style];
+    const isDraftTrack =
+      visibleDraftConversation?.personaId === persona.id
+      && visibleDraftConversation.style === style;
     const latest = trackConversations[0];
 
     return (
@@ -187,65 +217,74 @@ export function ConversationList({
           )}
         </button>
 
-        {isExpanded && (
+        {isExpanded && (trackConversations.length > 0 || isDraftTrack) && (
           <div className="w-full">
-            {trackConversations.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => onNew(style)}
-                className="flex h-[64px] w-full items-center px-4 text-left text-[10px] hover:bg-sidebar-hover transition-colors"
-                style={{ color: theme.solid }}
+            {isDraftTrack && (
+              <div
+                className={cn(
+                  'flex min-h-[64px] w-full items-center gap-2 px-4 py-2 text-left',
+                  'bg-sidebar-highlight',
+                )}
               >
-                {style === 'interview_b2b' ? t('chat.newB2BChat') : t('chat.newB2CChat')}
-              </button>
-            ) : (
-              trackConversations.map((conv) => {
-                const isActive = activeConversationId === conv.id;
-                const answerPreview = getAnswerPreview(
-                  conv,
-                  activeConversationId,
-                  chatConversationId,
-                  chatMessages,
-                );
-                return (
-                  <button
-                    key={conv.id}
-                    type="button"
-                    onClick={() => handleSelect(conv.id)}
-                    disabled={loadingConversation}
-                    className={cn(
-                      'group/session flex min-h-[64px] w-full items-center gap-2 px-4 py-2 text-left transition-colors',
-                      isActive ? 'bg-sidebar-highlight' : 'hover:bg-sidebar-hover',
-                      loadingConversation && 'opacity-60 cursor-not-allowed',
-                    )}
-                  >
-                    <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
-                      {formatDate(conv.updatedAt)}
-                    </span>
-                    <div className="flex min-w-0 flex-1 flex-col justify-center">
-                      <p className="truncate text-[10px] font-medium">
-                        {formatTitle(conv.title, t('chat.newConversation'))}
-                      </p>
-                      <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
-                        {answerPreview || '\u00A0'}
-                      </p>
-                    </div>
-                    {loadingConversation && isActive ? (
-                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin mt-1" />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDelete(e, conv.id)}
-                        className="p-1 rounded-md opacity-0 group-hover/session:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
-                        aria-label={t('chat.deleteConversation')}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </button>
-                );
-              })
+                <span className="w-11 shrink-0 self-center text-center text-[10px] text-muted-foreground">
+                  {'\u00A0'}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col justify-center">
+                  <p className="truncate text-[10px] font-medium italic text-muted-foreground">
+                    {t('chat.newConversation')}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
+                    {'\u00A0'}
+                  </p>
+                </div>
+              </div>
             )}
+            {trackConversations.map((conv) => {
+              const isActive = activeConversationId === conv.id;
+              const answerPreview = getAnswerPreview(
+                conv,
+                activeConversationId,
+                chatConversationId,
+                chatMessages,
+              );
+              return (
+                <button
+                  key={conv.id}
+                  type="button"
+                  onClick={() => handleSelect(conv.id)}
+                  disabled={loadingConversation}
+                  className={cn(
+                    'group/session flex min-h-[64px] w-full items-center gap-2 px-4 py-2 text-left transition-colors',
+                    isActive ? 'bg-sidebar-highlight' : 'hover:bg-sidebar-hover',
+                    loadingConversation && 'opacity-60 cursor-not-allowed',
+                  )}
+                >
+                  <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
+                    {formatDate(conv.updatedAt)}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col justify-center">
+                    <p className="truncate text-[10px] font-medium">
+                      {formatTitle(conv.title, t('chat.newConversation'))}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
+                      {answerPreview || '\u00A0'}
+                    </p>
+                  </div>
+                  {loadingConversation && isActive ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin mt-1" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => handleDelete(e, conv.id)}
+                      className="p-1 rounded-md opacity-0 group-hover/session:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+                      aria-label={t('chat.deleteConversation')}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -262,9 +301,8 @@ export function ConversationList({
         <div className="mt-4 grid w-full grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => onNew('interview_b2b')}
-            disabled={!selectedPersonaId}
-            className="flex h-[46px] items-center justify-center gap-1.5 rounded-[5px] border bg-background px-2 text-xs font-medium hover:bg-sidebar-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            onClick={() => setPendingNewStyle('interview_b2b')}
+            className="flex h-[46px] items-center justify-center gap-1.5 rounded-[5px] border bg-background px-2 text-xs font-medium hover:bg-sidebar-hover transition-colors"
             style={{ borderColor: b2bTheme.border, color: b2bTheme.solid }}
           >
             <Briefcase className="h-3.5 w-3.5 shrink-0" />
@@ -272,9 +310,8 @@ export function ConversationList({
           </button>
           <button
             type="button"
-            onClick={() => onNew('interview_b2c')}
-            disabled={!selectedPersonaId}
-            className="flex h-[46px] items-center justify-center gap-1.5 rounded-[5px] border bg-background px-2 text-xs font-medium hover:bg-sidebar-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            onClick={() => setPendingNewStyle('interview_b2c')}
+            className="flex h-[46px] items-center justify-center gap-1.5 rounded-[5px] border bg-background px-2 text-xs font-medium hover:bg-sidebar-hover transition-colors"
             style={{ borderColor: b2cTheme.border, color: b2cTheme.solid }}
           >
             <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
@@ -295,15 +332,35 @@ export function ConversationList({
         )}
 
         {!loading && personaIds.length === 0 && (
-          <p className="px-4 py-2 text-xs text-muted-foreground">{t('chat.noConversations')}</p>
+          <p className="px-4 py-2 text-xs text-muted-foreground">{t('chat.historyEmptyHint')}</p>
         )}
 
         {personaIds.map((persona) => (
           <div key={persona.id}>
-            {INTERVIEW_STYLES.map((style) => renderTrackRow(persona, style))}
+            {INTERVIEW_STYLES.map((style) => {
+              const key = trackKey(persona.id, style);
+              const hasTrackConversations = (groupedByPersonaAndStyle.get(key) ?? []).length > 0;
+              const showDraftTrack =
+                visibleDraftConversation?.personaId === persona.id
+                && visibleDraftConversation.style === style;
+              if (!hasTrackConversations && !showDraftTrack) return null;
+              return renderTrackRow(persona, style);
+            })}
           </div>
         ))}
       </div>
+
+      <NewChatPersonaModal
+        open={pendingNewStyle !== null}
+        style={pendingNewStyle ?? 'interview_b2b'}
+        personas={personas}
+        onClose={() => setPendingNewStyle(null)}
+        onSelect={(personaId) => {
+          if (!pendingNewStyle) return;
+          onNew(pendingNewStyle, personaId);
+          setPendingNewStyle(null);
+        }}
+      />
     </div>
   );
 }

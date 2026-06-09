@@ -71,7 +71,11 @@
     },
     "northStar": {
       "title": "Business Persona North Star",
-      "defaultLabel": "Demanding"
+      "defaultLabel": "Demanding",
+      "uncategorized": "Nicht kategorisiert",
+      "unknownSegment": "B2B/B2C",
+      "noConversations": "Keine Chats",
+      "conversationCount": "{{count}} Chats"
     }
   },
   "chat": {
@@ -88,6 +92,11 @@
     "chatsTitle": "Chats",
     "newB2BChat": "Neuer B2B-Chat",
     "newB2CChat": "Neuer B2C-Chat",
+    "newChatModal": {
+      "titleB2B": "Neuer B2B-Chat",
+      "titleB2C": "Neuer B2C-Chat",
+      "subtitle": "Wählen Sie eine Persona aus"
+    },
     "continueChat": "Chat fortsetzen",
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",
@@ -120,6 +129,7 @@
     },
     "newConversation": "Neue Unterhaltung",
     "noConversations": "Noch keine Unterhaltungen.",
+    "historyEmptyHint": "Nach der ersten Nachricht erscheint der Verlauf hier.",
     "deleteConversation": "Unterhaltung löschen",
     "defaultPersona": "Standard (keine Persona)",
     "copy": "Chat kopieren",

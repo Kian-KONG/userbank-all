@@ -47,6 +47,7 @@ export function useChatSessionController() {
   const setSelectedPersona = useChatStore((state) => state.setSelectedPersona);
   const setSelectedPersonaSilent = useChatStore((state) => state.setSelectedPersonaSilent);
   const setInterviewStyle = useChatStore((state) => state.setInterviewStyle);
+  const startDraftConversation = useChatStore((state) => state.startDraftConversation);
   const clearMessages = useChatStore((state) => state.clearMessages);
   const loadChatMessages = useChatStore((state) => state.loadConversation);
   const selectedPersonaId = useChatStore((state) => state.selectedPersonaId);
@@ -240,15 +241,14 @@ export function useChatSessionController() {
     navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
   };
 
-  const handleNewConversation = (style: InterviewStyle) => {
-    if (!activePersona) return;
+  const handleNewConversation = (style: InterviewStyle, personaId: string) => {
+    if (!isValidPersona(personaId)) return;
 
     setConversationError(null);
-    setInterviewStyle(style);
-    clearMessages();
+    startDraftConversation(personaId, style);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
-    navigate(`${ROUTES.PERSONA_CHAT}?persona=${activePersona.id}`, { replace: true });
+    navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
   };
 
   return {

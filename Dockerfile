@@ -1,6 +1,9 @@
 ARG BASE_REGISTRY=docker.io
+# Pin base image versions to avoid drift; override at build time if needed.
+ARG NODE_VERSION=20.19.0-alpine
+ARG NGINX_VERSION=1.27.5-alpine
 ARG TARGETPLATFORM
-FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:20-alpine AS builder
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/node:${NODE_VERSION} AS builder
 
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
@@ -35,7 +38,7 @@ COPY . .
 RUN npm run build
 
 ARG TARGETPLATFORM
-FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/nginx:alpine AS runner
+FROM --platform=${TARGETPLATFORM} ${BASE_REGISTRY}/library/nginx:${NGINX_VERSION} AS runner
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

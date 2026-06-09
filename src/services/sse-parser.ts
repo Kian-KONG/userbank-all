@@ -57,6 +57,9 @@ export async function parseChatSSE(
           case 'result':
             if (parsed.citations) citations = parsed.citations;
             if (parsed.usage) usage = parsed.usage;
+            if (typeof parsed.conversationId === 'string' && parsed.conversationId) {
+              conversationId = parsed.conversationId;
+            }
             if (typeof parsed.title === 'string' && parsed.title.trim()) {
               title = parsed.title.trim();
             }
