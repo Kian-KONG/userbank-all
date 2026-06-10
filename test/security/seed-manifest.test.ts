@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import {
+  hasExplicitOrgPackMapping,
   parseOrgPackOverrides,
   resolveSeedFileCandidates,
   resolveSeedPackForOrg,
@@ -55,14 +56,33 @@ test('resolveSeedPackForOrg falls back to default pack', () => {
   assert.equal(pack, 'default');
 });
 
-test('resolveSeedFileCandidates prioritizes org pack before default pack', async () => {
+test('resolveSeedFileCandidates does not fall back when org has explicit pack mapping', async () => {
   process.env.LOGTO_SEED_ORG_PACKS = 'org-b:bu-enterprise';
   const candidates = await resolveSeedFileCandidates('org-b', 'personas');
+  assert.equal(candidates.length, 1);
   assert.equal(
     candidates[0],
     join(process.cwd(), 'seed', 'packs', 'bu-enterprise', 'seed-personas.json'),
   );
-  assert.ok(
-    candidates.includes(join(process.cwd(), 'seed', 'packs', 'default', 'seed-personas.json')),
+});
+
+test('resolveSeedFileCandidates does not fall back for empty pack orgs', async () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_SEED_DEFAULT_PACK = 'empty';
+  const candidates = await resolveSeedFileCandidates('unknown-org', 'personas');
+  assert.equal(candidates.length, 1);
+  assert.equal(
+    candidates[0],
+    join(process.cwd(), 'seed', 'packs', 'empty', 'seed-personas.json'),
   );
+});
+
+test('hasExplicitOrgPackMapping detects manifest and env overrides', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = 'org-env:default';
+  assert.equal(hasExplicitOrgPackMapping('org-env', { orgPacks: {} }), true);
+  assert.equal(
+    hasExplicitOrgPackMapping('org-file', { orgPacks: { 'org-file': 'default' } }),
+    true,
+  );
+  assert.equal(hasExplicitOrgPackMapping('unknown', { orgPacks: {} }), false);
 });
