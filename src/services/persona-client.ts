@@ -1,14 +1,9 @@
 import { getApiBaseUrl } from '@/constants';
+import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import { createHttpError } from '@/lib/errors';
-import { getAuthToken } from '@/stores/auth';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, PersonaNews } from '@/types/persona';
 
 import { apiClient } from './api-client';
-
-function authHeaders(): Record<string, string> {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 export const personaClient = {
   async list(): Promise<PersonaListResponse> {
@@ -29,9 +24,9 @@ export const personaClient = {
 
   async generatePrompt(description: string, existingPrompt?: string): Promise<{ name: string; description: string; systemPrompt: string }> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-    const res = await fetch(`${baseUrl}/personas/generate-prompt`, {
+    const res = await fetchWithAuth(`${baseUrl}/personas/generate-prompt`, {
       method: 'POST',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ description, existingPrompt }),
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to generate the persona prompt.');
@@ -40,9 +35,9 @@ export const personaClient = {
 
   async generateProfile(generatorId: string, input: string): Promise<{ profile: Record<string, unknown> }> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-    const res = await fetch(`${baseUrl}/personas/generate-profile`, {
+    const res = await fetchWithAuth(`${baseUrl}/personas/generate-profile`, {
       method: 'POST',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ generatorId, input }),
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to generate the persona profile.');
@@ -60,9 +55,8 @@ export const personaClient = {
     const formData = new FormData();
     formData.append('file', file);
     const baseUrl = getApiBaseUrl();
-    const res = await fetch(`${baseUrl}/personas/${personaId}/avatar`, {
+    const res = await fetchWithAuth(`${baseUrl}/personas/${personaId}/avatar`, {
       method: 'POST',
-      headers: authHeaders(),
       body: formData,
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to upload the avatar.');
@@ -71,9 +65,7 @@ export const personaClient = {
 
   async getNews(personaId: string): Promise<PersonaNews[]> {
     const baseUrl = getApiBaseUrl();
-    const res = await fetch(`${baseUrl}/personas/${personaId}/news`, {
-      headers: authHeaders(),
-    });
+    const res = await fetchWithAuth(`${baseUrl}/personas/${personaId}/news`);
     if (!res.ok) throw await createHttpError(res, 'Failed to load persona news.');
     return res.json();
   },

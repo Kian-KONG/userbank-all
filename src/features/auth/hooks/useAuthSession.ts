@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useHandleSignInCallback, useLogto } from '@logto/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
+import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
   getPostLogoutRedirectUri,
   getRedirectUri,
@@ -39,6 +40,19 @@ export function useAuthSession() {
   useEffect(() => {
     warnOnLogtoConfigIssues();
   }, []);
+
+  useEffect(() => {
+    setTokenRefresher(async () => {
+      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
+      if (!result.ok) {
+        return null;
+      }
+      setSession(result.token, result.organizationId);
+      return result.token;
+    });
+
+    return () => setTokenRefresher(null);
+  }, [getAccessToken, getIdTokenClaims, setSession]);
 
   const handleToken = useCallback((token: string, organizationId?: string) => {
     setSession(token, organizationId ?? null);

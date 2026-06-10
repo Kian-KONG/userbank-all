@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { devLogin } from '@/features/auth/dev-auth-client';
 import { warnOnDevAuthConfig } from '@/features/auth/dev-auth-config';
+import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
   clearDevAuthSession,
   readDevAuthSession,
@@ -22,6 +23,21 @@ export function useDevAuthSession() {
   useEffect(() => {
     warnOnDevAuthConfig();
   }, []);
+
+  useEffect(() => {
+    setTokenRefresher(async () => {
+      try {
+        const session = await devLogin();
+        writeDevAuthSession(session);
+        setSession(session.accessToken, session.organizationId);
+        return session.accessToken;
+      } catch {
+        return null;
+      }
+    });
+
+    return () => setTokenRefresher(null);
+  }, [setSession]);
 
   const applySession = useCallback((session: ReturnType<typeof readDevAuthSession>) => {
     if (!session) {
