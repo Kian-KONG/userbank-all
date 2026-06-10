@@ -1,5 +1,3 @@
-import type { Browser } from 'puppeteer-core';
-import puppeteer from 'puppeteer-core';
 import { getPersona } from '../persona/persona.service.js';
 import {
   getConversation,
@@ -8,49 +6,13 @@ import {
   type MessageRow,
 } from './context.js';
 import {
-  buildChatPdfHtml,
   buildPdfFilename,
+  renderChatPdfBuffer,
   type ChatPdfDocument,
   type ChatPdfMessage,
 } from './chat-pdf.template.js';
 
 const APP_NAME = 'User Bank';
-
-let browserPromise: Promise<Browser> | null = null;
-
-async function resolveExecutablePath(): Promise<string | undefined> {
-  if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-    return process.env.PUPPETEER_EXECUTABLE_PATH;
-  }
-
-  try {
-    const fullPuppeteer = await import('puppeteer');
-    return fullPuppeteer.default.executablePath();
-  } catch {
-    return undefined;
-  }
-}
-
-async function getBrowser(): Promise<Browser> {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const executablePath = await resolveExecutablePath();
-      if (!executablePath) {
-        throw new Error(
-          'PDF export requires Chromium. Set PUPPETEER_EXECUTABLE_PATH or install the puppeteer package.',
-        );
-      }
-
-      return puppeteer.launch({
-        executablePath,
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-      });
-    })();
-  }
-
-  return browserPromise;
-}
 
 function formatExportDate(date: Date): string {
   return date.toLocaleString('en-GB', {
@@ -88,9 +50,9 @@ function toPdfMessages(
     }));
 }
 
-export async function buildConversationPdfPayload(
+export async function buildConversationPdfDocument(
   conversationId: string,
-): Promise<{ html: string; filename: string }> {
+): Promise<{ doc: ChatPdfDocument; filename: string }> {
   const conversation = await getConversation(conversationId);
   if (!conversation) {
     throw new Error('Conversation not found');
@@ -129,7 +91,7 @@ export async function buildConversationPdfPayload(
   };
 
   return {
-    html: buildChatPdfHtml(doc),
+    doc,
     filename: buildPdfFilename(doc.title, conversation.createdAt),
   };
 }
@@ -138,32 +100,7 @@ export async function renderConversationPdf(conversationId: string): Promise<{
   buffer: Buffer;
   filename: string;
 }> {
-  const { html, filename } = await buildConversationPdfPayload(conversationId);
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-
-  try {
-    await page.setContent(html, { waitUntil: 'load' });
-    const buffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '18mm',
-        right: '16mm',
-        bottom: '18mm',
-        left: '16mm',
-      },
-    });
-
-    return { buffer: Buffer.from(buffer), filename };
-  } finally {
-    await page.close();
-  }
-}
-
-export async function closePdfBrowser(): Promise<void> {
-  if (!browserPromise) return;
-  const browser = await browserPromise;
-  browserPromise = null;
-  await browser.close();
+  const { doc, filename } = await buildConversationPdfDocument(conversationId);
+  const buffer = await renderChatPdfBuffer(doc);
+  return { buffer, filename };
 }
