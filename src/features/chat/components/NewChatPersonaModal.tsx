@@ -118,8 +118,13 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
                       <div
                         className={cn(
                           'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
-                          isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                          isSelected ? 'text-white' : 'border-border',
                         )}
+                        style={
+                          isSelected
+                            ? { borderColor: theme.solid, backgroundColor: theme.solid }
+                            : undefined
+                        }
                       >
                         {isSelected && <Check className="h-3 w-3" />}
                       </div>

@@ -1,4 +1,8 @@
-import type { EvaluationResult } from '@/types/product-project';
+import type { EvaluationResult, ProductProject } from '@/types/product-project';
+
+export function getProjectOverallScore(project: ProductProject): number | null {
+  return project.evaluation?.overallScore ?? null;
+}
 
 export function hasDisplayableEvaluation(
   evaluation: EvaluationResult | null | undefined,

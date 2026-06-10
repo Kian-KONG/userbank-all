@@ -275,6 +275,7 @@
     "notFound": "Projekt nicht gefunden",
     "csvRowCount": "{{filename}} ({{count}} Zeilen)",
     "score": "Punktzahl",
+    "scoreUnavailableTitle": "Bewertung noch nicht durchgeführt",
     "backToList": "Zurück zu Projekten",
     "draft": "Entwurf",
     "drafted": "Drafted",

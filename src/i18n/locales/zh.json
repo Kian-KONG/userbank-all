@@ -275,6 +275,7 @@
     "notFound": "项目未找到",
     "csvRowCount": "{{filename}}（{{count}} 行）",
     "score": "分数",
+    "scoreUnavailableTitle": "尚未运行评估",
     "backToList": "返回项目列表",
     "draft": "草稿",
     "drafted": "Drafted",

@@ -275,6 +275,7 @@
     "notFound": "Project not found",
     "csvRowCount": "{{filename}} ({{count}} rows)",
     "score": "Score",
+    "scoreUnavailableTitle": "Evaluation not run yet",
     "backToList": "Back to projects",
     "draft": "Draft",
     "drafted": "Drafted",

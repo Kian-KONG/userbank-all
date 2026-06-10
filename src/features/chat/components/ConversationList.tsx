@@ -6,6 +6,7 @@ import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConvers
 import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { formatConversationDate } from '@/lib/conversation-stats';
 import { cn } from '@/lib/utils';
 import {
   INTERVIEW_THEME,
@@ -43,10 +44,6 @@ interface TrackEntry {
 
 function singleTrackKey(personaId: string, style: InterviewStyle): string {
   return `${personaId}:${style}`;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
 function resolveConversationTitle(title: string, fallback: string): string {
@@ -276,7 +273,7 @@ export function ConversationList({
               {isGroup ? displayName : (trackPersonas[0]?.description || trackPersonas[0]?.traits?.identity || t('chat.defaultPersona'))}
             </p>
             <p className="mt-0.5 text-[10px] text-foreground">
-              {latest ? formatDate(latest.updatedAt) : '\u00A0'}
+              {latest ? formatConversationDate(latest.updatedAt) : '\u00A0'}
             </p>
           </div>
 
@@ -331,7 +328,7 @@ export function ConversationList({
                   )}
                 >
                   <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
-                    {formatDate(conv.updatedAt)}
+                    {formatConversationDate(conv.updatedAt)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col justify-center">
                     <p className="truncate text-[10px] font-medium" title={conversationTitle}>
