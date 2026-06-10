@@ -3,11 +3,103 @@ import type { Persona } from './persona.service.js';
 export interface SeedChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  /** Base seed persona id — required on group assistant messages. */
+  personaId?: string;
+}
+
+export interface SeedPersonaConversation {
+  id: string;
+  messages: SeedChatMessage[];
+}
+
+export interface SeedPersonaChatsFile {
+  personas: Record<string, {
+    conversations: SeedPersonaConversation[];
+  }>;
+}
+
+export interface PersonaSeedConversation {
+  id: string;
+  source: 'real' | 'seed';
+  messages: SeedChatMessage[];
 }
 
 export interface PersonaSeedChat {
-  source: 'real' | 'generated';
+  source: 'real' | 'seed';
   messages: SeedChatMessage[];
+}
+
+const SEED_CONVERSATION_TITLE_MAX = 80;
+
+/** Use the latest user question as the seed interview conversation title. */
+export function deriveSeedConversationTitle(messages: SeedChatMessage[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role !== 'user') continue;
+
+    const normalized = message.content.replace(/\s+/g, ' ').trim();
+    if (!normalized) continue;
+
+    return normalized.length <= SEED_CONVERSATION_TITLE_MAX
+      ? normalized
+      : normalized.slice(0, SEED_CONVERSATION_TITLE_MAX);
+  }
+
+  return '';
+}
+
+export function buildSeedConversationId(personaId: string, conversationKey: string): string {
+  return conversationKey === 'default'
+    ? `${personaId}::seed-chat`
+    : `${personaId}::seed-chat::${conversationKey}`;
+}
+
+export interface SeedGroupConversation {
+  id: string;
+  messages: SeedChatMessage[];
+}
+
+export interface SeedGroupChat {
+  id: string;
+  personaIds: string[];
+  styleId?: 'interview_b2b' | 'interview_b2c';
+  conversations: SeedGroupConversation[];
+}
+
+export interface SeedGroupChatsFile {
+  groups: SeedGroupChat[];
+}
+
+export function buildSeedGroupConversationId(
+  orgId: string,
+  groupKey: string,
+  conversationKey: string,
+): string {
+  return `${orgId}::seed-group-chat::${groupKey}::${conversationKey}`;
+}
+
+export function parseSeedGroupChatsFile(raw: string): SeedGroupChatsFile | null {
+  try {
+    const data = JSON.parse(raw) as SeedGroupChatsFile;
+    if (!Array.isArray(data.groups)) {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function parseSeedPersonaChatsFile(raw: string): SeedPersonaChatsFile | null {
+  try {
+    const data = JSON.parse(raw) as SeedPersonaChatsFile;
+    if (!data.personas || typeof data.personas !== 'object') {
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 const INTERVIEW_QUESTIONS = [
@@ -52,75 +144,48 @@ const ALEXANDER_REAL_SEED_CHAT: SeedChatMessage[] = [
   },
 ];
 
-export function buildSeedChatForPersona(persona: Persona): PersonaSeedChat | null {
+export function resolveSeedConversationsForPersona(
+  persona: Persona,
+  seedChats?: SeedPersonaChatsFile | null,
+): PersonaSeedConversation[] | null {
   if (persona.source !== 'seed') {
     return null;
   }
 
   const baseId = toBaseSeedId(persona.id);
   if (baseId === 'seed-b2c-alexander-schmidt') {
-    return { source: 'real', messages: ALEXANDER_REAL_SEED_CHAT };
+    return [{ id: 'default', source: 'real', messages: ALEXANDER_REAL_SEED_CHAT }];
   }
 
+  const entry = seedChats?.personas?.[baseId];
+  if (!entry?.conversations?.length) {
+    return null;
+  }
+
+  return entry.conversations
+    .filter((conversation) => conversation.id && conversation.messages?.length)
+    .map((conversation) => ({
+      id: conversation.id,
+      source: 'seed' as const,
+      messages: conversation.messages,
+    }));
+}
+
+/** Returns the primary seed conversation for API preview endpoints. */
+export function buildSeedChatForPersona(
+  persona: Persona,
+  seedChats?: SeedPersonaChatsFile | null,
+): PersonaSeedChat | null {
+  const conversations = resolveSeedConversationsForPersona(persona, seedChats);
+  if (!conversations?.length) {
+    return null;
+  }
+
+  const primary = conversations[0];
   return {
-    source: 'generated',
-    messages: buildGeneratedSeedChat(persona),
+    source: primary.source,
+    messages: primary.messages,
   };
-}
-
-function buildGeneratedSeedChat(persona: Persona): SeedChatMessage[] {
-  const traits = persona.traits ?? {};
-  const context = persona.context ?? {};
-  const category = asString(traits.category) || 'pragmatic buyer';
-  const usage = asString(traits.usageBehavior) || 'I want transparent control and reliable automation.';
-  const needs = asString(traits.needs) || 'I need clear value, low friction, and long-term reliability.';
-  const pain = asString(traits.problems) || 'My biggest issue is disconnected systems and unclear ownership.';
-  const personality = asString(traits.personality) || 'I am analytical and decision-oriented.';
-  const location = asString(traits.location) || 'my city';
-  const locale = asString(context.locale) || 'en';
-
-  const answer1 = [
-    `As a ${category} persona, I see theft-protection as risk management rather than a headline feature.`,
-    'A noisy siren is not useful to me.',
-    'I expect silent and structured alerts to my phone with concrete triggers such as pressure anomalies, power cut events, and movement around the outdoor unit.',
-    'If the system can also trigger camera recording and tag the incident automatically, it becomes genuinely valuable.',
-  ].join(' ');
-
-  const answer2 = [
-    `My setup in ${location} is modern, but the control experience is still fragmented.`,
-    pain,
-    'I want one orchestrated control layer that coordinates climate, energy, and ventilation decisions without manual app-hopping.',
-    'The current architecture works, but it lacks elegance and unified intelligence.',
-  ].join(' ');
-
-  const answer3 = [
-    'We do not use a static set-and-forget model.',
-    usage,
-    personality,
-    'I expect profile-based control for different rooms and family members, with phone-based oversight and measurable efficiency outcomes.',
-  ].join(' ');
-
-  const answer4 = [
-    'Beyond temperature, indoor air quality and acoustic comfort are key decision factors.',
-    'I expect real-time visibility for CO2, particulates, and VOC trends, plus automation that acts quietly in the background.',
-    needs,
-    `This should all feel native in a single ecosystem (${locale}) rather than another standalone add-on.`,
-  ].join(' ');
-
-  return [
-    { role: 'user', content: INTERVIEW_QUESTIONS[0] },
-    { role: 'assistant', content: answer1 },
-    { role: 'user', content: INTERVIEW_QUESTIONS[1] },
-    { role: 'assistant', content: answer2 },
-    { role: 'user', content: INTERVIEW_QUESTIONS[2] },
-    { role: 'assistant', content: answer3 },
-    { role: 'user', content: INTERVIEW_QUESTIONS[3] },
-    { role: 'assistant', content: answer4 },
-  ];
-}
-
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
 }
 
 function toBaseSeedId(scopedId: string): string {

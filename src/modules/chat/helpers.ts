@@ -41,6 +41,116 @@ export interface SSEOptions {
   onDone?: (fullText: string) => Promise<void>;
 }
 
+export interface GroupPersonaResult {
+  personaId: string;
+  citations: unknown[];
+  usage: Record<string, unknown> | null;
+  fullText: string;
+}
+
+export interface GroupSSEOptions {
+  reply: FastifyReply;
+  personaIds: string[];
+  generateForPersona: (
+    personaId: string,
+    index: number,
+    total: number,
+  ) => Promise<{
+    stream: ReadableStream<string>;
+    abort: () => void;
+    citations: unknown[];
+    usage: Record<string, unknown> | null;
+  }>;
+  meta?: Record<string, unknown>;
+  onDone?: (results: GroupPersonaResult[]) => Promise<Record<string, unknown>>;
+}
+
+export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
+  const { reply, personaIds, generateForPersona, meta, onDone } = options;
+  const raw = reply.raw as ServerResponse;
+  let destroyed = false;
+
+  const onClose = () => {
+    destroyed = true;
+  };
+
+  raw.on('close', onClose);
+
+  raw.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+
+  const results: GroupPersonaResult[] = [];
+
+  try {
+    if (meta) {
+      raw.write(`event: meta\ndata: ${JSON.stringify(meta)}\n\n`);
+    }
+
+    for (let index = 0; index < personaIds.length; index++) {
+      if (destroyed) break;
+
+      const personaId = personaIds[index];
+      const { stream, abort, citations, usage } = await generateForPersona(personaId, index, personaIds.length);
+      let fullText = '';
+      let reader: ReadableStreamDefaultReader<string> | null = null;
+
+      raw.write(`event: meta\ndata: ${JSON.stringify({
+        personaId,
+        personaIndex: index,
+        personaTotal: personaIds.length,
+      })}\n\n`);
+
+      try {
+        reader = stream.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done || destroyed) break;
+          fullText += value;
+          raw.write(`data: ${JSON.stringify({ chunk: value, personaId })}\n\n`);
+        }
+      } finally {
+        reader?.cancel().catch(() => {});
+        if (!destroyed) abort();
+      }
+
+      if (destroyed) break;
+
+      results.push({ personaId, citations, usage, fullText });
+      raw.write(`event: persona_done\ndata: ${JSON.stringify({
+        personaId,
+        citations,
+        usage,
+      })}\n\n`);
+    }
+
+    let resultPayload: Record<string, unknown> = {};
+    if (!destroyed && onDone) {
+      resultPayload = await onDone(results);
+    }
+
+    if (!destroyed) {
+      raw.write(`event: result\ndata: ${JSON.stringify(resultPayload)}\n\n`);
+      raw.write('data: [DONE]\n\n');
+    }
+  } catch (err) {
+    if (!destroyed) {
+      const body = classifyChatDependencyError(err);
+      try {
+        raw.write(`event: error\ndata: ${JSON.stringify(body)}\n\n`);
+      } catch { /* ignore */ }
+    }
+  } finally {
+    raw.removeListener('close', onClose);
+    if (!destroyed) {
+      try { raw.end(); } catch { /* already closed */ }
+    }
+  }
+}
+
 export async function writeSSE(options: SSEOptions): Promise<void> {
   const { reply, stream, abort, meta, result, onDone } = options;
   const raw = reply.raw as ServerResponse;

@@ -29,10 +29,13 @@ export interface ChatOptions {
   groupId: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
+  personaName?: string;
   personaId?: string;
+  personaNames?: Record<string, string>;
   ragMode?: 'retrieval' | 'native';
   styleId?: string;
   deferPersistence?: boolean;
+  skipUserPersistence?: boolean;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -52,10 +55,13 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     groupId,
     newMessages,
     personaSystemPrompt,
+    personaName,
     personaId,
+    personaNames,
     ragMode = 'retrieval',
     styleId,
     deferPersistence = false,
+    skipUserPersistence = false,
   } = options;
   const question = extractQuestion(newMessages);
 
@@ -72,7 +78,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 1. Persist only the latest user turn (client may send full history)
   const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
-  if (lastUser && conversationId && !deferPersistence) {
+  if (lastUser && conversationId && !deferPersistence && !skipUserPersistence) {
     const content = typeof lastUser.content === 'string'
       ? lastUser.content
       : JSON.stringify(lastUser.content);
@@ -166,6 +172,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     nativeRAGChunks,
     questionEmbedding: questionVector ?? undefined,
     personaPrompt: personaSystemPrompt,
+    personaNames,
   });
 
   // 4b. Fetch persona documents if persona is selected
@@ -177,7 +184,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   // 5. Build final messages: [system with structured context] + [incoming messages]
   const interviewStyle = await getReplyStyle(styleId || 'interview');
   const stylePrompt = interviewStyle?.prompt || '';
-  let systemContent = `${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
+  const identityPrefix = personaName
+    ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
+    : '';
+  let systemContent = `${identityPrefix}${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }
@@ -203,7 +213,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     };
   }
 
-  const result = wrapStreamWithMemory(llmResult, conversationId, question, citations);
+  const result = wrapStreamWithMemory(llmResult, conversationId, question, citations, personaId);
 
   return {
     stream: result.stream,
@@ -218,6 +228,7 @@ function wrapStreamWithMemory(
   conversationId: string,
   userQuestion: string,
   citations: ChatCitation[],
+  personaId?: string,
 ): LLMStreamResult {
   let fullResponse = '';
   const originalStream = llmResult.stream;
@@ -230,7 +241,7 @@ function wrapStreamWithMemory(
           const { done, value } = await reader.read();
           if (done) {
             if (fullResponse) {
-              await saveMessage(conversationId, 'assistant', fullResponse, citations);
+              await saveMessage(conversationId, 'assistant', fullResponse, citations, personaId);
               runSkill('memory-extractor', {
                 conversationId,
                 userMessage: userQuestion,

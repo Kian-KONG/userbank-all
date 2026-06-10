@@ -173,6 +173,16 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
+    `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'single'`,
+    `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS style_id TEXT`,
+    `ALTER TABLE messages ADD COLUMN IF NOT EXISTS persona_id TEXT`,
+    `CREATE TABLE IF NOT EXISTS conversation_personas (
+      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      persona_id TEXT NOT NULL REFERENCES personas(id),
+      position INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (conversation_id, persona_id)
+    )`,
+    `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
   ];
 }
 
@@ -189,6 +199,175 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   }
 
   await backfillLegacyGroupIds(pool);
+  await backfillConversationPersonas(pool);
+  await cleanupDeprecatedLeiJunSeedData(pool);
+  await cleanupOrphanConversations(pool);
+  await cleanupLegacySingleSeedChats(pool);
+  await backfillSeedConversationTitles(pool);
+}
+
+/** Remove legacy seed-lei-jun (雷军) data; keep other seed interviews. */
+async function cleanupDeprecatedLeiJunSeedData(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM messages
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE persona_id LIKE '%seed-lei-jun%'
+          OR id LIKE '%seed-lei-jun%'
+          OR title ILIKE 'Seed Interview - %雷军%'
+     )`,
+  );
+  await pool.query(
+    `DELETE FROM memories
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE persona_id LIKE '%seed-lei-jun%'
+          OR id LIKE '%seed-lei-jun%'
+          OR title ILIKE 'Seed Interview - %雷军%'
+     )`,
+  );
+  await pool.query(
+    `DELETE FROM shared_conversations
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE persona_id LIKE '%seed-lei-jun%'
+          OR id LIKE '%seed-lei-jun%'
+          OR title ILIKE 'Seed Interview - %雷军%'
+     )`,
+  );
+  await pool.query(
+    `DELETE FROM conversation_personas
+     WHERE persona_id LIKE '%seed-lei-jun%'
+        OR conversation_id LIKE '%seed-lei-jun%'`,
+  );
+  await pool.query(
+    `DELETE FROM conversations
+     WHERE persona_id LIKE '%seed-lei-jun%'
+        OR id LIKE '%seed-lei-jun%'
+        OR title ILIKE 'Seed Interview - %雷军%'`,
+  );
+  await pool.query(`DELETE FROM personas WHERE id LIKE '%seed-lei-jun%'`);
+}
+
+/** Drop old single seed-chat rows for non-Alexander personas (replaced by multi-chat seed). */
+async function cleanupLegacySingleSeedChats(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM messages
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE id LIKE '%::seed-chat'
+         AND id NOT LIKE '%::seed-chat::%'
+         AND persona_id NOT LIKE '%seed-b2c-alexander-schmidt%'
+     )`,
+  );
+  await pool.query(
+    `DELETE FROM conversation_personas
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE id LIKE '%::seed-chat'
+         AND id NOT LIKE '%::seed-chat::%'
+         AND persona_id NOT LIKE '%seed-b2c-alexander-schmidt%'
+     )`,
+  );
+  await pool.query(
+    `DELETE FROM conversations
+     WHERE id LIKE '%::seed-chat'
+       AND id NOT LIKE '%::seed-chat::%'
+       AND persona_id NOT LIKE '%seed-b2c-alexander-schmidt%'`,
+  );
+}
+
+/** Replace legacy "Seed Interview - {name}" titles with the latest user question. */
+async function backfillSeedConversationTitles(pool: Pool): Promise<void> {
+  await pool.query(
+    `UPDATE conversations c
+     SET title = LEFT(TRIM(latest.content), 80)
+     FROM (
+       SELECT DISTINCT ON (conversation_id)
+         conversation_id,
+         content
+       FROM messages
+       WHERE role = 'user'
+       ORDER BY conversation_id, created_at DESC
+     ) latest
+     WHERE c.id = latest.conversation_id
+       AND TRIM(latest.content) <> ''
+       AND (
+         c.id LIKE '%::seed-chat'
+         OR c.title ILIKE 'Seed Interview - %'
+       )`,
+  );
+}
+
+/** Remove conversations whose personas no longer exist (e.g. after seed pack changes). */
+async function cleanupOrphanConversations(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM conversation_personas cp
+     WHERE NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = cp.persona_id)`,
+  );
+  await pool.query(
+    `DELETE FROM messages m
+     USING conversations c
+     WHERE m.conversation_id = c.id
+       AND c.persona_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
+  );
+  await pool.query(
+    `DELETE FROM memories m
+     USING conversations c
+     WHERE m.conversation_id = c.id
+       AND c.persona_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
+  );
+  await pool.query(
+    `DELETE FROM shared_conversations sc
+     USING conversations c
+     WHERE sc.conversation_id = c.id
+       AND c.persona_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
+  );
+  await pool.query(
+    `DELETE FROM conversations c
+     WHERE c.persona_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
+  );
+}
+
+async function backfillConversationPersonas(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'conversation_personas'
+         AND column_name = 'created_at'
+     ) AS exists`,
+  );
+  const hasCreatedAt = Boolean(rows[0]?.exists);
+
+  const backfillWhere = `
+    WHERE c.persona_id IS NOT NULL
+      AND EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)
+      AND NOT EXISTS (
+        SELECT 1 FROM conversation_personas cp
+        WHERE cp.conversation_id = c.id AND cp.persona_id = c.persona_id
+      )`;
+
+  if (hasCreatedAt) {
+    await pool.query(
+      `INSERT INTO conversation_personas (conversation_id, persona_id, position, created_at)
+       SELECT c.id, c.persona_id, 0, c.created_at
+       FROM conversations c
+       ${backfillWhere}`,
+    );
+    return;
+  }
+
+  await pool.query(
+    `INSERT INTO conversation_personas (conversation_id, persona_id, position)
+     SELECT c.id, c.persona_id, 0
+     FROM conversations c
+     ${backfillWhere}`,
+  );
 }
 
 async function backfillLegacyGroupIds(pool: Pool): Promise<void> {
