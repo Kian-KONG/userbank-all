@@ -54,4 +54,3 @@ export const APP_NAME = 'User Bank';
 export const APP_LOGO_SRC = '/favicon.svg';
 export const APP_USER_AVATAR_SRC = '/user.svg';
 export const APP_WATERMARK_SRC = '/UX.svg';
-export const APP_ASSIST_SRC = '/assist.svg';

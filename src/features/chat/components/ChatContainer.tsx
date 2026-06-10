@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, Link } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
-import { APP_ASSIST_SRC } from '@/constants';
 import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { getErrorMessage } from '@/lib/errors';
 import { ChatMessage } from './ChatMessage';
+import { AssistPromptTrigger } from './AssistPromptTrigger';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -283,22 +283,11 @@ export function ChatContainer({
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => setAssistOpen((open) => !open)}
+            <AssistPromptTrigger
+              expanded={assistOpen}
               disabled={isBusy || !canChat}
-              className="h-8 w-[116px] shrink-0 overflow-hidden rounded-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              aria-haspopup="menu"
-              aria-expanded={assistOpen}
-              aria-label="Open assist prompts"
-            >
-              <img
-                src={APP_ASSIST_SRC}
-                alt=""
-                aria-hidden="true"
-                className="h-8 w-[116px] object-contain"
-              />
-            </button>
+              onClick={() => setAssistOpen((open) => !open)}
+            />
           </div>
         </div>
       )}
