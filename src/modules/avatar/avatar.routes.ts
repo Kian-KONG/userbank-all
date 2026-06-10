@@ -18,12 +18,36 @@ function getMimeType(filename: string): string {
   return MIME_TYPES[ext] || 'image/png';
 }
 
+function isSafeFilename(filename: string): boolean {
+  return !filename.includes('..') && !filename.includes('/') && !filename.includes('\\');
+}
+
 export async function avatarRoutes(app: FastifyInstance) {
+  app.get('/persona-avatars/seed/:filename', async (request, reply) => {
+    const { filename } = request.params as { filename: string };
+
+    if (!isSafeFilename(filename)) {
+      return reply.status(400).send({ error: 'Invalid filename' });
+    }
+
+    const filePath = join(process.cwd(), 'seed', 'assets', 'persona-avatars', 'seed', filename);
+    try {
+      const data = await readFile(filePath);
+      return reply
+        .header('Content-Type', getMimeType(filename))
+        .header('X-Content-Type-Options', 'nosniff')
+        .header('Cache-Control', 'public, max-age=86400')
+        .send(data);
+    } catch {
+      return reply.status(404).send({ error: 'Avatar not found' });
+    }
+  });
+
   app.get('/data/avatars/:filename', async (request, reply) => {
     const { filename } = request.params as { filename: string };
 
     // Prevent directory traversal
-    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+    if (!isSafeFilename(filename)) {
       return reply.status(400).send({ error: 'Invalid filename' });
     }
 

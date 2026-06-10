@@ -177,6 +177,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         name: string;
         description: string;
         emoji: string;
+        avatar?: string;
         systemPrompt: string;
         traits: Record<string, unknown>;
         context?: Record<string, unknown>;
@@ -187,6 +188,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
 
     for (const persona of data.personas) {
       const scopedPersonaId = scopedSeedId(orgId, persona.id);
+      const avatar = persona.avatar ?? `emoji:${persona.emoji}`;
       await pool.query(
         `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12, $13)
@@ -207,7 +209,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
           persona.name,
           persona.description,
           persona.systemPrompt,
-          `emoji:${persona.emoji}`,
+          avatar,
           JSON.stringify(persona.traits),
           JSON.stringify(persona.context ?? {}),
           persona.newsEnabled ?? false,
@@ -226,7 +228,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         description: persona.description,
         model: 'deepseek-v4-pro',
         temperature: 0.7,
-        avatar: `emoji:${persona.emoji}`,
+        avatar,
         traits: persona.traits,
         context: persona.context ?? {},
         newsEnabled: persona.newsEnabled ?? false,
