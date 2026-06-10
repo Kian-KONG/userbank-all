@@ -115,7 +115,9 @@
     "generatedTitle": "AI 生成的对话标题",
     "sessionPreview": "会话预览",
     "output": {
-      "title": "输出"
+      "title": "输出",
+      "exportPdf": "导出对话为 PDF",
+      "exportPdfError": "导出 PDF 失败。"
     },
     "personaPanel": {
       "personaDescription": "人物描述",

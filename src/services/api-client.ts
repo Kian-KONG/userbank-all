@@ -10,6 +10,11 @@ import { parseChatSSE } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
 
+function conversationApiPath(id: string, suffix = ''): string {
+  const encodedId = encodeURIComponent(id);
+  return `${API_ENDPOINTS.CONVERSATIONS}/${encodedId}${suffix}`;
+}
+
 class ApiClient {
   private baseUrl: string;
 
@@ -224,16 +229,25 @@ class ApiClient {
   }
 
   async getConversationMessages(id: string): Promise<ConversationMessage[]> {
-    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`);
+    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/messages')));
     await this.ensureOk(res, 'Failed to load the conversation.');
     return res.json();
   }
 
   async deleteConversation(id: string): Promise<void> {
-    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}`, {
+    const res = await fetchWithAuth(this.url(conversationApiPath(id)), {
       method: 'DELETE',
     });
     await this.ensureOk(res, 'Failed to delete the conversation.');
+  }
+
+  async exportConversationPdf(id: string): Promise<{ blob: Blob; filename: string }> {
+    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/export/pdf')));
+    await this.ensureOk(res, 'Failed to export the conversation as PDF.');
+    const disposition = res.headers.get('Content-Disposition') ?? '';
+    const match = disposition.match(/filename="([^"]+)"/);
+    const filename = match?.[1] ?? 'chat-export.pdf';
+    return { blob: await res.blob(), filename };
   }
 
   // ─── Product ──────────────────────────────────────────────────
@@ -286,13 +300,13 @@ class ApiClient {
   // ─── Share ─────────────────────────────────────────────────────
 
   async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
-    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'POST' });
+    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/share')), { method: 'POST' });
     await this.ensureOk(res, 'Failed to create a share link.');
     return res.json();
   }
 
   async unshareConversation(id: string): Promise<void> {
-    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'DELETE' });
+    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/share')), { method: 'DELETE' });
     await this.ensureOk(res, 'Failed to remove the share link.');
   }
 

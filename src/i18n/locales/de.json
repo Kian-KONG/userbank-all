@@ -115,7 +115,9 @@
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",
     "output": {
-      "title": "Ausgabe"
+      "title": "Ausgabe",
+      "exportPdf": "Chat als PDF exportieren",
+      "exportPdfError": "PDF-Export fehlgeschlagen."
     },
     "personaPanel": {
       "personaDescription": "Persona-Beschreibung",

@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil, Users } from 'lucide-react';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { useChatStore } from '@/stores/chat';
+import { ChatOutputSection } from './ChatOutputSection';
 import { isOrgPersona, type Persona } from '@/types/persona';
 
 interface Props {
   personas: Persona[];
+  activeConversationId?: string | null;
 }
 
-export function GroupPanel({ personas }: Props) {
+export function GroupPanel({ personas, activeConversationId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const interviewStyle = useChatStore((s) => s.interviewStyle);
@@ -47,6 +49,8 @@ export function GroupPanel({ personas }: Props) {
             ))}
           </ul>
         </section>
+
+        <ChatOutputSection conversationId={activeConversationId} />
       </div>
     </div>
   );
