@@ -1,8 +1,7 @@
 import { Calendar, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { INTERVIEW_THEME } from '@/lib/interview-style';
-import type { InterviewStyle } from '@/lib/interview-style';
+import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -13,12 +12,6 @@ interface Props {
 function formatLastConversation(iso: string | undefined, fallback: string): string {
   if (!iso) return fallback;
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
-
-function segmentToInterviewStyle(segment: NonNullable<Persona['traits']>['segment']): InterviewStyle | null {
-  if (segment === 'B2B') return 'interview_b2b';
-  if (segment === 'B2C') return 'interview_b2c';
-  return null;
 }
 
 export function NorthStarCard({ persona, onClick }: Props) {

@@ -9,10 +9,12 @@ import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
 import {
   INTERVIEW_THEME,
+  audienceStyleForPersona,
   conversationPersonaIds,
   conversationTrackKey,
   groupTrackKey,
-  resolveConversationStyle,
+  resolveConversationStyleForTrack,
+  resolveStyleFromPersonaSegments,
   type InterviewStyle,
 } from '@/lib/interview-style';
 import type { Conversation } from '@/types/chat';
@@ -52,12 +54,12 @@ function formatTitle(title: string, fallback: string): string {
   return trimmed.length > 42 ? `${trimmed.slice(0, 42)}...` : trimmed || fallback;
 }
 
-function convStyle(conv: Conversation): InterviewStyle {
-  return resolveConversationStyle(conv.id, conv.styleId);
+function convStyle(conv: Conversation, personaMap: Map<string, Persona>): InterviewStyle {
+  return resolveConversationStyleForTrack(conv, (id) => personaMap.get(id)?.traits?.segment);
 }
 
-function trackKeyForConversation(conv: Conversation): string {
-  return conversationTrackKey(conv) ?? '';
+function trackKeyForConversation(conv: Conversation, personaMap: Map<string, Persona>): string {
+  return conversationTrackKey(conv, (id) => personaMap.get(id)?.traits?.segment) ?? '';
 }
 
 function getAnswerPreview(
@@ -124,8 +126,8 @@ export function ConversationList({
     for (const conv of recordedConversations) {
       const ids = conversationPersonaIds(conv).filter((id) => personaMap.has(id));
       if (ids.length === 0) continue;
-      const style = convStyle(conv);
-      const key = trackKeyForConversation({ ...conv, personaIds: ids });
+      const style = convStyle(conv, personaMap);
+      const key = trackKeyForConversation({ ...conv, personaIds: ids }, personaMap);
       const entry = map.get(key) ?? { key, personaIds: ids, style, conversations: [] };
       entry.conversations.push(conv);
       map.set(key, entry);
@@ -146,11 +148,16 @@ export function ConversationList({
 
   const activeTrackKey = useMemo(() => {
     if (selectedPersonaIds.length === 0) return null;
+    const style =
+      resolveStyleFromPersonaSegments(
+        selectedPersonaIds,
+        (id) => personaMap.get(id)?.traits?.segment,
+      ) ?? activeInterviewStyle;
     if (selectedPersonaIds.length > 1) {
-      return groupTrackKey(selectedPersonaIds, activeInterviewStyle);
+      return groupTrackKey(selectedPersonaIds, style);
     }
-    return singleTrackKey(selectedPersonaIds[0], activeInterviewStyle);
-  }, [selectedPersonaIds, activeInterviewStyle]);
+    return singleTrackKey(selectedPersonaIds[0], style);
+  }, [selectedPersonaIds, activeInterviewStyle, personaMap]);
 
   useEffect(() => {
     if (activeTrackKey) {
@@ -158,7 +165,11 @@ export function ConversationList({
     }
   }, [activeTrackKey]);
 
-  useConversationPreviewPrefetch(recordedConversations, expandedTrackKey);
+  useConversationPreviewPrefetch(
+    recordedConversations,
+    expandedTrackKey,
+    (id) => personaMap.get(id)?.traits?.segment,
+  );
 
   const visibleDraftConversation =
     draftConversation && !chatConversationId && chatMessages.length === 0
@@ -191,7 +202,13 @@ export function ConversationList({
       .filter((p): p is Persona => Boolean(p));
 
     if (trackPersonas.length === 1) {
-      return <PersonaAvatar persona={trackPersonas[0]} size="history" audience={style} />;
+      return (
+        <PersonaAvatar
+          persona={trackPersonas[0]}
+          size="history"
+          audience={audienceStyleForPersona(trackPersonas[0], style)}
+        />
+      );
     }
 
     const visible = trackPersonas.slice(0, 2);
@@ -205,7 +222,11 @@ export function ConversationList({
             className="absolute"
             style={{ left: i * 14, zIndex: visible.length - i }}
           >
-            <PersonaAvatar persona={persona} size="sm" audience={style} />
+            <PersonaAvatar
+              persona={persona}
+              size="sm"
+              audience={audienceStyleForPersona(persona, style)}
+            />
           </div>
         ))}
         {extra > 0 && (

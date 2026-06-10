@@ -75,6 +75,45 @@ export function persistConversationStyle(conversationId: string, style: Intervie
   localStorage.setItem(CONV_STYLE_STORAGE_KEY, JSON.stringify(map));
 }
 
+export function segmentToInterviewStyle(segment: string | undefined | null): InterviewStyle | null {
+  if (segment === 'B2B') return 'interview_b2b';
+  if (segment === 'B2C') return 'interview_b2c';
+  return null;
+}
+
+export function resolveStyleFromPersonaSegments(
+  personaIds: string[],
+  getSegment: (personaId: string) => string | undefined,
+): InterviewStyle | null {
+  if (personaIds.length === 0) return null;
+  const segments = personaIds
+    .map((id) => getSegment(id))
+    .filter((segment): segment is 'B2B' | 'B2C' => segment === 'B2B' || segment === 'B2C');
+  if (segments.length === 0 || !segments.every((segment) => segment === segments[0])) {
+    return null;
+  }
+  return segmentToInterviewStyle(segments[0]);
+}
+
+export function resolveConversationStyleForTrack(
+  conv: ConversationTrackInput,
+  getSegment?: (personaId: string) => string | undefined,
+): InterviewStyle {
+  const ids = conversationPersonaIds(conv);
+  if (getSegment) {
+    const fromPersonas = resolveStyleFromPersonaSegments(ids, getSegment);
+    if (fromPersonas) return fromPersonas;
+  }
+  return resolveConversationStyle(conv.id, conv.styleId);
+}
+
+export function audienceStyleForPersona(
+  persona: { traits?: { segment?: string } } | undefined,
+  fallback: InterviewStyle,
+): InterviewStyle {
+  return segmentToInterviewStyle(persona?.traits?.segment) ?? fallback;
+}
+
 export function segmentForStyle(style: InterviewStyle): 'B2B' | 'B2C' {
   return isInterviewB2B(style) ? 'B2B' : 'B2C';
 }
@@ -104,11 +143,14 @@ export function conversationPersonaIds(conv: ConversationTrackInput): string[] {
   return conv.personaIds ?? (conv.personaId ? [conv.personaId] : []);
 }
 
-export function conversationTrackKey(conv: ConversationTrackInput): string | null {
+export function conversationTrackKey(
+  conv: ConversationTrackInput,
+  getSegment?: (personaId: string) => string | undefined,
+): string | null {
   const ids = conversationPersonaIds(conv);
   if (ids.length === 0) return null;
 
-  const style = resolveConversationStyle(conv.id, conv.styleId);
+  const style = resolveConversationStyleForTrack(conv, getSegment);
   if (ids.length > 1 || conv.mode === 'group') {
     return groupTrackKey(ids, style);
   }
