@@ -16,6 +16,7 @@ set -euo pipefail
 #   LOGTO_POST_LOGOUT   (default: http://localhost:5173)
 #   LOGTO_CORS_ORIGIN   (default: http://localhost:5173)
 #   LOGTO_TENANT_ID     (default: default — OSS Experience/OIDC tenant; admin console uses admin)
+#   LOGTO_APP_TYPE      (default: SPA — browser frontend uses PKCE without client_secret)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -35,6 +36,7 @@ RESOURCE_INDICATOR="${LOGTO_RESOURCE:-http://localhost:3000}"
 REDIRECT_URI="${LOGTO_REDIRECT_URI:-http://localhost:5173/callback}"
 POST_LOGOUT_URI="${LOGTO_POST_LOGOUT:-http://localhost:5173}"
 CORS_ORIGIN="${LOGTO_CORS_ORIGIN:-http://localhost:5173}"
+APP_TYPE="${LOGTO_APP_TYPE:-SPA}"
 
 resolve_logto_network() {
   local container_id network
@@ -141,47 +143,21 @@ echo "    RLS enabled."
 APP_SECRET="$(generate_secret)"
 APP_CREATED=false
 
-echo "  - Creating Traditional Web App..."
-INSERTED="$(run_psql_script <<SQL
-INSERT INTO applications (
-  tenant_id, id, name, type, secret, description,
-  oidc_client_metadata, custom_client_metadata, custom_data,
-  is_third_party, created_at
-)
-SELECT
-  '$TENANT_ID', '$APP_ID', '$APP_NAME', 'Traditional'::application_type, '$APP_SECRET',
-  'UserBank OAuth client',
-  jsonb_build_object(
-    'redirectUris', jsonb_build_array('$REDIRECT_URI'),
-    'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
-  ),
-  jsonb_build_object('corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')),
-  '{}'::jsonb,
-  false,
-  now()
-WHERE NOT EXISTS (
-  SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID'
-)
-RETURNING 'inserted';
+sync_public_app_secrets() {
+  if [[ "$APP_TYPE" == "SPA" || "$APP_TYPE" == "Native" ]]; then
+    run_psql_exec <<SQL
+DELETE FROM application_secrets WHERE application_id = '$APP_ID';
 SQL
-)" || true
+  fi
+}
 
-if [[ "${INSERTED:-}" == "inserted" ]]; then
-  run_psql_script <<SQL
-INSERT INTO application_secrets (tenant_id, application_id, name, value)
-SELECT '$TENANT_ID', '$APP_ID', 'default', '$APP_SECRET'
-WHERE NOT EXISTS (
-  SELECT 1 FROM application_secrets
-  WHERE application_id = '$APP_ID' AND name = 'default'
-);
-SQL
-  APP_CREATED=true
-  echo "    Created app: $APP_ID"
-elif run_psql_query "SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID'" | grep -q 1; then
-  echo "    App already exists: $APP_ID (updating OAuth metadata)"
+echo "  - Creating $APP_TYPE application..."
+if run_psql_query "SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID'" | grep -q 1; then
+  echo "    App already exists: $APP_ID (updating type + OAuth metadata)"
   run_psql_exec <<SQL
 UPDATE applications
 SET
+  type = '$APP_TYPE'::application_type,
   oidc_client_metadata = jsonb_build_object(
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
@@ -191,13 +167,14 @@ SET
   )
 WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID';
 SQL
+  sync_public_app_secrets
 elif run_psql_query "SELECT 1 FROM applications WHERE id = '$APP_ID' AND tenant_id <> '$TENANT_ID'" | grep -q 1; then
   echo "    App $APP_ID exists under wrong tenant — moving to $TENANT_ID"
   run_psql_exec <<SQL
-UPDATE application_secrets SET tenant_id = '$TENANT_ID' WHERE application_id = '$APP_ID';
 UPDATE applications
 SET
   tenant_id = '$TENANT_ID',
+  type = '$APP_TYPE'::application_type,
   oidc_client_metadata = jsonb_build_object(
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
@@ -207,25 +184,49 @@ SET
   )
 WHERE id = '$APP_ID';
 SQL
+  sync_public_app_secrets
 else
-  echo "    Failed to create app: $APP_ID" >&2
-  exit 1
-fi
-
-echo "  - Creating API Resource..."
-INSERTED="$(run_psql_script <<SQL
-INSERT INTO resources (tenant_id, id, name, indicator, access_token_ttl)
-SELECT
-  '$TENANT_ID', '$RESOURCE_ID', '$RESOURCE_NAME', '$RESOURCE_INDICATOR', 3600
-WHERE NOT EXISTS (
-  SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND indicator = '$RESOURCE_INDICATOR'
+  INSERTED="$(run_psql_script <<SQL
+INSERT INTO applications (
+  tenant_id, id, name, type, secret, description,
+  oidc_client_metadata, custom_client_metadata, custom_data,
+  is_third_party, created_at
+)
+VALUES (
+  '$TENANT_ID', '$APP_ID', '$APP_NAME', '$APP_TYPE'::application_type, '$APP_SECRET',
+  'UserBank OAuth client',
+  jsonb_build_object(
+    'redirectUris', jsonb_build_array('$REDIRECT_URI'),
+    'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
+  ),
+  jsonb_build_object('corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')),
+  '{}'::jsonb,
+  false,
+  now()
 )
 RETURNING 'inserted';
 SQL
 )"
-if [[ "$INSERTED" == "inserted" ]]; then
-  echo "    Created resource: $RESOURCE_INDICATOR"
-elif run_psql_query "SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND indicator = '$RESOURCE_INDICATOR'" | grep -q 1; then
+  if [[ "${INSERTED:-}" != "inserted" ]]; then
+    echo "    Failed to create app: $APP_ID" >&2
+    exit 1
+  fi
+  if [[ "$APP_TYPE" == "Traditional" || "$APP_TYPE" == "MachineToMachine" || "$APP_TYPE" == "Protected" ]]; then
+    run_psql_script <<SQL
+INSERT INTO application_secrets (tenant_id, application_id, name, value)
+SELECT '$TENANT_ID', '$APP_ID', 'default', '$APP_SECRET'
+WHERE NOT EXISTS (
+  SELECT 1 FROM application_secrets
+  WHERE application_id = '$APP_ID' AND name = 'default'
+);
+SQL
+  fi
+  APP_CREATED=true
+  echo "    Created app: $APP_ID ($APP_TYPE)"
+fi
+
+echo "  - Creating API Resource..."
+if run_psql_query "SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND indicator = '$RESOURCE_INDICATOR'" | grep -q 1; then
   echo "    Resource already exists: $RESOURCE_INDICATOR"
 elif run_psql_query "SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICATOR' AND tenant_id <> '$TENANT_ID'" | grep -q 1; then
   echo "    Resource exists under wrong tenant — moving to $TENANT_ID"
@@ -233,7 +234,18 @@ elif run_psql_query "SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICA
 UPDATE resources SET tenant_id = '$TENANT_ID' WHERE indicator = '$RESOURCE_INDICATOR';
 SQL
 else
-  echo "    Resource already exists: $RESOURCE_INDICATOR"
+  INSERTED="$(run_psql_script <<SQL
+INSERT INTO resources (tenant_id, id, name, indicator, access_token_ttl)
+VALUES ('$TENANT_ID', '$RESOURCE_ID', '$RESOURCE_NAME', '$RESOURCE_INDICATOR', 3600)
+RETURNING 'inserted';
+SQL
+)"
+  if [[ "${INSERTED:-}" == "inserted" ]]; then
+    echo "    Created resource: $RESOURCE_INDICATOR"
+  else
+    echo "    Failed to create resource: $RESOURCE_INDICATOR" >&2
+    exit 1
+  fi
 fi
 
 echo ""
@@ -246,7 +258,7 @@ echo ""
 echo "Backend (.env):"
 echo "  LOGTO_AUDIENCE=$RESOURCE_INDICATOR"
 echo ""
-if [[ "$APP_CREATED" == true ]]; then
+if [[ "$APP_CREATED" == true && "$APP_TYPE" != "SPA" && "$APP_TYPE" != "Native" ]]; then
   echo "Application secret (store in a password manager; not needed by the SPA):"
   echo "  $APP_SECRET"
   echo ""
