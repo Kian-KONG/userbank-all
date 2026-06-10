@@ -13,7 +13,7 @@ import {
   usePersonasQuery,
   useUpdatePersonaMutation,
 } from '@/features/persona/hooks/usePersonaQueries';
-import type { Persona } from '@/types/persona';
+import { isOrgPersona, type Persona } from '@/types/persona';
 
 function subtitle(p: Persona): string {
   if (p.description) return p.description;
@@ -67,7 +67,7 @@ export function PersonaEditList() {
   }, [personas]);
 
   const renderRow = (p: Persona) => {
-    const isSeed = p.source === 'seed';
+    const isSeed = isOrgPersona(p);
     const isEditing = editingId === p.id && !isSeed;
     return (
       <div key={p.id}>
@@ -103,6 +103,14 @@ export function PersonaEditList() {
               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
                 <X className="h-3.5 w-3.5 text-muted-foreground" />
               </Button>
+            </div>
+          </div>
+        ) : isSeed ? (
+          <div className="flex w-full items-center gap-4 py-3">
+            <PersonaAvatar persona={p} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{p.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{subtitle(p)}</p>
             </div>
           </div>
         ) : (

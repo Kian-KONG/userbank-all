@@ -255,6 +255,7 @@
     "nowPlaying": "Now Playing",
     "nowPlaying.close": "Close",
     "notFound": "Persona not found",
+    "orgNotEditable": "Organization personas cannot be edited.",
     "news": {
       "title": "Latest News",
       "empty": "No recent news found",
@@ -274,6 +275,7 @@
     "notFound": "Project not found",
     "csvRowCount": "{{filename}} ({{count}} rows)",
     "score": "Score",
+    "scoreUnavailableTitle": "Evaluation not run yet",
     "backToList": "Back to projects",
     "draft": "Draft",
     "drafted": "Drafted",

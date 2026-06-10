@@ -38,6 +38,10 @@ export interface Persona {
   updatedAt: number;
 }
 
+export function isOrgPersona(persona: Pick<Persona, 'source'>): boolean {
+  return persona.source === 'seed';
+}
+
 // === API request types ===
 
 export interface CreatePersonaRequest {
@@ -70,12 +74,15 @@ export interface PersonaListResponse {
 
 // === Persona Document ===
 
+export type PersonaDocumentSource = 'seed' | 'upload';
+
 export interface PersonaDocument {
   id: string;
   personaId: string;
   filename: string;
   content: string;
   structure: DocTreeNode[] | null;
+  source?: PersonaDocumentSource;
   createdAt: string;
 }
 

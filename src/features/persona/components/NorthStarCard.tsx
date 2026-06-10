@@ -1,38 +1,34 @@
 import { Calendar, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { INTERVIEW_THEME } from '@/lib/interview-style';
-import type { InterviewStyle } from '@/lib/interview-style';
+import { formatConversationDate } from '@/lib/conversation-stats';
+import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
   onClick: () => void;
+  lastConversationAt?: string | null;
+  conversationCount?: number;
 }
 
-function formatLastConversation(iso: string | undefined, fallback: string): string {
-  if (!iso) return fallback;
-  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
-
-function segmentToInterviewStyle(segment: NonNullable<Persona['traits']>['segment']): InterviewStyle | null {
-  if (segment === 'B2B') return 'interview_b2b';
-  if (segment === 'B2C') return 'interview_b2c';
-  return null;
-}
-
-export function NorthStarCard({ persona, onClick }: Props) {
+export function NorthStarCard({
+  persona,
+  onClick,
+  lastConversationAt,
+  conversationCount: conversationCountProp,
+}: Props) {
   const { t } = useTranslation();
   const detail = persona.description || persona.traits?.identity;
   const traits = persona.traits;
   const category = traits?.category?.trim() || t('landing.northStar.uncategorized');
   const segmentStyle = segmentToInterviewStyle(traits?.segment);
   const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
-  const conversationCount = traits?.conversationCount ?? 0;
-  const lastConversation = formatLastConversation(
-    traits?.lastConversationTime,
-    t('landing.northStar.noConversations'),
-  );
+  const conversationCount = conversationCountProp ?? traits?.conversationCount ?? 0;
+  const lastConversationIso = lastConversationAt ?? traits?.lastConversationTime;
+  const lastConversation = lastConversationIso
+    ? formatConversationDate(lastConversationIso)
+    : t('landing.northStar.noConversations');
 
   const tags = [
     { icon: Calendar, text: lastConversation },

@@ -12,6 +12,7 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
 import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
 import { PersonaTag } from '@/components/PersonaTag';
+import { getProjectOverallScore } from '@/features/product/lib/evaluation';
 import type { CsvUploadResponse, ProductProject } from '../types/product-project';
 import { ROUTES } from '@/constants';
 
@@ -60,6 +61,31 @@ function formatEvaluatedAt(iso: string, locale: string): string {
 function evaluationLabel(project: ProductProject, locale: string, drafted: string): string {
   if (project.status !== 'tested') return drafted;
   return formatEvaluatedAt(project.updatedAt, locale);
+}
+
+function ProjectListScore({
+  project,
+  unavailableTitle,
+}: {
+  project: ProductProject;
+  unavailableTitle: string;
+}) {
+  const score = getProjectOverallScore(project);
+
+  if (score == null) {
+    return (
+      <span className="text-sm text-muted-foreground tabular-nums" title={unavailableTitle}>
+        —
+      </span>
+    );
+  }
+
+  return (
+    <span className="text-sm font-semibold tabular-nums text-primary">
+      {score}
+      <span className="font-normal text-muted-foreground">/10</span>
+    </span>
+  );
 }
 
 export function ProductListPage() {
@@ -183,14 +209,22 @@ export function ProductListPage() {
               <p className="text-sm font-medium truncate">{p.name}</p>
               {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
             </div>
-            <div className="flex shrink-0 min-w-[108px] justify-center">
-              <PersonaTag
-                className="inline-flex items-center justify-center text-center text-[11px] tabular-nums"
-                style={evaluationTagStyle(p.status)}
-                title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
-              >
-                {evaluationLabel(p, i18n.language, t('product.drafted'))}
-              </PersonaTag>
+            <div className="flex shrink-0 items-center gap-3">
+              <div className="min-w-[52px] text-center">
+                <ProjectListScore
+                  project={p}
+                  unavailableTitle={t('product.scoreUnavailableTitle')}
+                />
+              </div>
+              <div className="min-w-[108px] flex justify-center">
+                <PersonaTag
+                  className="inline-flex items-center justify-center text-center text-[11px] tabular-nums"
+                  style={evaluationTagStyle(p.status)}
+                  title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
+                >
+                  {evaluationLabel(p, i18n.language, t('product.drafted'))}
+                </PersonaTag>
+              </div>
             </div>
             <button
               onClick={e => { e.stopPropagation(); void deleteProjectMutation.mutateAsync(p.id); }}

@@ -10,6 +10,7 @@ import type { Conversation } from '@/types/chat';
 export function useConversationPreviewPrefetch(
   conversations: Conversation[],
   expandedTrackKey: string | null,
+  getSegment?: (personaId: string) => string | undefined,
 ) {
   const queryClient = useQueryClient();
 
@@ -21,7 +22,7 @@ export function useConversationPreviewPrefetch(
     const prefetchAnswerPreviews = async () => {
       const missing = conversations.filter((conversation) => {
         if (conversation.lastAssistantMessage?.trim()) return false;
-        const trackKey = conversationTrackKey(conversation);
+        const trackKey = conversationTrackKey(conversation, getSegment);
         if (!trackKey) return false;
         return expandedTrackKey === trackKey;
       });
@@ -48,5 +49,5 @@ export function useConversationPreviewPrefetch(
     return () => {
       cancelled = true;
     };
-  }, [conversations, expandedTrackKey, queryClient]);
+  }, [conversations, expandedTrackKey, getSegment, queryClient]);
 }

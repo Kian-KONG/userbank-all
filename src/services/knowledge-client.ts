@@ -1,12 +1,7 @@
 import type { KnowledgeListResponse, KnowledgeUploadResponse, DocumentChunk, PaginatedChunks } from '../types/knowledge';
+import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import { apiClient } from './api-client';
-import { getAuthToken } from '../stores/auth';
 import { createHttpError } from '@/lib/errors';
-
-function authHeaders(): Record<string, string> {
-  const token = getAuthToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 export const knowledgeClient = {
   async list(): Promise<KnowledgeListResponse> {
@@ -28,16 +23,16 @@ export const knowledgeClient = {
   async getChunks(docId: string, page = 1, pageSize = 10): Promise<PaginatedChunks> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    const res = await fetch(`${baseUrl}/documents/${docId}/chunks?${params}`, { headers: authHeaders() });
+    const res = await fetchWithAuth(`${baseUrl}/documents/${docId}/chunks?${params}`);
     if (!res.ok) throw await createHttpError(res, 'Failed to load document chunks.');
     return res.json();
   },
 
   async updateChunk(docId: string, chunkIndex: number, content: string): Promise<DocumentChunk> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-    const res = await fetch(`${baseUrl}/documents/${docId}/chunks/${chunkIndex}`, {
+    const res = await fetchWithAuth(`${baseUrl}/documents/${docId}/chunks/${chunkIndex}`, {
       method: 'PUT',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to update the document chunk.');

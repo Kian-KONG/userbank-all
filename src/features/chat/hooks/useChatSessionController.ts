@@ -11,7 +11,9 @@ import { ROUTES } from '@/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { getLastPersonaId, useChatStore } from '@/stores/chat';
 import {
-  resolveConversationStyle,
+  resolveConversationStyleForTrack,
+  resolveStyleFromPersonaSegments,
+  segmentToInterviewStyle,
   type InterviewStyle,
 } from '@/lib/interview-style';
 import type { ChatMessage, ConversationMessage } from '@/types/chat';
@@ -105,6 +107,12 @@ export function useChatSessionController() {
   const isValidPersonaIds = (ids: string[]) =>
     ids.length > 0 && ids.every((id) => personas.some((p) => p.id === id));
 
+  const getPersonaSegment = (personaId: string) =>
+    personas.find((p) => p.id === personaId)?.traits?.segment;
+
+  const styleForPersonaIds = (personaIds: string[]): InterviewStyle | null =>
+    resolveStyleFromPersonaSegments(personaIds, getPersonaSegment);
+
   useEffect(() => {
     if (personas.length === 0 || selectedPersonaIds.length === 0) return;
     const validIds = selectedPersonaIds.filter((id) => personas.some((p) => p.id === id));
@@ -148,6 +156,8 @@ export function useChatSessionController() {
 
     if (urlIds.length > 0 && isValidPersonaIds(urlIds)) {
       setSelectedPersonaIds(urlIds);
+      const style = styleForPersonaIds(urlIds);
+      if (style) setInterviewStyle(style);
       setPersonaResolved(true);
       return;
     }
@@ -168,6 +178,12 @@ export function useChatSessionController() {
 
     if (recentIds.length > 0 && isValidPersonaIds(recentIds)) {
       setSelectedPersonaIds(recentIds);
+      if (recentConversation) {
+        setInterviewStyle(resolveConversationStyleForTrack(recentConversation, getPersonaSegment));
+      } else {
+        const style = styleForPersonaIds(recentIds);
+        if (style) setInterviewStyle(style);
+      }
       navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(recentIds)}`, { replace: true });
     }
 
@@ -204,7 +220,7 @@ export function useChatSessionController() {
       setActiveConversationId(conversationId);
 
       if (conversation) {
-        setInterviewStyle(resolveConversationStyle(conversation.id, conversation.styleId));
+        setInterviewStyle(resolveConversationStyleForTrack(conversation, getPersonaSegment));
       }
 
       navigate(`${ROUTES.PERSONA_CHAT}/${conversationId}${buildPersonaQuery(personaIds)}`, {
@@ -237,6 +253,9 @@ export function useChatSessionController() {
     } else {
       setSelectedPersonaSilent(id);
     }
+
+    const style = segmentToInterviewStyle(personas.find((p) => p.id === id)?.traits?.segment);
+    if (style) setInterviewStyle(style);
 
     navigate(`${ROUTES.PERSONA_CHAT}?persona=${id}`, { replace: true });
   };

@@ -6,6 +6,7 @@ import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { getErrorMessage } from '@/lib/errors';
 import { ChatMessage } from './ChatMessage';
+import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -164,7 +165,10 @@ export function ChatContainer({
       <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 relative">
         <div className="flex items-start justify-between gap-4">
           {chatTitle ? (
-            <h1 className="flex-1 text-center text-base lg:text-lg font-bold leading-snug px-2 lg:px-16">
+            <h1
+              className="flex-1 min-w-0 truncate text-left text-base lg:text-lg font-bold pl-0 pr-2 lg:pr-16"
+              title={chatTitle}
+            >
               {chatTitle}
             </h1>
           ) : (
@@ -246,6 +250,13 @@ export function ChatContainer({
         <p className="px-4 lg:px-8 pb-2 text-center text-sm text-muted-foreground">
           {t('chat.selectPersonaToChat')}
         </p>
+      )}
+      {messages.length > 0 && (
+        <AssistPromptMenu
+          disabled={isBusy || !canChat}
+          messageCount={messages.length}
+          onSelect={handleSend}
+        />
       )}
       <ChatInput
         onSend={handleSend}

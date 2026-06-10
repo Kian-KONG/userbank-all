@@ -6,13 +6,16 @@ import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConvers
 import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { formatConversationDate } from '@/lib/conversation-stats';
 import { cn } from '@/lib/utils';
 import {
   INTERVIEW_THEME,
+  audienceStyleForPersona,
   conversationPersonaIds,
   conversationTrackKey,
   groupTrackKey,
-  resolveConversationStyle,
+  resolveConversationStyleForTrack,
+  resolveStyleFromPersonaSegments,
   type InterviewStyle,
 } from '@/lib/interview-style';
 import type { Conversation } from '@/types/chat';
@@ -43,21 +46,16 @@ function singleTrackKey(personaId: string, style: InterviewStyle): string {
   return `${personaId}:${style}`;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+function resolveConversationTitle(title: string, fallback: string): string {
+  return title.trim() || fallback;
 }
 
-function formatTitle(title: string, fallback: string): string {
-  const trimmed = title.trim();
-  return trimmed.length > 42 ? `${trimmed.slice(0, 42)}...` : trimmed || fallback;
+function convStyle(conv: Conversation, personaMap: Map<string, Persona>): InterviewStyle {
+  return resolveConversationStyleForTrack(conv, (id) => personaMap.get(id)?.traits?.segment);
 }
 
-function convStyle(conv: Conversation): InterviewStyle {
-  return resolveConversationStyle(conv.id, conv.styleId);
-}
-
-function trackKeyForConversation(conv: Conversation): string {
-  return conversationTrackKey(conv) ?? '';
+function trackKeyForConversation(conv: Conversation, personaMap: Map<string, Persona>): string {
+  return conversationTrackKey(conv, (id) => personaMap.get(id)?.traits?.segment) ?? '';
 }
 
 function getAnswerPreview(
@@ -124,8 +122,8 @@ export function ConversationList({
     for (const conv of recordedConversations) {
       const ids = conversationPersonaIds(conv).filter((id) => personaMap.has(id));
       if (ids.length === 0) continue;
-      const style = convStyle(conv);
-      const key = trackKeyForConversation({ ...conv, personaIds: ids });
+      const style = convStyle(conv, personaMap);
+      const key = trackKeyForConversation({ ...conv, personaIds: ids }, personaMap);
       const entry = map.get(key) ?? { key, personaIds: ids, style, conversations: [] };
       entry.conversations.push(conv);
       map.set(key, entry);
@@ -146,11 +144,16 @@ export function ConversationList({
 
   const activeTrackKey = useMemo(() => {
     if (selectedPersonaIds.length === 0) return null;
+    const style =
+      resolveStyleFromPersonaSegments(
+        selectedPersonaIds,
+        (id) => personaMap.get(id)?.traits?.segment,
+      ) ?? activeInterviewStyle;
     if (selectedPersonaIds.length > 1) {
-      return groupTrackKey(selectedPersonaIds, activeInterviewStyle);
+      return groupTrackKey(selectedPersonaIds, style);
     }
-    return singleTrackKey(selectedPersonaIds[0], activeInterviewStyle);
-  }, [selectedPersonaIds, activeInterviewStyle]);
+    return singleTrackKey(selectedPersonaIds[0], style);
+  }, [selectedPersonaIds, activeInterviewStyle, personaMap]);
 
   useEffect(() => {
     if (activeTrackKey) {
@@ -158,7 +161,11 @@ export function ConversationList({
     }
   }, [activeTrackKey]);
 
-  useConversationPreviewPrefetch(recordedConversations, expandedTrackKey);
+  useConversationPreviewPrefetch(
+    recordedConversations,
+    expandedTrackKey,
+    (id) => personaMap.get(id)?.traits?.segment,
+  );
 
   const visibleDraftConversation =
     draftConversation && !chatConversationId && chatMessages.length === 0
@@ -191,7 +198,13 @@ export function ConversationList({
       .filter((p): p is Persona => Boolean(p));
 
     if (trackPersonas.length === 1) {
-      return <PersonaAvatar persona={trackPersonas[0]} size="history" audience={style} />;
+      return (
+        <PersonaAvatar
+          persona={trackPersonas[0]}
+          size="history"
+          audience={audienceStyleForPersona(trackPersonas[0], style)}
+        />
+      );
     }
 
     const visible = trackPersonas.slice(0, 2);
@@ -205,7 +218,11 @@ export function ConversationList({
             className="absolute"
             style={{ left: i * 14, zIndex: visible.length - i }}
           >
-            <PersonaAvatar persona={persona} size="sm" audience={style} />
+            <PersonaAvatar
+              persona={persona}
+              size="sm"
+              audience={audienceStyleForPersona(persona, style)}
+            />
           </div>
         ))}
         {extra > 0 && (
@@ -256,7 +273,7 @@ export function ConversationList({
               {isGroup ? displayName : (trackPersonas[0]?.description || trackPersonas[0]?.traits?.identity || t('chat.defaultPersona'))}
             </p>
             <p className="mt-0.5 text-[10px] text-foreground">
-              {latest ? formatDate(latest.updatedAt) : '\u00A0'}
+              {latest ? formatConversationDate(latest.updatedAt) : '\u00A0'}
             </p>
           </div>
 
@@ -291,6 +308,7 @@ export function ConversationList({
             )}
             {trackConversations.map((conv) => {
               const isActive = activeConversationId === conv.id;
+              const conversationTitle = resolveConversationTitle(conv.title, t('chat.newConversation'));
               const answerPreview = getAnswerPreview(
                 conv,
                 activeConversationId,
@@ -310,11 +328,11 @@ export function ConversationList({
                   )}
                 >
                   <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
-                    {formatDate(conv.updatedAt)}
+                    {formatConversationDate(conv.updatedAt)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <p className="truncate text-[10px] font-medium">
-                      {formatTitle(conv.title, t('chat.newConversation'))}
+                    <p className="truncate text-[10px] font-medium" title={conversationTitle}>
+                      {conversationTitle}
                     </p>
                     <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
                       {answerPreview || '\u00A0'}

@@ -175,16 +175,18 @@ export function FileCard({ file, onDelete, onClick }: Props) {
           )}
         </div>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0"
-          disabled={isProcessing}
-          onClick={(e) => { e.stopPropagation(); onDelete(file.id); }}
-          aria-label={t('knowledge.deleteAria', { name: file.name })}
-        >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+        {file.source !== 'seed' && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            disabled={isProcessing}
+            onClick={(e) => { e.stopPropagation(); onDelete(file.id); }}
+            aria-label={t('knowledge.deleteAria', { name: file.name })}
+          >
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        )}
       </div>
     </Card>
   );

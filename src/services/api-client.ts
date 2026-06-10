@@ -1,5 +1,5 @@
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
-import { getAuthToken } from '../stores/auth';
+import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
@@ -19,13 +19,6 @@ class ApiClient {
 
   private url(path: string): string {
     return `${this.baseUrl}${path}`;
-  }
-
-  private authHeaders(): Record<string, string> {
-    const token = getAuthToken();
-    const headers: Record<string, string> = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    return headers;
   }
 
   private async ensureOk(response: Response, fallbackMessage: string): Promise<void> {
@@ -53,9 +46,9 @@ class ApiClient {
     if (body.collection_id) payload.collection_id = body.collection_id;
     if (body.styleId) payload.styleId = body.styleId;
 
-    const res = await fetch(this.url(API_ENDPOINTS.CHAT), {
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.CHAT), {
       method: 'POST',
-      headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
       signal,
     });
@@ -70,7 +63,7 @@ class ApiClient {
   // ─── Personas ─────────────────────────────────────────────────
 
   async listPersonas(): Promise<Persona[]> {
-    const res = await fetch(this.url(API_ENDPOINTS.PERSONAS), { headers: this.authHeaders() });
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PERSONAS));
     await this.ensureOk(res, 'Failed to load personas.');
     const data = await res.json();
     const list = Array.isArray(data) ? data : data.personas || [];
@@ -78,9 +71,9 @@ class ApiClient {
   }
 
   async createPersona(req: CreatePersonaRequest): Promise<Persona> {
-    const res = await fetch(this.url(API_ENDPOINTS.PERSONAS), {
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PERSONAS), {
       method: 'POST',
-      headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: req.name,
         systemPrompt: req.systemPrompt,
@@ -107,9 +100,9 @@ class ApiClient {
     if (req.newsEnabled !== undefined) body.newsEnabled = req.newsEnabled;
     if (req.context !== undefined) body.context = req.context;
 
-    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
       method: 'PUT',
-      headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     await this.ensureOk(res, 'Failed to update persona.');
@@ -117,9 +110,8 @@ class ApiClient {
   }
 
   async deletePersona(id: string): Promise<void> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
       method: 'DELETE',
-      headers: this.authHeaders(),
     });
     await this.ensureOk(res, 'Failed to delete persona.');
   }
@@ -127,7 +119,7 @@ class ApiClient {
   // ─── Persona Documents ────────────────────────────────────────
 
   async listPersonaDocuments(personaId: string): Promise<PersonaDocument[]> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents`, { headers: this.authHeaders() });
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents`);
     await this.ensureOk(res, 'Failed to load persona documents.');
     const data = await res.json();
     return (data as PersonaDocument[]).map((d) => ({
@@ -141,9 +133,8 @@ class ApiClient {
     formData.append('file', file);
     onProgress?.(10);
 
-    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/upload`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/upload`, {
       method: 'POST',
-      headers: this.authHeaders(),
       body: formData,
     });
     onProgress?.(90);
@@ -155,9 +146,8 @@ class ApiClient {
   }
 
   async deletePersonaDocument(personaId: string, docId: string): Promise<void> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
       method: 'DELETE',
-      headers: this.authHeaders(),
     });
     await this.ensureOk(res, 'Failed to delete the document.');
   }
@@ -165,7 +155,7 @@ class ApiClient {
   // ─── Documents ────────────────────────────────────────────────
 
   async listDocuments(): Promise<KnowledgeFile[]> {
-    const res = await fetch(this.url(API_ENDPOINTS.DOCUMENTS), { headers: this.authHeaders() });
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.DOCUMENTS));
     await this.ensureOk(res, 'Failed to load documents.');
     const data = await res.json();
     return (Array.isArray(data) ? data : data.files || []).map(mapDocument);
@@ -175,10 +165,9 @@ class ApiClient {
     const formData = new FormData();
     formData.append('file', file);
 
-    const res = await fetch(this.url(API_ENDPOINTS.DOCUMENTS_UPLOAD), {
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.DOCUMENTS_UPLOAD), {
       method: 'POST',
       body: formData,
-      headers: this.authHeaders(),
     });
 
     await this.ensureOk(res, 'Failed to upload the document.');
@@ -191,7 +180,7 @@ class ApiClient {
     const maxAttempts = 60;
     while (attempts < maxAttempts) {
       await new Promise((r) => setTimeout(r, 1000));
-      const statusRes = await fetch(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`), { headers: this.authHeaders() });
+      const statusRes = await fetchWithAuth(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`));
       if (!statusRes.ok) break;
       const status = await statusRes.json();
       onProgress?.(30 + Math.min(attempts / maxAttempts, 1) * 70);
@@ -210,7 +199,7 @@ class ApiClient {
     }
 
     // Return what we have after polling
-    const statusRes = await fetch(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`), { headers: this.authHeaders() });
+    const statusRes = await fetchWithAuth(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`));
     await this.ensureOk(statusRes, 'Failed to read document indexing status.');
     const finalStatus = await statusRes.json();
     onProgress?.(100);
@@ -218,9 +207,8 @@ class ApiClient {
   }
 
   async deleteDocument(id: string): Promise<void> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.DOCUMENTS)}/${id}`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.DOCUMENTS)}/${id}`, {
       method: 'DELETE',
-      headers: this.authHeaders(),
     });
     await this.ensureOk(res, 'Failed to delete the document.');
   }
@@ -228,7 +216,7 @@ class ApiClient {
   // ─── Conversations ────────────────────────────────────────────
 
   async listConversations(): Promise<Conversation[]> {
-    const res = await fetch(this.url(API_ENDPOINTS.CONVERSATIONS), { headers: this.authHeaders() });
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.CONVERSATIONS));
     await this.ensureOk(res, 'Failed to load conversations.');
     const data = await res.json();
     const list = Array.isArray(data) ? data : (data.conversations as unknown[]) ?? [];
@@ -236,15 +224,14 @@ class ApiClient {
   }
 
   async getConversationMessages(id: string): Promise<ConversationMessage[]> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`, { headers: this.authHeaders() });
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/messages`);
     await this.ensureOk(res, 'Failed to load the conversation.');
     return res.json();
   }
 
   async deleteConversation(id: string): Promise<void> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}`, {
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}`, {
       method: 'DELETE',
-      headers: this.authHeaders(),
     });
     await this.ensureOk(res, 'Failed to delete the conversation.');
   }
@@ -255,10 +242,9 @@ class ApiClient {
     const formData = new FormData();
     formData.append('file', file);
 
-    const res = await fetch(this.url(API_ENDPOINTS.PRODUCT_MEDIA_UPLOAD), {
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PRODUCT_MEDIA_UPLOAD), {
       method: 'POST',
       body: formData,
-      headers: this.authHeaders(),
     });
 
     await this.ensureOk(res, 'Failed to upload the media file.');
@@ -280,9 +266,9 @@ class ApiClient {
     media_ids?: string[];
     collection_id?: string;
   }): Promise<ProductChatResponse> {
-    const res = await fetch(this.url(API_ENDPOINTS.PRODUCT_CHAT), {
+    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PRODUCT_CHAT), {
       method: 'POST',
-      headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
 
@@ -300,18 +286,18 @@ class ApiClient {
   // ─── Share ─────────────────────────────────────────────────────
 
   async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'POST', headers: this.authHeaders() });
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'POST' });
     await this.ensureOk(res, 'Failed to create a share link.');
     return res.json();
   }
 
   async unshareConversation(id: string): Promise<void> {
-    const res = await fetch(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'DELETE', headers: this.authHeaders() });
+    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.CONVERSATIONS)}/${id}/share`, { method: 'DELETE' });
     await this.ensureOk(res, 'Failed to remove the share link.');
   }
 
   async getSharedConversation(shareId: string): Promise<any> {
-    const res = await fetch(this.url(`/shared/${shareId}`), { headers: this.authHeaders() });
+    const res = await fetchWithAuth(this.url(`/shared/${shareId}`));
     await this.ensureOk(res, 'Failed to load the shared conversation.');
     return res.json();
   }

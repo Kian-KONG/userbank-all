@@ -1,5 +1,7 @@
 // === Knowledge file entity ===
 
+export type KnowledgeFileSource = 'seed' | 'upload';
+
 export interface KnowledgeFile {
   id: string;
   name: string;
@@ -7,6 +9,7 @@ export interface KnowledgeFile {
   type: string;
   url: string;
   status: KnowledgeFileStatus;
+  source?: KnowledgeFileSource;
   uploadedAt: number;
   summary?: string;
 }

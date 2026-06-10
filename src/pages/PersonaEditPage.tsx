@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { ROUTES } from '@/constants';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import {
   useUpdatePersonaMutation,
 } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
-import type { CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
+import { isOrgPersona, type CreatePersonaRequest, type UpdatePersonaRequest } from '@/types/persona';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
@@ -72,6 +73,21 @@ export function PersonaEditPage() {
 
   if (!isNew && loadError && personas.length === 0) {
     return <ErrorMessage message={loadError} />;
+  }
+
+  if (!isNew && persona && isOrgPersona(persona)) {
+    return (
+      <main className="mx-auto max-w-[1120px] px-4 py-6">
+        <button
+          onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
+        >
+          <ArrowLeft className="h-3 w-3" />
+          {t('persona.backToList')}
+        </button>
+        <ErrorMessage message={t('persona.orgNotEditable')} />
+      </main>
+    );
   }
 
   if (!isNew && !persona && personas.length > 0) {

@@ -255,6 +255,7 @@
     "nowPlaying": "Jetzt läuft",
     "nowPlaying.close": "Schließen",
     "notFound": "Persona nicht gefunden",
+    "orgNotEditable": "Organisations-Personas können nicht bearbeitet werden.",
     "news": {
       "title": "Aktuelle Nachrichten",
       "empty": "Keine aktuellen Nachrichten gefunden",
@@ -274,6 +275,7 @@
     "notFound": "Projekt nicht gefunden",
     "csvRowCount": "{{filename}} ({{count}} Zeilen)",
     "score": "Punktzahl",
+    "scoreUnavailableTitle": "Bewertung noch nicht durchgeführt",
     "backToList": "Zurück zu Projekten",
     "draft": "Entwurf",
     "drafted": "Drafted",
