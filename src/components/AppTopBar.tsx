@@ -1,4 +1,4 @@
-import { Bell, ChevronDown } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { LandingQuickActions } from '@/features/persona/components/LandingQuickActions';
@@ -15,13 +15,9 @@ export function AppTopBar({ personas = [] }: Props) {
     <header className="sticky top-0 z-10 shrink-0 pl-8 pr-6 lg:pr-10 py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col items-start gap-3">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 text-[20px] font-bold text-foreground hover:opacity-80 transition-opacity"
-          >
+          <h1 className="text-[20px] font-bold text-foreground">
             {t('app.workspace')}
-            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-          </button>
+          </h1>
           <LandingQuickActions personas={personas} />
         </div>
 
