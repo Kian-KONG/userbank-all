@@ -18,6 +18,7 @@
   --color-bg-message-user: #007bc0;
   --color-bg-button: #007bc0;
   --color-bg-active: #c8ecff;
+  --color-bg-hover: rgba(233, 247, 255, 0.5);
   --color-bg-highlight: #c8ecff;
   --color-text-link: #007bc0;
 }
@@ -26,6 +27,7 @@
   --color-bg-message-user: #2eb1a5;
   --color-bg-button: #2eb1a5;
   --color-bg-active: #def2f1;
+  --color-bg-hover: rgba(222, 242, 241, 0.7);
   --color-bg-highlight: #b8e8e3;
   --color-text-link: #2eb1a5;
 }

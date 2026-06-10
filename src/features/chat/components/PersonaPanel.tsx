@@ -7,6 +7,7 @@ import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuer
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { cn } from '@/lib/utils';
+import { audienceStyleForPersona } from '@/lib/interview-style';
 import { useChatStore } from '@/stores/chat';
 import { ChatOutputSection } from './ChatOutputSection';
 import { isOrgPersona, type Persona } from '@/types/persona';
@@ -25,6 +26,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const personaAudience = audienceStyleForPersona(persona, interviewStyle);
   const traits = persona.traits;
   const documentsQuery = usePersonaDocumentsQuery(persona.id);
   const documents = documentsQuery.data ?? [];
@@ -98,7 +100,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
     <div className="h-full flex flex-col bg-sidebar">
       <div className="min-w-0 flex-1 overflow-y-auto scrollbar-none px-8 py-3 text-left">
         <div className="flex items-center gap-3">
-          <PersonaAvatar persona={persona} size="sm" audience={interviewStyle} />
+          <PersonaAvatar persona={persona} size="sm" audience={personaAudience} />
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <h2 className="truncate text-lg font-bold">{persona.name}</h2>
             {!isOrgPersona(persona) && (
@@ -116,7 +118,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
 
         <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
           {metaTags.map((tag) => (
-            <PersonaTag key={tag} title={tag}>
+            <PersonaTag key={tag} title={tag} audience={personaAudience}>
               {tag}
             </PersonaTag>
           ))}
@@ -143,6 +145,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
             <PersonaTag
               key={tag}
               className="font-medium"
+              audience={personaAudience}
             >
               {tag}
             </PersonaTag>

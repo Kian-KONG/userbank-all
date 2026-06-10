@@ -251,7 +251,7 @@ export function ConversationList({
     const displayName = trackPersonas.map((p) => p.name).join(', ');
 
     return (
-      <div key={key}>
+      <div key={key} data-interview-style={style}>
         <button
           type="button"
           onClick={() => {

@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { apiClient } from '@/services/api-client';
 import { getErrorMessage } from '@/lib/errors';
+import { INTERVIEW_THEME } from '@/lib/interview-style';
 import { OutputActionButton } from './OutputActionButton';
 
 interface Props {
@@ -24,6 +25,7 @@ export function ChatOutputSection({ conversationId: conversationIdProp }: Props)
   const storeConversationId = useChatStore((s) => s.conversationId);
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
+  const interviewStyle = useChatStore((s) => s.interviewStyle);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +60,7 @@ export function ChatOutputSection({ conversationId: conversationIdProp }: Props)
           onClick={() => { void handleExportPdf(); }}
           disabled={!canExport}
           loading={exporting}
-          backgroundColor="#E9F7FF"
+          backgroundColor={INTERVIEW_THEME[interviewStyle].soft}
         />
       </div>
       {error && (
