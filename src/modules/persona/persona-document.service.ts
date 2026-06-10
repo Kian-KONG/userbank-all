@@ -4,12 +4,15 @@ import { db, personaDocuments } from '../../plugins/db.js';
 import { eq, desc } from 'drizzle-orm';
 import { parseDocument } from '../indexing/mineru.client.js';
 
+export type PersonaDocumentSource = 'seed' | 'upload';
+
 export interface PersonaDocumentRow {
   id: string;
   personaId: string;
   filename: string;
   content: string;
   structure: string | null;
+  source: PersonaDocumentSource;
   createdAt: string;
 }
 
@@ -20,7 +23,7 @@ export interface DocTreeNode {
   children: DocTreeNode[];
 }
 
-function extractStructure(markdown: string): DocTreeNode[] {
+export function extractDocumentStructure(markdown: string): DocTreeNode[] {
   const lines = markdown.split('\n');
   const root: DocTreeNode[] = [];
   const stack: DocTreeNode[] = [];
@@ -60,7 +63,7 @@ export async function uploadPersonaDocument(
   filePath: string,
 ): Promise<PersonaDocumentRow> {
   const parsed = await parseDocument(filePath);
-  const structure = extractStructure(parsed.markdown);
+  const structure = extractDocumentStructure(parsed.markdown);
 
   const now = new Date().toISOString();
   const row: PersonaDocumentRow = {
@@ -69,6 +72,7 @@ export async function uploadPersonaDocument(
     filename,
     content: parsed.markdown,
     structure: structure.length > 0 ? JSON.stringify(structure) : null,
+    source: 'upload',
     createdAt: now,
   };
 
@@ -92,6 +96,7 @@ export async function getPersonaDocument(docId: string): Promise<PersonaDocument
 export async function deletePersonaDocument(docId: string): Promise<boolean> {
   const doc = await getPersonaDocument(docId);
   if (!doc) return false;
+  if (doc.source === 'seed') return false;
   await db.delete(personaDocuments).where(eq(personaDocuments.id, docId));
   return true;
 }

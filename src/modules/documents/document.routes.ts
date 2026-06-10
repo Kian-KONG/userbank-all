@@ -34,6 +34,10 @@ export async function documentRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
+    if (doc.source === 'seed') {
+      return reply.status(403).send({ error: 'Seed documents cannot be deleted' });
+    }
+
     const deleted = await deleteDocument(id);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });
     return reply.status(204).send();

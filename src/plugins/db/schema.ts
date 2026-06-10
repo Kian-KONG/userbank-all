@@ -11,6 +11,7 @@ export const documents = pgTable('documents', {
   size: integer('size').default(0),
   mimeType: text('mime_type'),
   groupId: text('group_id'),
+  source: text('source').notNull().default('upload'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -47,6 +48,7 @@ export const personaDocuments = pgTable('persona_documents', {
   filename: text('filename').notNull(),
   content: text('content').notNull().default(''),
   structure: text('structure'),
+  source: text('source').notNull().default('upload'),
   createdAt: text('created_at').notNull(),
 });
 

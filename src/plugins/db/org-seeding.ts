@@ -16,6 +16,8 @@ import {
   type SeedPersonaChatsFile,
 } from '../../modules/persona/persona-seed-chat.service.js';
 import type { Persona } from '../../modules/persona/persona.service.js';
+import { seedKnowledgeDocumentsForOrg } from '../../modules/documents/knowledge-document-seed.service.js';
+import { seedPersonaDocumentsForOrg } from '../../modules/persona/persona-document-seed.service.js';
 import {
   loadSeedManifest,
   resolveSeedFileCandidates,
@@ -50,6 +52,8 @@ export async function ensureOrgSeeded(pool: Pool, orgId: string): Promise<void> 
   await cleanupStaleOrgSeedRows(pool, orgIdTrimmed);
   await cleanupOrphanSeedConversations(pool, orgIdTrimmed);
   await seedPersonasForOrg(pool, orgIdTrimmed);
+  await seedPersonaDocumentsForOrg(pool, orgIdTrimmed);
+  await seedKnowledgeDocumentsForOrg(pool, orgIdTrimmed);
   await seedGroupChatsForOrg(pool, orgIdTrimmed);
   await seedProductsForOrg(pool, orgIdTrimmed);
 }

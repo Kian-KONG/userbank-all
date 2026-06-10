@@ -183,6 +183,8 @@ function getMigrationStatements(): string[] {
       PRIMARY KEY (conversation_id, persona_id)
     )`,
     `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE persona_documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
+    `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
   ];
 }
 
@@ -204,6 +206,32 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await cleanupOrphanConversations(pool);
   await cleanupLegacySingleSeedChats(pool);
   await backfillSeedConversationTitles(pool);
+  await cleanupDuplicateSegmentationKnowledgeDocuments(pool);
+}
+
+async function cleanupDuplicateSegmentationKnowledgeDocuments(pool: Pool): Promise<void> {
+  const filenames = [
+    'Bosch HC Segmentation B2C Profiles.pdf',
+    'Bosch HC Segmentation B2B Profiles.pdf',
+    'B2B Partner Segmentation Profiles.pdf',
+  ];
+
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id
+     FROM documents
+     WHERE filename = ANY($1::text[])
+       AND id NOT LIKE '%::seed-knowledge::%'`,
+    [filenames],
+  );
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const staleIds = rows.map((row) => row.id);
+  await pool.query(`DELETE FROM document_chunks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM tasks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM documents WHERE id = ANY($1::text[])`, [staleIds]);
 }
 
 /** Remove legacy seed-lei-jun (雷军) data; keep other seed interviews. */
