@@ -255,6 +255,7 @@
     "nowPlaying": "Now Playing",
     "nowPlaying.close": "Close",
     "notFound": "Persona not found",
+    "orgNotEditable": "Organization personas cannot be edited.",
     "news": {
       "title": "Latest News",
       "empty": "No recent news found",

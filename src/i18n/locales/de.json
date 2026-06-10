@@ -255,6 +255,7 @@
     "nowPlaying": "Jetzt läuft",
     "nowPlaying.close": "Schließen",
     "notFound": "Persona nicht gefunden",
+    "orgNotEditable": "Organisations-Personas können nicht bearbeitet werden.",
     "news": {
       "title": "Aktuelle Nachrichten",
       "empty": "Keine aktuellen Nachrichten gefunden",

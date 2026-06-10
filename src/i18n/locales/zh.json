@@ -255,6 +255,7 @@
     "nowPlaying": "正在播放",
     "nowPlaying.close": "关闭",
     "notFound": "人格未找到",
+    "orgNotEditable": "组织 Persona 不可编辑。",
     "news": {
       "title": "最新动态",
       "empty": "暂无相关新闻",

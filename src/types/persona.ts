@@ -38,6 +38,10 @@ export interface Persona {
   updatedAt: number;
 }
 
+export function isOrgPersona(persona: Pick<Persona, 'source'>): boolean {
+  return persona.source === 'seed';
+}
+
 // === API request types ===
 
 export interface CreatePersonaRequest {

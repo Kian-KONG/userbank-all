@@ -7,7 +7,7 @@ import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
-import type { Persona } from '@/types/persona';
+import { isOrgPersona, type Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
@@ -76,14 +76,16 @@ export function PersonaPanel({ persona }: Props) {
           <PersonaAvatar persona={persona} size="sm" audience={interviewStyle} />
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <h2 className="truncate text-lg font-bold">{persona.name}</h2>
-            <button
-              type="button"
-              onClick={() => navigate(`/persona/management/${persona.id}`)}
-              className="h-6 w-6 inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground transition-colors"
-              aria-label={t('persona.form.edit')}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
+            {!isOrgPersona(persona) && (
+              <button
+                type="button"
+                onClick={() => navigate(`/persona/management/${persona.id}`)}
+                className="h-6 w-6 inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover hover:text-foreground transition-colors"
+                aria-label={t('persona.form.edit')}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
 
