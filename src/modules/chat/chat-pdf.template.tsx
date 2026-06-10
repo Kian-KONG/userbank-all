@@ -4,10 +4,12 @@ import {
   Page,
   View,
   Text,
+  Image,
   StyleSheet,
   renderToBuffer,
 } from '@react-pdf/renderer';
 import { marked, type Token, type Tokens } from 'marked';
+import { PDF_LOGO_SRC, PDF_UX_MARK_SRC } from './chat-pdf.assets.js';
 
 export interface ChatPdfMessage {
   role: 'user' | 'assistant';
@@ -58,12 +60,21 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     marginBottom: 20,
   },
+  headerBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  logo: {
+    width: 20,
+    height: 20,
+    marginRight: 8,
+  },
   appName: {
     fontSize: 11,
     letterSpacing: 0.4,
     textTransform: 'uppercase',
     fontWeight: 600,
-    marginBottom: 8,
   },
   title: {
     fontSize: 20,
@@ -142,9 +153,17 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  footerText: {
     color: '#9ca3af',
     fontSize: 10,
-    textAlign: 'center',
+  },
+  uxMark: {
+    width: 85,
+    height: 16,
   },
 });
 
@@ -337,7 +356,10 @@ function ChatPdfDocumentView({ doc }: { doc: ChatPdfDocument }) {
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={[styles.appName, { color: theme.accent }]}>{doc.appName}</Text>
+          <View style={styles.headerBrandRow}>
+            <Image src={PDF_LOGO_SRC} style={styles.logo} />
+            <Text style={[styles.appName, { color: theme.accent }]}>{doc.appName}</Text>
+          </View>
           <Text style={styles.title}>{doc.title}</Text>
           <Text style={styles.subtitle}>{subtitleParts.join(' · ')}</Text>
         </View>
@@ -348,7 +370,10 @@ function ChatPdfDocumentView({ doc }: { doc: ChatPdfDocument }) {
           ))}
         </View>
 
-        <Text style={styles.footer}>Exported from {doc.appName}</Text>
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Exported from {doc.appName}</Text>
+          <Image src={PDF_UX_MARK_SRC} style={styles.uxMark} />
+        </View>
       </Page>
     </Document>
   );

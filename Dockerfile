@@ -24,6 +24,7 @@ RUN groupadd --system app && useradd --system --gid app --create-home --home-dir
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY package.json ./
+COPY assets/ ./assets/
 COPY seed/ ./seed/
 USER app
 EXPOSE 3000

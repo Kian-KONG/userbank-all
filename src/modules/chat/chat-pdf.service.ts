@@ -14,6 +14,25 @@ import {
 
 const APP_NAME = 'User Bank';
 
+export type PdfInterviewStyle = 'interview_b2b' | 'interview_b2c';
+
+export function resolveConversationPdfStyleId(
+  conversationStyleId: string | null | undefined,
+  personaSegments: Array<'B2B' | 'B2C' | undefined>,
+): PdfInterviewStyle {
+  if (conversationStyleId === 'interview_b2c') return 'interview_b2c';
+  if (conversationStyleId === 'interview_b2b') return 'interview_b2b';
+
+  const segments = personaSegments.filter(
+    (segment): segment is 'B2B' | 'B2C' => segment === 'B2B' || segment === 'B2C',
+  );
+  if (segments.length > 0 && segments.every((segment) => segment === segments[0])) {
+    return segments[0] === 'B2C' ? 'interview_b2c' : 'interview_b2b';
+  }
+
+  return 'interview_b2b';
+}
+
 function formatExportDate(date: Date): string {
   return date.toLocaleString('en-GB', {
     month: 'short',
@@ -82,11 +101,10 @@ export async function buildConversationPdfDocument(
     sessionDate: formatSessionDate(conversation.createdAt),
     isGroup,
     personaLabel,
-    styleId: conversation.styleId === 'interview_b2c'
-      ? 'interview_b2c'
-      : conversation.styleId === 'interview_b2b'
-        ? 'interview_b2b'
-        : null,
+    styleId: resolveConversationPdfStyleId(
+      conversation.styleId,
+      personaRecords.map((persona) => persona?.traits?.segment),
+    ),
     messages: toPdfMessages(messageRows, personaNames, personaRecords[0]?.name),
   };
 
