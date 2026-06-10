@@ -113,6 +113,7 @@ services:
       OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
     volumes:
       - ./data:/app/data
+      - ./seed:/app/seed:ro
     networks:
       default:
         aliases:
