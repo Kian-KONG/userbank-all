@@ -28,7 +28,7 @@ export function PersonaAudienceBadge({ style, className, floating = true, size =
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-full border-2 border-white font-bold text-white',
+        'inline-flex items-center justify-center rounded-full border-2 border-white font-bold text-white pointer-events-none z-20',
         placement,
         className,
       )}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Check, X } from 'lucide-react';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
@@ -57,8 +58,8 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <button
         type="button"
         className="absolute inset-0 bg-black/40"
@@ -92,7 +93,7 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto scrollbar-none px-3 py-3">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-none px-4 py-3">
           {filteredPersonas.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">
               {t('persona.pool.emptyDesc')}
@@ -122,7 +123,9 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
                       >
                         {isSelected && <Check className="h-3 w-3" />}
                       </div>
-                      <PersonaAvatar persona={persona} size="sm" audience={style} />
+                      <div className="flex h-12 w-12 shrink-0 items-end justify-end overflow-visible pr-0.5 pb-0.5">
+                        <PersonaAvatar persona={persona} size="sm" audience={style} />
+                      </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">{persona.name}</p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -152,6 +155,7 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

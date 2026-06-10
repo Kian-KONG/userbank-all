@@ -46,7 +46,7 @@ export function PersonaAvatar({ persona, size = 'md', audience }: Props) {
   const badgeSize = size === 'northStar' ? 'lg' : 'sm';
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative shrink-0 overflow-visible">
       {avatarNode}
       <PersonaAudienceBadge style={audience} size={badgeSize} />
     </div>

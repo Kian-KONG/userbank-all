@@ -67,7 +67,7 @@ export function PersonaLandingPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <AppTopBar />
+      <AppTopBar personas={personas} />
 
       <main className="flex-1 overflow-y-auto scrollbar-none py-8 pl-8 pr-6">
         <section className="w-full pb-10">

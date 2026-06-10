@@ -77,6 +77,10 @@
       "unknownSegment": "B2B/B2C",
       "noConversations": "No chats",
       "conversationCount": "{{count}} chats"
+    },
+    "quickActions": {
+      "startChat": "Start New Chat / Group Chat",
+      "uploadIdeas": "Upload New Ideas"
     }
   },
   "chat": {
