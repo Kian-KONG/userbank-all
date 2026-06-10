@@ -38,6 +38,19 @@ function getConfiguredDefaultPack(manifest?: SeedManifestFile | null): string {
     || 'default';
 }
 
+export function hasExplicitOrgPackMapping(
+  orgId: string,
+  manifest?: SeedManifestFile | null,
+): boolean {
+  const envOverrides = getOrgPackOverrides();
+  if (envOverrides[orgId]) {
+    return true;
+  }
+
+  const fileMapping = manifest?.orgPacks ?? {};
+  return Boolean(fileMapping[orgId]);
+}
+
 export function resolveSeedPackForOrg(orgId: string, manifest?: SeedManifestFile | null): string {
   const envOverrides = getOrgPackOverrides();
   if (envOverrides[orgId]) {
@@ -80,9 +93,16 @@ export async function resolveSeedFileCandidates(
   const pack = resolveSeedPackForOrg(orgId, manifest);
   const fileName = resource === 'personas' ? 'seed-personas.json' : 'seed-products.json';
   const cwd = process.cwd();
+  const primary = join(cwd, 'seed', 'packs', pack, fileName);
+
+  // Do not fall back to the default seed pack when an org is explicitly mapped to
+  // empty (or any non-default pack). Otherwise "no seed" orgs would still get demo data.
+  if (pack === 'empty' || hasExplicitOrgPackMapping(orgId, manifest)) {
+    return [primary];
+  }
 
   return [
-    join(cwd, 'seed', 'packs', pack, fileName),
+    primary,
     join(cwd, 'seed', 'packs', 'default', fileName),
     join(cwd, 'seed', fileName),
     join(cwd, 'data', fileName),

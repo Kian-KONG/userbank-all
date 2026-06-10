@@ -1,4 +1,7 @@
 {
-  "defaultPack": "default",
-  "orgPacks": {}
+  "defaultPack": "empty",
+  "orgPacks": {
+    "local-dev": "default",
+    "36301gqrzxt4": "default"
+  }
 }
