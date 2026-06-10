@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,9 +10,9 @@ import { getErrorMessage } from '../lib/errors';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
 import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
-import type { CsvUploadResponse } from '../types/product-project';
+import { PersonaTag } from '@/components/PersonaTag';
+import type { CsvUploadResponse, ProductProject } from '../types/product-project';
 import { ROUTES } from '@/constants';
 
 const PRODUCT_COLORS = ['#E8A87C', '#5BA0B2', '#D4A0A0', '#A8C4A2', '#D4A574', '#6B8CAB', '#C4B7A6', '#B8A9C9'];
@@ -40,8 +40,30 @@ function ProductIcon({ name }: { name: string }) {
   );
 }
 
+const EVALUATION_TAG_COLORS = {
+  drafted: '#43464a',
+  evaluated: '#419e98',
+} as const;
+
+function evaluationTagStyle(status: ProductProject['status']): CSSProperties {
+  const color = status === 'tested' ? EVALUATION_TAG_COLORS.evaluated : EVALUATION_TAG_COLORS.drafted;
+  return {
+    backgroundColor: `${color}33`,
+    color,
+  };
+}
+
+function formatEvaluatedAt(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function evaluationLabel(project: ProductProject, locale: string, drafted: string): string {
+  if (project.status !== 'tested') return drafted;
+  return formatEvaluatedAt(project.updatedAt, locale);
+}
+
 export function ProductListPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const projectsQuery = useProductProjectsQuery();
   const deleteProjectMutation = useDeleteProductProjectMutation();
@@ -161,9 +183,15 @@ export function ProductListPage() {
               <p className="text-sm font-medium truncate">{p.name}</p>
               {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
             </div>
-            <Badge variant={p.status === 'tested' ? 'default' : 'secondary'} className="text-[10px]">
-              {p.status === 'tested' ? t('product.tested') : t('product.draft')}
-            </Badge>
+            <div className="flex shrink-0 min-w-[108px] justify-center">
+              <PersonaTag
+                className="inline-flex items-center justify-center text-center text-[11px] tabular-nums"
+                style={evaluationTagStyle(p.status)}
+                title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
+              >
+                {evaluationLabel(p, i18n.language, t('product.drafted'))}
+              </PersonaTag>
+            </div>
             <button
               onClick={e => { e.stopPropagation(); void deleteProjectMutation.mutateAsync(p.id); }}
               className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"

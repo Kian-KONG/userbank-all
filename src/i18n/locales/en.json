@@ -271,6 +271,7 @@
     "score": "Score",
     "backToList": "Back to projects",
     "draft": "Draft",
+    "drafted": "Drafted",
     "tested": "Tested",
     "runTest": "Run Evaluation",
     "reRun": "Re-evaluate",

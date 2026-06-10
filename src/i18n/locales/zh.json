@@ -271,6 +271,7 @@
     "score": "分数",
     "backToList": "返回项目列表",
     "draft": "草稿",
+    "drafted": "Drafted",
     "tested": "已评估",
     "runTest": "运行评估",
     "reRun": "重新评估",
