@@ -110,12 +110,14 @@ export function PersonaDocumentPanel({ personaId }: Props) {
           >
             <FileText className="h-3 w-3" />
             <span className="max-w-[120px] truncate">{doc.filename}</span>
-            <button
-              onClick={(ev) => { ev.stopPropagation(); handleDelete(doc.id); }}
-              className="ml-0.5 p-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
-            >
-              <Trash2 className="h-3 w-3" />
-            </button>
+            {doc.source !== 'seed' && (
+              <button
+                onClick={(ev) => { ev.stopPropagation(); handleDelete(doc.id); }}
+                className="ml-0.5 p-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            )}
           </button>
         ))}
 

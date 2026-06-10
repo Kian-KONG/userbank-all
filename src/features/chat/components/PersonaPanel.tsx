@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
+import { usePersonaDocumentsQuery } from '@/features/persona/hooks/usePersonaDocumentQueries';
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
@@ -23,6 +24,8 @@ export function PersonaPanel({ persona }: Props) {
   const navigate = useNavigate();
   const interviewStyle = useChatStore((s) => s.interviewStyle);
   const traits = persona.traits;
+  const documentsQuery = usePersonaDocumentsQuery(persona.id);
+  const documents = documentsQuery.data ?? [];
   const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
   const news = newsQuery.data ?? [];
   const newsLoading = newsQuery.isPending;
@@ -56,6 +59,22 @@ export function PersonaPanel({ persona }: Props) {
   }, [traits, persona]);
 
   const theyKnowItems = useMemo(() => {
+    if (documents.length > 0) {
+      const isSegmentationFile = (filename: string) => filename.includes('Segmentation');
+      const sorted = [...documents].sort((a, b) => {
+        const aIsSegmentation = isSegmentationFile(a.filename);
+        const bIsSegmentation = isSegmentationFile(b.filename);
+        if (aIsSegmentation && !bIsSegmentation) return 1;
+        if (!aIsSegmentation && bIsSegmentation) return -1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+      return sorted.map((doc) => ({
+        id: doc.id,
+        text: doc.filename,
+        date: formatNewsDate(doc.createdAt),
+      }));
+    }
+
     const items =
       (traits?.preferences?.length ? traits.preferences : undefined) ??
       (traits?.goals?.length ? traits.goals : undefined) ??
@@ -64,10 +83,11 @@ export function PersonaPanel({ persona }: Props) {
       [];
     if (items.length === 0) return [];
     return items.slice(0, 4).map((text, i) => ({
+      id: `${text}-${i}`,
       text,
       date: formatNewsDate(new Date(Date.now() - i * 86400000 * 7).toISOString()),
     }));
-  }, [traits, persona.context?.topics]);
+  }, [documents, traits, persona.context?.topics]);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
@@ -127,13 +147,16 @@ export function PersonaPanel({ persona }: Props) {
 
         <section className="mt-6">
           <h3 className="text-sm font-bold mb-3">{t('chat.theyKnow.title')}</h3>
-          {theyKnowItems.length === 0 && (
+          {documentsQuery.isPending && (
+            <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
+          )}
+          {!documentsQuery.isPending && theyKnowItems.length === 0 && (
             <p className="text-xs text-muted-foreground">{t('chat.theyKnow.empty')}</p>
           )}
           <ul className="space-y-2">
             {theyKnowItems.map((item) => (
               <li
-                key={item.text}
+                key={item.id}
                 className="flex items-start justify-between gap-3 text-sm"
               >
                 <span className="text-foreground/90">{item.text}</span>
