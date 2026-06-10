@@ -76,7 +76,9 @@ export function SharePage() {
 
       <main className="flex-1 mx-auto max-w-[960px] px-4 py-6 w-full">
         <div className="mb-10">
-          <h1 className="text-[1.25rem] font-bold tracking-tight">{data.title}</h1>
+          <h1 className="truncate text-[1.25rem] font-bold tracking-tight" title={data.title}>
+            {data.title}
+          </h1>
           <div className="flex items-center gap-2 mt-2">
             {data.personaName && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium">

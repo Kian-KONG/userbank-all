@@ -49,9 +49,8 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-function formatTitle(title: string, fallback: string): string {
-  const trimmed = title.trim();
-  return trimmed.length > 42 ? `${trimmed.slice(0, 42)}...` : trimmed || fallback;
+function resolveConversationTitle(title: string, fallback: string): string {
+  return title.trim() || fallback;
 }
 
 function convStyle(conv: Conversation, personaMap: Map<string, Persona>): InterviewStyle {
@@ -312,6 +311,7 @@ export function ConversationList({
             )}
             {trackConversations.map((conv) => {
               const isActive = activeConversationId === conv.id;
+              const conversationTitle = resolveConversationTitle(conv.title, t('chat.newConversation'));
               const answerPreview = getAnswerPreview(
                 conv,
                 activeConversationId,
@@ -334,8 +334,8 @@ export function ConversationList({
                     {formatDate(conv.updatedAt)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <p className="truncate text-[10px] font-medium">
-                      {formatTitle(conv.title, t('chat.newConversation'))}
+                    <p className="truncate text-[10px] font-medium" title={conversationTitle}>
+                      {conversationTitle}
                     </p>
                     <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
                       {answerPreview || '\u00A0'}
