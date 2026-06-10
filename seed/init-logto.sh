@@ -15,6 +15,7 @@ set -euo pipefail
 #   LOGTO_REDIRECT_URI  (default: http://localhost:5173/callback)
 #   LOGTO_POST_LOGOUT   (default: http://localhost:5173)
 #   LOGTO_CORS_ORIGIN   (default: http://localhost:5173)
+#   LOGTO_TENANT_ID     (default: default — OSS Experience/OIDC tenant; admin console uses admin)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -24,7 +25,8 @@ LOGTO_DB_URL="postgresql://postgres:${LOGTO_DB_PASSWORD}@postgres-logto:5432/log
 LOGTO_IMAGE="${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}"
 LOGTO_POSTGRES_IMAGE="${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}"
 
-TENANT_ID="admin"
+# Self-hosted auth.userbank.tech resolves to the default tenant, not admin.
+TENANT_ID="${LOGTO_TENANT_ID:-default}"
 APP_ID="${LOGTO_APP_ID:-userbank-web-dev}"
 APP_NAME="${LOGTO_APP_NAME:-UserBank Web}"
 RESOURCE_ID="${LOGTO_RESOURCE_ID:-userbank-api-dev}"
@@ -157,7 +159,9 @@ SELECT
   '{}'::jsonb,
   false,
   now()
-WHERE NOT EXISTS (SELECT 1 FROM applications WHERE id = '$APP_ID')
+WHERE NOT EXISTS (
+  SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID'
+)
 RETURNING 'inserted';
 SQL
 )" || true
@@ -173,11 +177,27 @@ WHERE NOT EXISTS (
 SQL
   APP_CREATED=true
   echo "    Created app: $APP_ID"
-elif run_psql_query "SELECT 1 FROM applications WHERE id = '$APP_ID'" | grep -q 1; then
+elif run_psql_query "SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID'" | grep -q 1; then
   echo "    App already exists: $APP_ID (updating OAuth metadata)"
   run_psql_exec <<SQL
 UPDATE applications
 SET
+  oidc_client_metadata = jsonb_build_object(
+    'redirectUris', jsonb_build_array('$REDIRECT_URI'),
+    'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
+  ),
+  custom_client_metadata = jsonb_build_object(
+    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')
+  )
+WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID';
+SQL
+elif run_psql_query "SELECT 1 FROM applications WHERE id = '$APP_ID' AND tenant_id <> '$TENANT_ID'" | grep -q 1; then
+  echo "    App $APP_ID exists under wrong tenant — moving to $TENANT_ID"
+  run_psql_exec <<SQL
+UPDATE application_secrets SET tenant_id = '$TENANT_ID' WHERE application_id = '$APP_ID';
+UPDATE applications
+SET
+  tenant_id = '$TENANT_ID',
   oidc_client_metadata = jsonb_build_object(
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
@@ -197,12 +217,21 @@ INSERTED="$(run_psql_script <<SQL
 INSERT INTO resources (tenant_id, id, name, indicator, access_token_ttl)
 SELECT
   '$TENANT_ID', '$RESOURCE_ID', '$RESOURCE_NAME', '$RESOURCE_INDICATOR', 3600
-WHERE NOT EXISTS (SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICATOR')
+WHERE NOT EXISTS (
+  SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND indicator = '$RESOURCE_INDICATOR'
+)
 RETURNING 'inserted';
 SQL
 )"
 if [[ "$INSERTED" == "inserted" ]]; then
   echo "    Created resource: $RESOURCE_INDICATOR"
+elif run_psql_query "SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND indicator = '$RESOURCE_INDICATOR'" | grep -q 1; then
+  echo "    Resource already exists: $RESOURCE_INDICATOR"
+elif run_psql_query "SELECT 1 FROM resources WHERE indicator = '$RESOURCE_INDICATOR' AND tenant_id <> '$TENANT_ID'" | grep -q 1; then
+  echo "    Resource exists under wrong tenant — moving to $TENANT_ID"
+  run_psql_exec <<SQL
+UPDATE resources SET tenant_id = '$TENANT_ID' WHERE indicator = '$RESOURCE_INDICATOR';
+SQL
 else
   echo "    Resource already exists: $RESOURCE_INDICATOR"
 fi
