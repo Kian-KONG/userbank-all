@@ -69,7 +69,7 @@ export function PersonaLandingPage() {
     <div className="flex h-full flex-col overflow-hidden">
       <AppTopBar personas={personas} />
 
-      <main className="flex-1 overflow-y-auto scrollbar-none py-8 pl-8 pr-6">
+      <main className="flex-1 overflow-y-auto scrollbar-none pt-2 pb-8 pl-8 pr-6">
         <section className="w-full pb-10">
           <h2 className="mb-6 text-left text-[16px] font-bold">{t('landing.northStar.orgTitle')}</h2>
           <PersonaCardGrid personas={orgPersonas} onPersonaClick={startChat} />
