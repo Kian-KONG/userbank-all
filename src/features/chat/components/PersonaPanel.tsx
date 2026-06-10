@@ -26,7 +26,10 @@ export function PersonaPanel({ persona }: Props) {
   const traits = persona.traits;
   const documentsQuery = usePersonaDocumentsQuery(persona.id);
   const documents = documentsQuery.data ?? [];
-  const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
+  const newsQuery = usePersonaNewsQuery(
+    persona.id,
+    Boolean(persona.newsEnabled) || isOrgPersona(persona),
+  );
   const news = newsQuery.data ?? [];
   const newsLoading = newsQuery.isPending;
   const newsError = newsQuery.error ? t('persona.news.loadError') : null;
