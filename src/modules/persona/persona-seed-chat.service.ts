@@ -188,7 +188,41 @@ export function buildSeedChatForPersona(
   };
 }
 
-function toBaseSeedId(scopedId: string): string {
+/** Anchor for seed chat timestamps — Alexander Schmidt's most recent chat lands on this day. */
+export const SEED_CHAT_ANCHOR_DATE = new Date('2026-06-10T14:00:00.000Z');
+
+/** Days before {@link SEED_CHAT_ANCHOR_DATE} for each persona's newest conversation. */
+const PERSONA_CHAT_DAY_OFFSETS: Record<string, number> = {
+  'seed-b2c-alexander-schmidt': 0,
+  'seed-b2c-thomas-wagner': 11,
+  'seed-b2c-julia-fischer': 8,
+  'seed-b2c-nadine-huber': 5,
+  'seed-b2c-felix-weber': 13,
+  'seed-b2b-dealer-john': 7,
+  'seed-b2b-installer-paul': 4,
+  'seed-b2b-designer-liu': 10,
+};
+
+const GROUP_CHAT_DAY_OFFSETS: Record<string, number> = {
+  'b2b-hvac-delivery-panel': 3,
+};
+
+function hashSeedKey(key: string): number {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+function daysBeforeAnchor(key: string, offsets: Record<string, number>): number {
+  if (key in offsets) {
+    return offsets[key];
+  }
+  return 1 + (hashSeedKey(key) % 12);
+}
+
+export function toBaseSeedId(scopedId: string): string {
   const separator = '::';
   if (!scopedId.includes(separator)) {
     return scopedId;
@@ -196,4 +230,39 @@ function toBaseSeedId(scopedId: string): string {
 
   const parts = scopedId.split(separator);
   return parts[parts.length - 1] || scopedId;
+}
+
+export function resolveSeedPersonaConversationBaseTime(
+  scopedPersonaId: string,
+  anchor: Date = SEED_CHAT_ANCHOR_DATE,
+): Date {
+  const basePersonaId = toBaseSeedId(scopedPersonaId);
+  const daysAgo = daysBeforeAnchor(basePersonaId, PERSONA_CHAT_DAY_OFFSETS);
+  const time = new Date(anchor);
+  time.setUTCDate(time.getUTCDate() - daysAgo);
+  time.setUTCHours(9 + (hashSeedKey(basePersonaId) % 9), 15 + (hashSeedKey(basePersonaId) % 45), 0, 0);
+  return time;
+}
+
+export function resolveSeedGroupConversationBaseTime(
+  groupKey: string,
+  anchor: Date = SEED_CHAT_ANCHOR_DATE,
+): Date {
+  const daysAgo = daysBeforeAnchor(groupKey, GROUP_CHAT_DAY_OFFSETS);
+  const time = new Date(anchor);
+  time.setUTCDate(time.getUTCDate() - daysAgo);
+  time.setUTCHours(11 + (hashSeedKey(groupKey) % 6), 20 + (hashSeedKey(groupKey) % 40), 0, 0);
+  return time;
+}
+
+/** Older conversations within a persona/group track are spaced a few days apart. */
+export function resolveSeedConversationTime(baseTime: Date, conversationIndex: number): Date {
+  const daysBack = conversationIndex * (2 + (conversationIndex % 2));
+  const time = new Date(baseTime);
+  time.setUTCDate(time.getUTCDate() - daysBack);
+  return time;
+}
+
+export function resolveSeedMessageTime(conversationTime: Date, messageIndex: number): Date {
+  return new Date(conversationTime.getTime() + messageIndex * 4 * 60_000);
 }

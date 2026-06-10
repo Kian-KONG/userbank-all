@@ -21,6 +21,8 @@ export interface StatusResult {
   createdAt: string;
 }
 
+export type KnowledgeDocumentSource = 'seed' | 'upload';
+
 export interface DocumentRow {
   id: string;
   filename: string;
@@ -31,6 +33,7 @@ export interface DocumentRow {
   size: number;
   mimeType: string | null;
   groupId: string | null;
+  source: KnowledgeDocumentSource;
   createdAt: string;
 }
 
@@ -43,6 +46,7 @@ export async function listDocuments(groupId: string): Promise<DocumentRow[]> {
 export async function deleteDocument(id: string): Promise<boolean> {
   const [doc] = await db.select().from(documents).where(eq(documents.id, id)).limit(1);
   if (!doc) return false;
+  if (doc.source === 'seed') return false;
 
   await deleteDocumentVectors(id).catch(() => {});
 
@@ -74,6 +78,7 @@ export async function uploadDocument(filename: string, filePath: string, groupId
     size: size ?? 0,
     mimeType: mimeType ?? null,
     groupId,
+    source: 'upload',
     createdAt: now,
   });
 

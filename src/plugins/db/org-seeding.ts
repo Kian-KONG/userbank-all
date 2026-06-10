@@ -9,6 +9,10 @@ import {
   parseSeedGroupChatsFile,
   parseSeedPersonaChatsFile,
   resolveSeedConversationsForPersona,
+  resolveSeedConversationTime,
+  resolveSeedGroupConversationBaseTime,
+  resolveSeedMessageTime,
+  resolveSeedPersonaConversationBaseTime,
   type PersonaSeedConversation,
   type SeedChatMessage,
   type SeedGroupChat,
@@ -16,6 +20,9 @@ import {
   type SeedPersonaChatsFile,
 } from '../../modules/persona/persona-seed-chat.service.js';
 import type { Persona } from '../../modules/persona/persona.service.js';
+import { seedKnowledgeDocumentsForOrg } from '../../modules/documents/knowledge-document-seed.service.js';
+import { seedPersonaDocumentsForOrg } from '../../modules/persona/persona-document-seed.service.js';
+import { seedPersonaNewsForOrg } from '../../modules/persona/persona-news-seed.service.js';
 import {
   loadSeedManifest,
   resolveSeedFileCandidates,
@@ -50,6 +57,9 @@ export async function ensureOrgSeeded(pool: Pool, orgId: string): Promise<void> 
   await cleanupStaleOrgSeedRows(pool, orgIdTrimmed);
   await cleanupOrphanSeedConversations(pool, orgIdTrimmed);
   await seedPersonasForOrg(pool, orgIdTrimmed);
+  await seedPersonaDocumentsForOrg(pool, orgIdTrimmed);
+  await seedPersonaNewsForOrg(pool, orgIdTrimmed);
+  await seedKnowledgeDocumentsForOrg(pool, orgIdTrimmed);
   await seedGroupChatsForOrg(pool, orgIdTrimmed);
   await seedProductsForOrg(pool, orgIdTrimmed);
 }
@@ -279,12 +289,12 @@ async function upsertSeedConversations(
   await cleanupStaleSeedConversationsForPersona(pool, input.orgId, input.personaId, keepIds);
 
   const hasCreatedAt = await conversationPersonasHasCreatedAt(pool);
-  const baseTime = Date.now();
+  const personaBaseTime = resolveSeedPersonaConversationBaseTime(input.personaId);
   for (let index = 0; index < input.conversations.length; index++) {
     const conversation = input.conversations[index];
     const conversationId = buildSeedConversationId(input.personaId, conversation.id);
     const title = deriveSeedConversationTitle(conversation.messages);
-    const conversationTime = new Date(baseTime - index * 3_600_000).toISOString();
+    const conversationTime = resolveSeedConversationTime(personaBaseTime, index).toISOString();
 
     await pool.query(
       `INSERT INTO conversations (id, title, persona_id, group_id, mode, created_at, updated_at)
@@ -294,6 +304,7 @@ async function upsertSeedConversations(
          persona_id = EXCLUDED.persona_id,
          group_id = EXCLUDED.group_id,
          mode = EXCLUDED.mode,
+         created_at = EXCLUDED.created_at,
          updated_at = EXCLUDED.updated_at`,
       [
         conversationId,
@@ -333,8 +344,9 @@ async function upsertSeedConversations(
 
     for (let messageIndex = 0; messageIndex < conversation.messages.length; messageIndex++) {
       const message = conversation.messages[messageIndex];
-      const messageTime = new Date(
-        baseTime - index * 3_600_000 + messageIndex * 60_000,
+      const messageTime = resolveSeedMessageTime(
+        resolveSeedConversationTime(personaBaseTime, index),
+        messageIndex,
       ).toISOString();
 
       await pool.query(
@@ -395,7 +407,7 @@ async function upsertSeedGroupConversations(
 
   await cleanupStaleSeedGroupConversations(pool, input.orgId, input.group.id, keepIds);
 
-  const baseTime = Date.now();
+  const groupBaseTime = resolveSeedGroupConversationBaseTime(input.group.id);
   const styleId = input.group.styleId ?? 'interview_b2b';
 
   for (let index = 0; index < input.group.conversations.length; index++) {
@@ -406,7 +418,7 @@ async function upsertSeedGroupConversations(
       conversation.id,
     );
     const title = deriveSeedConversationTitle(conversation.messages);
-    const conversationTime = new Date(baseTime - index * 3_600_000).toISOString();
+    const conversationTime = resolveSeedConversationTime(groupBaseTime, index).toISOString();
 
     await pool.query(
       `INSERT INTO conversations (id, title, persona_id, group_id, mode, style_id, created_at, updated_at)
@@ -417,6 +429,7 @@ async function upsertSeedGroupConversations(
          group_id = EXCLUDED.group_id,
          mode = EXCLUDED.mode,
          style_id = EXCLUDED.style_id,
+         created_at = EXCLUDED.created_at,
          updated_at = EXCLUDED.updated_at`,
       [
         conversationId,
@@ -456,8 +469,9 @@ async function upsertSeedGroupConversations(
 
     for (let messageIndex = 0; messageIndex < conversation.messages.length; messageIndex++) {
       const message = conversation.messages[messageIndex];
-      const messageTime = new Date(
-        baseTime - index * 3_600_000 + messageIndex * 60_000,
+      const messageTime = resolveSeedMessageTime(
+        resolveSeedConversationTime(groupBaseTime, index),
+        messageIndex,
       ).toISOString();
       const scopedMessagePersonaId = resolveScopedSeedMessagePersonaId(
         message,

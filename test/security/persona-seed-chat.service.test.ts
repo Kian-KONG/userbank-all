@@ -5,7 +5,10 @@ import {
   buildSeedConversationId,
   buildSeedGroupConversationId,
   deriveSeedConversationTitle,
+  resolveSeedConversationTime,
   resolveSeedConversationsForPersona,
+  resolveSeedPersonaConversationBaseTime,
+  SEED_CHAT_ANCHOR_DATE,
 } from '../../src/modules/persona/persona-seed-chat.service.js';
 import type { Persona } from '../../src/modules/persona/persona.service.js';
 
@@ -100,6 +103,30 @@ test('buildSeedChatForPersona returns null for non-seed personas', () => {
   const persona = buildPersona({ source: 'user' });
   const seedChat = buildSeedChatForPersona(persona);
   assert.equal(seedChat, null);
+});
+
+test('resolveSeedPersonaConversationBaseTime anchors Alexander on Jun 10 and spreads others earlier', () => {
+  const alexander = resolveSeedPersonaConversationBaseTime('org-a::seed-b2c-alexander-schmidt');
+  const thomas = resolveSeedPersonaConversationBaseTime('org-a::seed-b2c-thomas-wagner');
+  const felix = resolveSeedPersonaConversationBaseTime('org-a::seed-b2c-felix-weber');
+
+  assert.equal(alexander.getUTCMonth(), 5);
+  assert.equal(alexander.getUTCDate(), 10);
+  assert.equal(alexander.getUTCFullYear(), SEED_CHAT_ANCHOR_DATE.getUTCFullYear());
+
+  assert.ok(thomas.getTime() < alexander.getTime());
+  assert.ok(felix.getTime() < alexander.getTime());
+  assert.notEqual(thomas.toISOString(), felix.toISOString());
+});
+
+test('resolveSeedConversationTime spaces older conversations days apart', () => {
+  const base = resolveSeedPersonaConversationBaseTime('org-a::seed-b2c-julia-fischer');
+  const newest = resolveSeedConversationTime(base, 0);
+  const older = resolveSeedConversationTime(base, 1);
+
+  assert.equal(newest.toISOString(), base.toISOString());
+  assert.ok(older.getTime() < newest.getTime());
+  assert.ok(newest.getTime() - older.getTime() >= 2 * 24 * 60 * 60 * 1000);
 });
 
 function buildPersona(overrides: Partial<Persona>): Persona {

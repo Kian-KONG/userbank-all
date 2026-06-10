@@ -124,7 +124,11 @@ export async function listPersonas(groupId: string): Promise<Persona[]> {
       lastConversationTime: sql<string | null>`max(${conversations.updatedAt})`,
     })
     .from(conversations)
-    .where(and(eq(conversations.groupId, groupId), isNotNull(conversations.personaId)))
+    .where(and(
+      eq(conversations.groupId, groupId),
+      eq(conversations.mode, 'single'),
+      isNotNull(conversations.personaId),
+    ))
     .groupBy(conversations.personaId);
 
   const statsByPersona = new Map(
