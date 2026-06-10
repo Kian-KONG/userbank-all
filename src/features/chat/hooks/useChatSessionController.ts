@@ -11,6 +11,7 @@ import { ROUTES } from '@/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { getLastPersonaId, useChatStore } from '@/stores/chat';
 import {
+  findLatestConversationForTrack,
   resolveConversationStyleForTrack,
   resolveStyleFromPersonaSegments,
   segmentToInterviewStyle,
@@ -52,6 +53,10 @@ function buildPersonaQuery(ids: string[]): string {
   return `?personas=${ids.join(',')}`;
 }
 
+function readPersonaQueryKey(searchParams: URLSearchParams): string {
+  return searchParams.get('personas') ?? searchParams.get('persona') ?? '';
+}
+
 export function useChatSessionController() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -71,7 +76,6 @@ export function useChatSessionController() {
   const loadChatMessages = useChatStore((state) => state.loadConversation);
   const selectedPersonaIds = useChatStore((state) => state.selectedPersonaIds);
   const interviewStyle = useChatStore((state) => state.interviewStyle);
-  const chatConversationId = useChatStore((state) => state.conversationId);
 
   const personas = personasQuery.data ?? [];
   const conversations = conversationsQuery.data ?? [];
@@ -79,8 +83,13 @@ export function useChatSessionController() {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [conversationError, setConversationError] = useState<string | null>(null);
-  const [personaResolved, setPersonaResolved] = useState(false);
+  const [defaultRouteResolved, setDefaultRouteResolved] = useState(false);
   const loadedConversationIdRef = useRef<string | null>(null);
+  const syncedPersonaQueryRef = useRef<string | null>(null);
+  const shouldAutoLoadLatestRef = useRef(false);
+  const chatMessages = useChatStore((state) => state.messages);
+  const chatConversationId = useChatStore((state) => state.conversationId);
+  const draftConversation = useChatStore((state) => state.draftConversation);
 
   const isInitializing =
     (personasQuery.isPending && personas.length === 0) ||
@@ -150,23 +159,34 @@ export function useChatSessionController() {
   }, [chatConversationId, convId, navigate, selectedPersonaIds]);
 
   useEffect(() => {
-    if (isInitializing || personaResolved || convId) return;
+    if (isInitializing || convId) return;
 
+    const personaQuery = readPersonaQueryKey(searchParams);
     const urlIds = parsePersonaIdsFromSearch(searchParams);
 
     if (urlIds.length > 0 && isValidPersonaIds(urlIds)) {
-      setSelectedPersonaIds(urlIds);
-      const style = styleForPersonaIds(urlIds);
-      if (style) setInterviewStyle(style);
-      setPersonaResolved(true);
+      if (personaQuery !== syncedPersonaQueryRef.current) {
+        syncedPersonaQueryRef.current = personaQuery;
+        shouldAutoLoadLatestRef.current = true;
+        setSelectedPersonaIds(urlIds);
+        setActiveConversationId(null);
+        loadedConversationIdRef.current = null;
+        const style = styleForPersonaIds(urlIds);
+        if (style) setInterviewStyle(style);
+      }
       return;
     }
 
+    if (defaultRouteResolved) return;
+
     const lastPersonaId = getLastPersonaId();
     if (lastPersonaId && personas.some((p) => p.id === lastPersonaId)) {
+      syncedPersonaQueryRef.current = lastPersonaId;
       setSelectedPersonaSilent(lastPersonaId);
+      const style = styleForPersonaIds([lastPersonaId]);
+      if (style) setInterviewStyle(style);
       navigate(`${ROUTES.PERSONA_CHAT}?persona=${lastPersonaId}`, { replace: true });
-      setPersonaResolved(true);
+      setDefaultRouteResolved(true);
       return;
     }
 
@@ -177,6 +197,9 @@ export function useChatSessionController() {
       ?? (recentConversation?.personaId ? [recentConversation.personaId] : []);
 
     if (recentIds.length > 0 && isValidPersonaIds(recentIds)) {
+      syncedPersonaQueryRef.current = recentIds.length === 1
+        ? recentIds[0]
+        : recentIds.join(',');
       setSelectedPersonaIds(recentIds);
       if (recentConversation) {
         setInterviewStyle(resolveConversationStyleForTrack(recentConversation, getPersonaSegment));
@@ -187,14 +210,15 @@ export function useChatSessionController() {
       navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(recentIds)}`, { replace: true });
     }
 
-    setPersonaResolved(true);
+    setDefaultRouteResolved(true);
   }, [
     convId,
     conversations,
+    defaultRouteResolved,
     isInitializing,
     navigate,
-    personaResolved,
     searchParams,
+    setInterviewStyle,
     setSelectedPersonaIds,
     setSelectedPersonaSilent,
     personas,
@@ -211,12 +235,15 @@ export function useChatSessionController() {
         ?? (conversation?.personaId ? [conversation.personaId] : []);
 
       if (personaIds.length > 0) {
+        syncedPersonaQueryRef.current = personaIds.length === 1
+          ? personaIds[0]
+          : personaIds.join(',');
         setSelectedPersonaIds(personaIds);
       }
 
       const messages = await fetchConversationMessages(queryClient, conversationId);
-      const chatMessages = toChatMessages(messages);
-      loadChatMessages(chatMessages, conversationId, conversation?.title, personaIds);
+      const loadedMessages = toChatMessages(messages);
+      loadChatMessages(loadedMessages, conversationId, conversation?.title, personaIds);
       setActiveConversationId(conversationId);
 
       if (conversation) {
@@ -236,6 +263,39 @@ export function useChatSessionController() {
   };
 
   useEffect(() => {
+    if (isInitializing || convId || loadingConversation) return;
+    if (!shouldAutoLoadLatestRef.current || draftConversation) return;
+
+    const urlIds = parsePersonaIdsFromSearch(searchParams);
+    if (urlIds.length === 0 || !isValidPersonaIds(urlIds)) return;
+    if (chatConversationId || chatMessages.length > 0) return;
+
+    const style = styleForPersonaIds(urlIds) ?? interviewStyle;
+    const latest = findLatestConversationForTrack(
+      conversations,
+      urlIds,
+      style,
+      getPersonaSegment,
+    );
+
+    shouldAutoLoadLatestRef.current = false;
+    if (!latest || loadedConversationIdRef.current === latest.id) return;
+
+    void loadConversationSession(latest.id).catch(() => undefined);
+  }, [
+    chatConversationId,
+    chatMessages.length,
+    convId,
+    conversations,
+    draftConversation,
+    interviewStyle,
+    isInitializing,
+    loadingConversation,
+    personas,
+    searchParams,
+  ]);
+
+  useEffect(() => {
     if (isInitializing || !convId || loadedConversationIdRef.current === convId) return;
 
     void loadConversationSession(convId).catch(() => undefined);
@@ -247,6 +307,7 @@ export function useChatSessionController() {
     setConversationError(null);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
+    syncedPersonaQueryRef.current = id;
 
     if (options?.clearMessages !== false) {
       setSelectedPersonaIds([id]);
@@ -306,6 +367,9 @@ export function useChatSessionController() {
     clearMessages();
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
+    syncedPersonaQueryRef.current = personaIds.length === 1
+      ? personaIds[0]
+      : personaIds.join(',');
     navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`, { replace: true });
   };
 
@@ -316,6 +380,9 @@ export function useChatSessionController() {
     startDraftConversation(personaIds, style);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
+    syncedPersonaQueryRef.current = personaIds.length === 1
+      ? personaIds[0]
+      : personaIds.join(',');
     navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`, { replace: true });
   };
 

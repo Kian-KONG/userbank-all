@@ -133,6 +133,7 @@ export function groupTrackKey(personaIds: string[], style: InterviewStyle): stri
 
 export interface ConversationTrackInput {
   id: string;
+  updatedAt: string;
   personaId?: string | null;
   personaIds?: string[];
   mode?: 'single' | 'group';
@@ -156,6 +157,30 @@ export function conversationTrackKey(
   }
 
   return `${ids[0]}:${style}`;
+}
+
+export function findLatestConversationForTrack(
+  conversations: ConversationTrackInput[],
+  personaIds: string[],
+  style: InterviewStyle,
+  getSegment?: (personaId: string) => string | undefined,
+): ConversationTrackInput | null {
+  if (personaIds.length === 0) return null;
+
+  const targetKey = personaIds.length > 1
+    ? groupTrackKey(personaIds, style)
+    : `${personaIds[0]}:${style}`;
+
+  let latest: ConversationTrackInput | null = null;
+  for (const conv of conversations) {
+    const key = conversationTrackKey(conv, getSegment);
+    if (key !== targetKey) continue;
+    if (!latest || new Date(conv.updatedAt).getTime() > new Date(latest.updatedAt).getTime()) {
+      latest = conv;
+    }
+  }
+
+  return latest;
 }
 
 export function isGroupTrackKey(key: string): boolean {

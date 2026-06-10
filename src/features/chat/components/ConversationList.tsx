@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Briefcase, ChevronDown, ChevronRight, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
@@ -102,6 +102,7 @@ export function ConversationList({
   const draftConversation = useChatStore((s) => s.draftConversation);
   const [expandedTrackKey, setExpandedTrackKey] = useState<string | null>(null);
   const [pendingNewStyle, setPendingNewStyle] = useState<InterviewStyle | null>(null);
+  const activeTrackRef = useRef<HTMLDivElement | null>(null);
 
   const recordedConversations = useMemo(
     () =>
@@ -160,6 +161,10 @@ export function ConversationList({
       setExpandedTrackKey(activeTrackKey);
     }
   }, [activeTrackKey]);
+
+  useEffect(() => {
+    activeTrackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [activeTrackKey, expandedTrackKey]);
 
   useConversationPreviewPrefetch(
     recordedConversations,
@@ -251,7 +256,11 @@ export function ConversationList({
     const displayName = trackPersonas.map((p) => p.name).join(', ');
 
     return (
-      <div key={key} data-interview-style={style}>
+      <div
+        key={key}
+        ref={isActiveTrack ? activeTrackRef : undefined}
+        data-interview-style={style}
+      >
         <button
           type="button"
           onClick={() => {
