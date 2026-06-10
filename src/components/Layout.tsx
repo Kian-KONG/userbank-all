@@ -15,7 +15,7 @@ export function Layout() {
         src={APP_WATERMARK_SRC}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-4 right-4 z-40 h-14 w-auto select-none opacity-20 sm:h-16"
+        className="pointer-events-none fixed bottom-4 right-4 z-40 h-4 w-[85px] select-none object-contain"
       />
     </div>
   );
