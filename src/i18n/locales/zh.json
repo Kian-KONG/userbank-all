@@ -95,9 +95,18 @@
     "newChatModal": {
       "titleB2B": "新建 B2B 对话",
       "titleB2C": "新建 B2C 对话",
-      "subtitle": "选择一个人物开始对话"
+      "subtitle": "选择一个人物开始对话",
+      "selectMultiple": "选择一个或多个人物（仅限同类型）",
+      "confirm": "开始对话",
+      "selectedCount": "已选 {{count}} / {{max}}"
     },
+    "groupPanel": {
+      "title": "群组",
+      "members": "成员"
+    },
+    "groupTrackTitle": "群组 ({{count}})",
     "continueChat": "继续聊天",
+    "selectPersonaToChat": "请先选择一个人物再开始对话",
     "generatedTitle": "AI 生成的对话标题",
     "sessionPreview": "会话预览",
     "output": {

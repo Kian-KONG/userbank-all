@@ -95,9 +95,18 @@
     "newChatModal": {
       "titleB2B": "Neuer B2B-Chat",
       "titleB2C": "Neuer B2C-Chat",
-      "subtitle": "Wählen Sie eine Persona aus"
+      "subtitle": "Wählen Sie eine Persona aus",
+      "selectMultiple": "Wählen Sie eine oder mehrere Personas (gleiches Segment)",
+      "confirm": "Chat starten",
+      "selectedCount": "{{count}} / {{max}} ausgewählt"
     },
+    "groupPanel": {
+      "title": "Gruppe",
+      "members": "Mitglieder"
+    },
+    "groupTrackTitle": "Gruppe ({{count}})",
     "continueChat": "Chat fortsetzen",
+    "selectPersonaToChat": "Wählen Sie eine Persona aus, um zu chatten",
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",
     "output": {

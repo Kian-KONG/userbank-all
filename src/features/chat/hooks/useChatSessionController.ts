@@ -29,9 +29,25 @@ function toChatMessages(messages: Awaited<ReturnType<typeof fetchConversationMes
       id: message.id,
       role: message.role,
       content: message.content,
+      personaId: message.personaId ?? undefined,
       citations: message.citations ?? undefined,
       timestamp: new Date(message.createdAt).getTime(),
     }));
+}
+
+function parsePersonaIdsFromSearch(searchParams: URLSearchParams): string[] {
+  const personasParam = searchParams.get('personas');
+  if (personasParam) {
+    return personasParam.split(',').map((id) => id.trim()).filter(Boolean);
+  }
+  const personaParam = searchParams.get('persona');
+  return personaParam ? [personaParam] : [];
+}
+
+function buildPersonaQuery(ids: string[]): string {
+  if (ids.length === 0) return '';
+  if (ids.length === 1) return `?persona=${ids[0]}`;
+  return `?personas=${ids.join(',')}`;
 }
 
 export function useChatSessionController() {
@@ -44,13 +60,14 @@ export function useChatSessionController() {
   const conversationsQuery = useConversationsQuery();
   const deleteConversationMutation = useDeleteConversationMutation();
 
-  const setSelectedPersona = useChatStore((state) => state.setSelectedPersona);
+  const setSelectedPersonaIds = useChatStore((state) => state.setSelectedPersonaIds);
+  const setSelectedPersonaIdsSilent = useChatStore((state) => state.setSelectedPersonaIdsSilent);
   const setSelectedPersonaSilent = useChatStore((state) => state.setSelectedPersonaSilent);
   const setInterviewStyle = useChatStore((state) => state.setInterviewStyle);
   const startDraftConversation = useChatStore((state) => state.startDraftConversation);
   const clearMessages = useChatStore((state) => state.clearMessages);
   const loadChatMessages = useChatStore((state) => state.loadConversation);
-  const selectedPersonaId = useChatStore((state) => state.selectedPersonaId);
+  const selectedPersonaIds = useChatStore((state) => state.selectedPersonaIds);
   const interviewStyle = useChatStore((state) => state.interviewStyle);
   const chatConversationId = useChatStore((state) => state.conversationId);
 
@@ -67,10 +84,14 @@ export function useChatSessionController() {
     (personasQuery.isPending && personas.length === 0) ||
     (conversationsQuery.isPending && conversations.length === 0);
 
-  const activePersona = useMemo(
-    () => personas.find((persona) => persona.id === selectedPersonaId),
-    [personas, selectedPersonaId],
+  const activePersonas = useMemo(
+    () => selectedPersonaIds
+      .map((id) => personas.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p)),
+    [personas, selectedPersonaIds],
   );
+
+  const activePersona = activePersonas[0] ?? undefined;
 
   const error = conversationError
     ?? (conversationsQuery.error
@@ -81,7 +102,27 @@ export function useChatSessionController() {
           ? getErrorMessage(deleteConversationMutation.error, 'Failed to delete the conversation.')
           : null);
 
-  const isValidPersona = (id: string) => personas.some((persona) => persona.id === id);
+  const isValidPersonaIds = (ids: string[]) =>
+    ids.length > 0 && ids.every((id) => personas.some((p) => p.id === id));
+
+  useEffect(() => {
+    if (personas.length === 0 || selectedPersonaIds.length === 0) return;
+    const validIds = selectedPersonaIds.filter((id) => personas.some((p) => p.id === id));
+    if (validIds.length === selectedPersonaIds.length) return;
+    setSelectedPersonaIdsSilent(validIds);
+    if (validIds.length === 0) {
+      clearMessages();
+      setActiveConversationId(null);
+      loadedConversationIdRef.current = null;
+      navigate(ROUTES.PERSONA_CHAT, { replace: true });
+    }
+  }, [
+    clearMessages,
+    navigate,
+    personas,
+    selectedPersonaIds,
+    setSelectedPersonaIdsSilent,
+  ]);
 
   useEffect(() => {
     if (chatConversationId) {
@@ -93,26 +134,26 @@ export function useChatSessionController() {
   }, [chatConversationId]);
 
   useEffect(() => {
-    if (!chatConversationId || convId === chatConversationId || !selectedPersonaId) return;
+    if (!chatConversationId || convId === chatConversationId || selectedPersonaIds.length === 0) return;
 
-    navigate(`${ROUTES.PERSONA_CHAT}/${chatConversationId}?persona=${selectedPersonaId}`, {
+    navigate(`${ROUTES.PERSONA_CHAT}/${chatConversationId}${buildPersonaQuery(selectedPersonaIds)}`, {
       replace: true,
     });
-  }, [chatConversationId, convId, navigate, selectedPersonaId]);
+  }, [chatConversationId, convId, navigate, selectedPersonaIds]);
 
   useEffect(() => {
     if (isInitializing || personaResolved || convId) return;
 
-    const personaParam = searchParams.get('persona');
+    const urlIds = parsePersonaIdsFromSearch(searchParams);
 
-    if (personaParam && isValidPersona(personaParam)) {
-      setSelectedPersona(personaParam);
+    if (urlIds.length > 0 && isValidPersonaIds(urlIds)) {
+      setSelectedPersonaIds(urlIds);
       setPersonaResolved(true);
       return;
     }
 
     const lastPersonaId = getLastPersonaId();
-    if (lastPersonaId && isValidPersona(lastPersonaId)) {
+    if (lastPersonaId && personas.some((p) => p.id === lastPersonaId)) {
       setSelectedPersonaSilent(lastPersonaId);
       navigate(`${ROUTES.PERSONA_CHAT}?persona=${lastPersonaId}`, { replace: true });
       setPersonaResolved(true);
@@ -122,9 +163,12 @@ export function useChatSessionController() {
     const recentConversation = [...conversations]
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0];
 
-    if (recentConversation?.personaId && isValidPersona(recentConversation.personaId)) {
-      setSelectedPersonaSilent(recentConversation.personaId);
-      navigate(`${ROUTES.PERSONA_CHAT}?persona=${recentConversation.personaId}`, { replace: true });
+    const recentIds = recentConversation?.personaIds
+      ?? (recentConversation?.personaId ? [recentConversation.personaId] : []);
+
+    if (recentIds.length > 0 && isValidPersonaIds(recentIds)) {
+      setSelectedPersonaIds(recentIds);
+      navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(recentIds)}`, { replace: true });
     }
 
     setPersonaResolved(true);
@@ -135,8 +179,9 @@ export function useChatSessionController() {
     navigate,
     personaResolved,
     searchParams,
-    setSelectedPersona,
+    setSelectedPersonaIds,
     setSelectedPersonaSilent,
+    personas,
   ]);
 
   const loadConversationSession = async (conversationId: string) => {
@@ -146,24 +191,25 @@ export function useChatSessionController() {
     loadedConversationIdRef.current = conversationId;
 
     try {
-      if (conversation?.personaId) {
-        setSelectedPersonaSilent(conversation.personaId);
+      const personaIds = conversation?.personaIds
+        ?? (conversation?.personaId ? [conversation.personaId] : []);
+
+      if (personaIds.length > 0) {
+        setSelectedPersonaIds(personaIds);
       }
 
       const messages = await fetchConversationMessages(queryClient, conversationId);
       const chatMessages = toChatMessages(messages);
-      loadChatMessages(chatMessages, conversationId, conversation?.title);
+      loadChatMessages(chatMessages, conversationId, conversation?.title, personaIds);
       setActiveConversationId(conversationId);
 
       if (conversation) {
         setInterviewStyle(resolveConversationStyle(conversation.id, conversation.styleId));
       }
 
-      const personaId = conversation?.personaId ?? selectedPersonaId;
-      const target = personaId
-        ? `${ROUTES.PERSONA_CHAT}/${conversationId}?persona=${personaId}`
-        : `${ROUTES.PERSONA_CHAT}/${conversationId}`;
-      navigate(target, { replace: true });
+      navigate(`${ROUTES.PERSONA_CHAT}/${conversationId}${buildPersonaQuery(personaIds)}`, {
+        replace: true,
+      });
     } catch (e) {
       loadedConversationIdRef.current = null;
       setConversationError(getErrorMessage(e, 'Failed to load the conversation.'));
@@ -180,14 +226,14 @@ export function useChatSessionController() {
   }, [convId, isInitializing]);
 
   const handleSelectPersona = (id: string, options?: { clearMessages?: boolean }) => {
-    if (!isValidPersona(id)) return;
+    if (!personas.some((p) => p.id === id)) return;
 
     setConversationError(null);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
 
     if (options?.clearMessages !== false) {
-      setSelectedPersona(id);
+      setSelectedPersonaIds([id]);
     } else {
       setSelectedPersonaSilent(id);
     }
@@ -218,9 +264,12 @@ export function useChatSessionController() {
         setActiveConversationId(null);
         loadedConversationIdRef.current = null;
 
-        const personaId = deletedConversation?.personaId ?? selectedPersonaId;
+        const personaIds = deletedConversation?.personaIds
+          ?? (deletedConversation?.personaId ? [deletedConversation.personaId] : selectedPersonaIds);
         navigate(
-          personaId ? `${ROUTES.PERSONA_CHAT}?persona=${personaId}` : ROUTES.PERSONA_CHAT,
+          personaIds.length > 0
+            ? `${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`
+            : ROUTES.PERSONA_CHAT,
           { replace: true },
         );
       }
@@ -229,34 +278,35 @@ export function useChatSessionController() {
     }
   };
 
-  const handleTrackSelect = (personaId: string, style: InterviewStyle) => {
-    if (!isValidPersona(personaId)) return;
+  const handleTrackSelect = (personaIds: string[], style: InterviewStyle) => {
+    if (!isValidPersonaIds(personaIds)) return;
 
     setConversationError(null);
     setInterviewStyle(style);
-    setSelectedPersonaSilent(personaId);
+    setSelectedPersonaIds(personaIds);
     clearMessages();
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
-    navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
+    navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`, { replace: true });
   };
 
-  const handleNewConversation = (style: InterviewStyle, personaId: string) => {
-    if (!isValidPersona(personaId)) return;
+  const handleNewConversation = (style: InterviewStyle, personaIds: string[]) => {
+    if (!isValidPersonaIds(personaIds)) return;
 
     setConversationError(null);
-    startDraftConversation(personaId, style);
+    startDraftConversation(personaIds, style);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
-    navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`, { replace: true });
+    navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`, { replace: true });
   };
 
   return {
     personas,
     conversations,
-    selectedPersonaId,
+    selectedPersonaIds,
     interviewStyle,
     activePersona,
+    activePersonas,
     activeConversationId,
     loadingConversation,
     isInitializing,

@@ -51,12 +51,22 @@ function pickLastAssistantMessage(raw: Record<string, unknown>): string | undefi
 }
 
 export function mapConversation(raw: Record<string, unknown>): Conversation {
+  const personaIds = Array.isArray(raw.personaIds)
+    ? raw.personaIds.filter((id): id is string => typeof id === 'string' && Boolean(id))
+    : undefined;
+  const personaId = raw.personaId != null ? String(raw.personaId) : null;
+  const mode = raw.mode === 'group' ? 'group' as const : raw.mode === 'single' ? 'single' as const : undefined;
+
   return {
     id: String(raw.id),
     title: String(raw.title ?? ''),
     lastAssistantMessage: pickLastAssistantMessage(raw),
-    personaId: raw.personaId != null ? String(raw.personaId) : null,
-    styleId: (raw.styleId as Conversation['styleId']) ?? null,
+    personaId,
+    personaIds: personaIds ?? (personaId ? [personaId] : []),
+    mode: mode ?? (personaIds && personaIds.length > 1 ? 'group' : 'single'),
+    styleId: (raw.styleId as Conversation['styleId'])
+      ?? (raw.style_id as Conversation['styleId'])
+      ?? null,
     createdAt: String(raw.createdAt ?? ''),
     updatedAt: String(raw.updatedAt ?? ''),
   };

@@ -70,6 +70,51 @@ export function persistConversationStyle(conversationId: string, style: Intervie
   localStorage.setItem(CONV_STYLE_STORAGE_KEY, JSON.stringify(map));
 }
 
+export function segmentForStyle(style: InterviewStyle): 'B2B' | 'B2C' {
+  return isInterviewB2B(style) ? 'B2B' : 'B2C';
+}
+
+export function personaMatchesStyle(
+  segment: string | undefined,
+  style: InterviewStyle,
+): boolean {
+  if (!segment) return true;
+  return segment === segmentForStyle(style);
+}
+
+export function groupTrackKey(personaIds: string[], style: InterviewStyle): string {
+  const sorted = [...personaIds].sort();
+  return `group:${sorted.join(',')}:${style}`;
+}
+
+export interface ConversationTrackInput {
+  id: string;
+  personaId?: string | null;
+  personaIds?: string[];
+  mode?: 'single' | 'group';
+  styleId?: string | null;
+}
+
+export function conversationPersonaIds(conv: ConversationTrackInput): string[] {
+  return conv.personaIds ?? (conv.personaId ? [conv.personaId] : []);
+}
+
+export function conversationTrackKey(conv: ConversationTrackInput): string | null {
+  const ids = conversationPersonaIds(conv);
+  if (ids.length === 0) return null;
+
+  const style = resolveConversationStyle(conv.id, conv.styleId);
+  if (ids.length > 1 || conv.mode === 'group') {
+    return groupTrackKey(ids, style);
+  }
+
+  return `${ids[0]}:${style}`;
+}
+
+export function isGroupTrackKey(key: string): boolean {
+  return key.startsWith('group:');
+}
+
 export function resolveConversationStyle(
   conversationId: string | undefined,
   apiStyleId?: string | null,

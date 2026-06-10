@@ -5,6 +5,7 @@ export interface ChatRequest {
   collection_id?: string;
   conversationId?: string;
   personaId?: string;
+  personaIds?: string[];
   styleId?: string;
   stream?: boolean;
 }
@@ -18,11 +19,15 @@ export interface Message {
 
 export type InterviewStyleId = 'interview_b2b' | 'interview_b2c';
 
+export type ConversationMode = 'single' | 'group';
+
 export interface Conversation {
   id: string;
   title: string;
   lastAssistantMessage?: string;
   personaId: string | null;
+  personaIds?: string[];
+  mode?: ConversationMode;
   styleId?: InterviewStyleId | string | null;
   createdAt: string;
   updatedAt: string;
@@ -33,11 +38,19 @@ export interface ConversationMessage {
   conversationId: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
+  personaId?: string | null;
   citations?: Citation[] | null;
   createdAt: string;
 }
 
 // === API response types ===
+
+export interface PersonaChatResult {
+  personaId: string;
+  answer: string;
+  citations: Citation[];
+  usage: Usage;
+}
 
 export interface ChatResponse {
   answer: string;
@@ -45,6 +58,7 @@ export interface ChatResponse {
   usage: Usage;
   conversationId?: string;
   title?: string;
+  personaResults?: PersonaChatResult[];
 }
 
 export interface Citation {
@@ -69,6 +83,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  personaId?: string;
   citations?: Citation[];
   usage?: Usage;
   timestamp: number;

@@ -1,17 +1,29 @@
 import type { Citation, Usage } from '../types/chat';
 import { createError } from '@/lib/errors';
 
+export interface SSEPersonaResult {
+  personaId: string;
+  citations: Citation[];
+  usage: Usage;
+  answer: string;
+}
+
 export interface SSEChatResult {
   answer: string;
   conversationId?: string;
   title?: string;
   citations: Citation[];
   usage: Usage;
+  personaResults: SSEPersonaResult[];
+}
+
+export interface SSEChunkHandler {
+  (chunk: string, personaId?: string): void;
 }
 
 export async function parseChatSSE(
   response: Response,
-  onChunk?: (chunk: string) => void,
+  onChunk?: SSEChunkHandler,
   signal?: AbortSignal,
 ): Promise<SSEChatResult> {
   if (!response.body) {
@@ -27,6 +39,9 @@ export async function parseChatSSE(
   let citations: Citation[] = [];
   let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   let errorMessage: string | undefined;
+  let currentPersonaId: string | undefined;
+  const personaAnswers = new Map<string, string>();
+  const personaResults: SSEPersonaResult[] = [];
 
   let buffer = '';
 
@@ -53,7 +68,22 @@ export async function parseChatSSE(
             if (typeof parsed.title === 'string' && parsed.title.trim()) {
               title = parsed.title.trim();
             }
+            if (typeof parsed.personaId === 'string' && parsed.personaId) {
+              currentPersonaId = parsed.personaId;
+            }
             break;
+          case 'persona_done': {
+            const pid = typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId;
+            if (pid) {
+              personaResults.push({
+                personaId: pid,
+                citations: parsed.citations ?? [],
+                usage: parsed.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+                answer: personaAnswers.get(pid) ?? '',
+              });
+            }
+            break;
+          }
           case 'result':
             if (parsed.citations) citations = parsed.citations;
             if (parsed.usage) usage = parsed.usage;
@@ -65,21 +95,25 @@ export async function parseChatSSE(
             }
             break;
           case 'error': {
-            const raw = parsed.error || parsed.message || 'Unknown server error';
+            const errRaw = parsed.error || parsed.message || 'Unknown server error';
             const dep = typeof parsed.dependency === 'string' ? parsed.dependency : undefined;
             const cause = typeof parsed.cause === 'string' ? parsed.cause : undefined;
             if (import.meta.env.DEV && (dep || cause)) {
               const meta = [dep, cause].filter(Boolean).join(' · ');
-              errorMessage = meta ? `${raw} (${meta})` : String(raw);
+              errorMessage = meta ? `${errRaw} (${meta})` : String(errRaw);
             } else {
-              errorMessage = String(raw);
+              errorMessage = String(errRaw);
             }
             break;
           }
           default:
             if (parsed.chunk) {
+              const pid = typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId;
               answer += parsed.chunk;
-              onChunk?.(parsed.chunk);
+              if (pid) {
+                personaAnswers.set(pid, (personaAnswers.get(pid) ?? '') + parsed.chunk);
+              }
+              onChunk?.(parsed.chunk, pid);
             }
         }
       } catch {
@@ -110,5 +144,5 @@ export async function parseChatSSE(
     throw createError(errorMessage, { code: 'server', retriable: true });
   }
 
-  return { answer, conversationId, title, citations, usage };
+  return { answer, conversationId, title, citations, usage, personaResults };
 }
