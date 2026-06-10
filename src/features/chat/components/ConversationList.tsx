@@ -8,8 +8,10 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { cn } from '@/lib/utils';
 import {
-  INTERVIEW_STYLES,
   INTERVIEW_THEME,
+  conversationPersonaIds,
+  conversationTrackKey,
+  groupTrackKey,
   resolveConversationStyle,
   type InterviewStyle,
 } from '@/lib/interview-style';
@@ -20,17 +22,24 @@ interface Props {
   personas: Persona[];
   conversations: Conversation[];
   error: string | null;
-  selectedPersonaId: string;
+  selectedPersonaIds: string[];
   activeInterviewStyle: InterviewStyle;
   activeConversationId: string | null;
   onSelect: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
-  onNew: (style: InterviewStyle, personaId: string) => void;
-  onTrackSelect?: (personaId: string, style: InterviewStyle) => void;
+  onNew: (style: InterviewStyle, personaIds: string[]) => void;
+  onTrackSelect?: (personaIds: string[], style: InterviewStyle) => void;
   loadingConversation: boolean;
 }
 
-function trackKey(personaId: string, style: InterviewStyle): string {
+interface TrackEntry {
+  key: string;
+  personaIds: string[];
+  style: InterviewStyle;
+  conversations: Conversation[];
+}
+
+function singleTrackKey(personaId: string, style: InterviewStyle): string {
   return `${personaId}:${style}`;
 }
 
@@ -45,6 +54,10 @@ function formatTitle(title: string, fallback: string): string {
 
 function convStyle(conv: Conversation): InterviewStyle {
   return resolveConversationStyle(conv.id, conv.styleId);
+}
+
+function trackKeyForConversation(conv: Conversation): string {
+  return conversationTrackKey(conv) ?? '';
 }
 
 function getAnswerPreview(
@@ -76,7 +89,7 @@ export function ConversationList({
   personas,
   conversations,
   error,
-  selectedPersonaId,
+  selectedPersonaIds,
   activeInterviewStyle,
   activeConversationId,
   onSelect,
@@ -89,7 +102,7 @@ export function ConversationList({
   const chatMessages = useChatStore((s) => s.messages);
   const chatConversationId = useChatStore((s) => s.conversationId);
   const draftConversation = useChatStore((s) => s.draftConversation);
-  const [expandedTracks, setExpandedTracks] = useState<Set<string>>(new Set());
+  const [expandedTrackKey, setExpandedTrackKey] = useState<string | null>(null);
   const [pendingNewStyle, setPendingNewStyle] = useState<InterviewStyle | null>(null);
 
   const recordedConversations = useMemo(
@@ -100,64 +113,66 @@ export function ConversationList({
     [conversations, activeConversationId, chatConversationId, chatMessages],
   );
 
-  useEffect(() => {
-    if (selectedPersonaId) {
-      setExpandedTracks((prev) => new Set(prev).add(trackKey(selectedPersonaId, activeInterviewStyle)));
-    }
-  }, [selectedPersonaId, activeInterviewStyle]);
-
-  useConversationPreviewPrefetch(recordedConversations, expandedTracks);
-
-  const loading = false;
-
   const personaMap = useMemo(() => {
     const map = new Map<string, Persona>();
     for (const p of personas) map.set(p.id, p);
     return map;
   }, [personas]);
 
-  const groupedByPersonaAndStyle = useMemo(() => {
-    const map = new Map<string, Conversation[]>();
+  const tracks = useMemo(() => {
+    const map = new Map<string, TrackEntry>();
     for (const conv of recordedConversations) {
-      if (!conv.personaId) continue;
+      const ids = conversationPersonaIds(conv).filter((id) => personaMap.has(id));
+      if (ids.length === 0) continue;
       const style = convStyle(conv);
-      const key = trackKey(conv.personaId, style);
-      const list = map.get(key) ?? [];
-      list.push(conv);
-      map.set(key, list);
+      const key = trackKeyForConversation({ ...conv, personaIds: ids });
+      const entry = map.get(key) ?? { key, personaIds: ids, style, conversations: [] };
+      entry.conversations.push(conv);
+      map.set(key, entry);
     }
-    for (const [, list] of map) {
-      list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    for (const entry of map.values()) {
+      entry.conversations.sort(
+        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      );
     }
-    return map;
-  }, [recordedConversations]);
+    return Array.from(map.values())
+      .filter((entry) => entry.personaIds.some((id) => personaMap.has(id)))
+      .sort((a, b) => {
+        const aName = a.personaIds.map((id) => personaMap.get(id)?.name ?? '').join(', ');
+        const bName = b.personaIds.map((id) => personaMap.get(id)?.name ?? '').join(', ');
+        return aName.localeCompare(bName);
+      });
+  }, [recordedConversations, personaMap]);
+
+  const activeTrackKey = useMemo(() => {
+    if (selectedPersonaIds.length === 0) return null;
+    if (selectedPersonaIds.length > 1) {
+      return groupTrackKey(selectedPersonaIds, activeInterviewStyle);
+    }
+    return singleTrackKey(selectedPersonaIds[0], activeInterviewStyle);
+  }, [selectedPersonaIds, activeInterviewStyle]);
+
+  useEffect(() => {
+    if (activeTrackKey) {
+      setExpandedTrackKey(activeTrackKey);
+    }
+  }, [activeTrackKey]);
+
+  useConversationPreviewPrefetch(recordedConversations, expandedTrackKey);
 
   const visibleDraftConversation =
     draftConversation && !chatConversationId && chatMessages.length === 0
       ? draftConversation
       : null;
 
-  const personaIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const conv of recordedConversations) {
-      if (conv.personaId) ids.add(conv.personaId);
-    }
-    if (visibleDraftConversation) {
-      ids.add(visibleDraftConversation.personaId);
-    }
-    return Array.from(ids)
-      .map((id) => personaMap.get(id))
-      .filter((p): p is Persona => Boolean(p))
-      .sort((a, b) => (a.name > b.name ? 1 : -1));
-  }, [recordedConversations, personaMap, visibleDraftConversation]);
+  const draftTrackKey = visibleDraftConversation
+    ? (visibleDraftConversation.personaIds.length > 1
+      ? groupTrackKey(visibleDraftConversation.personaIds, visibleDraftConversation.style)
+      : singleTrackKey(visibleDraftConversation.personaIds[0], visibleDraftConversation.style))
+    : null;
 
   const toggleTrack = (key: string) => {
-    setExpandedTracks((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setExpandedTrackKey((prev) => (prev === key ? null : key));
   };
 
   const handleSelect = async (id: string) => {
@@ -170,40 +185,75 @@ export function ConversationList({
     await onDelete(id);
   };
 
-  const renderTrackRow = (persona: Persona, style: InterviewStyle) => {
-    const key = trackKey(persona.id, style);
-    const trackConversations = groupedByPersonaAndStyle.get(key) ?? [];
-    const isExpanded = expandedTracks.has(key);
-    const isActiveTrack =
-      persona.id === selectedPersonaId && style === activeInterviewStyle;
-    const isDraftTrack =
-      visibleDraftConversation?.personaId === persona.id
-      && visibleDraftConversation.style === style;
+  const renderTrackAvatars = (trackPersonaIds: string[], style: InterviewStyle) => {
+    const trackPersonas = trackPersonaIds
+      .map((id) => personaMap.get(id))
+      .filter((p): p is Persona => Boolean(p));
+
+    if (trackPersonas.length === 1) {
+      return <PersonaAvatar persona={trackPersonas[0]} size="history" audience={style} />;
+    }
+
+    const visible = trackPersonas.slice(0, 2);
+    const extra = trackPersonas.length - 2;
+
+    return (
+      <div className="relative flex h-11 w-11 shrink-0 items-center">
+        {visible.map((persona, i) => (
+          <div
+            key={persona.id}
+            className="absolute"
+            style={{ left: i * 14, zIndex: visible.length - i }}
+          >
+            <PersonaAvatar persona={persona} size="sm" audience={style} />
+          </div>
+        ))}
+        {extra > 0 && (
+          <span
+            className="absolute -bottom-0.5 -right-0.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 text-[9px] font-medium text-muted-foreground"
+          >
+            +{extra}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const renderTrackRow = (track: TrackEntry) => {
+    const { key, personaIds: trackPersonaIds, style, conversations: trackConversations } = track;
+    const trackPersonas = trackPersonaIds
+      .map((id) => personaMap.get(id))
+      .filter((p): p is Persona => Boolean(p));
+    if (trackPersonas.length === 0) return null;
+
+    const isExpanded = expandedTrackKey === key;
+    const isActiveTrack = activeTrackKey === key;
+    const isDraftTrack = draftTrackKey === key;
     const latest = trackConversations[0];
+    const isGroup = trackPersonaIds.length > 1;
+    const displayName = trackPersonas.map((p) => p.name).join(', ');
 
     return (
       <div key={key}>
         <button
           type="button"
           onClick={() => {
-            onTrackSelect?.(persona.id, style);
-            if (isActiveTrack) {
-              toggleTrack(key);
-            } else {
-              setExpandedTracks((prev) => new Set(prev).add(key));
-            }
+            onTrackSelect?.(trackPersonaIds, style);
+            toggleTrack(key);
           }}
           className={cn(
             'group flex h-[75px] w-full items-center gap-3 px-4 text-left transition-colors',
             isActiveTrack ? 'bg-sidebar-active' : 'hover:bg-sidebar-hover',
           )}
         >
-          <PersonaAvatar persona={persona} size="history" audience={style} />
+          {renderTrackAvatars(trackPersonaIds, style)}
 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
-            <p className="truncate text-[16px] font-semibold leading-tight">{persona.name}</p>
+            <p className="truncate text-[16px] font-semibold leading-tight">
+              {isGroup ? t('chat.groupTrackTitle', { count: trackPersonaIds.length }) : trackPersonas[0]?.name}
+            </p>
             <p className="mt-0.5 line-clamp-2 min-h-[1.25em] text-[10px] leading-snug text-muted-foreground">
-              {persona.description || persona.traits?.identity || t('chat.defaultPersona')}
+              {isGroup ? displayName : (trackPersonas[0]?.description || trackPersonas[0]?.traits?.identity || t('chat.defaultPersona'))}
             </p>
             <p className="mt-0.5 text-[10px] text-foreground">
               {latest ? formatDate(latest.updatedAt) : '\u00A0'}
@@ -291,6 +341,25 @@ export function ConversationList({
     );
   };
 
+  const visibleTracks = useMemo(() => {
+    const list = [...tracks];
+    if (visibleDraftConversation && draftTrackKey) {
+      const draftIds = visibleDraftConversation.personaIds.filter((id) => personaMap.has(id));
+      if (draftIds.length > 0) {
+        const exists = list.some((t) => t.key === draftTrackKey);
+        if (!exists) {
+          list.unshift({
+            key: draftTrackKey,
+            personaIds: draftIds,
+            style: visibleDraftConversation.style,
+            conversations: [],
+          });
+        }
+      }
+    }
+    return list;
+  }, [tracks, visibleDraftConversation, draftTrackKey, personaMap]);
+
   const b2bTheme = INTERVIEW_THEME.interview_b2b;
   const b2cTheme = INTERVIEW_THEME.interview_b2c;
 
@@ -327,27 +396,11 @@ export function ConversationList({
           </div>
         )}
 
-        {loading && conversations.length === 0 && (
-          <p className="px-4 py-2 text-xs text-muted-foreground">{t('common.loading')}</p>
-        )}
-
-        {!loading && personaIds.length === 0 && (
+        {visibleTracks.length === 0 && (
           <p className="px-4 py-2 text-xs text-muted-foreground">{t('chat.historyEmptyHint')}</p>
         )}
 
-        {personaIds.map((persona) => (
-          <div key={persona.id}>
-            {INTERVIEW_STYLES.map((style) => {
-              const key = trackKey(persona.id, style);
-              const hasTrackConversations = (groupedByPersonaAndStyle.get(key) ?? []).length > 0;
-              const showDraftTrack =
-                visibleDraftConversation?.personaId === persona.id
-                && visibleDraftConversation.style === style;
-              if (!hasTrackConversations && !showDraftTrack) return null;
-              return renderTrackRow(persona, style);
-            })}
-          </div>
-        ))}
+        {visibleTracks.map((track) => renderTrackRow(track))}
       </div>
 
       <NewChatPersonaModal
@@ -355,9 +408,9 @@ export function ConversationList({
         style={pendingNewStyle ?? 'interview_b2b'}
         personas={personas}
         onClose={() => setPendingNewStyle(null)}
-        onSelect={(personaId) => {
+        onSelect={(personaIds) => {
           if (!pendingNewStyle) return;
-          onNew(pendingNewStyle, personaId);
+          onNew(pendingNewStyle, personaIds);
           setPendingNewStyle(null);
         }}
       />

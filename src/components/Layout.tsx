@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { APP_WATERMARK_SRC } from '@/constants';
 import { AppNavSidebar } from './AppNavSidebar';
 
 export function Layout() {
@@ -10,6 +11,12 @@ export function Layout() {
           <Outlet />
         </div>
       </div>
+      <img
+        src={APP_WATERMARK_SRC}
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-4 right-4 z-40 h-4 w-[85px] select-none object-contain"
+      />
     </div>
   );
 }

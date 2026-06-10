@@ -4,29 +4,26 @@ import {
   fetchConversationMessages,
   patchConversationSummary,
 } from '@/features/chat/hooks/useConversationQueries';
-import { resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
+import { conversationTrackKey } from '@/lib/interview-style';
 import type { Conversation } from '@/types/chat';
-
-function trackKey(personaId: string, style: InterviewStyle): string {
-  return `${personaId}:${style}`;
-}
 
 export function useConversationPreviewPrefetch(
   conversations: Conversation[],
-  expandedTracks: Set<string>,
+  expandedTrackKey: string | null,
 ) {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (expandedTracks.size === 0) return;
+    if (!expandedTrackKey) return;
 
     let cancelled = false;
 
     const prefetchAnswerPreviews = async () => {
       const missing = conversations.filter((conversation) => {
-        if (!conversation.personaId || conversation.lastAssistantMessage?.trim()) return false;
-        const style = resolveConversationStyle(conversation.id, conversation.styleId);
-        return expandedTracks.has(trackKey(conversation.personaId, style));
+        if (conversation.lastAssistantMessage?.trim()) return false;
+        const trackKey = conversationTrackKey(conversation);
+        if (!trackKey) return false;
+        return expandedTrackKey === trackKey;
       });
 
       for (const conversation of missing) {
@@ -51,5 +48,5 @@ export function useConversationPreviewPrefetch(
     return () => {
       cancelled = true;
     };
-  }, [conversations, expandedTracks, queryClient]);
+  }, [conversations, expandedTrackKey, queryClient]);
 }

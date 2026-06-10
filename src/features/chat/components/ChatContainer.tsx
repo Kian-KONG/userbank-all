@@ -37,7 +37,8 @@ export function ChatContainer({
   const status = useChatStore((s) => s.status);
   const error = useChatStore((s) => s.error);
   const send = useChatStore((s) => s.send);
-  const selectedPersonaId = useChatStore((s) => s.selectedPersonaId);
+  const selectedPersonaIds = useChatStore((s) => s.selectedPersonaIds);
+  const streamingPersonaId = useChatStore((s) => s.streamingPersonaId);
   const conversationId = useChatStore((s) => s.conversationId);
   const conversationTitle = useChatStore((s) => s.conversationTitle);
   const draftConversation = useChatStore((s) => s.draftConversation);
@@ -53,13 +54,18 @@ export function ChatContainer({
   const [copied, setCopied] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
 
-  const activePersona = personas.find((p) => p.id === selectedPersonaId);
+  const personaMap = useMemo(() => {
+    const map = new Map<string, Persona>();
+    for (const p of personas) map.set(p.id, p);
+    return map;
+  }, [personas]);
+
   const activeConversation = conversations.find((c) => c.id === (activeConversationId ?? conversationId));
 
   const chatTitle =
     conversationTitle?.trim()
     || activeConversation?.title?.trim()
-    || (!conversationId && selectedPersonaId && (draftConversation || messages.length > 0)
+    || (!conversationId && selectedPersonaIds.length > 0 && (draftConversation || messages.length > 0)
       ? t('chat.newConversation')
       : '');
 
@@ -97,12 +103,21 @@ export function ChatContainer({
     setStreamDuration(0);
     setMeasuredMsgId(null);
     setUiError(null);
-    send(content, undefined, selectedPersonaId || undefined);
+    if (!canChat) return;
+    send(content, undefined, activeSelectedPersonaIds);
   };
 
   const handleCopy = async () => {
     const markdown = messages
-      .map((m) => `**${m.role === 'user' ? t('chat.you') : activePersona?.name ?? t('chat.ai')}:** ${m.content}`)
+      .map((m) => {
+        if (m.role === 'user') {
+          return `**${t('chat.you')}:** ${m.content}`;
+        }
+        const name = m.personaId
+          ? personaMap.get(m.personaId)?.name ?? t('chat.ai')
+          : personaMap.get(selectedPersonaIds[0])?.name ?? t('chat.ai');
+        return `**${name}:** ${m.content}`;
+      })
       .join('\n\n');
     const didCopy = await copyToClipboard(markdown);
     if (!didCopy) {
@@ -132,6 +147,14 @@ export function ChatContainer({
       setUiError(getErrorMessage(e, 'Unable to share this conversation right now.'));
     }
   };
+
+  const activeSelectedPersonaIds = useMemo(
+    () => selectedPersonaIds.filter((id) => personaMap.has(id)),
+    [selectedPersonaIds, personaMap],
+  );
+
+  const canChat = activeSelectedPersonaIds.length > 0;
+  const isGroupMode = activeSelectedPersonaIds.length > 1;
 
   return (
     <div
@@ -194,17 +217,23 @@ export function ChatContainer({
 
         {!loadingConversation &&
           messages.map((msg) => {
-            const isLastAssistant = msg.role === 'assistant' && msg === messages[messages.length - 1];
+            const msgPersona = msg.personaId ? personaMap.get(msg.personaId) : personaMap.get(selectedPersonaIds[0]);
+            const isStreamingMsg = isStreaming
+              && msg.role === 'assistant'
+              && (streamingPersonaId
+                ? msg.personaId === streamingPersonaId
+                : msg === messages[messages.length - 1]);
             const duration =
-              isLastAssistant && msg.id === measuredMsgId ? streamDuration : undefined;
+              !isStreaming && msg.id === measuredMsgId ? streamDuration : undefined;
             return (
               <ChatMessage
                 key={msg.id}
                 message={msg}
-                persona={activePersona}
+                persona={msgPersona}
                 audience={interviewStyle}
-                isStreaming={isStreaming && isLastAssistant}
+                isStreaming={isStreamingMsg}
                 streamDuration={duration}
+                showSpeakerName={isGroupMode && msg.role === 'assistant'}
               />
             );
           })}
@@ -213,7 +242,16 @@ export function ChatContainer({
         {status !== 'error' && uiError && <ErrorMessage message={uiError} />}
       </div>
 
-      <ChatInput onSend={handleSend} disabled={isBusy} />
+      {!canChat && (
+        <p className="px-4 lg:px-8 pb-2 text-center text-sm text-muted-foreground">
+          {t('chat.selectPersonaToChat')}
+        </p>
+      )}
+      <ChatInput
+        onSend={handleSend}
+        disabled={isBusy || !canChat}
+        placeholder={canChat ? undefined : t('chat.selectPersonaToChat')}
+      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -9,11 +9,12 @@ interface PersonaTagProps {
   children: ReactNode;
   className?: string;
   title?: string;
+  style?: CSSProperties;
 }
 
-export function PersonaTag({ children, className, title }: PersonaTagProps) {
+export function PersonaTag({ children, className, title, style }: PersonaTagProps) {
   return (
-    <span className={cn(PERSONA_TAG_CLASS, className)} title={title}>
+    <span className={cn(PERSONA_TAG_CLASS, className)} title={title} style={style}>
       {children}
     </span>
   );

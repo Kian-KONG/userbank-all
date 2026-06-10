@@ -44,7 +44,11 @@ class ApiClient {
     const payload: Record<string, unknown> = {
       messages: body.messages,
     };
-    if (body.personaId) payload.personaId = body.personaId;
+    if (body.personaIds && body.personaIds.length > 0) {
+      payload.personaIds = body.personaIds;
+    } else if (body.personaId) {
+      payload.personaId = body.personaId;
+    }
     if (body.conversationId) payload.conversationId = body.conversationId;
     if (body.collection_id) payload.collection_id = body.collection_id;
     if (body.styleId) payload.styleId = body.styleId;
@@ -58,9 +62,9 @@ class ApiClient {
 
     await this.ensureOk(res, 'Unable to send your message right now.');
 
-    const { answer, conversationId, title, citations, usage } = await parseChatSSE(res, onChunk, signal);
+    const { answer, conversationId, title, citations, usage, personaResults } = await parseChatSSE(res, onChunk, signal);
 
-    return { answer, citations, usage, conversationId, title };
+    return { answer, citations, usage, conversationId, title, personaResults };
   }
 
   // ─── Personas ─────────────────────────────────────────────────

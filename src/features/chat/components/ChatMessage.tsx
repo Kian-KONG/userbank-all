@@ -16,6 +16,7 @@ interface Props {
   audience?: InterviewStyle;
   isStreaming?: boolean;
   streamDuration?: number;
+  showSpeakerName?: boolean;
 }
 
 /** 不超过聊天主区域 80%（且上限 640px）；AI 行需为头像留出空间 */
@@ -26,7 +27,7 @@ const BUBBLE_WRAPPER_USER = 'min-w-0 max-w-[min(80%,640px)]';
 const BUBBLE_WRAPPER_ASSISTANT =
   'min-w-0 max-w-[min(80%,calc(100%-3.25rem),640px)]';
 
-export function ChatMessage({ message, persona, audience, isStreaming, streamDuration }: Props) {
+export function ChatMessage({ message, persona, audience, isStreaming, streamDuration, showSpeakerName }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
@@ -50,6 +51,9 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
           isUser ? cn('items-end', BUBBLE_WRAPPER_USER) : cn('items-start', BUBBLE_WRAPPER_ASSISTANT),
         )}
       >
+        {!isUser && showSpeakerName && persona && (
+          <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{persona.name}</p>
+        )}
         {!isUser && isStreaming && (
           <p className="mb-1 px-1 text-xs text-muted-foreground">
             <ThinkingLabel />

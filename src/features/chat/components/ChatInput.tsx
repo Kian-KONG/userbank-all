@@ -5,9 +5,10 @@ import { cn } from '@/lib/utils';
 interface Props {
   onSend: (content: string) => void;
   disabled?: boolean;
+  placeholder?: string;
 }
 
-export function ChatInput({ onSend, disabled }: Props) {
+export function ChatInput({ onSend, disabled, placeholder }: Props) {
   const { t } = useTranslation();
   const [value, setValue] = useState('');
 
@@ -34,7 +35,7 @@ export function ChatInput({ onSend, disabled }: Props) {
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={t('chat.continueChat')}
+          placeholder={placeholder ?? t('chat.continueChat')}
           disabled={disabled}
           className="flex-1 min-h-[44px] bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
         />

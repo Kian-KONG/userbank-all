@@ -43,10 +43,14 @@ export const ROUTES = {
   PERSONA_MANAGEMENT_NEW: '/persona/management/new',
   PERSONA_MANAGEMENT_BY_ID: '/persona/management/:id',
   KNOWLEDGE: '/knowledge',
-  PRODUCT: '/product',
+  IDEA: '/idea',
+  IDEA_NEW: '/idea/new',
+  SETTINGS: '/settings',
 } as const;
 
 // ==================== BRANDING ====================
 
 export const APP_NAME = 'User Bank';
-export const APP_LOGO_SRC = '/logo.png';
+export const APP_LOGO_SRC = '/favicon.svg';
+export const APP_USER_AVATAR_SRC = '/user.svg';
+export const APP_WATERMARK_SRC = '/UX.svg';

@@ -40,13 +40,13 @@
   "app": {
     "title": "User Bank",
     "version": "User Bank v0.1.0",
-    "workspace": "User Bank 0.9 for BBX",
+    "workspace": "User Bank 0.9 for BBX Europe",
     "notifications": "Benachrichtigungen"
   },
   "nav": {
     "home": "Start",
     "chats": "Chats",
-    "productIdeas": "Produktideen",
+    "ideaTesting": "Idea Testing",
     "personaLibrary": "Persona-Bibliothek",
     "knowledgeLibrary": "Wissensbibliothek",
     "settings": "Einstellungen",
@@ -70,12 +70,17 @@
       "daysAgo": "Vor {{count}} Tagen"
     },
     "northStar": {
-      "title": "Business Persona North Star",
+      "orgTitle": "Personas der Organisation",
+      "recentCreatedTitle": "Kürzlich von dir erstellte Personas",
       "defaultLabel": "Demanding",
       "uncategorized": "Nicht kategorisiert",
       "unknownSegment": "B2B/B2C",
       "noConversations": "Keine Chats",
       "conversationCount": "{{count}} Chats"
+    },
+    "quickActions": {
+      "startChat": "Start New Chat / Group Chat",
+      "uploadIdeas": "Upload New Ideas"
     }
   },
   "chat": {
@@ -95,9 +100,18 @@
     "newChatModal": {
       "titleB2B": "Neuer B2B-Chat",
       "titleB2C": "Neuer B2C-Chat",
-      "subtitle": "Wählen Sie eine Persona aus"
+      "subtitle": "Wählen Sie eine Persona aus",
+      "selectMultiple": "Wählen Sie eine oder mehrere Personas (gleiches Segment)",
+      "confirm": "Chat starten",
+      "selectedCount": "{{count}} / {{max}} ausgewählt"
     },
+    "groupPanel": {
+      "title": "Gruppe",
+      "members": "Mitglieder"
+    },
+    "groupTrackTitle": "Gruppe ({{count}})",
     "continueChat": "Chat fortsetzen",
+    "selectPersonaToChat": "Wählen Sie eine Persona aus, um zu chatten",
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",
     "output": {
@@ -250,7 +264,7 @@
     }
   },
   "product": {
-    "pageTitle": "Produktprojekte",
+    "pageTitle": "Idea Testing",
     "subtitle": "CSV-Daten hochladen und Produktkonzepte bewerten.",
     "empty": "Keine Projekte. CSV hochladen oder neues Projekt erstellen.",
     "newProject": "Neues Projekt",
@@ -262,6 +276,7 @@
     "score": "Punktzahl",
     "backToList": "Zurück zu Projekten",
     "draft": "Entwurf",
+    "drafted": "Drafted",
     "tested": "Getestet",
     "runTest": "Bewertung starten",
     "reRun": "Neu bewerten",
@@ -319,5 +334,26 @@
   },
   "language": {
     "switch": "Sprache"
+  },
+  "settings": {
+    "pageTitle": "Einstellungen",
+    "subtitle": "Personas, Einstellungen und Konto verwalten.",
+    "sections": {
+      "persona": "Persona",
+      "preferences": "Einstellungen",
+      "account": "Konto"
+    },
+    "personaHome": "Persona",
+    "personaHomeDesc": "Empfohlene Personas ansehen und mit der Recherche starten.",
+    "personaLibrary": "Persona-Bibliothek",
+    "personaLibraryDesc": "Alle Personas durchsuchen und ein Gespräch starten.",
+    "personaManagement": "Persona-Verwaltung",
+    "personaManagementDesc": "Personas erstellen, bearbeiten und organisieren.",
+    "language": "Sprache",
+    "theme": "Design",
+    "themeLight": "Hellmodus",
+    "themeDark": "Dunkelmodus",
+    "logout": "Abmelden",
+    "logoutDesc": "Von diesem Gerät abmelden."
   }
 }

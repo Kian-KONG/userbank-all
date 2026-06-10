@@ -10,6 +10,7 @@ import { ProductEvaluationPanel } from '../features/product/components/ProductEv
 import { hasDisplayableEvaluation } from '../features/product/lib/evaluation';
 import { ProductProjectDetailsPanel } from '../features/product/components/ProductProjectDetailsPanel';
 import { getErrorMessage } from '../lib/errors';
+import { ROUTES } from '@/constants';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
@@ -41,7 +42,7 @@ export function ProductTestPage() {
     if (!id) return;
     try {
       await deleteProjectMutation.mutateAsync(id);
-      navigate('/product');
+      navigate(ROUTES.IDEA);
     } catch {
       return;
     }
@@ -72,7 +73,7 @@ export function ProductTestPage() {
     <main className="mx-auto max-w-[1120px] h-full flex flex-col">
       <div className="shrink-0 px-4 py-2 flex items-center gap-1">
         <button
-          onClick={() => navigate('/product')}
+          onClick={() => navigate(ROUTES.IDEA)}
           className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors mr-auto"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -88,20 +89,6 @@ export function ProductTestPage() {
           >
             {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
             {t('product.runTest')}
-          </Button>
-        )}
-        {hasEvaluation && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => runTestMutation.mutate({
-              id: currentProject.id,
-              personaId: currentProject.personaId ?? undefined,
-            })}
-            disabled={testRunning}
-          >
-            {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {t('product.reRun')}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={handleDelete}>

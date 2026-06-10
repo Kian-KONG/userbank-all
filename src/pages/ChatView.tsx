@@ -2,6 +2,7 @@ import { ErrorMessage } from '@/components/ErrorMessage';
 import { ChatContainer } from '@/features/chat/components/ChatContainer';
 import { ChatLayout } from '@/features/chat/components/ChatLayout';
 import { ChatPersonaPicker } from '@/features/chat/components/ChatPersonaPicker';
+import { GroupPanel } from '@/features/chat/components/GroupPanel';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
 import { PersonaPanelPlaceholder } from '@/features/chat/components/PersonaPanelPlaceholder';
 import { ConversationList } from '@/features/chat/components/ConversationList';
@@ -12,9 +13,10 @@ export function ChatView() {
   const {
     personas,
     conversations,
-    selectedPersonaId,
+    selectedPersonaIds,
     interviewStyle,
     activePersona,
+    activePersonas,
     activeConversationId,
     loadingConversation,
     isInitializing,
@@ -38,12 +40,15 @@ export function ChatView() {
     return <ErrorMessage message={error} />;
   }
 
+  const isGroupMode = activePersonas.length > 1;
+  const hasActivePersonas = activePersonas.length > 0;
+
   const listPanel = (
     <ConversationList
       personas={personas}
       conversations={conversations}
       error={error}
-      selectedPersonaId={selectedPersonaId}
+      selectedPersonaIds={selectedPersonaIds}
       activeInterviewStyle={interviewStyle}
       activeConversationId={activeConversationId}
       onSelect={handleSelectConversation}
@@ -59,7 +64,7 @@ export function ChatView() {
       <ChatLayout
         listPanel={listPanel}
         mainPanel={
-          activePersona ? (
+          hasActivePersonas ? (
             <ChatContainer
               personas={personas}
               conversations={conversations}
@@ -71,7 +76,9 @@ export function ChatView() {
           )
         }
         personaPanel={
-          activePersona ? (
+          isGroupMode ? (
+            <GroupPanel personas={activePersonas} />
+          ) : activePersona ? (
             <PersonaPanel persona={activePersona} />
           ) : (
             <PersonaPanelPlaceholder />

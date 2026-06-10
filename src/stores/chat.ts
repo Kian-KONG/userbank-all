@@ -48,12 +48,17 @@ async function withRetry<T>(
 
 const LAST_PERSONA_KEY = 'lastPersonaId';
 
-function persistLastPersona(id: string) {
-  if (id) localStorage.setItem(LAST_PERSONA_KEY, id);
+function persistLastPersona(ids: string[]) {
+  if (ids[0]) localStorage.setItem(LAST_PERSONA_KEY, ids[0]);
 }
 
 export function getLastPersonaId(): string | null {
   return localStorage.getItem(LAST_PERSONA_KEY);
+}
+
+interface DraftConversation {
+  personaIds: string[];
+  style: InterviewStyle;
 }
 
 interface ChatState {
@@ -62,17 +67,25 @@ interface ChatState {
   error: string | null;
   conversationId: string | null;
   conversationTitle: string | null;
-  draftConversation: { personaId: string; style: InterviewStyle } | null;
-  selectedPersonaId: string;
+  draftConversation: DraftConversation | null;
+  selectedPersonaIds: string[];
+  streamingPersonaId: string | null;
   interviewStyle: InterviewStyle;
-  send: (content: string, collectionId?: string, personaId?: string) => Promise<void>;
+  send: (content: string, collectionId?: string, personaIds?: string[]) => Promise<void>;
   clearMessages: () => void;
+  setSelectedPersonaIds: (ids: string[]) => void;
+  setSelectedPersonaIdsSilent: (ids: string[]) => void;
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
   setInterviewStyle: (style: InterviewStyle) => void;
-  startDraftConversation: (personaId: string, style: InterviewStyle) => void;
+  startDraftConversation: (personaIds: string[], style: InterviewStyle) => void;
   clearDraftConversation: () => void;
-  loadConversation: (messages: ChatMessage[], conversationId: string, title?: string) => void;
+  loadConversation: (
+    messages: ChatMessage[],
+    conversationId: string,
+    title?: string,
+    personaIds?: string[],
+  ) => void;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -82,17 +95,28 @@ export const useChatStore = create<ChatState>((set, get) => ({
   conversationId: null,
   conversationTitle: null,
   draftConversation: null,
-  selectedPersonaId: '',
+  selectedPersonaIds: [],
+  streamingPersonaId: null,
   interviewStyle: 'interview_b2b',
 
-  send: async (content, collectionId, personaId) => {
-    const { messages, conversationId, status, interviewStyle } = get();
+  send: async (content, collectionId, personaIds) => {
+    const { messages, conversationId, status, interviewStyle, selectedPersonaIds } = get();
     if (status === 'streaming') return;
 
     cancelActiveStream();
 
     const ac = new AbortController();
     activeAbortController = ac;
+
+    const effectivePersonaIds = personaIds?.length
+      ? personaIds
+      : selectedPersonaIds.length > 0
+        ? selectedPersonaIds
+        : [];
+
+    if (effectivePersonaIds.length === 0) {
+      return;
+    }
 
     const userMsg: ChatMessage = {
       id: makeId(),
@@ -101,19 +125,24 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: Date.now(),
     };
 
-    const assistantId = makeId();
-    const assistantMsg: ChatMessage = {
-      id: assistantId,
-      role: 'assistant',
+    const assistantMsgs: ChatMessage[] = effectivePersonaIds.map((personaId) => ({
+      id: makeId(),
+      role: 'assistant' as const,
       content: '',
+      personaId,
       timestamp: Date.now(),
-    };
+    }));
+
+    const assistantIdByPersona = new Map(
+      assistantMsgs.map((m) => [m.personaId!, m.id]),
+    );
 
     set({
-      messages: [...messages, userMsg, assistantMsg],
+      messages: [...messages, userMsg, ...assistantMsgs],
       status: 'streaming',
       error: null,
       draftConversation: null,
+      streamingPersonaId: effectivePersonaIds[0] ?? null,
     });
 
     try {
@@ -129,14 +158,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
               messages: apiMessages,
               collection_id: collectionId,
               conversationId: conversationId ?? undefined,
-              personaId,
+              personaIds: effectivePersonaIds,
               styleId: interviewStyle,
             },
-            (chunk: string) => {
+            (chunk: string, personaId?: string) => {
               if (ac.signal.aborted) return;
+              if (personaId) {
+                set({ streamingPersonaId: personaId });
+              }
+              const targetId = personaId ? assistantIdByPersona.get(personaId) : assistantMsgs[assistantMsgs.length - 1]?.id;
+              if (!targetId) return;
               set((s) => ({
                 messages: s.messages.map((m) =>
-                  m.id === assistantId ? { ...m, content: m.content + chunk } : m,
+                  m.id === targetId ? { ...m, content: m.content + chunk } : m,
                 ),
               }));
             },
@@ -149,16 +183,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       const newConversationId = res.conversationId ?? conversationId;
       const nextTitle = res.title?.trim() || get().conversationTitle;
+      const personaResultMap = new Map(
+        (res.personaResults ?? []).map((r) => [r.personaId, r]),
+      );
+
       set((s) => ({
-        messages: s.messages.map((m) =>
-          m.id === assistantId
-            ? { ...m, citations: res.citations, usage: res.usage }
-            : m,
-        ),
+        messages: s.messages.map((m) => {
+          if (m.role !== 'assistant' || !m.personaId) return m;
+          const result = personaResultMap.get(m.personaId);
+          if (!result) return m;
+          return {
+            ...m,
+            citations: result.citations.length > 0 ? result.citations : res.citations,
+            usage: result.usage.total_tokens > 0 ? result.usage : res.usage,
+          };
+        }),
         status: 'idle',
         conversationId: newConversationId,
         conversationTitle: nextTitle,
-        selectedPersonaId: personaId ?? s.selectedPersonaId,
+        selectedPersonaIds: effectivePersonaIds.length > 0 ? effectivePersonaIds : s.selectedPersonaIds,
+        streamingPersonaId: null,
       }));
 
       if (newConversationId) {
@@ -170,6 +214,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set({
         status: 'error',
         error: getErrorMessage(e, 'Unable to send your message right now.'),
+        streamingPersonaId: null,
       });
     } finally {
       if (activeAbortController === ac) {
@@ -187,42 +232,54 @@ export const useChatStore = create<ChatState>((set, get) => ({
       conversationId: null,
       conversationTitle: null,
       draftConversation: null,
+      streamingPersonaId: null,
     });
   },
 
-  setSelectedPersona: (id: string) => {
+  setSelectedPersonaIds: (ids) => {
     cancelActiveStream();
-    persistLastPersona(id);
+    persistLastPersona(ids);
     set({
-      selectedPersonaId: id,
+      selectedPersonaIds: ids,
       messages: [],
       conversationId: null,
       conversationTitle: null,
       draftConversation: null,
+      streamingPersonaId: null,
     });
   },
 
-  setSelectedPersonaSilent: (id: string) => {
-    persistLastPersona(id);
-    set({ selectedPersonaId: id, draftConversation: null });
+  setSelectedPersonaIdsSilent: (ids) => {
+    persistLastPersona(ids);
+    set({ selectedPersonaIds: ids });
   },
 
-  setInterviewStyle: (style: InterviewStyle) => {
+  setSelectedPersona: (id) => {
+    get().setSelectedPersonaIds([id]);
+  },
+
+  setSelectedPersonaSilent: (id) => {
+    persistLastPersona([id]);
+    set({ selectedPersonaIds: [id], draftConversation: null });
+  },
+
+  setInterviewStyle: (style) => {
     set({ interviewStyle: style });
   },
 
-  startDraftConversation: (personaId, style) => {
+  startDraftConversation: (personaIds, style) => {
     cancelActiveStream();
-    persistLastPersona(personaId);
+    persistLastPersona(personaIds);
     set({
-      selectedPersonaId: personaId,
+      selectedPersonaIds: personaIds,
       interviewStyle: style,
       messages: [],
       status: 'idle',
       error: null,
       conversationId: null,
       conversationTitle: null,
-      draftConversation: { personaId, style },
+      draftConversation: { personaIds, style },
+      streamingPersonaId: null,
     });
   },
 
@@ -230,7 +287,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ draftConversation: null });
   },
 
-  loadConversation: (messages, conversationId, title) => {
+  loadConversation: (messages, conversationId, title, personaIds) => {
     cancelActiveStream();
     set({
       messages,
@@ -239,6 +296,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       draftConversation: null,
       status: 'idle',
       error: null,
+      streamingPersonaId: null,
+      ...(personaIds && personaIds.length > 0 ? { selectedPersonaIds: personaIds } : {}),
     });
   },
 }));
+
+/** Primary persona for backward-compatible single-persona UI */
+export function usePrimaryPersonaId(): string {
+  return useChatStore((s) => s.selectedPersonaIds[0] ?? '');
+}
