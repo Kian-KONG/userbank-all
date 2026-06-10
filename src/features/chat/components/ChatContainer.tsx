@@ -6,7 +6,7 @@ import { apiClient } from '@/services/api-client';
 import { copyToClipboard } from '@/lib/copy';
 import { getErrorMessage } from '@/lib/errors';
 import { ChatMessage } from './ChatMessage';
-import { AssistPromptTrigger } from './AssistPromptTrigger';
+import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -26,12 +26,6 @@ function formatSessionLabel(timestamp: number): string {
   const day = String(date.getDate()).padStart(2, '0');
   return `${month}-${day} Session 1`;
 }
-
-const ASSIST_PROMPTS = [
-  'Ask user about real experience',
-  'Try to prompt with more context',
-  'Contact BMC/UX for real user testing',
-];
 
 export function ChatContainer({
   personas,
@@ -60,7 +54,6 @@ export function ChatContainer({
   const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
-  const [assistOpen, setAssistOpen] = useState(false);
 
   const personaMap = useMemo(() => {
     const map = new Map<string, Persona>();
@@ -107,22 +100,12 @@ export function ChatContainer({
     }
   }, [status, messages]);
 
-  useEffect(() => {
-    if (messages.length === 0) setAssistOpen(false);
-  }, [messages.length]);
-
   const handleSend = (content: string) => {
     setStreamDuration(0);
     setMeasuredMsgId(null);
     setUiError(null);
-    setAssistOpen(false);
     if (!canChat) return;
     send(content, undefined, activeSelectedPersonaIds);
-  };
-
-  const handleAssistSend = (content: string) => {
-    if (isBusy || !canChat) return;
-    handleSend(content);
   };
 
   const handleCopy = async () => {
@@ -266,30 +249,11 @@ export function ChatContainer({
         </p>
       )}
       {messages.length > 0 && (
-        <div className="relative z-50 shrink-0 bg-background px-4 lg:px-8 pt-2">
-          <div className="relative flex justify-end">
-            {assistOpen && (
-              <div className="absolute bottom-full right-0 z-50 mb-2 w-[280px] overflow-hidden rounded-md border border-border bg-background shadow-lg">
-                {ASSIST_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => handleAssistSend(prompt)}
-                    disabled={isBusy || !canChat}
-                    className="block w-full px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-sidebar-hover disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            )}
-            <AssistPromptTrigger
-              expanded={assistOpen}
-              disabled={isBusy || !canChat}
-              onClick={() => setAssistOpen((open) => !open)}
-            />
-          </div>
-        </div>
+        <AssistPromptMenu
+          disabled={isBusy || !canChat}
+          messageCount={messages.length}
+          onSelect={handleSend}
+        />
       )}
       <ChatInput
         onSend={handleSend}
