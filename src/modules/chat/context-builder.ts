@@ -21,6 +21,10 @@ export interface NativeRAGChunk {
   index: number;
 }
 
+export interface ContextHistoryMessage extends ChatMessage {
+  speaker?: string;
+}
+
 export interface BuildStructuredContextOptions {
   conversationId?: string;
   incomingMessages: ChatMessage[];
@@ -28,6 +32,7 @@ export interface BuildStructuredContextOptions {
   nativeRAGChunks?: NativeRAGChunk[];
   questionEmbedding?: number[];
   personaPrompt?: string;
+  personaNames?: Record<string, string>;
 }
 
 // ─── XML helpers ───
@@ -113,7 +118,7 @@ export function formatNativeRAGSection(allChunks: NativeRAGChunk[], tokenBudget:
 
 // ─── Conversation history section ───
 
-export function formatConversationSection(history: ChatMessage[]): string {
+export function formatConversationSection(history: ContextHistoryMessage[]): string {
   if (history.length === 0) return '';
   let turnIndex = 0;
   const turns = history.map(msg => {
@@ -121,6 +126,7 @@ export function formatConversationSection(history: ChatMessage[]): string {
     const turn = isUser ? ++turnIndex : turnIndex;
     const attrs: Record<string, string> = { role: msg.role };
     if (isUser) attrs.turn = String(turn);
+    if (!isUser && msg.speaker) attrs.speaker = msg.speaker;
     const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
     return wrapSection('message', attrs, `  ${escapeAttr(content)}`);
   });
@@ -130,7 +136,7 @@ export function formatConversationSection(history: ChatMessage[]): string {
 // ─── Master context assembler ───
 
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
-  const { conversationId, ragChunks, nativeRAGChunks, questionEmbedding, personaPrompt } = options;
+  const { conversationId, ragChunks, nativeRAGChunks, questionEmbedding, personaPrompt, personaNames } = options;
   const sections: string[] = [];
   let totalTokens = 0;
   let truncated = false;
@@ -169,9 +175,13 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
   // 4. Conversation history (DB only; skipped for unsaved new conversations)
   if (conversationId) {
     const history = await getMessages(conversationId);
-    const allMessages: ChatMessage[] = history
+    const allMessages: ContextHistoryMessage[] = history
       .filter(m => m.role === 'user' || m.role === 'assistant')
-      .map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
+      .map(m => ({
+        role: m.role as ChatMessage['role'],
+        content: m.content,
+        speaker: m.personaId && personaNames?.[m.personaId] ? personaNames[m.personaId] : undefined,
+      }));
     const convSection = formatConversationSection(allMessages);
     const convTokens = estimateTokens(convSection);
     if (convTokens <= remaining()) {

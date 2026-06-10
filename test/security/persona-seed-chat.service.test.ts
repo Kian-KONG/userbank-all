@@ -1,7 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeedChatForPersona } from '../../src/modules/persona/persona-seed-chat.service.js';
+import {
+  buildSeedChatForPersona,
+  buildSeedConversationId,
+  buildSeedGroupConversationId,
+  deriveSeedConversationTitle,
+  resolveSeedConversationsForPersona,
+} from '../../src/modules/persona/persona-seed-chat.service.js';
 import type { Persona } from '../../src/modules/persona/persona.service.js';
+
+const SAMPLE_SEED_CHATS = {
+  personas: {
+    'seed-b2c-felix-weber': {
+      conversations: [
+        {
+          id: 'five-year-roadmap',
+          messages: [
+            { role: 'user' as const, content: 'How do you plan upgrades over five years?' },
+            { role: 'assistant' as const, content: 'I phase investments with clear milestones.' },
+            { role: 'user' as const, content: 'What compatibility proof do you require?' },
+            { role: 'assistant' as const, content: 'Published upgrade paths and module specs.' },
+          ],
+        },
+        {
+          id: 'lifecycle-tco',
+          messages: [
+            { role: 'user' as const, content: 'How do you model lifecycle TCO?' },
+            { role: 'assistant' as const, content: 'I track capex, opex, and residual value annually.' },
+          ],
+        },
+      ],
+    },
+  },
+};
 
 test('buildSeedChatForPersona returns canonical real chat for Alexander seed persona', () => {
   const persona = buildPersona({
@@ -15,31 +46,54 @@ test('buildSeedChatForPersona returns canonical real chat for Alexander seed per
   assert.equal(seedChat?.source, 'real');
   assert.equal(seedChat?.messages.length, 8);
   assert.match(seedChat?.messages[1].content ?? '', /Um… theft protection\?/);
+  assert.match(
+    deriveSeedConversationTitle(seedChat?.messages ?? []),
+    /lifestyle factors/i,
+  );
 });
 
-test('buildSeedChatForPersona generates similar interview chat for other seed personas', () => {
+test('resolveSeedConversationsForPersona loads multiple seed-file conversations', () => {
   const persona = buildPersona({
     id: 'org-a::seed-b2c-felix-weber',
     source: 'seed',
-    traits: {
-      category: 'Smart Planner',
-      usageBehavior: 'I actively optimize schedules from my phone.',
-      needs: 'I need integrated visibility and low-friction automation.',
-      problems: 'I am frustrated by fragmented apps and weak interoperability.',
-      personality: 'I am structured and long-term oriented.',
-      location: 'Dusseldorf',
-    },
-    context: {
-      locale: 'en',
-    },
   });
 
-  const seedChat = buildSeedChatForPersona(persona);
+  const conversations = resolveSeedConversationsForPersona(persona, SAMPLE_SEED_CHATS);
 
-  assert.ok(seedChat);
-  assert.equal(seedChat?.source, 'generated');
-  assert.equal(seedChat?.messages.length, 8);
-  assert.match(seedChat?.messages[3].content ?? '', /fragmented/i);
+  assert.ok(conversations);
+  assert.equal(conversations?.length, 2);
+  assert.equal(conversations?.[0].id, 'five-year-roadmap');
+  assert.equal(conversations?.[1].id, 'lifecycle-tco');
+  assert.match(conversations?.[0].messages[1].content ?? '', /milestones/i);
+});
+
+test('buildSeedGroupConversationId namespaces org and group', () => {
+  assert.equal(
+    buildSeedGroupConversationId('local-dev', 'b2b-hvac-delivery-panel', 'installer-training-rollout'),
+    'local-dev::seed-group-chat::b2b-hvac-delivery-panel::installer-training-rollout',
+  );
+});
+
+test('buildSeedConversationId keeps Alexander on legacy default id', () => {
+  assert.equal(
+    buildSeedConversationId('org-a::seed-b2c-alexander-schmidt', 'default'),
+    'org-a::seed-b2c-alexander-schmidt::seed-chat',
+  );
+  assert.equal(
+    buildSeedConversationId('org-a::seed-b2c-felix-weber', 'five-year-roadmap'),
+    'org-a::seed-b2c-felix-weber::seed-chat::five-year-roadmap',
+  );
+});
+
+test('deriveSeedConversationTitle uses the latest user question', () => {
+  const title = deriveSeedConversationTitle([
+    { role: 'user', content: 'First question?' },
+    { role: 'assistant', content: 'First answer.' },
+    { role: 'user', content: 'Latest question about quiet operation?' },
+    { role: 'assistant', content: 'Latest answer.' },
+  ]);
+
+  assert.equal(title, 'Latest question about quiet operation?');
 });
 
 test('buildSeedChatForPersona returns null for non-seed personas', () => {

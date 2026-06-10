@@ -31,7 +31,8 @@
       "newsEnabled": false,
       "context": {
         "locale": "en"
-      }
+      },
+      "avatar": "/api/persona-avatars/seed/Dealer%20John.svg"
     },
     {
       "id": "seed-b2b-installer-paul",
@@ -64,7 +65,8 @@
       "newsEnabled": false,
       "context": {
         "locale": "en"
-      }
+      },
+      "avatar": "/api/persona-avatars/seed/Installer%20Paul.svg"
     },
     {
       "id": "seed-b2b-designer-liu",
@@ -97,7 +99,8 @@
       "newsEnabled": false,
       "context": {
         "locale": "en"
-      }
+      },
+      "avatar": "/api/persona-avatars/seed/Designer%20Liu.svg"
     }
   ]
 }

@@ -34,6 +34,7 @@ export {
   apiUsageMonthly,
   personaNewsFetches,
   conversations,
+  conversationPersonas,
   messages,
   memories,
   sharedConversations,

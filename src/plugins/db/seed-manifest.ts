@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { env } from '../../config/env.js';
 
-export type SeedResource = 'personas' | 'products';
+export type SeedResource = 'personas' | 'products' | 'persona-chats' | 'group-chats';
 
 type SeedManifestFile = {
   defaultPack?: string;
@@ -91,7 +91,13 @@ export async function resolveSeedFileCandidates(
 ): Promise<string[]> {
   const manifest = await loadSeedManifest();
   const pack = resolveSeedPackForOrg(orgId, manifest);
-  const fileName = resource === 'personas' ? 'seed-personas.json' : 'seed-products.json';
+  const fileName = resource === 'personas'
+    ? 'seed-personas.json'
+    : resource === 'persona-chats'
+      ? 'seed-persona-chats.json'
+      : resource === 'group-chats'
+        ? 'seed-group-chats.json'
+        : 'seed-products.json';
   const cwd = process.cwd();
   const primary = join(cwd, 'seed', 'packs', pack, fileName);
 

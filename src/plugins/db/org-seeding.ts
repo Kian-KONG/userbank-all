@@ -2,7 +2,19 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { env } from '../../config/env.js';
-import { buildSeedChatForPersona, type SeedChatMessage } from '../../modules/persona/persona-seed-chat.service.js';
+import {
+  buildSeedConversationId,
+  buildSeedGroupConversationId,
+  deriveSeedConversationTitle,
+  parseSeedGroupChatsFile,
+  parseSeedPersonaChatsFile,
+  resolveSeedConversationsForPersona,
+  type PersonaSeedConversation,
+  type SeedChatMessage,
+  type SeedGroupChat,
+  type SeedGroupChatsFile,
+  type SeedPersonaChatsFile,
+} from '../../modules/persona/persona-seed-chat.service.js';
 import type { Persona } from '../../modules/persona/persona.service.js';
 import {
   loadSeedManifest,
@@ -36,7 +48,9 @@ export async function ensureOrgSeeded(pool: Pool, orgId: string): Promise<void> 
 
   await cleanupLegacyGlobalSeedRows(pool);
   await cleanupStaleOrgSeedRows(pool, orgIdTrimmed);
+  await cleanupOrphanSeedConversations(pool, orgIdTrimmed);
   await seedPersonasForOrg(pool, orgIdTrimmed);
+  await seedGroupChatsForOrg(pool, orgIdTrimmed);
   await seedProductsForOrg(pool, orgIdTrimmed);
 }
 
@@ -44,6 +58,34 @@ export async function seedConfiguredOrganizations(pool: Pool): Promise<void> {
   for (const orgId of parseConfiguredSeedOrgIds()) {
     await ensureOrgSeeded(pool, orgId);
   }
+}
+
+async function cleanupOrphanSeedConversations(pool: Pool, orgId: string): Promise<void> {
+  await pool.query(
+    `DELETE FROM messages
+     WHERE conversation_id IN (
+       SELECT c.id FROM conversations c
+       WHERE c.group_id = $1
+         AND c.persona_id IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)
+     )`,
+    [orgId],
+  );
+  await pool.query(
+    `DELETE FROM conversation_personas cp
+     USING conversations c
+     WHERE cp.conversation_id = c.id
+       AND c.group_id = $1
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = cp.persona_id)`,
+    [orgId],
+  );
+  await pool.query(
+    `DELETE FROM conversations c
+     WHERE c.group_id = $1
+       AND c.persona_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
+    [orgId],
+  );
 }
 
 async function cleanupLegacyGlobalSeedRows(pool: Pool): Promise<void> {
@@ -110,9 +152,23 @@ async function readSeedBaseIds(orgId: string, resource: SeedResource): Promise<s
   return parseSeedBaseIds(raw, resource);
 }
 
+export async function loadSeedPersonaChats(orgId: string): Promise<SeedPersonaChatsFile | null> {
+  const raw = await readSeedResource(orgId, 'persona-chats');
+  if (!raw) return null;
+  return parseSeedPersonaChatsFile(raw);
+}
+
+export async function loadSeedGroupChats(orgId: string): Promise<SeedGroupChatsFile | null> {
+  const raw = await readSeedResource(orgId, 'group-chats');
+  if (!raw) return null;
+  return parseSeedGroupChatsFile(raw);
+}
+
 async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
   const raw = await readSeedResource(orgId, 'personas');
   if (!raw) return;
+
+  const seedChats = await loadSeedPersonaChats(orgId);
 
   try {
     const data = JSON.parse(raw) as {
@@ -121,6 +177,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         name: string;
         description: string;
         emoji: string;
+        avatar?: string;
         systemPrompt: string;
         traits: Record<string, unknown>;
         context?: Record<string, unknown>;
@@ -131,6 +188,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
 
     for (const persona of data.personas) {
       const scopedPersonaId = scopedSeedId(orgId, persona.id);
+      const avatar = persona.avatar ?? `emoji:${persona.emoji}`;
       await pool.query(
         `INSERT INTO personas (id, name, description, system_prompt, avatar, traits, context, news_enabled, model, temperature, source, group_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'seed', $11, $12, $13)
@@ -151,7 +209,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
           persona.name,
           persona.description,
           persona.systemPrompt,
-          `emoji:${persona.emoji}`,
+          avatar,
           JSON.stringify(persona.traits),
           JSON.stringify(persona.context ?? {}),
           persona.newsEnabled ?? false,
@@ -170,7 +228,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         description: persona.description,
         model: 'deepseek-v4-pro',
         temperature: 0.7,
-        avatar: `emoji:${persona.emoji}`,
+        avatar,
         traits: persona.traits,
         context: persona.context ?? {},
         newsEnabled: persona.newsEnabled ?? false,
@@ -180,14 +238,12 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         updatedAt: now,
       };
 
-      const seedChat = buildSeedChatForPersona(seedPersona);
-      if (seedChat) {
-        await upsertSeedConversation(pool, {
+      const seedConversations = resolveSeedConversationsForPersona(seedPersona, seedChats);
+      if (seedConversations?.length) {
+        await upsertSeedConversations(pool, {
           orgId,
           personaId: scopedPersonaId,
-          personaName: persona.name,
-          messages: seedChat.messages,
-          forceRefresh: persona.id === 'seed-b2c-alexander-schmidt',
+          conversations: seedConversations,
         });
       }
     }
@@ -196,71 +252,320 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
   }
 }
 
-async function upsertSeedConversation(
+async function conversationPersonasHasCreatedAt(pool: Pool): Promise<boolean> {
+  const { rows } = await pool.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'conversation_personas'
+         AND column_name = 'created_at'
+     ) AS exists`,
+  );
+  return Boolean(rows[0]?.exists);
+}
+
+async function upsertSeedConversations(
   pool: Pool,
   input: {
     orgId: string;
     personaId: string;
-    personaName: string;
-    messages: SeedChatMessage[];
-    forceRefresh?: boolean;
+    conversations: PersonaSeedConversation[];
   },
 ): Promise<void> {
-  const conversationId = `${input.personaId}::seed-chat`;
-  const now = new Date().toISOString();
-
-  await pool.query(
-    `INSERT INTO conversations (id, title, persona_id, group_id, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (id) DO UPDATE SET
-       title = EXCLUDED.title,
-       persona_id = EXCLUDED.persona_id,
-       group_id = EXCLUDED.group_id,
-       updated_at = EXCLUDED.updated_at`,
-    [
-      conversationId,
-      `Seed Interview - ${input.personaName}`,
-      input.personaId,
-      input.orgId,
-      now,
-      now,
-    ],
+  const keepIds = input.conversations.map((conversation) =>
+    buildSeedConversationId(input.personaId, conversation.id),
   );
 
-  const countResult = await pool.query<{ count: string }>(
-    `SELECT COUNT(*)::text AS count FROM messages WHERE conversation_id = $1`,
-    [conversationId],
-  );
-  const existingCount = Number(countResult.rows[0]?.count ?? '0');
+  await cleanupStaleSeedConversationsForPersona(pool, input.orgId, input.personaId, keepIds);
 
-  if (existingCount > 0 && !input.forceRefresh) {
-    return;
-  }
+  const hasCreatedAt = await conversationPersonasHasCreatedAt(pool);
+  const baseTime = Date.now();
+  for (let index = 0; index < input.conversations.length; index++) {
+    const conversation = input.conversations[index];
+    const conversationId = buildSeedConversationId(input.personaId, conversation.id);
+    const title = deriveSeedConversationTitle(conversation.messages);
+    const conversationTime = new Date(baseTime - index * 3_600_000).toISOString();
 
-  await pool.query(`DELETE FROM messages WHERE conversation_id = $1`, [conversationId]);
-
-  if (input.messages.length === 0) {
-    return;
-  }
-
-  const messageTime = new Date().toISOString();
-  for (const message of input.messages) {
     await pool.query(
-      `INSERT INTO messages (id, conversation_id, role, content, created_at)
-       VALUES ($1, $2, $3, $4, $5)`,
+      `INSERT INTO conversations (id, title, persona_id, group_id, mode, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 'single', $5, $6)
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         persona_id = EXCLUDED.persona_id,
+         group_id = EXCLUDED.group_id,
+         mode = EXCLUDED.mode,
+         updated_at = EXCLUDED.updated_at`,
       [
-        randomUUID(),
         conversationId,
-        message.role,
-        message.content,
-        messageTime,
+        title,
+        input.personaId,
+        input.orgId,
+        conversationTime,
+        conversationTime,
       ],
     );
+
+    await pool.query(
+      `DELETE FROM conversation_personas WHERE conversation_id = $1`,
+      [conversationId],
+    );
+    if (hasCreatedAt) {
+      await pool.query(
+        `INSERT INTO conversation_personas (conversation_id, persona_id, position, created_at)
+         VALUES ($1, $2, 0, $3)
+         ON CONFLICT (conversation_id, persona_id) DO NOTHING`,
+        [conversationId, input.personaId, conversationTime],
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO conversation_personas (conversation_id, persona_id, position)
+         VALUES ($1, $2, 0)
+         ON CONFLICT (conversation_id, persona_id) DO NOTHING`,
+        [conversationId, input.personaId],
+      );
+    }
+
+    await pool.query(`DELETE FROM messages WHERE conversation_id = $1`, [conversationId]);
+
+    if (conversation.messages.length === 0) {
+      continue;
+    }
+
+    for (let messageIndex = 0; messageIndex < conversation.messages.length; messageIndex++) {
+      const message = conversation.messages[messageIndex];
+      const messageTime = new Date(
+        baseTime - index * 3_600_000 + messageIndex * 60_000,
+      ).toISOString();
+
+      await pool.query(
+        `INSERT INTO messages (id, conversation_id, role, content, persona_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          randomUUID(),
+          conversationId,
+          message.role,
+          message.content,
+          null,
+          messageTime,
+        ],
+      );
+    }
+  }
+}
+
+async function seedGroupChatsForOrg(pool: Pool, orgId: string): Promise<void> {
+  const seedGroupChats = await loadSeedGroupChats(orgId);
+  if (!seedGroupChats?.groups?.length) return;
+
+  const hasCreatedAt = await conversationPersonasHasCreatedAt(pool);
+
+  for (const group of seedGroupChats.groups) {
+    if (!group.id || group.personaIds.length < 2 || !group.conversations?.length) {
+      continue;
+    }
+
+    const scopedPersonaIds = group.personaIds.map((baseId) => scopedSeedId(orgId, baseId));
+    const personaIdByBase = new Map(
+      group.personaIds.map((baseId, index) => [baseId, scopedPersonaIds[index]]),
+    );
+
+    await upsertSeedGroupConversations(pool, {
+      orgId,
+      group,
+      scopedPersonaIds,
+      personaIdByBase,
+      hasCreatedAt,
+    });
+  }
+}
+
+async function upsertSeedGroupConversations(
+  pool: Pool,
+  input: {
+    orgId: string;
+    group: SeedGroupChat;
+    scopedPersonaIds: string[];
+    personaIdByBase: Map<string, string>;
+    hasCreatedAt: boolean;
+  },
+): Promise<void> {
+  const keepIds = input.group.conversations.map((conversation) =>
+    buildSeedGroupConversationId(input.orgId, input.group.id, conversation.id),
+  );
+
+  await cleanupStaleSeedGroupConversations(pool, input.orgId, input.group.id, keepIds);
+
+  const baseTime = Date.now();
+  const styleId = input.group.styleId ?? 'interview_b2b';
+
+  for (let index = 0; index < input.group.conversations.length; index++) {
+    const conversation = input.group.conversations[index];
+    const conversationId = buildSeedGroupConversationId(
+      input.orgId,
+      input.group.id,
+      conversation.id,
+    );
+    const title = deriveSeedConversationTitle(conversation.messages);
+    const conversationTime = new Date(baseTime - index * 3_600_000).toISOString();
+
+    await pool.query(
+      `INSERT INTO conversations (id, title, persona_id, group_id, mode, style_id, created_at, updated_at)
+       VALUES ($1, $2, NULL, $3, 'group', $4, $5, $6)
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         persona_id = EXCLUDED.persona_id,
+         group_id = EXCLUDED.group_id,
+         mode = EXCLUDED.mode,
+         style_id = EXCLUDED.style_id,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        conversationId,
+        title,
+        input.orgId,
+        styleId,
+        conversationTime,
+        conversationTime,
+      ],
+    );
+
+    await pool.query(
+      `DELETE FROM conversation_personas WHERE conversation_id = $1`,
+      [conversationId],
+    );
+
+    for (let position = 0; position < input.scopedPersonaIds.length; position++) {
+      const personaId = input.scopedPersonaIds[position];
+      if (input.hasCreatedAt) {
+        await pool.query(
+          `INSERT INTO conversation_personas (conversation_id, persona_id, position, created_at)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (conversation_id, persona_id) DO NOTHING`,
+          [conversationId, personaId, position, conversationTime],
+        );
+      } else {
+        await pool.query(
+          `INSERT INTO conversation_personas (conversation_id, persona_id, position)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (conversation_id, persona_id) DO NOTHING`,
+          [conversationId, personaId, position],
+        );
+      }
+    }
+
+    await pool.query(`DELETE FROM messages WHERE conversation_id = $1`, [conversationId]);
+
+    for (let messageIndex = 0; messageIndex < conversation.messages.length; messageIndex++) {
+      const message = conversation.messages[messageIndex];
+      const messageTime = new Date(
+        baseTime - index * 3_600_000 + messageIndex * 60_000,
+      ).toISOString();
+      const scopedMessagePersonaId = resolveScopedSeedMessagePersonaId(
+        message,
+        input.personaIdByBase,
+      );
+
+      await pool.query(
+        `INSERT INTO messages (id, conversation_id, role, content, persona_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [
+          randomUUID(),
+          conversationId,
+          message.role,
+          message.content,
+          scopedMessagePersonaId,
+          messageTime,
+        ],
+      );
+    }
+  }
+}
+
+function resolveScopedSeedMessagePersonaId(
+  message: SeedChatMessage,
+  personaIdByBase: Map<string, string>,
+): string | null {
+  if (message.role !== 'assistant' || !message.personaId) {
+    return null;
   }
 
+  return personaIdByBase.get(message.personaId) ?? null;
+}
+
+async function cleanupStaleSeedGroupConversations(
+  pool: Pool,
+  orgId: string,
+  groupKey: string,
+  keepConversationIds: string[],
+): Promise<void> {
+  const prefix = `${orgId}::seed-group-chat::${groupKey}::`;
+
   await pool.query(
-    `UPDATE conversations SET updated_at = $1 WHERE id = $2`,
-    [messageTime, conversationId],
+    `DELETE FROM messages
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE group_id = $1
+         AND id LIKE $2
+         AND NOT (id = ANY($3::text[]))
+     )`,
+    [orgId, `${prefix}%`, keepConversationIds],
+  );
+  await pool.query(
+    `DELETE FROM conversation_personas
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE group_id = $1
+         AND id LIKE $2
+         AND NOT (id = ANY($3::text[]))
+     )`,
+    [orgId, `${prefix}%`, keepConversationIds],
+  );
+  await pool.query(
+    `DELETE FROM conversations
+     WHERE group_id = $1
+       AND id LIKE $2
+       AND NOT (id = ANY($3::text[]))`,
+    [orgId, `${prefix}%`, keepConversationIds],
+  );
+}
+
+async function cleanupStaleSeedConversationsForPersona(
+  pool: Pool,
+  orgId: string,
+  personaId: string,
+  keepConversationIds: string[],
+): Promise<void> {
+  const seedChatPrefix = `${personaId}::seed-chat`;
+  const seedChatScopedPrefix = `${personaId}::seed-chat::`;
+
+  await pool.query(
+    `DELETE FROM messages
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE group_id = $1
+         AND persona_id = $2
+         AND (id = $3 OR id LIKE $4)
+         AND NOT (id = ANY($5::text[]))
+     )`,
+    [orgId, personaId, seedChatPrefix, `${seedChatScopedPrefix}%`, keepConversationIds],
+  );
+  await pool.query(
+    `DELETE FROM conversation_personas
+     WHERE conversation_id IN (
+       SELECT id FROM conversations
+       WHERE group_id = $1
+         AND persona_id = $2
+         AND (id = $3 OR id LIKE $4)
+         AND NOT (id = ANY($5::text[]))
+     )`,
+    [orgId, personaId, seedChatPrefix, `${seedChatScopedPrefix}%`, keepConversationIds],
+  );
+  await pool.query(
+    `DELETE FROM conversations
+     WHERE group_id = $1
+       AND persona_id = $2
+       AND (id = $3 OR id LIKE $4)
+       AND NOT (id = ANY($5::text[]))`,
+    [orgId, personaId, seedChatPrefix, `${seedChatScopedPrefix}%`, keepConversationIds],
   );
 }
 

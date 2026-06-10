@@ -1,4 +1,4 @@
-import { pgTable, text, integer, doublePrecision, jsonb, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, jsonb, boolean, primaryKey } from 'drizzle-orm/pg-core';
 
 export const documents = pgTable('documents', {
   id: text('id').primaryKey(),
@@ -86,16 +86,27 @@ export const conversations = pgTable('conversations', {
   id: text('id').primaryKey(),
   title: text('title').default(''),
   personaId: text('persona_id'),
+  mode: text('mode').$type<'single' | 'group'>().notNull().default('single'),
+  styleId: text('style_id'),
   groupId: text('group_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const conversationPersonas = pgTable('conversation_personas', {
+  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  personaId: text('persona_id').notNull().references(() => personas.id),
+  position: integer('position').notNull().default(0),
+}, (table) => [
+  primaryKey({ columns: [table.conversationId, table.personaId] }),
+]);
 
 export const messages = pgTable('messages', {
   id: text('id').primaryKey(),
   conversationId: text('conversation_id').notNull().references(() => conversations.id),
   role: text('role').$type<'system' | 'user' | 'assistant'>().notNull(),
   content: text('content').notNull(),
+  personaId: text('persona_id'),
   citations: jsonb('citations'),
   createdAt: text('created_at').notNull(),
 });

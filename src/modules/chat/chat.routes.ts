@@ -1,10 +1,22 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
 import { getPersona } from '../persona/persona.service.js';
-import { createConversation, getConversation, updateConversationPersona, listConversations, deleteConversation, getMessages, createShare, getShare, deleteShareByConversationId, saveMessage } from './context.js';
+import {
+  createConversationWithPersonas,
+  getConversation,
+  getConversationPersonaIds,
+  listConversations,
+  deleteConversation,
+  getMessages,
+  createShare,
+  getShare,
+  deleteShareByConversationId,
+  saveMessage,
+} from './context.js';
 import { generateConversationTitle } from './title-generator.js';
 import { runSkill } from '../skills/registry.js';
-import { normalizeMessages, writeSSE } from './helpers.js';
+import { parseRequestedPersonaIds, requiredSegmentForStyle } from './chat-request.js';
+import { normalizeMessages, writeGroupSSE } from './helpers.js';
 import { sendChatDependencyError } from './chat-errors.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
@@ -17,6 +29,7 @@ const chatBodySchema = {
     messages: { type: 'array', minItems: 1 },
     conversationId: { type: 'string' },
     personaId: { type: 'string' },
+    personaIds: { type: 'array', items: { type: 'string' } },
     styleId: { type: 'string' },
   },
 } as const;
@@ -98,9 +111,10 @@ export async function chatRoutes(app: FastifyInstance) {
 
     const conv = await getConversation(share.conversationId);
     const msgs = await getMessages(share.conversationId);
+    const personaIds = await getConversationPersonaIds(share.conversationId);
     let personaName: string | undefined;
-    if (conv?.personaId) {
-      const persona = await getPersona(conv.personaId);
+    if (personaIds.length === 1) {
+      const persona = await getPersona(personaIds[0]);
       personaName = persona?.name;
     }
 
@@ -108,7 +122,12 @@ export async function chatRoutes(app: FastifyInstance) {
       title: conv?.title || 'Shared Conversation',
       personaName,
       messages: msgs.filter(m => m.role === 'user' || m.role === 'assistant')
-        .map(m => ({ role: m.role, content: m.content, createdAt: m.createdAt })),
+        .map(m => ({
+          role: m.role,
+          content: m.content,
+          personaId: m.personaId ?? undefined,
+          createdAt: m.createdAt,
+        })),
       createdAt: conv?.createdAt,
     });
   });
@@ -140,102 +159,131 @@ async function handleChat(
   }
 
   const newMessages = normalizeMessages(body);
+  const styleId = typeof body.styleId === 'string' ? body.styleId : undefined;
+  const requestedPersonaIds = parseRequestedPersonaIds(body);
 
   let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
-  const requestedPersonaId = typeof body.personaId === 'string' && body.personaId ? body.personaId : null;
 
   try {
-    let requestedPersona: Awaited<ReturnType<typeof getPersona>> = null;
-    if (requestedPersonaId) {
-      requestedPersona = await getPersona(requestedPersonaId);
-      if (!requestedPersona) {
-        return reply.status(404).send({ error: 'Persona not found' });
-      }
-      if (!hasGroupAccess(requestedPersona.groupId, orgId)) {
-        return reply.status(403).send({ error: 'Not authorized' });
-      }
-    }
-
     const isNewConversation = !conversationId;
 
-    let conversation: Awaited<ReturnType<typeof getConversation>> = null;
+    if (isNewConversation && requestedPersonaIds.length === 0) {
+      return reply.status(400).send({ error: 'personaId or personaIds is required for new conversations' });
+    }
+
+    let conversationPersonaIds: string[] = [];
+
     if (isNewConversation) {
-      if (!requestedPersonaId) {
-        return reply.status(400).send({ error: 'personaId is required for new conversations' });
-      }
+      conversationPersonaIds = requestedPersonaIds;
     } else {
-      conversation = await getConversation(conversationId);
+      const conversation = await getConversation(conversationId);
       if (!conversation) {
         return reply.status(404).send({ error: 'Conversation not found' });
       }
       if (!hasGroupAccess(conversation.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      if (requestedPersonaId && requestedPersonaId !== conversation.personaId) {
-        await updateConversationPersona(conversationId, requestedPersonaId);
+      conversationPersonaIds = await getConversationPersonaIds(conversationId);
+      if (conversationPersonaIds.length === 0) {
+        return reply.status(400).send({ error: 'Conversation has no personas' });
       }
     }
 
-    const effectivePersonaId = requestedPersonaId ?? conversation?.personaId ?? null;
-
-    let personaSystemPrompt: string | undefined;
-    if (requestedPersona?.systemPrompt) {
-      personaSystemPrompt = requestedPersona.systemPrompt;
-    } else if (effectivePersonaId) {
-      const conversationPersona = await getPersona(effectivePersonaId);
-      if (!conversationPersona) {
-        return reply.status(404).send({ error: 'Persona not found' });
+    const personaRecords = await Promise.all(conversationPersonaIds.map((id) => getPersona(id)));
+    for (let i = 0; i < personaRecords.length; i++) {
+      const persona = personaRecords[i];
+      if (!persona) {
+        return reply.status(404).send({ error: `Persona not found: ${conversationPersonaIds[i]}` });
       }
-      if (!hasGroupAccess(conversationPersona.groupId, orgId)) {
+      if (!hasGroupAccess(persona.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      if (conversationPersona.systemPrompt) {
-        personaSystemPrompt = conversationPersona.systemPrompt;
+    }
+
+    const requiredSegment = requiredSegmentForStyle(styleId);
+    if (requiredSegment) {
+      for (const persona of personaRecords) {
+        if (persona?.traits?.segment && persona.traits.segment !== requiredSegment) {
+          return reply.status(400).send({
+            error: `Persona ${persona.name} is ${persona.traits.segment}, but ${requiredSegment} style is required`,
+          });
+        }
       }
     }
 
-    const result = await answer({
-      conversationId: conversationId || undefined,
-      groupId: orgId,
-      newMessages,
-      personaSystemPrompt,
-      personaId: effectivePersonaId ?? undefined,
-      ragMode,
-      styleId: typeof body.styleId === 'string' ? body.styleId : undefined,
-      deferPersistence: isNewConversation,
-    });
+    const personaNames: Record<string, string> = {};
+    for (const persona of personaRecords) {
+      if (persona) personaNames[persona.id] = persona.name;
+    }
 
-    const sseResult: Record<string, unknown> = {
-      citations: result.citations,
-      usage: result.usage,
-    };
+    const firstUser = newMessages.find(m => m.role === 'user');
+    const userContent = typeof firstUser?.content === 'string'
+      ? firstUser.content
+      : JSON.stringify(firstUser?.content ?? '');
 
-    await writeSSE({
+    if (!isNewConversation && userContent.trim()) {
+      await saveMessage(conversationId, 'user', userContent);
+    }
+
+    await writeGroupSSE({
       reply,
-      stream: result.stream,
-      abort: result.abort,
+      personaIds: conversationPersonaIds,
       meta: isNewConversation ? undefined : { conversationId },
-      result: sseResult,
-      onDone: async (fullText) => {
-        if (!isNewConversation || !fullText.trim() || !requestedPersonaId) return;
+      generateForPersona: async (personaId) => {
+        const persona = personaRecords.find((p) => p?.id === personaId);
+        const result = await answer({
+          conversationId: conversationId || undefined,
+          groupId: orgId,
+          newMessages,
+          personaSystemPrompt: persona?.systemPrompt,
+          personaName: persona?.name,
+          personaId,
+          personaNames,
+          ragMode,
+          styleId,
+          deferPersistence: isNewConversation,
+          skipUserPersistence: true,
+        });
 
-        const firstUser = newMessages.find(m => m.role === 'user');
-        const userContent = typeof firstUser?.content === 'string'
-          ? firstUser.content
-          : JSON.stringify(firstUser?.content ?? '');
+        return {
+          stream: result.stream,
+          abort: result.abort,
+          citations: result.citations,
+          usage: result.usage as Record<string, unknown> | null,
+        };
+      },
+      onDone: async (results) => {
+        const resultPayload: Record<string, unknown> = {};
 
-        const title = await generateConversationTitle(userContent, fullText);
-        const conv = await createConversation(title, requestedPersonaId, orgId);
-        await saveMessage(conv.id, 'user', userContent);
-        await saveMessage(conv.id, 'assistant', fullText, result.citations);
-        runSkill('memory-extractor', {
-          conversationId: conv.id,
-          userMessage: userContent,
-          assistantResponse: fullText,
-        }).catch((err) => request.log.warn({ err }, 'Memory extraction failed'));
+        if (isNewConversation) {
+          const lastResult = results[results.length - 1];
+          if (!userContent.trim() || !lastResult?.fullText.trim()) {
+            return resultPayload;
+          }
 
-        sseResult.conversationId = conv.id;
-        sseResult.title = title;
+          const title = await generateConversationTitle(userContent, lastResult.fullText);
+          const conv = await createConversationWithPersonas(title, conversationPersonaIds, orgId);
+          conversationId = conv.id;
+
+          await saveMessage(conv.id, 'user', userContent);
+          for (const r of results) {
+            if (r.fullText.trim()) {
+              await saveMessage(conv.id, 'assistant', r.fullText, r.citations as any, r.personaId);
+              runSkill('memory-extractor', {
+                conversationId: conv.id,
+                userMessage: userContent,
+                assistantResponse: r.fullText,
+              }).catch((err) => request.log.warn({ err }, 'Memory extraction failed'));
+            }
+          }
+
+          resultPayload.conversationId = conv.id;
+          resultPayload.title = title;
+        } else {
+          resultPayload.conversationId = conversationId;
+        }
+
+        return resultPayload;
       },
     });
   } catch (err) {

@@ -9,6 +9,7 @@ import { runSkill, listSkills } from '../skills/registry.js';
 import type { DistillInput, DistillOutput } from '../skills/persona-distiller.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { env } from '../../config/env.js';
+import { loadSeedPersonaChats } from '../../plugins/db/org-seeding.js';
 import { buildSeedChatForPersona } from './persona-seed-chat.service.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
 import { pool } from '../../plugins/db.js';
@@ -136,7 +137,8 @@ export async function personaRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
-    const seedChat = buildSeedChatForPersona(persona);
+    const seedChats = await loadSeedPersonaChats(orgId);
+    const seedChat = buildSeedChatForPersona(persona, seedChats);
     if (!seedChat) {
       return reply.status(400).send({ error: 'Seed chat is only available for seed personas' });
     }
