@@ -6,10 +6,10 @@ export function AppTopBar() {
   const { t } = useTranslation();
 
   return (
-    <header className="sticky top-0 z-10 shrink-0 flex items-center justify-between px-6 lg:px-10 py-4">
+    <header className="sticky top-0 z-10 shrink-0 flex items-center justify-between pl-8 pr-6 lg:pr-10 py-4">
       <button
         type="button"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:opacity-80 transition-opacity"
+        className="inline-flex items-center gap-1.5 text-[20px] font-bold text-foreground hover:opacity-80 transition-opacity"
       >
         {t('app.workspace')}
         <ChevronDown className="h-4 w-4 text-muted-foreground" />

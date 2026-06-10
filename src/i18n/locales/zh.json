@@ -70,7 +70,8 @@
       "daysAgo": "{{count}} 天前"
     },
     "northStar": {
-      "title": "Business Persona North Star",
+      "orgTitle": "组织 Persona",
+      "recentCreatedTitle": "你最近创建的 Persona",
       "defaultLabel": "Demanding",
       "uncategorized": "未分类",
       "unknownSegment": "B2B/B2C",

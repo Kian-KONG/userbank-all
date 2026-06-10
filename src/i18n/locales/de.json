@@ -70,7 +70,8 @@
       "daysAgo": "Vor {{count}} Tagen"
     },
     "northStar": {
-      "title": "Business Persona North Star",
+      "orgTitle": "Personas der Organisation",
+      "recentCreatedTitle": "Kürzlich von dir erstellte Personas",
       "defaultLabel": "Demanding",
       "uncategorized": "Nicht kategorisiert",
       "unknownSegment": "B2B/B2C",

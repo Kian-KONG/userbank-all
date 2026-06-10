@@ -91,20 +91,6 @@ export function ProductTestPage() {
             {t('product.runTest')}
           </Button>
         )}
-        {hasEvaluation && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => runTestMutation.mutate({
-              id: currentProject.id,
-              personaId: currentProject.personaId ?? undefined,
-            })}
-            disabled={testRunning}
-          >
-            {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {t('product.reRun')}
-          </Button>
-        )}
         <Button size="sm" variant="ghost" onClick={handleDelete}>
           <Trash2 className="h-4 w-4" />
         </Button>

@@ -87,8 +87,11 @@ export function AppNavSidebar() {
           collapsed ? 'justify-center px-2 py-3' : 'justify-between px-3 py-3',
         )}
       >
-        <div className={cn('flex items-center min-w-0', collapsed && 'justify-center')}>
+        <div className={cn('flex items-center min-w-0 gap-2', collapsed && 'justify-center')}>
           <AppLogo className="h-9 w-9 shrink-0" />
+          {!collapsed && (
+            <span className="truncate text-sm font-bold text-foreground">{t('app.title')}</span>
+          )}
         </div>
         {!collapsed && (
           <button
