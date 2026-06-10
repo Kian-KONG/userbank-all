@@ -46,7 +46,7 @@
   "nav": {
     "home": "首页",
     "chats": "聊天",
-    "productIdeas": "产品创意",
+    "ideaTesting": "创意测试",
     "personaLibrary": "Persona 库",
     "knowledgeLibrary": "知识库",
     "settings": "设置",
@@ -259,7 +259,7 @@
     }
   },
   "product": {
-    "pageTitle": "产品项目",
+    "pageTitle": "Idea Testing",
     "subtitle": "上传 CSV 数据并评估产品概念。",
     "empty": "暂无项目。上传 CSV 或创建新项目。",
     "newProject": "新建项目",
@@ -328,5 +328,26 @@
   },
   "language": {
     "switch": "语言"
+  },
+  "settings": {
+    "pageTitle": "设置",
+    "subtitle": "管理 Persona、偏好与账户。",
+    "sections": {
+      "persona": "Persona",
+      "preferences": "偏好设置",
+      "account": "账户"
+    },
+    "personaHome": "Persona",
+    "personaHomeDesc": "浏览精选 Persona 并开始研究。",
+    "personaLibrary": "Persona 库",
+    "personaLibraryDesc": "浏览所有 Persona 并开始对话。",
+    "personaManagement": "Persona 管理",
+    "personaManagementDesc": "创建、编辑和管理你的 Persona。",
+    "language": "语言",
+    "theme": "主题",
+    "themeLight": "浅色模式",
+    "themeDark": "深色模式",
+    "logout": "退出登录",
+    "logoutDesc": "在此设备上退出当前账户。"
   }
 }

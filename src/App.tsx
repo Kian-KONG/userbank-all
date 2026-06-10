@@ -19,6 +19,7 @@ const ProductTestPage = lazy(async () => ({ default: (await import('./pages/Prod
 const KnowledgePage = lazy(async () => ({ default: (await import('./pages/KnowledgePage')).KnowledgePage }));
 const ChunkPage = lazy(async () => ({ default: (await import('./pages/ChunkPage')).ChunkPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
+const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
 
 function RouteFallback() {
   return (
@@ -48,11 +49,12 @@ export default function App() {
                 <Route path="management/new" element={<PersonaEditPage />} />
                 <Route path="management/:id" element={<PersonaEditPage />} />
               </Route>
+              <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
               <Route path="/knowledge/chunks/:id" element={<ChunkPage />} />
-              <Route path="/product" element={<ProductListPage />} />
-              <Route path="/product/new" element={<ProductFormPage />} />
-              <Route path="/product/test/:id" element={<ProductTestPage />} />
+              <Route path={ROUTES.IDEA} element={<ProductListPage />} />
+              <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />
+              <Route path={`${ROUTES.IDEA}/test/:id`} element={<ProductTestPage />} />
             </Route>
           </Route>
           <Route path="/share/:shareId" element={<SharePage />} />

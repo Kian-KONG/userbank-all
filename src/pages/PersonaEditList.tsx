@@ -143,9 +143,9 @@ export function PersonaEditList() {
       <div className="shrink-0 mb-8 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
-            onClick={() => navigate(ROUTES.PERSONA)}
+            onClick={() => navigate(ROUTES.SETTINGS)}
             className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
-            aria-label={t('persona.pool.back')}
+            aria-label={t('nav.settings')}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
           </button>

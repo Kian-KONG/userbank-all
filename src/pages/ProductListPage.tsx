@@ -13,6 +13,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
 import type { CsvUploadResponse } from '../types/product-project';
+import { ROUTES } from '@/constants';
 
 const PRODUCT_COLORS = ['#E8A87C', '#5BA0B2', '#D4A0A0', '#A8C4A2', '#D4A574', '#6B8CAB', '#C4B7A6', '#B8A9C9'];
 
@@ -72,7 +73,7 @@ export function ProductListPage() {
   };
 
   const handleCreateWithCsv = () => {
-    navigate('/product/new', { state: csvData ?? undefined });
+    navigate(ROUTES.IDEA_NEW, { state: csvData ?? undefined });
   };
 
   const columns = csvData?.rows?.[0] ? Object.keys(csvData.rows[0]) : [];
@@ -100,7 +101,7 @@ export function ProductListPage() {
             {csvUploading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
             {t('product.uploadCsv')}
           </Button>
-          <Button size="sm" onClick={() => navigate('/product/new')}>
+          <Button size="sm" onClick={() => navigate(ROUTES.IDEA_NEW)}>
             <Plus className="h-4 w-4" />
             {t('product.newProject')}
           </Button>
@@ -152,7 +153,7 @@ export function ProductListPage() {
         {projects.map(p => (
           <div
             key={p.id}
-            onClick={() => navigate(`/product/test/${p.id}`)}
+            onClick={() => navigate(`${ROUTES.IDEA}/test/${p.id}`)}
             className="flex items-center gap-4 h-[66px] cursor-pointer hover:text-primary transition-colors group"
           >
             <ProductIcon name={p.name} />

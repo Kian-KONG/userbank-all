@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ArrowLeft } from 'lucide-react';
 import type { CsvUploadResponse } from '../types/product-project';
+import { ROUTES } from '@/constants';
 
 const FIELDS: { key: string; i18n: string }[] = [
   { key: 'name', i18n: 'product.fields.name' },
@@ -53,7 +54,7 @@ export function ProductFormPage() {
         csvData: csvState?.rows ?? undefined,
         csvFilename: csvState?.filename ?? undefined,
       });
-      navigate(`/product/test/${project.id}`, { replace: true });
+      navigate(`${ROUTES.IDEA}/test/${project.id}`, { replace: true });
     } catch (e) {
       setError(getErrorMessage(e, t('errors.projectCreate')));
     }

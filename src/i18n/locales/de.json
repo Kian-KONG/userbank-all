@@ -46,7 +46,7 @@
   "nav": {
     "home": "Start",
     "chats": "Chats",
-    "productIdeas": "Produktideen",
+    "ideaTesting": "Idea Testing",
     "personaLibrary": "Persona-Bibliothek",
     "knowledgeLibrary": "Wissensbibliothek",
     "settings": "Einstellungen",
@@ -259,7 +259,7 @@
     }
   },
   "product": {
-    "pageTitle": "Produktprojekte",
+    "pageTitle": "Idea Testing",
     "subtitle": "CSV-Daten hochladen und Produktkonzepte bewerten.",
     "empty": "Keine Projekte. CSV hochladen oder neues Projekt erstellen.",
     "newProject": "Neues Projekt",
@@ -328,5 +328,26 @@
   },
   "language": {
     "switch": "Sprache"
+  },
+  "settings": {
+    "pageTitle": "Einstellungen",
+    "subtitle": "Personas, Einstellungen und Konto verwalten.",
+    "sections": {
+      "persona": "Persona",
+      "preferences": "Einstellungen",
+      "account": "Konto"
+    },
+    "personaHome": "Persona",
+    "personaHomeDesc": "Empfohlene Personas ansehen und mit der Recherche starten.",
+    "personaLibrary": "Persona-Bibliothek",
+    "personaLibraryDesc": "Alle Personas durchsuchen und ein Gespräch starten.",
+    "personaManagement": "Persona-Verwaltung",
+    "personaManagementDesc": "Personas erstellen, bearbeiten und organisieren.",
+    "language": "Sprache",
+    "theme": "Design",
+    "themeLight": "Hellmodus",
+    "themeDark": "Dunkelmodus",
+    "logout": "Abmelden",
+    "logoutDesc": "Von diesem Gerät abmelden."
   }
 }

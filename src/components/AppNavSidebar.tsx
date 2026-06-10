@@ -8,7 +8,6 @@ import {
   MessageSquare,
   Settings,
   Star,
-  Users,
 } from 'lucide-react';
 import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
@@ -23,12 +22,8 @@ function isChatPath(pathname: string): boolean {
   return pathname.startsWith('/persona/chat');
 }
 
-function isPoolPath(pathname: string): boolean {
-  return pathname.startsWith('/persona/pool');
-}
-
-function isProductPath(pathname: string): boolean {
-  return pathname.startsWith('/product');
+function isIdeaPath(pathname: string): boolean {
+  return pathname.startsWith('/idea');
 }
 
 function isKnowledgePath(pathname: string): boolean {
@@ -36,7 +31,7 @@ function isKnowledgePath(pathname: string): boolean {
 }
 
 function isSettingsPath(pathname: string): boolean {
-  return pathname.startsWith('/persona/management');
+  return pathname.startsWith('/settings') || pathname.startsWith('/persona/management');
 }
 
 function navItemClassName(collapsed: boolean, isActive: boolean): string {
@@ -66,16 +61,10 @@ export function AppNavSidebar() {
       isActive: isChatPath(pathname),
     },
     {
-      to: ROUTES.PRODUCT,
-      label: t('nav.productIdeas'),
+      to: ROUTES.IDEA,
+      label: t('nav.ideaTesting'),
       icon: Lightbulb,
-      isActive: isProductPath(pathname),
-    },
-    {
-      to: ROUTES.PERSONA_POOL,
-      label: t('nav.personaLibrary'),
-      icon: Users,
-      isActive: isPoolPath(pathname),
+      isActive: isIdeaPath(pathname),
     },
     {
       to: ROUTES.KNOWLEDGE,
@@ -127,7 +116,7 @@ export function AppNavSidebar() {
       <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto scrollbar-none">
         {navItems.map(({ to, label, icon: Icon, isActive }) => (
           <div key={to}>
-            {to === ROUTES.PERSONA_POOL && (
+            {to === ROUTES.KNOWLEDGE && (
               <div className="mx-1 mb-2 border-t border-border" role="presentation" />
             )}
             <NavLink
@@ -144,7 +133,7 @@ export function AppNavSidebar() {
 
       <div className="px-2 pb-3 shrink-0">
         <NavLink
-          to={ROUTES.PERSONA_MANAGEMENT}
+          to={ROUTES.SETTINGS}
           title={collapsed ? t('nav.settings') : undefined}
           className={navItemClassName(collapsed, isSettingsPath(pathname))}
         >

@@ -46,7 +46,7 @@
   "nav": {
     "home": "Home",
     "chats": "Chats",
-    "productIdeas": "Product Ideas",
+    "ideaTesting": "Idea Testing",
     "personaLibrary": "Persona Library",
     "knowledgeLibrary": "Knowledge Library",
     "settings": "Settings",
@@ -259,7 +259,7 @@
     }
   },
   "product": {
-    "pageTitle": "Product Projects",
+    "pageTitle": "Idea Testing",
     "subtitle": "Upload CSV data and evaluate product concepts.",
     "empty": "No projects yet. Upload a CSV or create one to get started.",
     "newProject": "New Project",
@@ -328,5 +328,26 @@
   },
   "language": {
     "switch": "Language"
+  },
+  "settings": {
+    "pageTitle": "Settings",
+    "subtitle": "Manage personas, preferences, and your account.",
+    "sections": {
+      "persona": "Persona",
+      "preferences": "Preferences",
+      "account": "Account"
+    },
+    "personaHome": "Persona",
+    "personaHomeDesc": "Browse featured personas and start research.",
+    "personaLibrary": "Persona Library",
+    "personaLibraryDesc": "Browse all personas and start a conversation.",
+    "personaManagement": "Persona Management",
+    "personaManagementDesc": "Create, edit, and organize your personas.",
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light mode",
+    "themeDark": "Dark mode",
+    "logout": "Sign out",
+    "logoutDesc": "Sign out of your account on this device."
   }
 }

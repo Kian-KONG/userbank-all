@@ -43,7 +43,9 @@ export const ROUTES = {
   PERSONA_MANAGEMENT_NEW: '/persona/management/new',
   PERSONA_MANAGEMENT_BY_ID: '/persona/management/:id',
   KNOWLEDGE: '/knowledge',
-  PRODUCT: '/product',
+  IDEA: '/idea',
+  IDEA_NEW: '/idea/new',
+  SETTINGS: '/settings',
 } as const;
 
 // ==================== BRANDING ====================
