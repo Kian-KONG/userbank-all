@@ -205,7 +205,10 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
           </ul>
         </section>
 
-        <ChatOutputSection conversationId={activeConversationId} />
+        <ChatOutputSection
+          conversationId={activeConversationId}
+          audience={personaAudience}
+        />
       </div>
     </div>
   );

@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileText } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
+import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
 import { apiClient } from '@/services/api-client';
 import { getErrorMessage } from '@/lib/errors';
-import { INTERVIEW_THEME } from '@/lib/interview-style';
+import { INTERVIEW_THEME, resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
 import { OutputActionButton } from './OutputActionButton';
 
 interface Props {
   conversationId?: string | null;
+  audience?: InterviewStyle;
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -20,16 +22,24 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function ChatOutputSection({ conversationId: conversationIdProp }: Props) {
+export function ChatOutputSection({ conversationId: conversationIdProp, audience }: Props) {
   const { t } = useTranslation();
   const storeConversationId = useChatStore((s) => s.conversationId);
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const conversationsQuery = useConversationsQuery();
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const conversationId = conversationIdProp ?? storeConversationId;
+  const activeConversation = useMemo(
+    () => conversationsQuery.data?.find((conversation) => conversation.id === conversationId),
+    [conversationId, conversationsQuery.data],
+  );
+  const outputStyle = audience
+    ?? resolveConversationStyle(conversationId ?? undefined, activeConversation?.styleId, interviewStyle);
+  const exportTheme = INTERVIEW_THEME[outputStyle];
   const canExport = Boolean(conversationId)
     && messages.length > 0
     && status !== 'streaming'
@@ -60,7 +70,7 @@ export function ChatOutputSection({ conversationId: conversationIdProp }: Props)
           onClick={() => { void handleExportPdf(); }}
           disabled={!canExport}
           loading={exporting}
-          backgroundColor={INTERVIEW_THEME[interviewStyle].soft}
+          backgroundColor={exportTheme.soft}
         />
       </div>
       {error && (

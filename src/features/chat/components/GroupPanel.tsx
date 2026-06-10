@@ -50,7 +50,7 @@ export function GroupPanel({ personas, activeConversationId }: Props) {
           </ul>
         </section>
 
-        <ChatOutputSection conversationId={activeConversationId} />
+        <ChatOutputSection conversationId={activeConversationId} audience={interviewStyle} />
       </div>
     </div>
   );
