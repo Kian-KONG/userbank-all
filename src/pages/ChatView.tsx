@@ -77,9 +77,9 @@ export function ChatView() {
         }
         personaPanel={
           isGroupMode ? (
-            <GroupPanel personas={activePersonas} />
+            <GroupPanel personas={activePersonas} activeConversationId={activeConversationId} />
           ) : activePersona ? (
-            <PersonaPanel persona={activePersona} />
+            <PersonaPanel persona={activePersona} activeConversationId={activeConversationId} />
           ) : (
             <PersonaPanelPlaceholder />
           )

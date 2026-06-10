@@ -316,28 +316,34 @@ export function ConversationList({
                 chatMessages,
               );
               return (
-                <button
+                <div
                   key={conv.id}
-                  type="button"
-                  onClick={() => handleSelect(conv.id)}
-                  disabled={loadingConversation}
                   className={cn(
                     'group/session flex min-h-[64px] w-full items-center gap-2 px-4 py-2 text-left transition-colors',
                     isActive ? 'bg-sidebar-highlight' : 'hover:bg-sidebar-hover',
-                    loadingConversation && 'opacity-60 cursor-not-allowed',
                   )}
                 >
-                  <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
-                    {formatConversationDate(conv.updatedAt)}
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <p className="truncate text-[10px] font-medium" title={conversationTitle}>
-                      {conversationTitle}
-                    </p>
-                    <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
-                      {answerPreview || '\u00A0'}
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(conv.id)}
+                    disabled={loadingConversation}
+                    className={cn(
+                      'flex min-w-0 flex-1 items-center gap-2 text-left transition-colors',
+                      loadingConversation && 'opacity-60 cursor-not-allowed',
+                    )}
+                  >
+                    <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
+                      {formatConversationDate(conv.updatedAt)}
+                    </span>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center">
+                      <p className="truncate text-[10px] font-medium" title={conversationTitle}>
+                        {conversationTitle}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
+                        {answerPreview || '\u00A0'}
+                      </p>
+                    </div>
+                  </button>
                   {loadingConversation && isActive ? (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin mt-1" />
                   ) : (
@@ -350,7 +356,7 @@ export function ConversationList({
                       <Trash2 className="h-3 w-3" />
                     </button>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>

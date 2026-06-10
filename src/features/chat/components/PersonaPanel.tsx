@@ -8,10 +8,12 @@ import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
+import { ChatOutputSection } from './ChatOutputSection';
 import { isOrgPersona, type Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
+  activeConversationId?: string | null;
 }
 
 function formatNewsDate(iso: string | null): string {
@@ -19,7 +21,7 @@ function formatNewsDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export function PersonaPanel({ persona }: Props) {
+export function PersonaPanel({ persona, activeConversationId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const interviewStyle = useChatStore((s) => s.interviewStyle);
@@ -200,9 +202,7 @@ export function PersonaPanel({ persona }: Props) {
           </ul>
         </section>
 
-        <section className="mt-6 pt-4 border-t border-border">
-          <h3 className="text-[16px] font-bold text-foreground">{t('chat.output.title')}</h3>
-        </section>
+        <ChatOutputSection conversationId={activeConversationId} />
       </div>
     </div>
   );
