@@ -51,4 +51,6 @@ export const ROUTES = {
 // ==================== BRANDING ====================
 
 export const APP_NAME = 'User Bank';
-export const APP_LOGO_SRC = '/logo.png';
+export const APP_LOGO_SRC = '/favicon.svg';
+export const APP_USER_AVATAR_SRC = '/user.svg';
+export const APP_WATERMARK_SRC = '/UX.svg';

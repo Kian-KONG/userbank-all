@@ -1,6 +1,7 @@
 import { Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { APP_USER_AVATAR_SRC } from '@/constants';
 import { LandingQuickActions } from '@/features/persona/components/LandingQuickActions';
 import type { Persona } from '@/types/persona';
 
@@ -30,6 +31,7 @@ export function AppTopBar({ personas = [] }: Props) {
             <Bell className="h-[18px] w-[18px]" />
           </button>
           <Avatar className="h-9 w-9 border-2 border-white shadow-sm">
+            <AvatarImage src={APP_USER_AVATAR_SRC} alt={t('app.workspace')} />
             <AvatarFallback className="bg-primary/20 text-primary text-xs font-semibold">
               UB
             </AvatarFallback>
