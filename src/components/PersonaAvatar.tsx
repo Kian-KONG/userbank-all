@@ -43,10 +43,12 @@ export function PersonaAvatar({ persona, size = 'md', audience }: Props) {
 
   if (!audience) return avatarNode;
 
+  const badgeSize = size === 'northStar' ? 'lg' : 'sm';
+
   return (
     <div className="relative shrink-0">
       {avatarNode}
-      <PersonaAudienceBadge style={audience} />
+      <PersonaAudienceBadge style={audience} size={badgeSize} />
     </div>
   );
 }

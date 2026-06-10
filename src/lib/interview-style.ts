@@ -29,17 +29,22 @@ export function audienceLabel(style: InterviewStyle): 'tob' | 'toc' {
 export const INTERVIEW_THEME = {
   interview_b2b: {
     badge: 'B' as const,
-    solid: '#007BC0',
+    solid: '#0096e8',
     soft: '#E9F7FF',
-    border: '#007BC0',
+    soft16: 'rgba(0, 150, 232, 0.16)',
+    border: '#0096e8',
   },
   interview_b2c: {
     badge: 'C' as const,
-    solid: '#2EB1A5',
+    solid: '#419e98',
     soft: '#DEF2F1',
-    border: '#2EB1A5',
+    soft16: 'rgba(65, 158, 152, 0.16)',
+    border: '#419e98',
   },
-} satisfies Record<InterviewStyle, { badge: 'B' | 'C'; solid: string; soft: string; border: string }>;
+} satisfies Record<
+  InterviewStyle,
+  { badge: 'B' | 'C'; solid: string; soft: string; soft16: string; border: string }
+>;
 
 function readStyleMap(): Record<string, InterviewStyle> {
   try {

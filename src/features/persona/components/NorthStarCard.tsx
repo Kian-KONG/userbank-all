@@ -1,12 +1,12 @@
+import { Calendar, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { PersonaTag } from '@/components/PersonaTag';
+import { INTERVIEW_THEME } from '@/lib/interview-style';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
-  label: string;
   onClick: () => void;
 }
 
@@ -21,21 +21,25 @@ function segmentToInterviewStyle(segment: NonNullable<Persona['traits']>['segmen
   return null;
 }
 
-export function NorthStarCard({ persona, label, onClick }: Props) {
+export function NorthStarCard({ persona, onClick }: Props) {
   const { t } = useTranslation();
   const detail = persona.description || persona.traits?.identity;
   const traits = persona.traits;
   const category = traits?.category?.trim() || t('landing.northStar.uncategorized');
   const segmentStyle = segmentToInterviewStyle(traits?.segment);
+  const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
   const conversationCount = traits?.conversationCount ?? 0;
   const lastConversation = formatLastConversation(
     traits?.lastConversationTime,
     t('landing.northStar.noConversations'),
   );
+
   const tags = [
-    category,
-    lastConversation,
-    t('landing.northStar.conversationCount', { count: conversationCount }),
+    { icon: Calendar, text: lastConversation },
+    {
+      icon: MessageCircle,
+      text: t('landing.northStar.conversationCount', { count: conversationCount }),
+    },
   ];
 
   return (
@@ -44,16 +48,14 @@ export function NorthStarCard({ persona, label, onClick }: Props) {
       onClick={onClick}
       className="flex h-[328px] w-[264px] shrink-0 flex-col rounded-[10px] bg-[#f9f9f9] p-4 text-left transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col items-center text-center">
         <PersonaAvatar
           persona={persona}
           size="northStar"
           audience={segmentStyle ?? undefined}
         />
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold text-foreground">{persona.name}</h3>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{label}</p>
-        </div>
+        <h3 className="mt-3 w-full truncate text-[20px] font-bold text-foreground">{persona.name}</h3>
+        <p className="mt-1 w-full truncate text-[15px] text-muted-foreground">{category}</p>
       </div>
 
       {detail && (
@@ -63,11 +65,19 @@ export function NorthStarCard({ persona, label, onClick }: Props) {
       )}
       {!detail && <div className="mt-4 flex-1" />}
 
-      <div className="mt-3 flex min-w-0 flex-wrap gap-1.5">
-        {tags.map((tag, index) => (
-          <PersonaTag key={`${tag}-${index}`} className="text-[11px]">
-            {tag}
-          </PersonaTag>
+      <div className="mt-3 flex min-w-0 flex-wrap justify-center gap-1.5">
+        {tags.map(({ icon: Icon, text }, index) => (
+          <span
+            key={`${text}-${index}`}
+            className="inline-flex max-w-full items-center gap-1 rounded-[12px] px-2.5 py-0.5 text-[11px] leading-snug break-words"
+            style={{
+              backgroundColor: theme?.soft16 ?? 'rgba(0, 0, 0, 0.06)',
+              color: theme?.solid ?? '#43464a',
+            }}
+          >
+            <Icon className="h-3 w-3 shrink-0" aria-hidden />
+            {text}
+          </span>
         ))}
       </div>
     </button>

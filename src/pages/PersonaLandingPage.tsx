@@ -46,7 +46,6 @@ export function PersonaLandingPage() {
               <NorthStarCard
                 key={persona.id}
                 persona={persona}
-                label={persona.traits?.style?.slice(0, 20) || t('landing.northStar.defaultLabel')}
                 onClick={() => startChat(persona.id)}
               />
             ))}
