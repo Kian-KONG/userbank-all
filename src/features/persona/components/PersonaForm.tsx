@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/componen
 import { Input } from '@/components/ui/input';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona, PersonaTraits, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 interface Props {
@@ -240,22 +241,33 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           {/* Segment selector */}
           <div className="space-y-1.5">
             <label className="text-sm font-medium">{t('persona.form.segment')}</label>
+            {/* Selected button uses border-transparent so inline borderColor
+                can paint the segment color at the same 1px width as the
+                unselected border-border. */}
             <div className="grid grid-cols-2 gap-2">
-              {(['B2C', 'B2B'] as const).map((seg) => (
-                <button
-                  key={seg}
-                  type="button"
-                  onClick={() => setSegment(seg)}
-                  className={cn(
-                    'rounded-sm border px-3 py-2 text-sm font-medium transition-colors',
-                    segment === seg
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-border text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {t(`persona.form.segment${seg}`)}
-                </button>
-              ))}
+              {(['B2C', 'B2B'] as const).map((seg) => {
+                const segTheme = INTERVIEW_THEME[segmentToInterviewStyle(seg) ?? 'interview_b2b'];
+                const isSelected = segment === seg;
+                return (
+                  <button
+                    key={seg}
+                    type="button"
+                    onClick={() => setSegment(seg)}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      'rounded-sm border px-3 py-2 text-sm font-medium transition-colors',
+                      isSelected
+                        ? 'border-transparent'
+                        : 'border-border text-muted-foreground hover:text-foreground',
+                    )}
+                    style={isSelected
+                      ? { backgroundColor: segTheme.soft16, borderColor: segTheme.solid, color: segTheme.solid }
+                      : undefined}
+                  >
+                    {t(`persona.form.segment${seg}`)}
+                  </button>
+                );
+              })}
             </div>
             <p className="text-xs text-muted-foreground">{t('persona.form.segmentHint')}</p>
           </div>
