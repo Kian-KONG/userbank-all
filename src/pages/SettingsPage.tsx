@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { ROUTES } from '@/constants';
 import { useAuthStore } from '@/stores/auth';
 import { useThemeStore } from '@/stores/theme';
@@ -116,6 +117,10 @@ export function SettingsPage() {
           description={colorMode === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
           action={<ThemeToggle />}
         />
+      </SettingsSection>
+
+      <SettingsSection title={t('settings.sections.support')}>
+        <SettingsFeedbackSection />
       </SettingsSection>
 
       <SettingsSection title={t('settings.sections.account')}>

@@ -21,6 +21,8 @@ export const API_ENDPOINTS = {
   // Product projects (idea testing)
   PRODUCT_PROJECTS: '/product/projects',
   PRODUCT_CSV_UPLOAD: '/product/csv/upload',
+  CONTACT_BMC_UX: '/contact/bmc-ux',
+  CONTACT_FEEDBACK: '/contact/feedback',
   MEDIA: '/media',
 } as const;
 

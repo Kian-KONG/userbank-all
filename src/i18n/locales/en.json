@@ -150,6 +150,18 @@
     "defaultPersona": "Default (no persona)",
     "copy": "Copy Chat",
     "copied": "Copied!",
+    "assistEmail": {
+      "title": "Contact BMC/UX for real user testing",
+      "description": "We will email your conversation summary to the BMC/UX team.",
+      "messageLabel": "Additional notes (required)",
+      "messagePlaceholder": "e.g. hoping to schedule usability testing next week…",
+      "send": "Send email",
+      "sending": "Sending…",
+      "sent": "Request sent",
+      "noConversation": "Send a message first before contacting BMC/UX.",
+      "error": "Unable to send the email right now. Please try again later.",
+      "notConfigured": "Email service is not configured yet. Please contact your administrator."
+    },
     "share": "Share Link",
     "distill": {
       "action": "Distill persona from chat",
@@ -349,6 +361,7 @@
     "sections": {
       "persona": "Persona",
       "preferences": "Preferences",
+      "support": "Help & feedback",
       "account": "Account"
     },
     "personaHome": "Persona",
@@ -362,6 +375,17 @@
     "themeLight": "Light mode",
     "themeDark": "Dark mode",
     "logout": "Sign out",
-    "logoutDesc": "Sign out of your account on this device."
+    "logoutDesc": "Sign out of your account on this device.",
+    "feedback": {
+      "title": "App feedback",
+      "description": "Found a problem or have a suggestion? We will receive it by email.",
+      "messageLabel": "Feedback",
+      "messagePlaceholder": "Describe the issue or suggestion…",
+      "send": "Send feedback",
+      "sending": "Sending…",
+      "sent": "Feedback sent. Thank you!",
+      "error": "Unable to send feedback right now. Please try again later.",
+      "notConfigured": "Feedback email is not configured yet. Please contact your administrator."
+    }
   }
 }

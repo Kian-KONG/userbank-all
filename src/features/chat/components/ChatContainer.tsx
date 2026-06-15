@@ -287,7 +287,7 @@ export function ChatContainer({
         <AssistPromptMenu
           disabled={isBusy || !canChat}
           messageCount={messages.length}
-          onSelect={handleSend}
+          conversationId={conversationId}
         />
       )}
       <ChatInput

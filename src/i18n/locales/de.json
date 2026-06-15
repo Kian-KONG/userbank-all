@@ -150,6 +150,18 @@
     "defaultPersona": "Standard (keine Persona)",
     "copy": "Chat kopieren",
     "copied": "Kopiert!",
+    "assistEmail": {
+      "title": "BMC/UX für echtes User Testing kontaktieren",
+      "description": "Wir senden eine Zusammenfassung des Gesprächs per E-Mail an das BMC/UX-Team.",
+      "messageLabel": "Zusätzliche Hinweise (erforderlich)",
+      "messagePlaceholder": "z. B. Usability-Test für nächste Woche planen…",
+      "send": "E-Mail senden",
+      "sending": "Wird gesendet…",
+      "sent": "Anfrage gesendet",
+      "noConversation": "Senden Sie zuerst eine Nachricht, bevor Sie BMC/UX kontaktieren.",
+      "error": "Die E-Mail konnte gerade nicht gesendet werden. Bitte später erneut versuchen.",
+      "notConfigured": "Der E-Mail-Dienst ist noch nicht konfiguriert. Bitte wenden Sie sich an den Administrator."
+    },
     "share": "Link teilen",
     "distill": {
       "action": "Persona aus Chat destillieren",
@@ -349,6 +361,7 @@
     "sections": {
       "persona": "Persona",
       "preferences": "Einstellungen",
+      "support": "Hilfe & Feedback",
       "account": "Konto"
     },
     "personaHome": "Persona",
@@ -362,6 +375,17 @@
     "themeLight": "Hellmodus",
     "themeDark": "Dunkelmodus",
     "logout": "Abmelden",
-    "logoutDesc": "Von diesem Gerät abmelden."
+    "logoutDesc": "Von diesem Gerät abmelden.",
+    "feedback": {
+      "title": "App-Feedback",
+      "description": "Problem gefunden oder Verbesserungsvorschlag? Wir erhalten Ihr Feedback per E-Mail.",
+      "messageLabel": "Feedback",
+      "messagePlaceholder": "Beschreiben Sie das Problem oder Ihren Vorschlag…",
+      "send": "Feedback senden",
+      "sending": "Wird gesendet…",
+      "sent": "Feedback gesendet. Vielen Dank!",
+      "error": "Feedback konnte gerade nicht gesendet werden. Bitte später erneut versuchen.",
+      "notConfigured": "Feedback-E-Mail ist noch nicht konfiguriert. Bitte wenden Sie sich an den Administrator."
+    }
   }
 }

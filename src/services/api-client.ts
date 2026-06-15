@@ -266,6 +266,38 @@ class ApiClient {
     await this.ensureOk(res, 'Failed to load the shared conversation.');
     return res.json();
   }
+
+  // ─── Contact ───────────────────────────────────────────────────
+
+  private async postContact(
+    path: string,
+    body: unknown,
+    fallbackMessage: string,
+  ): Promise<{ ok: true }> {
+    const res = await fetchWithAuth(this.url(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    await this.ensureOk(res, fallbackMessage);
+    return res.json();
+  }
+
+  async contactBmcUx(body: { conversationId: string; message: string }): Promise<{ ok: true }> {
+    return this.postContact(
+      API_ENDPOINTS.CONTACT_BMC_UX,
+      body,
+      'Unable to send your BMC/UX request right now.',
+    );
+  }
+
+  async contactFeedback(body: { message: string; page?: string }): Promise<{ ok: true }> {
+    return this.postContact(
+      API_ENDPOINTS.CONTACT_FEEDBACK,
+      body,
+      'Unable to send your feedback right now.',
+    );
+  }
 }
 
 export const apiClient = new ApiClient(BASE_URL);

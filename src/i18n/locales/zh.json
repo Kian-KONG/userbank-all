@@ -150,6 +150,18 @@
     "defaultPersona": "默认（无人设）",
     "copy": "复制对话",
     "copied": "已复制！",
+    "assistEmail": {
+      "title": "联系 BMC/UX 进行真实用户测试",
+      "description": "我们会通过邮件将你的对话摘要发送给 BMC/UX 团队。",
+      "messageLabel": "补充说明（必填）",
+      "messagePlaceholder": "例如：希望安排下周进行可用性测试…",
+      "send": "发送邮件",
+      "sending": "发送中…",
+      "sent": "请求已发送",
+      "noConversation": "请先发送一条消息后再联系 BMC/UX。",
+      "error": "暂时无法发送邮件，请稍后重试。",
+      "notConfigured": "邮件服务尚未配置，请联系管理员。"
+    },
     "share": "分享链接",
     "distill": {
       "action": "从对话提炼人格",
@@ -349,6 +361,7 @@
     "sections": {
       "persona": "Persona",
       "preferences": "偏好设置",
+      "support": "帮助与反馈",
       "account": "账户"
     },
     "personaHome": "Persona",
@@ -362,6 +375,17 @@
     "themeLight": "浅色模式",
     "themeDark": "深色模式",
     "logout": "退出登录",
-    "logoutDesc": "在此设备上退出当前账户。"
+    "logoutDesc": "在此设备上退出当前账户。",
+    "feedback": {
+      "title": "应用反馈",
+      "description": "遇到问题或有改进建议？填写后我们会通过邮件收到你的反馈。",
+      "messageLabel": "反馈内容",
+      "messagePlaceholder": "请描述你遇到的问题或建议…",
+      "send": "发送反馈",
+      "sending": "发送中…",
+      "sent": "反馈已发送，感谢！",
+      "error": "暂时无法发送反馈，请稍后重试。",
+      "notConfigured": "反馈邮件服务尚未配置，请联系管理员。"
+    }
   }
 }
