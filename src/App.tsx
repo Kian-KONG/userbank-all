@@ -1,6 +1,5 @@
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { LoadingSpinner } from './components/LoadingSpinner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROUTES } from '@/constants';
 
@@ -24,8 +23,11 @@ const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./compon
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-dvh items-center justify-center">
-      <LoadingSpinner />
+    <div className="flex min-h-dvh items-center justify-center bg-background">
+      <span role="status" aria-label="Loading" className="relative inline-flex h-10 w-10">
+        <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
+        <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-primary" />
+      </span>
     </div>
   );
 }
