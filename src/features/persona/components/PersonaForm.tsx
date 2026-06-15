@@ -77,6 +77,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
 
   const labelFor = (labelKey: string) => t(`persona.segmentFields.${labelKey}`);
   const segmentFields = useMemo(() => getSegmentFields(segment), [segment]);
+  const segmentStyle = segmentToInterviewStyle(segment);
+  const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
 
   useEffect(() => {
     setSegment(editing?.traits?.segment ?? 'B2C');
@@ -246,7 +248,6 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                 unselected border-border. */}
             <div className="grid grid-cols-2 gap-2">
               {(['B2C', 'B2B'] as const).map((seg) => {
-                const segTheme = INTERVIEW_THEME[segmentToInterviewStyle(seg) ?? 'interview_b2b'];
                 const isSelected = segment === seg;
                 return (
                   <button
@@ -260,8 +261,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                         ? 'border-transparent'
                         : 'border-border text-muted-foreground hover:text-foreground',
                     )}
-                    style={isSelected
-                      ? { backgroundColor: segTheme.soft16, borderColor: segTheme.solid, color: segTheme.solid }
+                    style={isSelected && theme
+                      ? { backgroundColor: theme.soft16, borderColor: theme.solid, color: theme.solid }
                       : undefined}
                   >
                     {t(`persona.form.segment${seg}`)}
@@ -353,9 +354,19 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           </div>
 
           {/* Structured segment fields */}
-          <div className="rounded-sm border border-border p-4 space-y-3">
+          <div
+            className="rounded-sm border border-border p-4 space-y-3"
+            style={theme ? { borderLeftColor: theme.solid, borderLeftWidth: 2 } : undefined}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                {theme && (
+                  <span
+                    aria-hidden
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: theme.solid }}
+                  />
+                )}
                 {t(segment === 'B2B' ? 'persona.form.b2bProfile' : 'persona.form.b2cProfile')}
               </span>
               {missingFields.length > 0 && (

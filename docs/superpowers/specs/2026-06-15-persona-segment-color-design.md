@@ -88,8 +88,8 @@ with a plain title. After:
 
 - The container's **left border** becomes a 2px segment-colored stripe
   (the top/right/bottom remain the existing neutral border).
-- The section title is prefixed with a 4px filled circle in the segment
-  color, sitting inline with the title text.
+- The section title is prefixed with an 8px (Tailwind `h-2 w-2`) filled
+  circle in the segment color, sitting inline with the title text.
 - The "missing fields" warning text (`text-amber-600 dark:text-amber-500`)
   is **not** changed in this plan — amber is correct for a warning and
   the user did not ask for it to be re-tinted.
