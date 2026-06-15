@@ -47,14 +47,12 @@ Then add a new import line near the other `lib` imports (after `import { cn } fr
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 ```
 
-- [ ] **Step 2: Derive `segmentStyle` and `theme` once per render**
+- [ ] **Step 2: (Intentionally skipped — see Task 2)**
 
-Immediately after the existing `const segmentFields = useMemo(...)` line (line 78), add:
-
-```tsx
-const segmentStyle = segmentToInterviewStyle(segment);
-const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
-```
+The `theme` and `segmentStyle` derivations that were originally listed here
+are now introduced in Task 2, where `theme` is actually consumed by the
+segment-fields section wrapper. Task 1 only needs the new import line and
+the new button JSX (per-button `segTheme` lookup).
 
 - [ ] **Step 3: Update the two-button selector to use segment colors**
 
@@ -141,7 +139,61 @@ git -c user.email=opencode@local -c user.name=opencode commit -m "feat(persona-f
 
 - [ ] **Step 1: Add the accent to the section wrapper**
 
-Find the section wrapper div (line ~344):
+First, add the `theme` and `segmentStyle` derivations to the component body.
+Immediately after the existing `const segmentFields = useMemo(...)` line,
+insert:
+
+```tsx
+const segmentStyle = segmentToInterviewStyle(segment);
+const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
+```
+
+Then refactor the per-button JSX in the segment selector (the block Task 1
+added) to use this top-level `theme` instead of computing `segTheme` per
+iteration. The `.map` callback should collapse from:
+
+```tsx
+{(['B2C', 'B2B'] as const).map((seg) => {
+  const segTheme = INTERVIEW_THEME[segmentToInterviewStyle(seg) ?? 'interview_b2b'];
+  const isSelected = segment === seg;
+  return (
+    <button
+      ...
+      style={isSelected
+        ? { backgroundColor: segTheme.soft16, borderColor: segTheme.solid, color: segTheme.solid }
+        : undefined}
+    >
+      {t(`persona.form.segment${seg}`)}
+    </button>
+  );
+})}
+```
+
+to:
+
+```tsx
+{(['B2C', 'B2B'] as const).map((seg) => {
+  const isSelected = segment === seg;
+  return (
+    <button
+      ...
+      style={isSelected && theme
+        ? { backgroundColor: theme.soft16, borderColor: theme.solid, color: theme.solid }
+        : undefined}
+    >
+      {t(`persona.form.segment${seg}`)}
+    </button>
+  );
+})}
+```
+
+Rationale: `theme` is already the resolved segment theme; recomputing it
+per-button is wasted work. The `?? 'interview_b2b'` fallback is removed
+because the runtime input is always `'B2B' | 'B2C'`, never `null`, and we
+now have a single, top-level `theme` whose null state we already check.
+
+Finally, add the accent to the section wrapper. Find the section wrapper
+div (line ~344):
 
 ```tsx
 <div className="rounded-sm border border-border p-4 space-y-3">
