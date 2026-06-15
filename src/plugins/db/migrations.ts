@@ -207,6 +207,40 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await cleanupLegacySingleSeedChats(pool);
   await backfillSeedConversationTitles(pool);
   await cleanupDuplicateSegmentationKnowledgeDocuments(pool);
+  await cleanupSeedPersonaDocuments(pool);
+  await cleanupSeedKnowledgeDocuments(pool);
+  await cleanupSeedPersonaNews(pool);
+}
+
+async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM persona_news
+     WHERE source = 'seed' OR provider = 'seed' OR id LIKE '%::seed-news::%'`,
+  );
+}
+
+async function cleanupSeedPersonaDocuments(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM persona_documents
+     WHERE source = 'seed' OR id LIKE '%::seed-doc::%'`,
+  );
+}
+
+async function cleanupSeedKnowledgeDocuments(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id
+     FROM documents
+     WHERE source = 'seed' OR id LIKE '%::seed-knowledge::%'`,
+  );
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const staleIds = rows.map((row) => row.id);
+  await pool.query(`DELETE FROM document_chunks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM tasks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM documents WHERE id = ANY($1::text[])`, [staleIds]);
 }
 
 async function cleanupDuplicateSegmentationKnowledgeDocuments(pool: Pool): Promise<void> {

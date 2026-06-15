@@ -94,6 +94,8 @@ const envSchema = z.object({
   LOGTO_SEED_DEFAULT_PACK: z.string().default('default'),
   // Env overrides for org→pack mapping: org-a:bu-consumer,org-b:bu-enterprise
   LOGTO_SEED_ORG_PACKS: z.string().default(''),
+  // Comma-separated org ids with knowledge library disabled (trial orgs).
+  LOGTO_KNOWLEDGE_DISABLED_ORG_IDS: z.string().default(''),
 
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),

@@ -1,4 +1,5 @@
 import type { FastifyReply } from 'fastify';
+import { resolveOrgFeatures } from './org-features.js';
 import {
   canAccessGroup,
   canAccessSeedOrGroup,
@@ -71,4 +72,22 @@ export function hasSeedOrGroupAccessForUser(
     return false;
   }
   return canAccessSeedOrGroup(scope, source, resourceGroupId);
+}
+
+export async function requireKnowledgeLibrary(
+  user: LogtoUser,
+  reply: FastifyReply,
+): Promise<string | null> {
+  const orgId = requireOrgId(user, reply);
+  if (!orgId) {
+    return null;
+  }
+
+  const features = await resolveOrgFeatures(orgId);
+  if (!features.knowledgeLibrary) {
+    reply.status(403).send({ error: 'FEATURE_NOT_AVAILABLE', feature: 'knowledgeLibrary' });
+    return null;
+  }
+
+  return orgId;
 }
