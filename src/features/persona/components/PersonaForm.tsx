@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo, type FormEvent } from 'react';
+import { useEffect, useState, useRef, useMemo, type CSSProperties, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Upload, Sparkles } from 'lucide-react';
 import {
@@ -79,6 +79,14 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const segmentFields = useMemo(() => getSegmentFields(segment), [segment]);
   const segmentStyle = segmentToInterviewStyle(segment);
   const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
+
+  // HSL components for each segment — drive --input and --ring so every
+  // input/select/textarea border and focus ring in the form follows the
+  // segment. Values approximate INTERVIEW_THEME.interview_b2*.solid.
+  const segmentHsl = segment === 'B2B' ? '201 100% 46%' : '176 42% 44%';
+  const formVarsStyle: CSSProperties | undefined = theme
+    ? ({ '--input': segmentHsl, '--ring': segmentHsl } as CSSProperties)
+    : undefined;
 
   useEffect(() => {
     setSegment(editing?.traits?.segment ?? 'B2C');
@@ -227,7 +235,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   };
 
   return (
-    <Card className="bg-background">
+    <Card className="bg-background" style={formVarsStyle}>
       <form onSubmit={handleSubmit}>
         <CardHeader>
           <CardTitle>{editing ? editing.name : t('persona.form.create')}</CardTitle>
@@ -292,6 +300,9 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               variant="secondary"
               onClick={handleGenerate}
               disabled={generating || !promptDesc.trim()}
+              style={theme
+                ? { backgroundColor: theme.soft16, color: theme.solid, borderColor: theme.soft16 }
+                : undefined}
             >
               <Sparkles className="h-3.5 w-3.5" />
               {generating ? t('persona.form.generating') : t('persona.form.generateProfileBtn')}
@@ -431,7 +442,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                     setPromptManuallyEdited(false);
                     setSystemPrompt(composeSystemPrompt(segment, name, buildTraits(), labelFor));
                   }}
-                  className="text-xs text-primary hover:underline"
+                  className="text-xs hover:underline"
+                  style={theme ? { color: theme.solid } : undefined}
                 >
                   {t('persona.form.recomposePrompt')}
                 </button>
