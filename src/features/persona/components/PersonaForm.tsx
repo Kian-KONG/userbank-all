@@ -80,12 +80,18 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const segmentStyle = segmentToInterviewStyle(segment);
   const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
 
-  // HSL components for each segment — drive --input and --ring so every
-  // input/select/textarea border and focus ring in the form follows the
-  // segment. Values approximate INTERVIEW_THEME.interview_b2*.solid.
+  // HSL components for each segment — drive --ring, --primary, and
+  // --primary-foreground so that focus rings, the cancel button, and the
+  // auto-generate Sparkles icon follow the segment. We intentionally do
+  // NOT override --input: unfocused input borders stay neutral; only the
+  // focus ring picks up the segment color.
   const segmentHsl = segment === 'B2B' ? '201 100% 46%' : '176 42% 44%';
   const formVarsStyle: CSSProperties | undefined = theme
-    ? ({ '--input': segmentHsl, '--ring': segmentHsl } as CSSProperties)
+    ? ({
+        '--ring': segmentHsl,
+        '--primary': segmentHsl,
+        '--primary-foreground': '0 0% 100%',
+      } as CSSProperties)
     : undefined;
 
   useEffect(() => {
