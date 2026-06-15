@@ -485,6 +485,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
                       value={temperature}
                       onChange={(e) => setTemperature(e.target.value)}
                       className="flex-1"
+                      style={theme ? { accentColor: theme.solid } : undefined}
                     />
                     <span className="text-sm text-muted-foreground w-8 text-right tabular-nums">
                       {temperature}
@@ -553,7 +554,13 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           <Button type="button" variant="outline" onClick={onCancel}>
             {t('persona.form.cancel')}
           </Button>
-          <Button type="submit" disabled={saving || !name.trim()}>
+          <Button
+            type="submit"
+            disabled={saving || !name.trim()}
+            style={theme
+              ? { backgroundColor: theme.solid, borderColor: theme.solid, color: '#fff' }
+              : undefined}
+          >
             {saving ? t('persona.form.saving') : editing ? t('persona.form.update') : t('persona.form.createBtn')}
           </Button>
         </CardFooter>
