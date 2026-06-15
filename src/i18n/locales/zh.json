@@ -1,4 +1,21 @@
 {
+  "user": {
+    "pageTitle": "个人中心",
+    "subtitle": "查看你的账户与组织信息。",
+    "openProfile": "打开个人中心",
+    "anonymous": "未命名用户",
+    "unavailable": "暂不可用",
+    "sections": {
+      "profile": "资料",
+      "organization": "组织",
+      "account": "账户"
+    },
+    "username": "用户名",
+    "email": "邮箱",
+    "currentOrg": "当前组织",
+    "logout": "退出登录",
+    "logoutDesc": "在此设备上退出当前账户。"
+  },
   "common": {
     "loading": "加载中...",
     "saving": "保存中...",

@@ -45,6 +45,13 @@ export function useDevAuthSession() {
     }
 
     setSession(session.accessToken, session.organizationId);
+    useAuthStore.getState().setProfile({
+      sub: session.sub,
+      name: null,
+      username: null,
+      email: session.email,
+      picture: null,
+    });
     setSignOutFn(() => () => {
       clearDevAuthSession();
     });

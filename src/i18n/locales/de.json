@@ -1,4 +1,21 @@
 {
+  "user": {
+    "pageTitle": "Profil",
+    "subtitle": "Sieh dir deine Konto- und Organisationsdaten an.",
+    "openProfile": "Profil öffnen",
+    "anonymous": "Unbenannter Benutzer",
+    "unavailable": "Nicht verfügbar",
+    "sections": {
+      "profile": "Profil",
+      "organization": "Organisation",
+      "account": "Konto"
+    },
+    "username": "Benutzername",
+    "email": "E-Mail",
+    "currentOrg": "Aktuelle Organisation",
+    "logout": "Abmelden",
+    "logoutDesc": "Von diesem Gerät abmelden."
+  },
   "common": {
     "loading": "Laden...",
     "saving": "Speichern...",

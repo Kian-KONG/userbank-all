@@ -45,6 +45,7 @@ export const ROUTES = {
   IDEA: '/idea',
   IDEA_NEW: '/idea/new',
   SETTINGS: '/settings',
+  USER: '/user',
 } as const;
 
 // ==================== BRANDING ====================

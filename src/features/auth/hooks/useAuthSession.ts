@@ -9,7 +9,7 @@ import {
   warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
 import { ROUTES } from '@/constants';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore, type UserProfile } from '@/stores/auth';
 
 export type AuthStage =
   | 'loading'
@@ -54,17 +54,27 @@ export function useAuthSession() {
     return () => setTokenRefresher(null);
   }, [getAccessToken, getIdTokenClaims, setSession]);
 
+  const loadProfile = useCallback(async () => {
+    try {
+      const claims = await getIdTokenClaims();
+      useAuthStore.getState().setProfile(toUserProfile(claims));
+    } catch {
+      useAuthStore.getState().setProfile(null);
+    }
+  }, [getIdTokenClaims]);
+
   const handleToken = useCallback((token: string, organizationId?: string) => {
     setSession(token, organizationId ?? null);
     setTokenError(false);
     setSignOutFn(() => () => {
       signOut(getPostLogoutRedirectUri());
     });
+    void loadProfile();
 
     if (isCallbackRoute) {
       navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [isCallbackRoute, navigate, setSession, setSignOutFn, signOut]);
+  }, [isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn, signOut]);
 
   const requestAccessToken = useCallback(() => {
     const run = async () => {
@@ -125,4 +135,18 @@ function authDebug(message: string, detail?: Record<string, unknown>): void {
     return;
   }
   console.info('[auth-session]', message);
+}
+
+function toUserProfile(claims: unknown): UserProfile {
+  const record = (claims && typeof claims === 'object' ? claims : {}) as Record<string, unknown>;
+  const readString = (value: unknown): string | null =>
+    typeof value === 'string' && value.length > 0 ? value : null;
+
+  return {
+    sub: readString(record.sub),
+    name: readString(record.name),
+    username: readString(record.username),
+    email: readString(record.email),
+    picture: readString(record.picture),
+  };
 }

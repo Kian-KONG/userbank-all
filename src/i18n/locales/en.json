@@ -1,4 +1,21 @@
 {
+  "user": {
+    "pageTitle": "Profile",
+    "subtitle": "View your account and organization details.",
+    "openProfile": "Open profile",
+    "anonymous": "Unnamed user",
+    "unavailable": "Unavailable",
+    "sections": {
+      "profile": "Profile",
+      "organization": "Organization",
+      "account": "Account"
+    },
+    "username": "Username",
+    "email": "Email",
+    "currentOrg": "Current organization",
+    "logout": "Sign out",
+    "logoutDesc": "Sign out of your account on this device."
+  },
   "common": {
     "loading": "Loading...",
     "saving": "Saving...",

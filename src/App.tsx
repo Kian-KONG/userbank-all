@@ -19,6 +19,7 @@ const KnowledgePage = lazy(async () => ({ default: (await import('./pages/Knowle
 const ChunkPage = lazy(async () => ({ default: (await import('./pages/ChunkPage')).ChunkPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
+const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
 const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
 
 function RouteFallback() {
@@ -48,6 +49,7 @@ export default function App() {
                 <Route path="management/new" element={<PersonaEditPage />} />
                 <Route path="management/:id" element={<PersonaEditPage />} />
               </Route>
+              <Route path={ROUTES.USER} element={<UserPage />} />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgePage /></KnowledgeRouteGuard>} />
               <Route path="/knowledge/chunks/:id" element={<KnowledgeRouteGuard><ChunkPage /></KnowledgeRouteGuard>} />
