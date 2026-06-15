@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import { logtoMiddleware } from '../auth/logto.js';
-import { createShare } from '../chat/context.js';
 import {
   MAX_CONTACT_MESSAGE_LENGTH,
   MAX_CONTACT_PAGE_LENGTH,
@@ -15,7 +14,6 @@ import {
 } from './contact.helpers.js';
 import {
   formatConversationTranscript,
-  getPublicAppOrigin,
   sendAppFeedbackEmail,
   sendBmcUxContactEmail,
 } from './contact.service.js';
@@ -61,9 +59,6 @@ export async function contactRoutes(app: FastifyInstance) {
     const loaded = await requireConversationForOrg(conversationId, auth.orgId, reply);
     if (!loaded) return;
 
-    const share = await createShare(conversationId);
-    const shareUrl = `${getPublicAppOrigin()}/shared/${share.id}`;
-
     try {
       await sendBmcUxContactEmail({
         senderEmail: auth.user.email,
@@ -71,7 +66,6 @@ export async function contactRoutes(app: FastifyInstance) {
         orgId: auth.orgId,
         conversationId,
         conversationTitle: loaded.conversation.title,
-        shareUrl,
         userMessage,
         transcript: formatConversationTranscript(loaded.messageRows),
       });

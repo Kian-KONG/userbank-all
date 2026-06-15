@@ -40,7 +40,6 @@ test('buildBmcUxEmailContent includes requester and conversation metadata', () =
     orgId: 'org-1',
     conversationId: 'conv-1',
     conversationTitle: 'Interview session',
-    shareUrl: 'https://www.userbank.tech/shared/abc123',
     userMessage: 'Please help schedule testing.',
     transcript: 'User: Hi\n\nAssistant: Hello',
   });
@@ -48,7 +47,6 @@ test('buildBmcUxEmailContent includes requester and conversation metadata', () =
   assert.equal(subject, 'UserBank BMC/UX request: Interview session');
   assert.match(text, /From: user@example.com/);
   assert.match(text, /Organization: org-1/);
-  assert.match(text, /Shared conversation: https:\/\/www\.userbank\.tech\/shared\/abc123/);
   assert.match(text, /Please help schedule testing\./);
   assert.match(text, /User: Hi/);
 });

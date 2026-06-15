@@ -122,12 +122,6 @@ export const memories = pgTable('memories', {
   createdAt: text('created_at').notNull(),
 });
 
-export const sharedConversations = pgTable('shared_conversations', {
-  id: text('id').primaryKey(),
-  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
-  createdAt: text('created_at').notNull(),
-});
-
 export const replyStyles = pgTable('reply_styles', {
   id: text('id').primaryKey(),
   name: text('name').notNull().unique(),

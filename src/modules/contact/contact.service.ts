@@ -11,7 +11,6 @@ interface ContactSender {
 export interface BmcUxContactEmailInput extends ContactSender {
   conversationId: string;
   conversationTitle: string;
-  shareUrl: string;
   userMessage: string;
   transcript: string;
 }
@@ -53,21 +52,6 @@ function resolveFeedbackRecipient(): string {
   return env.CONTACT_FEEDBACK_TO_EMAIL || env.CONTACT_BMC_UX_TO_EMAIL;
 }
 
-export function getPublicAppOrigin(): string {
-  if (env.APP_PUBLIC_URL) {
-    return env.APP_PUBLIC_URL.replace(/\/$/, '');
-  }
-
-  if (env.CORS_ORIGIN !== '*') {
-    const firstOrigin = env.CORS_ORIGIN.split(',')[0]?.trim();
-    if (firstOrigin) {
-      return firstOrigin;
-    }
-  }
-
-  return 'http://localhost:5173';
-}
-
 export function formatConversationTranscript(
   messages: Array<{ role: string; content: string }>,
 ): string {
@@ -94,7 +78,6 @@ export function buildBmcUxEmailContent(input: BmcUxContactEmailInput): {
     ...senderLines(input),
     `Conversation ID: ${input.conversationId}`,
     `Conversation title: ${input.conversationTitle || '(untitled)'}`,
-    `Shared conversation: ${input.shareUrl}`,
     '',
     'Message:',
     input.userMessage.trim(),

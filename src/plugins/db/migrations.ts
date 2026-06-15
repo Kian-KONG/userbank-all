@@ -86,11 +86,6 @@ function getMigrationStatements(): string[] {
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
     `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
-    `CREATE TABLE IF NOT EXISTS shared_conversations (
-      id TEXT PRIMARY KEY,
-      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-      created_at TEXT NOT NULL
-    )`,
     `CREATE TABLE IF NOT EXISTS reply_styles (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -187,6 +182,7 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE persona_documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
+    `DROP TABLE IF EXISTS shared_conversations`,
   ];
 }
 
@@ -291,15 +287,6 @@ async function cleanupDeprecatedLeiJunSeedData(pool: Pool): Promise<void> {
      )`,
   );
   await pool.query(
-    `DELETE FROM shared_conversations
-     WHERE conversation_id IN (
-       SELECT id FROM conversations
-       WHERE persona_id LIKE '%seed-lei-jun%'
-          OR id LIKE '%seed-lei-jun%'
-          OR title ILIKE 'Seed Interview - %雷军%'
-     )`,
-  );
-  await pool.query(
     `DELETE FROM conversation_personas
      WHERE persona_id LIKE '%seed-lei-jun%'
         OR conversation_id LIKE '%seed-lei-jun%'`,
@@ -380,13 +367,6 @@ async function cleanupOrphanConversations(pool: Pool): Promise<void> {
     `DELETE FROM memories m
      USING conversations c
      WHERE m.conversation_id = c.id
-       AND c.persona_id IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
-  );
-  await pool.query(
-    `DELETE FROM shared_conversations sc
-     USING conversations c
-     WHERE sc.conversation_id = c.id
        AND c.persona_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
   );

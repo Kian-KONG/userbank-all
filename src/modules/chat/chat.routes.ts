@@ -8,9 +8,6 @@ import {
   listConversations,
   deleteConversation,
   getMessages,
-  createShare,
-  getShare,
-  deleteShareByConversationId,
   saveMessage,
 } from './context.js';
 import { generateConversationTitle } from './title-generator.js';
@@ -102,66 +99,6 @@ export async function chatRoutes(app: FastifyInstance) {
       request.log.error({ err }, 'Conversation PDF export failed');
       return reply.status(500).send({ error: 'Failed to export PDF' });
     }
-  });
-
-  // ─── Share ───
-
-  app.post('/conversations/:id/share', { preHandler: [logtoMiddleware] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
-    if (!orgId) return;
-    const conv = await getConversation(id);
-    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!hasGroupAccess(conv.groupId, orgId)) {
-      return reply.status(403).send({ error: 'Not authorized' });
-    }
-    const share = await createShare(id);
-    return reply.send({ shareId: share.id, url: `/shared/${share.id}` });
-  });
-
-  app.delete('/conversations/:id/share', { preHandler: [logtoMiddleware] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
-    if (!orgId) return;
-    const conv = await getConversation(id);
-    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!hasGroupAccess(conv.groupId, orgId)) {
-      return reply.status(403).send({ error: 'Not authorized' });
-    }
-
-    const deleted = await deleteShareByConversationId(id);
-    if (!deleted) return reply.status(404).send({ error: 'Share not found' });
-    return reply.status(204).send();
-  });
-
-  app.get('/shared/:shareId', async (request, reply) => {
-    const { shareId } = request.params as { shareId: string };
-    const share = await getShare(shareId);
-    if (!share) return reply.status(404).send({ error: 'Share not found or expired' });
-
-    const conv = await getConversation(share.conversationId);
-    const msgs = await getMessages(share.conversationId);
-    const personaIds = await getConversationPersonaIds(share.conversationId);
-    let personaName: string | undefined;
-    if (personaIds.length === 1) {
-      const persona = await getPersona(personaIds[0]);
-      personaName = persona?.name;
-    }
-
-    return reply.send({
-      title: conv?.title || 'Shared Conversation',
-      personaName,
-      messages: msgs.filter(m => m.role === 'user' || m.role === 'assistant')
-        .map(m => ({
-          role: m.role,
-          content: m.content,
-          personaId: m.personaId ?? undefined,
-          createdAt: m.createdAt,
-        })),
-      createdAt: conv?.createdAt,
-    });
   });
 
   // ─── Chat ───
