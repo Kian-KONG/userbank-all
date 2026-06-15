@@ -1,17 +1,25 @@
-import { useEffect, useState, useRef, type FormEvent } from 'react';
+import { useEffect, useState, useRef, useMemo, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Upload, Sparkles, X } from 'lucide-react';
+import { ChevronDown, Upload, Sparkles } from 'lucide-react';
 import {
-  useGeneratePersonaPromptMutation,
+  useGeneratePersonaProfileMutation,
   useUploadPersonaAvatarMutation,
 } from '@/features/persona/hooks/usePersonaFormActions';
+import {
+  getSegmentFields,
+  getGeneratorId,
+  mapProfileToFields,
+  composeSystemPrompt,
+  isFieldFilled,
+  type PersonaSegment,
+} from '@/features/persona/lib/segment-fields';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
+import type { Persona, PersonaTraits, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
 
 interface Props {
   editing?: Persona | null;
@@ -23,11 +31,28 @@ interface Props {
 
 const MODELS = ['deepseek-v4-pro', 'deepseek-chat'];
 
+type TraitValues = Record<string, string>;
+
+function initTraitValues(persona?: Persona | null): TraitValues {
+  const traits = persona?.traits ?? {};
+  const values: TraitValues = {};
+  for (const [key, value] of Object.entries(traits)) {
+    if (value === undefined || value === null) continue;
+    if (typeof value === 'string' || typeof value === 'number') {
+      values[key] = String(value);
+    }
+  }
+  return values;
+}
+
 export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: Props) {
   const { t } = useTranslation();
+  const [segment, setSegment] = useState<PersonaSegment>(editing?.traits?.segment ?? 'B2C');
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [systemPrompt, setSystemPrompt] = useState(editing?.systemPrompt ?? '');
+  const [promptManuallyEdited, setPromptManuallyEdited] = useState(Boolean(editing?.systemPrompt));
+  const [traitValues, setTraitValues] = useState<TraitValues>(initTraitValues(editing));
   const [avatarUrl, setAvatarUrl] = useState(editing?.avatar ?? '');
   const [model, setModel] = useState(editing?.model ?? 'deepseek-v4-pro');
   const [temperature, setTemperature] = useState(editing?.temperature?.toString() ?? '0.7');
@@ -39,21 +64,26 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [promptDesc, setPromptDesc] = useState('');
-  const [generated, setGenerated] = useState<{ name: string; description: string; systemPrompt: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const generatePromptMutation = useGeneratePersonaPromptMutation();
+  const generateProfileMutation = useGeneratePersonaProfileMutation();
   const uploadAvatarMutation = useUploadPersonaAvatarMutation(editing?.id ?? '');
-  const generating = generatePromptMutation.isPending;
+  const generating = generateProfileMutation.isPending;
   const avatarUploading = uploadAvatarMutation.isPending;
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
 
+  const labelFor = (labelKey: string) => t(`persona.segmentFields.${labelKey}`);
+  const segmentFields = useMemo(() => getSegmentFields(segment), [segment]);
+
   useEffect(() => {
+    setSegment(editing?.traits?.segment ?? 'B2C');
     setName(editing?.name ?? '');
     setDescription(editing?.description ?? '');
     setSystemPrompt(editing?.systemPrompt ?? '');
+    setPromptManuallyEdited(Boolean(editing?.systemPrompt));
+    setTraitValues(initTraitValues(editing));
     setAvatarUrl(editing?.avatar ?? '');
     setModel(editing?.model ?? 'deepseek-v4-pro');
     setTemperature(editing?.temperature?.toString() ?? '0.7');
@@ -63,30 +93,77 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
     setNewsTopics((editing?.context?.topics ?? []).join(', '));
     setNewsLocale(editing?.context?.locale ?? '');
     setFormError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing?.id]);
+
+  const buildTraits = (): PersonaTraits => {
+    const traits: PersonaTraits = {
+      ...(editing?.traits ?? {}),
+      segment,
+    };
+    for (const field of segmentFields) {
+      if (field.key === 'name') continue;
+      const raw = (traitValues[field.key] ?? '').trim();
+      if (field.key === 'gender') {
+        traits.gender = raw === 'female' ? 'female' : raw === 'male' ? 'male' : undefined;
+      } else if (field.key === 'age') {
+        const num = parseInt(raw.replace(/[^0-9]/g, ''), 10);
+        traits.age = Number.isNaN(num) ? undefined : num;
+      } else {
+        (traits as Record<string, unknown>)[field.key] = raw || undefined;
+      }
+    }
+    return traits;
+  };
+
+  // Auto-compose the system prompt from the structured fields unless the user
+  // has manually edited it.
+  useEffect(() => {
+    if (promptManuallyEdited) return;
+    setSystemPrompt(composeSystemPrompt(segment, name, buildTraits(), labelFor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segment, name, traitValues, promptManuallyEdited]);
+
+  const setTrait = (key: string, value: string) => {
+    setTraitValues((prev) => ({ ...prev, [key]: value }));
+  };
 
   const handleGenerate = async () => {
     if (!promptDesc.trim()) return;
     setFormError(null);
     try {
-      const res = await generatePromptMutation.mutateAsync({
-        description: promptDesc.trim(),
-        existingPrompt: systemPrompt.trim() || undefined,
+      const res = await generateProfileMutation.mutateAsync({
+        generatorId: getGeneratorId(segment),
+        input: promptDesc.trim(),
       });
-      setGenerated({ name: res.name, description: res.description, systemPrompt: res.systemPrompt });
-      setPromptDesc('');
+      const mapped = mapProfileToFields(res.profile, segment);
+      if (mapped.name) setName(mapped.name);
+      if (mapped.description) setDescription(mapped.description);
+
+      const nextValues: TraitValues = {};
+      for (const [key, value] of Object.entries(mapped.traits)) {
+        if (value === undefined || value === null) continue;
+        if (typeof value === 'string' || typeof value === 'number') {
+          nextValues[key] = String(value);
+        }
+      }
+      setTraitValues(nextValues);
+      // Let the auto-compose effect rebuild the prompt from fresh fields.
+      setPromptManuallyEdited(false);
     } catch (err) {
-      setFormError(getErrorMessage(err, 'Failed to generate a persona draft.'));
+      setFormError(getErrorMessage(err, 'Failed to generate the persona profile.'));
     }
   };
 
-  const applyGenerated = () => {
-    if (!generated) return;
-    setName(generated.name);
-    setDescription(generated.description);
-    setSystemPrompt(generated.systemPrompt);
-    setGenerated(null);
-  };
+  const missingFields = useMemo(() => {
+    const missing: string[] = [];
+    for (const field of segmentFields) {
+      const value = field.key === 'name' ? name : traitValues[field.key];
+      if (!isFieldFilled(value)) missing.push(labelFor(field.labelKey));
+    }
+    return missing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segmentFields, name, traitValues, t]);
 
   const splitList = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean);
 
@@ -98,21 +175,24 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
       locale: newsLocale.trim() || undefined,
     };
 
+    const finalPrompt = systemPrompt.trim() || composeSystemPrompt(segment, name, buildTraits(), labelFor);
+
     return {
       name: name.trim(),
       description: description.trim(),
-      systemPrompt: systemPrompt.trim(),
+      systemPrompt: finalPrompt,
       avatar: avatarUrl.trim() || undefined,
       model: model || undefined,
       temperature: temperature ? parseFloat(temperature) : undefined,
       newsEnabled,
+      traits: buildTraits(),
       context,
     };
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !systemPrompt.trim()) return;
+    if (!name.trim()) return;
     setSaving(true);
     setFormError(null);
     try {
@@ -157,6 +237,30 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             </div>
           )}
 
+          {/* Segment selector */}
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">{t('persona.form.segment')}</label>
+            <div className="grid grid-cols-2 gap-2">
+              {(['B2C', 'B2B'] as const).map((seg) => (
+                <button
+                  key={seg}
+                  type="button"
+                  onClick={() => setSegment(seg)}
+                  className={cn(
+                    'rounded-sm border px-3 py-2 text-sm font-medium transition-colors',
+                    segment === seg
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {t(`persona.form.segment${seg}`)}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t('persona.form.segmentHint')}</p>
+          </div>
+
+          {/* Auto-generate from target audience */}
           <div className="rounded-sm border border-border p-4 space-y-3">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
@@ -165,7 +269,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             <textarea
               value={promptDesc}
               onChange={(e) => setPromptDesc(e.target.value)}
-              placeholder={t('persona.form.generateDesc')}
+              placeholder={t('persona.form.generateProfileDesc')}
               rows={3}
               className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
             />
@@ -177,45 +281,9 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
               disabled={generating || !promptDesc.trim()}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {generating ? t('persona.form.generating') : t('persona.form.generateBtn')}
+              {generating ? t('persona.form.generating') : t('persona.form.generateProfileBtn')}
             </Button>
           </div>
-
-          {generated && (
-            <div className="rounded-sm border border-primary/30 bg-primary/5 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-primary">{t('persona.form.preview')}</span>
-                <button
-                  type="button"
-                  onClick={() => setGenerated(null)}
-                  className="h-5 w-5 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-              <div className="space-y-2">
-                <div>
-                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.name')}</span>
-                  <p className="text-sm mt-0.5">{generated.name}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.description')}</span>
-                  <p className="text-sm mt-0.5 text-muted-foreground">{generated.description}</p>
-                </div>
-                <div>
-                  <span className="text-xs font-semibold text-muted-foreground">{t('persona.form.systemPrompt')}</span>
-                  <p className="text-xs mt-0.5 text-muted-foreground max-h-24 overflow-y-auto whitespace-pre-wrap">{generated.systemPrompt}</p>
-                </div>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={applyGenerated}
-              >
-                {t('persona.form.useAll')}
-              </Button>
-            </div>
-          )}
 
           <div className="flex items-start gap-4">
             <div className="flex flex-col items-center gap-2 shrink-0">
@@ -272,16 +340,91 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             />
           </div>
 
+          {/* Structured segment fields */}
+          <div className="rounded-sm border border-border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium">
+                {t(segment === 'B2B' ? 'persona.form.b2bProfile' : 'persona.form.b2cProfile')}
+              </span>
+              {missingFields.length > 0 && (
+                <span className="text-xs text-amber-600 dark:text-amber-500">
+                  {t('persona.form.missingCount', { count: missingFields.length })}
+                </span>
+              )}
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              {segmentFields.map((field) => {
+                if (field.key === 'name') return null;
+                const value = traitValues[field.key] ?? '';
+                const isWide = field.type === 'textarea';
+                return (
+                  <div
+                    key={field.key}
+                    className={cn('space-y-1.5', isWide && 'md:col-span-2')}
+                  >
+                    <label className="text-sm font-medium">
+                      {labelFor(field.labelKey)}
+                      <span className="text-destructive"> *</span>
+                    </label>
+                    {field.type === 'gender' ? (
+                      <select
+                        value={value}
+                        onChange={(e) => setTrait(field.key, e.target.value)}
+                        className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      >
+                        <option value="">{t('persona.form.selectPlaceholder')}</option>
+                        <option value="male">{t('persona.form.genderMale')}</option>
+                        <option value="female">{t('persona.form.genderFemale')}</option>
+                      </select>
+                    ) : field.type === 'textarea' ? (
+                      <textarea
+                        value={value}
+                        onChange={(e) => setTrait(field.key, e.target.value)}
+                        rows={3}
+                        className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+                      />
+                    ) : (
+                      <Input
+                        type={field.type === 'number' ? 'number' : 'text'}
+                        value={value}
+                        onChange={(e) => setTrait(field.key, e.target.value)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* System prompt */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>
+              {promptManuallyEdited && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromptManuallyEdited(false);
+                    setSystemPrompt(composeSystemPrompt(segment, name, buildTraits(), labelFor));
+                  }}
+                  className="text-xs text-primary hover:underline"
+                >
+                  {t('persona.form.recomposePrompt')}
+                </button>
+              )}
+            </div>
             <textarea
               value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
+              onChange={(e) => {
+                setSystemPrompt(e.target.value);
+                setPromptManuallyEdited(true);
+              }}
               placeholder={t('persona.form.systemPromptPlaceholder')}
-              rows={5}
-              required
-              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[100px]"
+              rows={6}
+              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[120px]"
             />
+            <p className="text-xs text-muted-foreground">{t('persona.form.systemPromptAutoHint')}</p>
           </div>
 
           <div className={cn(showAdvanced && 'border-t border-border pt-3')}>
@@ -387,7 +530,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           <Button type="button" variant="outline" onClick={onCancel}>
             {t('persona.form.cancel')}
           </Button>
-          <Button type="submit" disabled={saving || !name.trim() || !systemPrompt.trim()}>
+          <Button type="submit" disabled={saving || !name.trim()}>
             {saving ? t('persona.form.saving') : editing ? t('persona.form.update') : t('persona.form.createBtn')}
           </Button>
         </CardFooter>

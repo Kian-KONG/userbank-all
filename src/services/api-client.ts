@@ -85,6 +85,7 @@ class ApiClient {
         temperature: req.temperature,
         avatar: req.avatar,
         newsEnabled: req.newsEnabled,
+        traits: req.traits,
         context: req.context,
       }),
     });
@@ -101,6 +102,7 @@ class ApiClient {
     if (req.temperature !== undefined) body.temperature = req.temperature;
     if (req.avatar !== undefined) body.avatar = req.avatar;
     if (req.newsEnabled !== undefined) body.newsEnabled = req.newsEnabled;
+    if (req.traits !== undefined) body.traits = req.traits;
     if (req.context !== undefined) body.context = req.context;
 
     const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {

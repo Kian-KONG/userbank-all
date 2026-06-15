@@ -1,14 +1,58 @@
 // === Persona entity ===
 
 export interface PersonaTraits {
-  identity?: string;
+  // Classification
   segment?: 'B2C' | 'B2B';
   category?: string;
   lastConversationTime?: string;
   conversationCount?: number;
-  age?: number;
+  detailProfile?: string;
+
+  // Common fields (B2C and B2B)
   gender?: 'male' | 'female';
+  age?: number;
   location?: string;
+  /** Marital status and children */
+  familyInfo?: string;
+  /** 3-4 sentence description of core personality traits */
+  personality?: string;
+  /** Myers-Briggs type, e.g. "ENTJ" */
+  mbti?: string;
+
+  // B2C-specific fields
+  /** 1-2 leisure activities */
+  hobby?: string;
+  /** Job title and industry */
+  profession?: string;
+  /** Shopping preferences and decision-making style */
+  consumptionBehavior?: string;
+  /** How they interact with products/services */
+  usageBehavior?: string;
+  /** 2-3 core motivations or desires */
+  needs?: string;
+  /** 2-3 key challenges or frustrations */
+  problems?: string;
+
+  // B2B-specific fields
+  companyName?: string;
+  /** Primary business vertical */
+  industrySector?: string;
+  /** Revenue center or product line */
+  businessUnit?: string;
+  /** Functional team or operational branch */
+  department?: string;
+  jobTitle?: string;
+  /** Management philosophy and team leadership approach */
+  leadershipStyle?: string;
+  /** Key internal and external partners */
+  strategicPartnerships?: string;
+  /** High-level strategic goals with measurable outcomes (KRAs) */
+  strategicPriorities?: string;
+  /** Business pain points and needs */
+  painPoints?: string;
+
+  // Legacy/general fields
+  identity?: string;
   expertise?: string[];
   preferences?: string[];
   goals?: string[];
@@ -51,6 +95,7 @@ export interface CreatePersonaRequest {
   model?: string;
   temperature?: number;
   avatar?: string;
+  traits?: PersonaTraits;
   context?: PersonaContext;
   newsEnabled?: boolean;
 }
@@ -62,6 +107,7 @@ export interface UpdatePersonaRequest {
   model?: string;
   temperature?: number;
   avatar?: string;
+  traits?: PersonaTraits;
   context?: PersonaContext;
   newsEnabled?: boolean;
 }

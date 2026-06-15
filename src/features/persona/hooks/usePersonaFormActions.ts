@@ -17,6 +17,13 @@ export function useGeneratePersonaPromptMutation() {
   });
 }
 
+export function useGeneratePersonaProfileMutation() {
+  return useMutation({
+    mutationFn: ({ generatorId, input }: { generatorId: string; input: string }) =>
+      personaClient.generateProfile(generatorId, input),
+  });
+}
+
 export function useUploadPersonaAvatarMutation(personaId: string) {
   const queryKeys = useOrgQueryKeys();
   const queryClient = useQueryClient();
