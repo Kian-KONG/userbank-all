@@ -2,13 +2,15 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EvaluationScoreBars } from '@/features/product/components/EvaluationScoreBars';
 import { EVALUATION_DIMENSIONS } from '@/features/product/lib/evaluation';
+import { cn } from '@/lib/utils';
 import type { EvaluationResult } from '@/types/product-project';
 
 interface Props {
   evaluation: EvaluationResult;
+  fullWidth?: boolean;
 }
 
-export function ProductEvaluationPanel({ evaluation }: Props) {
+export function ProductEvaluationPanel({ evaluation, fullWidth = false }: Props) {
   const { t } = useTranslation();
 
   const scoreItems = useMemo(() => {
@@ -31,7 +33,7 @@ export function ProductEvaluationPanel({ evaluation }: Props) {
   const hasScores = scoreItems.length > 0;
 
   return (
-    <div className="w-[58%] overflow-y-auto scrollbar-none p-6">
+    <div className={cn('overflow-y-auto scrollbar-none p-6', fullWidth ? 'h-full w-full' : 'w-[58%]')}>
       <h2 className="text-base font-semibold mb-4">{t('product.evaluationResults')}</h2>
 
       {evaluation.personaName && (

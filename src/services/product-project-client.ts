@@ -42,11 +42,11 @@ export const productProjectClient = {
     if (!res.ok) throw await createHttpError(res, 'Failed to delete the project.');
   },
 
-  async test(id: string, personaId?: string): Promise<TestResponse> {
+  async test(id: string, personaIds?: string[]): Promise<TestResponse> {
     const res = await fetchWithAuth(`${BASE}/product/projects/${id}/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personaId }),
+      body: JSON.stringify({ personaIds }),
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to run the project test.');
     return res.json();
