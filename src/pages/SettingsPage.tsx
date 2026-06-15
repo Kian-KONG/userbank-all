@@ -37,7 +37,7 @@ function SettingsLinkRow({
       to={to}
       className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eeeeee]">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
         <Icon className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
       </div>
       <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export function SettingsPage() {
           onClick={handleLogout}
           className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eeeeee]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
             <LogOut className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
           </div>
           <div className="min-w-0 flex-1">

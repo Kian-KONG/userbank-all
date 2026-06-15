@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type InterviewStyle } from '@/lib/interview-style';
 import { AssistPromptItem } from './AssistPromptItem';
 import { AssistPromptTrigger } from './AssistPromptTrigger';
 import { BmcUxContactModal } from './BmcUxContactModal';
@@ -21,9 +22,10 @@ interface Props {
   disabled?: boolean;
   messageCount: number;
   conversationId: string | null;
+  interviewStyle?: InterviewStyle;
 }
 
-export function AssistPromptMenu({ disabled = false, messageCount, conversationId }: Props) {
+export function AssistPromptMenu({ disabled = false, messageCount, conversationId, interviewStyle }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
@@ -90,6 +92,7 @@ export function AssistPromptMenu({ disabled = false, messageCount, conversationI
         open={contactModalOpen}
         conversationId={conversationId}
         disabled={disabled}
+        interviewStyle={interviewStyle}
         onClose={() => setContactModalOpen(false)}
         onSent={handleContactSent}
       />

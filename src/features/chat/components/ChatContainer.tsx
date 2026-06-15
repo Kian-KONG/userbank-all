@@ -288,6 +288,7 @@ export function ChatContainer({
           disabled={isBusy || !canChat}
           messageCount={messages.length}
           conversationId={conversationId}
+          interviewStyle={interviewStyle}
         />
       )}
       <ChatInput

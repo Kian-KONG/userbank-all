@@ -9,7 +9,7 @@ interface Props {
 
 const itemClassName = 'h-8 bg-[linear-gradient(to_right,#51237F_0%,#B90276_100%)] p-px';
 const labelClassName =
-  'flex h-full items-center justify-center bg-white px-5 text-center text-[14px] font-normal text-[#51237F] whitespace-nowrap';
+  'flex h-full items-center justify-center bg-background px-5 text-center text-[14px] font-normal text-[#51237F] dark:text-white whitespace-nowrap';
 
 export function AssistPromptItem({
   label,

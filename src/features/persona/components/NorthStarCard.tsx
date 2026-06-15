@@ -42,7 +42,7 @@ export function NorthStarCard({
     <button
       type="button"
       onClick={onClick}
-      className="flex h-[328px] w-[264px] shrink-0 flex-col rounded-[10px] bg-[#f9f9f9] p-4 text-left transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-[328px] w-[264px] shrink-0 flex-col rounded-[10px] bg-card p-4 text-left transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex flex-col items-center text-center">
         <PersonaAvatar

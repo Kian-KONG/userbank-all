@@ -24,7 +24,7 @@ function getInitialDesignTheme(): DesignTheme {
 
 function applyTheme(colorMode: ColorMode, designTheme: DesignTheme) {
   const root = document.documentElement;
-  root.classList.toggle('dark', colorMode === 'dark' && designTheme === 'bosch');
+  root.classList.toggle('dark', colorMode === 'dark');
   root.setAttribute('data-theme', designTheme);
   localStorage.setItem('colorMode', colorMode);
   localStorage.setItem('designTheme', designTheme);

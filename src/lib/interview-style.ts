@@ -31,6 +31,7 @@ export const INTERVIEW_THEME = {
     badge: 'B' as const,
     solid: '#0096e8',
     soft: '#E9F7FF',
+    softDark: '#0d2a3d',
     soft16: 'rgba(0, 150, 232, 0.16)',
     border: '#0096e8',
   },
@@ -38,13 +39,20 @@ export const INTERVIEW_THEME = {
     badge: 'C' as const,
     solid: '#419e98',
     soft: '#DEF2F1',
+    softDark: '#0c2b29',
     soft16: 'rgba(65, 158, 152, 0.16)',
     border: '#419e98',
   },
 } satisfies Record<
   InterviewStyle,
-  { badge: 'B' | 'C'; solid: string; soft: string; soft16: string; border: string }
+  { badge: 'B' | 'C'; solid: string; soft: string; softDark: string; soft16: string; border: string }
 >;
+
+/** Returns the dark-mode-aware soft background for a given interview style. */
+export function interviewThemeBg(style: InterviewStyle, isDark: boolean): string {
+  const theme = INTERVIEW_THEME[style];
+  return isDark ? theme.softDark : theme.soft;
+}
 
 function readStyleMap(): Record<string, InterviewStyle> {
   try {

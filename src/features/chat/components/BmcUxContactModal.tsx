@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { apiClient } from '@/services/api-client';
+import { type InterviewStyle } from '@/lib/interview-style';
 import { ContactEmailForm } from '@/features/contact/components/ContactEmailForm';
 
 interface Props {
   open: boolean;
   conversationId: string | null;
   disabled?: boolean;
+  interviewStyle?: InterviewStyle;
   onClose: () => void;
   onSent: () => void;
 }
@@ -17,6 +19,7 @@ export function BmcUxContactModal({
   open,
   conversationId,
   disabled = false,
+  interviewStyle,
   onClose,
   onSent,
 }: Props) {
@@ -95,6 +98,7 @@ export function BmcUxContactModal({
               handleClose();
             }}
             onCancel={handleClose}
+            interviewStyle={interviewStyle}
           />
         </div>
       </div>

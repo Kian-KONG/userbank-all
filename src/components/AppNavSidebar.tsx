@@ -39,7 +39,7 @@ function navItemClassName(collapsed: boolean, isActive: boolean): string {
   return cn(
     'flex items-center rounded-[10px] text-sm text-foreground transition-colors',
     collapsed ? 'justify-center h-12 w-12 mx-auto' : 'h-12 gap-3 px-3',
-    isActive ? 'bg-[#e4e4e4] font-bold' : 'font-normal hover:bg-[#e9e9e9]',
+    isActive ? 'bg-sidebar-nav-active font-bold' : 'font-normal hover:bg-sidebar-nav-hover',
   );
 }
 
@@ -81,7 +81,7 @@ export function AppNavSidebar() {
   return (
     <aside
       className={cn(
-        'shrink-0 flex flex-col bg-[#eeeeee] transition-[width] duration-200 ease-in-out',
+        'shrink-0 flex flex-col bg-sidebar-icon transition-[width] duration-200 ease-in-out',
         collapsed ? 'w-14' : 'w-[189px]',
       )}
     >
@@ -101,7 +101,7 @@ export function AppNavSidebar() {
           <button
             type="button"
             onClick={toggle}
-            className="h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-sidebar-nav-hover transition-colors"
             aria-label={t('nav.collapseSidebar')}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -113,7 +113,7 @@ export function AppNavSidebar() {
         <button
           type="button"
           onClick={toggle}
-          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
+          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-sidebar-nav-hover transition-colors"
           aria-label={t('nav.expandSidebar')}
         >
           <ChevronRight className="h-4 w-4" />

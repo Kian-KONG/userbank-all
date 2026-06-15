@@ -1,5 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useInterviewTheme } from '@/hooks/useInterviewTheme';
+import { type InterviewStyle } from '@/lib/interview-style';
 import { CONTACT_MESSAGE_TEXTAREA_CLASS, type ContactFormErrorMessages } from '../contact-form';
 import { useContactMessageForm } from '../useContactMessageForm';
 
@@ -27,6 +29,7 @@ interface Props {
   showHeader?: boolean;
   footerAlign?: 'end' | 'between';
   className?: string;
+  interviewStyle?: InterviewStyle;
 }
 
 export function ContactEmailForm({
@@ -41,10 +44,13 @@ export function ContactEmailForm({
   showHeader = false,
   footerAlign = 'end',
   className,
+  interviewStyle,
 }: Props) {
   const formId = useId().replace(/:/g, '');
   const textareaId = `contact-email-message-${formId}`;
   const [sent, setSent] = useState(false);
+  const accentTheme = useInterviewTheme(interviewStyle ?? 'interview_b2b');
+  const accentColor = interviewStyle ? accentTheme.solid : undefined;
   const {
     message,
     setMessage,
@@ -156,7 +162,8 @@ export function ContactEmailForm({
             type="button"
             onClick={() => { void handleSubmit(); }}
             disabled={!canSend || sending}
-            className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            className="h-9 rounded-md px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            style={accentColor ? { backgroundColor: accentColor } : undefined}
           >
             {sending ? labels.sending : labels.send}
           </button>

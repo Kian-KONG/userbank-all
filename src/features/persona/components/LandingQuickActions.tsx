@@ -18,7 +18,7 @@ const DROPDOWN_PANEL =
   'absolute left-0 top-[calc(100%+6px)] z-30 min-w-[240px] rounded-[10px] border border-border bg-background py-1.5 shadow-lg';
 
 const DROPDOWN_ITEM =
-  'flex h-10 w-full items-center gap-2.5 px-3 text-left text-xs font-medium transition-colors hover:bg-[#eeeeee] disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-10 w-full items-center gap-2.5 px-3 text-left text-xs font-medium transition-colors hover:bg-sidebar-nav-hover disabled:cursor-not-allowed disabled:opacity-50';
 
 function buildPersonaQuery(ids: string[]): string {
   if (ids.length === 0) return '';
@@ -35,7 +35,14 @@ function DropdownPanel({ open, children }: { open: boolean; children: ReactNode 
   );
 }
 
-function DropdownIcon({ color, children }: { color: string; children: ReactNode }) {
+function DropdownIcon({ color, children }: { color?: string; children: ReactNode }) {
+  if (!color) {
+    return (
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+        {children}
+      </span>
+    );
+  }
   return (
     <span
       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
@@ -179,9 +186,8 @@ export function LandingQuickActions({ personas }: Props) {
               disabled={csvUploading}
               onClick={() => fileInputRef.current?.click()}
               className={DROPDOWN_ITEM}
-              style={{ color: ideaTheme }}
             >
-              <DropdownIcon color={ideaTheme}>
+              <DropdownIcon>
                 <Upload className="h-3.5 w-3.5" />
               </DropdownIcon>
               <span>{t('product.uploadCsv')}</span>
@@ -194,9 +200,8 @@ export function LandingQuickActions({ personas }: Props) {
                 navigate(ROUTES.IDEA_NEW);
               }}
               className={DROPDOWN_ITEM}
-              style={{ color: ideaTheme }}
             >
-              <DropdownIcon color={ideaTheme}>
+              <DropdownIcon>
                 <Plus className="h-3.5 w-3.5" />
               </DropdownIcon>
               <span>{t('product.newProject')}</span>

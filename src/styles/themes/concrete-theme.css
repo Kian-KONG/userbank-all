@@ -7,6 +7,8 @@
     --color-bg-primary: #ffffff;
     --color-bg-sidebar: #fafafa;
     --color-bg-sidebar-icon: #eeeeee;
+    --color-nav-active: #e4e4e4;
+    --color-nav-hover: #e9e9e9;
     --color-bg-active: #e9f7ff;
     --color-bg-hover: rgba(233, 247, 255, 0.5);
     --color-bg-highlight: #c8ecff;
@@ -107,6 +109,69 @@
     --radius: 5px;
 
     --font-sans: 'Rubik', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  :root.dark,
+  [data-theme='concrete'].dark {
+    /* Colors */
+    --color-bg-primary: #121212;
+    --color-bg-sidebar: #1a1a1a;
+    --color-bg-sidebar-icon: #2a2a2a;
+    --color-nav-active: #333333;
+    --color-nav-hover: #2d2d2d;
+    --color-bg-active: #1a3040;
+    --color-bg-hover: rgba(26, 48, 64, 0.5);
+    --color-bg-highlight: #1d4a5e;
+    --color-bg-avatar: #2a3d42;
+    --color-bg-message-user: #2d7a76;
+    --color-bg-message-ai: #2a2a2a;
+    --color-bg-input: #1e1e1e;
+    --color-bg-button: #2d7a76;
+    --color-bg-tag: #1a3535;
+
+    --color-text-primary: #f0f0f0;
+    --color-text-secondary: #9a9da0;
+    --color-text-muted: #6b6b6b;
+    --color-text-tag: #c0c3c6;
+    --color-text-link: #4db8f0;
+    --color-text-on-dark: #ffffff;
+
+    --color-brand-primary: #2d7a76;
+    --color-brand-secondary: #0096e8;
+    --color-brand-accent1: #e552da;
+    --color-brand-accent2: #37a264;
+    --color-brand-accent3: #e0ae5e;
+    --color-brand-dark: #001a2b;
+    --color-icon: #f0f0f0;
+
+    /* Borders */
+    --border-light: 1px solid rgba(255, 255, 255, 0.12);
+    --border-avatar: 2.33333px solid #2a2a2a;
+
+    /* shadcn semantic mapping */
+    --background: 0 0% 7%;
+    --foreground: 0 0% 94%;
+    --card: 0 0% 10%;
+    --card-foreground: 0 0% 94%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 94%;
+    --primary: 176 42% 34%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 12%;
+    --secondary-foreground: 0 0% 94%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 210 3% 65%;
+    --accent: 200 50% 15%;
+    --accent-foreground: 0 0% 94%;
+    --destructive: 354 100% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 145 49% 35%;
+    --warning: 38 65% 50%;
+    --border: 0 0% 20%;
+    --input: 0 0% 12%;
+    --ring: 176 42% 34%;
+    --brand: 176 42% 34%;
+    --brand-foreground: 0 0% 100%;
   }
 }
 
