@@ -33,7 +33,6 @@ export interface PaginatedChunks {
 
 export interface UploadKnowledgeRequest {
   file: File;
-  collection_id?: string;
 }
 
 // === API response types ===

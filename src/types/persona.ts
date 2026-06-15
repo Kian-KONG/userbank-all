@@ -110,3 +110,17 @@ export interface PersonaNews {
   publishedAt: string | null;
   createdAt: string;
 }
+
+export interface DistillPersonaResponse {
+  personaId: string;
+  personaName: string;
+  extracted: {
+    identity: string;
+    expertise: string[];
+    preferences: string[];
+    goals: string[];
+    style: string;
+  };
+  systemPrompt: string;
+  messageCount: number;
+}

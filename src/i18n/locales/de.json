@@ -151,6 +151,10 @@
     "copy": "Chat kopieren",
     "copied": "Kopiert!",
     "share": "Link teilen",
+    "distill": {
+      "action": "Persona aus Chat destillieren",
+      "error": "Persona konnte aus diesem Chat nicht destilliert werden."
+    },
     "interviewLabel": "Interview",
     "interviewEmpty": "Stelle eine Interview-Frage.",
     "thought": "Gedanke",

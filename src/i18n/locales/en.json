@@ -151,6 +151,10 @@
     "copy": "Copy Chat",
     "copied": "Copied!",
     "share": "Share Link",
+    "distill": {
+      "action": "Distill persona from chat",
+      "error": "Failed to distill persona from this conversation."
+    },
     "interviewLabel": "Interview",
     "interviewEmpty": "Ask an interview question.",
     "thought": "Thought",

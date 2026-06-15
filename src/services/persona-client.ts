@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from '@/constants';
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import { createHttpError } from '@/lib/errors';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, PersonaNews } from '@/types/persona';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, PersonaNews, DistillPersonaResponse } from '@/types/persona';
 
 import { apiClient } from './api-client';
 
@@ -70,4 +70,18 @@ export const personaClient = {
     return res.json();
   },
 
+  async distillFromConversation(input: {
+    conversationId: string;
+    personaId?: string;
+    personaName?: string;
+  }): Promise<DistillPersonaResponse> {
+    const baseUrl = getApiBaseUrl();
+    const res = await fetchWithAuth(`${baseUrl}/personas/distill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) throw await createHttpError(res, 'Failed to distill persona from conversation.');
+    return res.json();
+  },
 };

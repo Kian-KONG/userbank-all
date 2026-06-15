@@ -151,6 +151,10 @@
     "copy": "复制对话",
     "copied": "已复制！",
     "share": "分享链接",
+    "distill": {
+      "action": "从对话提炼人格",
+      "error": "无法从当前对话提炼人格。"
+    },
     "interviewLabel": "用户访谈",
     "interviewEmpty": "提出一个访谈问题。",
     "thought": "思考",

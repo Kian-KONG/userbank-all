@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Copy, Link } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Copy, Link, Sparkles } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { apiClient } from '@/services/api-client';
+import { personaClient } from '@/services/persona-client';
 import { copyToClipboard } from '@/lib/copy';
 import { getErrorMessage } from '@/lib/errors';
+import { queryClient } from '@/lib/query-client';
+import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
@@ -34,6 +38,7 @@ export function ChatContainer({
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const error = useChatStore((s) => s.error);
@@ -53,6 +58,7 @@ export function ChatContainer({
   const [streamDuration, setStreamDuration] = useState(0);
   const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [distilling, setDistilling] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
 
   const personaMap = useMemo(() => {
@@ -105,7 +111,7 @@ export function ChatContainer({
     setMeasuredMsgId(null);
     setUiError(null);
     if (!canChat) return;
-    send(content, undefined, activeSelectedPersonaIds);
+    send(content, activeSelectedPersonaIds);
   };
 
   const handleCopy = async () => {
@@ -149,6 +155,22 @@ export function ChatContainer({
     }
   };
 
+  const handleDistill = async () => {
+    if (!conversationId || messages.length === 0 || distilling) return;
+
+    setDistilling(true);
+    setUiError(null);
+    try {
+      const result = await personaClient.distillFromConversation({ conversationId });
+      await queryClient.invalidateQueries({ queryKey: getOrgQueryKeys().personas });
+      navigate(`/persona/management/${result.personaId}`);
+    } catch (e) {
+      setUiError(getErrorMessage(e, t('chat.distill.error')));
+    } finally {
+      setDistilling(false);
+    }
+  };
+
   const activeSelectedPersonaIds = useMemo(
     () => selectedPersonaIds.filter((id) => personaMap.has(id)),
     [selectedPersonaIds, personaMap],
@@ -175,6 +197,16 @@ export function ChatContainer({
             <div className="flex-1 min-h-[1.75rem]" />
           )}
           <div className="hidden lg:flex items-center gap-1 shrink-0 -mt-1 absolute right-4 lg:right-8 top-5">
+            <button
+              type="button"
+              onClick={handleDistill}
+              disabled={!conversationId || messages.length === 0 || distilling || isBusy}
+              className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover transition-colors disabled:opacity-30"
+              aria-label={t('chat.distill.action')}
+              title={t('chat.distill.action')}
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={handleCopy}

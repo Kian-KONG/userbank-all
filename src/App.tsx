@@ -12,7 +12,6 @@ const PersonaPool = lazy(async () => ({ default: (await import('./pages/PersonaP
 const ChatView = lazy(async () => ({ default: (await import('./pages/ChatView')).ChatView }));
 const PersonaEditList = lazy(async () => ({ default: (await import('./pages/PersonaEditList')).PersonaEditList }));
 const PersonaEditPage = lazy(async () => ({ default: (await import('./pages/PersonaEditPage')).PersonaEditPage }));
-const ProductPage = lazy(async () => ({ default: (await import('./pages/ProductPage')).ProductPage }));
 const ProductListPage = lazy(async () => ({ default: (await import('./pages/ProductListPage')).ProductListPage }));
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
 const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
@@ -20,6 +19,7 @@ const KnowledgePage = lazy(async () => ({ default: (await import('./pages/Knowle
 const ChunkPage = lazy(async () => ({ default: (await import('./pages/ChunkPage')).ChunkPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
+const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
 
 function RouteFallback() {
   return (
@@ -43,15 +43,14 @@ export default function App() {
                 <Route path="pool" element={<PersonaPool />} />
                 <Route path="chat" element={<ChatView />} />
                 <Route path="chat/history" element={<Navigate to={ROUTES.PERSONA_CHAT} replace />} />
-                <Route path="chat/product" element={<ProductPage />} />
                 <Route path="chat/:convId" element={<ChatView />} />
                 <Route path="management" element={<PersonaEditList />} />
                 <Route path="management/new" element={<PersonaEditPage />} />
                 <Route path="management/:id" element={<PersonaEditPage />} />
               </Route>
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
-              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgePage />} />
-              <Route path="/knowledge/chunks/:id" element={<ChunkPage />} />
+              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgePage /></KnowledgeRouteGuard>} />
+              <Route path="/knowledge/chunks/:id" element={<KnowledgeRouteGuard><ChunkPage /></KnowledgeRouteGuard>} />
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />
               <Route path={`${ROUTES.IDEA}/test/:id`} element={<ProductTestPage />} />

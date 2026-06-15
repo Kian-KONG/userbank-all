@@ -18,9 +18,7 @@ export const API_ENDPOINTS = {
   DOCUMENTS_UPLOAD: '/documents/upload',
   DOCUMENTS_STATUS: '/documents/status',
   DOCUMENTS_DIAGNOSTICS: '/documents/diagnostics',
-  // Product
-  PRODUCT_CHAT: '/product/chat',
-  PRODUCT_MEDIA_UPLOAD: '/product/media/upload',
+  // Product projects (idea testing)
   PRODUCT_PROJECTS: '/product/projects',
   PRODUCT_CSV_UPLOAD: '/product/csv/upload',
   MEDIA: '/media',
@@ -38,7 +36,6 @@ export const ROUTES = {
   PERSONA_CHAT: '/persona/chat',
   PERSONA_CHAT_CONV: '/persona/chat/:convId',
   PERSONA_CHAT_HISTORY: '/persona/chat/history',
-  PERSONA_CHAT_PRODUCT: '/persona/chat/product',
   PERSONA_MANAGEMENT: '/persona/management',
   PERSONA_MANAGEMENT_NEW: '/persona/management/new',
   PERSONA_MANAGEMENT_BY_ID: '/persona/management/:id',

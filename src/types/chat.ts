@@ -2,7 +2,6 @@
 
 export interface ChatRequest {
   messages: Message[];
-  collection_id?: string;
   conversationId?: string;
   personaId?: string;
   personaIds?: string[];
