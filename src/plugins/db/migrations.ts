@@ -173,6 +173,8 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS persona_ids JSONB`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS evaluations JSONB`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'single'`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS style_id TEXT`,
     `ALTER TABLE messages ADD COLUMN IF NOT EXISTS persona_id TEXT`,

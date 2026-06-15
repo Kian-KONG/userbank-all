@@ -33,10 +33,12 @@ export async function createProject(input: Partial<ProductProjectInput> & Pick<P
     csvData: input.csvData ?? null,
     csvFilename: input.csvFilename ?? null,
     personaId: input.personaId ?? null,
+    personaIds: input.personaIds ?? null,
     groupId: input.groupId ?? null,
     source: input.source ?? 'user',
     status: input.status ?? 'draft',
     evaluation: input.evaluation ?? null,
+    evaluations: input.evaluations ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -62,8 +64,10 @@ export async function updateProject(id: string, input: Partial<ProductProjectInp
     csvData: input.csvData !== undefined ? input.csvData : existing.csvData,
     csvFilename: input.csvFilename !== undefined ? input.csvFilename : existing.csvFilename,
     personaId: input.personaId !== undefined ? input.personaId : existing.personaId,
+    personaIds: input.personaIds !== undefined ? input.personaIds : existing.personaIds,
     status: input.status ?? existing.status,
     evaluation: input.evaluation !== undefined ? input.evaluation : existing.evaluation,
+    evaluations: input.evaluations !== undefined ? input.evaluations : existing.evaluations,
     updatedAt: new Date().toISOString(),
   };
 

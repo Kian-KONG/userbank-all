@@ -160,10 +160,12 @@ export const productProjects = pgTable('product_projects', {
   csvData: jsonb('csv_data'),
   csvFilename: text('csv_filename'),
   personaId: text('persona_id'),
+  personaIds: jsonb('persona_ids'),
   groupId: text('group_id'),
   source: text('source').default('user'),
   status: text('status').default('draft'),
   evaluation: jsonb('evaluation'),
+  evaluations: jsonb('evaluations'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
