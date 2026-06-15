@@ -111,6 +111,7 @@ services:
       TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
       NEWS_REFRESH_SECRET_FILE: ${NEWS_REFRESH_SECRET_FILE:-}
       OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
     volumes:
       - ./data:/app/data
       - ./seed:/app/seed:ro

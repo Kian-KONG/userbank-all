@@ -32,6 +32,7 @@ function loadSecretFromFile(key: string): void {
   'OSS_ACCESS_KEY_SECRET',
   'REDIS_PASSWORD',
   'DEV_AUTH_SECRET',
+  'SMTP_PASSWORD',
 ].forEach(loadSecretFromFile);
 
 const envSchema = z.object({
@@ -115,6 +116,19 @@ const envSchema = z.object({
 
   // File storage backend for avatars: 'local' (default) or 'oss'
   AVATAR_STORAGE: z.enum(['local', 'oss']).default('local'),
+
+  // Public app URL for links in outbound emails (defaults to first CORS origin).
+  APP_PUBLIC_URL: z.string().default(''),
+
+  // SMTP (Alibaba Cloud Direct Mail or any compatible provider).
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_SECURE: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  CONTACT_FROM_EMAIL: z.string().default(''),
+  CONTACT_BMC_UX_TO_EMAIL: z.string().default('Kian.KONG@cn.bosch.com'),
+  CONTACT_FEEDBACK_TO_EMAIL: z.string().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);
