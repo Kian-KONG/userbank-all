@@ -12,7 +12,6 @@ import {
 import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
-import { useKnowledgeLibraryEnabled } from '@/features/auth/hooks/useOrgFeatures';
 import { useSidebarStore } from '@/stores/sidebar';
 
 function isHomePath(pathname: string): boolean {
@@ -47,7 +46,6 @@ export function AppNavSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { collapsed, toggle } = useSidebarStore();
-  const knowledgeEnabled = useKnowledgeLibraryEnabled();
 
   const navItems = [
     {
@@ -68,14 +66,12 @@ export function AppNavSidebar() {
       icon: Lightbulb,
       isActive: isIdeaPath(pathname),
     },
-    ...(knowledgeEnabled
-      ? [{
-          to: ROUTES.KNOWLEDGE,
-          label: t('nav.knowledgeLibrary'),
-          icon: BookOpen,
-          isActive: isKnowledgePath(pathname),
-        }]
-      : []),
+    {
+      to: ROUTES.KNOWLEDGE,
+      label: t('nav.knowledgeLibrary'),
+      icon: BookOpen,
+      isActive: isKnowledgePath(pathname),
+    },
   ];
 
   return (
@@ -121,9 +117,9 @@ export function AppNavSidebar() {
       )}
 
       <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto scrollbar-none">
-        {navItems.map(({ to, label, icon: Icon, isActive }) => (
+        {navItems.map(({ to, label, icon: Icon, isActive }, index) => (
           <div key={to}>
-            {to === ROUTES.KNOWLEDGE && knowledgeEnabled && (
+            {index === 3 && (
               <div className="mx-1 mb-2 border-t border-border" role="presentation" />
             )}
             <NavLink

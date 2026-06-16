@@ -397,6 +397,7 @@
     "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
     "uploadButton": "Dateien hochladen",
     "uploading": "Wird hochgeladen...",
+    "uploadDisabled": "Hochladen deaktiviert",
     "status": {
       "uploading": "Hochladen",
       "processing": "Verarbeiten",

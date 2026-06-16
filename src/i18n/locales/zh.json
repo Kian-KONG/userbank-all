@@ -397,6 +397,7 @@
     "emptyDesc": "上传文档、图片或其他文件到知识库。",
     "uploadButton": "上传文件",
     "uploading": "上传中...",
+    "uploadDisabled": "上传已禁用",
     "status": {
       "uploading": "上传中",
       "processing": "处理中",

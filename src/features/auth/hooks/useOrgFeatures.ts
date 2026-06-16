@@ -13,7 +13,7 @@ export function useOrgFeatures() {
   });
 }
 
-export function useKnowledgeLibraryEnabled(): boolean {
+export function useCanUploadFiles(): boolean {
   const { data } = useOrgFeatures();
-  return data?.features.knowledgeLibrary ?? true;
+  return data?.canUploadFiles ?? true;
 }

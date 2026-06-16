@@ -5,10 +5,12 @@ import { Button } from '../components/ui/button';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useUploadKnowledgeFileMutation } from '../features/knowledge/hooks/useKnowledgeQueries';
 import { getErrorMessage } from '../lib/errors';
-import { Upload, Loader2 } from 'lucide-react';
+import { useCanUploadFiles } from '../features/auth/hooks/useOrgFeatures';
+import { Upload, Loader2, Lock } from 'lucide-react';
 
 export function KnowledgePage() {
   const { t } = useTranslation();
+  const canUploadFiles = useCanUploadFiles();
   const uploadFileMutation = useUploadKnowledgeFileMutation();
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -50,10 +52,27 @@ export function KnowledgePage() {
             className="hidden"
             id="knowledge-file-upload"
             multiple
+            disabled={!canUploadFiles}
           />
-          <Button variant="outline" size="sm" disabled={isUploading} onClick={() => inputRef.current?.click()}>
-            {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {isUploading ? t('knowledge.uploading') : t('knowledge.uploadButton')}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isUploading || !canUploadFiles}
+            onClick={() => inputRef.current?.click()}
+            title={!canUploadFiles ? t('knowledge.uploadDisabled') : undefined}
+          >
+            {!canUploadFiles ? (
+              <Lock className="h-4 w-4" />
+            ) : isUploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Upload className="h-4 w-4" />
+            )}
+            {!canUploadFiles
+              ? t('knowledge.uploadDisabled')
+              : isUploading
+                ? t('knowledge.uploading')
+                : t('knowledge.uploadButton')}
           </Button>
         </div>
       </div>

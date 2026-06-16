@@ -397,6 +397,7 @@
     "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
     "uploadButton": "Upload Files",
     "uploading": "Uploading...",
+    "uploadDisabled": "Upload disabled",
     "status": {
       "uploading": "Uploading",
       "processing": "Processing",
