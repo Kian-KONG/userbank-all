@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFile, unlink, mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { requireFileUpload } from '../../src/modules/auth/guards.js';
 import {
   isFileUploadDisabled,
@@ -41,7 +41,7 @@ let tempDir: string;
 let tempFile: string;
 
 test.before(async () => {
-  tempDir = await import('node:fs/promises').then((m) => m.mkdtemp(join(tmpdir(), 'restricted-orgs-')));
+  tempDir = await mkdtemp(join(tmpdir(), 'restricted-orgs-'));
   tempFile = join(tempDir, 'restricted-orgs.json');
   process.env.RESTRICTED_ORGS_PATH = tempFile;
   resetRestrictedOrgsCache();
@@ -51,8 +51,7 @@ test.after(async () => {
   if (originalPath === undefined) delete process.env.RESTRICTED_ORGS_PATH;
   else process.env.RESTRICTED_ORGS_PATH = originalPath;
   resetRestrictedOrgsCache();
-  if (tempFile) await unlink(tempFile).catch(() => {});
-  if (tempDir) await import('node:fs/promises').then((m) => m.rmdir(tempDir).catch(() => {}));
+  if (tempDir) await rm(tempDir, { recursive: true, force: true }).catch(() => {});
 });
 
 test('isFileUploadDisabled returns false for unknown orgs (empty file)', async () => {

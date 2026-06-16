@@ -12,40 +12,45 @@ interface RestrictedOrgsState {
 
 const DEFAULT_PATH = join(process.cwd(), 'data', 'restricted-orgs.json');
 
-let cached: RestrictedOrgsState | null = null;
-
-async function loadFromDisk(): Promise<RestrictedOrgsState> {
-  const path = process.env.RESTRICTED_ORGS_PATH ?? DEFAULT_PATH;
-  try {
-    const [raw, stats] = await Promise.all([
-      readFile(path, 'utf-8'),
-      stat(path),
-    ]);
-    const parsed = JSON.parse(raw) as RestrictedOrgsFile;
-    const ids = new Set(
-      (parsed.uploadDisabled ?? [])
-        .map((id) => id.trim())
-        .filter((id) => id.length > 0),
-    );
-    return { ids, mtimeMs: stats.mtimeMs };
-  } catch {
-    return { ids: new Set(), mtimeMs: 0 };
-  }
+function resolveConfigPath(): string {
+  return process.env.RESTRICTED_ORGS_PATH ?? DEFAULT_PATH;
 }
 
+async function readFileWithIds(path: string): Promise<RestrictedOrgsState> {
+  const [raw, stats] = await Promise.all([
+    readFile(path, 'utf-8'),
+    stat(path),
+  ]);
+  const parsed = JSON.parse(raw) as RestrictedOrgsFile;
+  const ids = new Set(
+    (parsed.uploadDisabled ?? [])
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+  );
+  return { ids, mtimeMs: stats.mtimeMs };
+}
+
+const EMPTY_STATE: RestrictedOrgsState = { ids: new Set(), mtimeMs: 0 };
+
+let cached: RestrictedOrgsState | null = null;
+
 export async function getRestrictedOrgs(): Promise<RestrictedOrgsState> {
-  const path = process.env.RESTRICTED_ORGS_PATH ?? DEFAULT_PATH;
+  const path = resolveConfigPath();
+
   try {
     const stats = await stat(path);
     if (cached && stats.mtimeMs === cached.mtimeMs) {
       return cached;
     }
   } catch {
-    if (cached) return cached;
-    return { ids: new Set(), mtimeMs: 0 };
+    return cached ?? EMPTY_STATE;
   }
 
-  cached = await loadFromDisk();
+  try {
+    cached = await readFileWithIds(path);
+  } catch {
+    cached = EMPTY_STATE;
+  }
   return cached;
 }
 

@@ -123,7 +123,10 @@ export async function documentRoutes(app: FastifyInstance) {
     );
 
     return reply.send({
-      chunks: result.rows.map((r: any) => ({ index: r.chunk_index, content: r.content })),
+      chunks: result.rows.map((r: { chunk_index: number; content: string }) => ({
+        index: r.chunk_index,
+        content: r.content,
+      })),
       total: count,
       page,
       pageSize,
@@ -148,10 +151,10 @@ export async function documentRoutes(app: FastifyInstance) {
     if (!content) return reply.status(400).send({ error: 'content is required' });
 
     const idx = parseInt(chunkIndex, 10);
-    const [chunk] = (await pool.query(
+    const [chunk] = (await pool.query<{ id: string }>(
       `SELECT id FROM document_chunks WHERE document_id = $1 AND chunk_index = $2`,
       [id, idx],
-    )).rows as any[];
+    )).rows;
     if (!chunk) return reply.status(404).send({ error: 'Chunk not found' });
 
     const vectors = await embed([content]);
@@ -160,7 +163,7 @@ export async function documentRoutes(app: FastifyInstance) {
     }
     const [vector] = vectors;
     await pool.query(
-      `UPDATE document_chunks SET content = $1, embedding = $2::vector WHERE document_id = $3 AND chunk_index = $4`,
+      `UPDATE document_chunks SET content = $1, embedding = $2::halfvec WHERE document_id = $3 AND chunk_index = $4`,
       [content, JSON.stringify(vector), id, idx],
     );
 
