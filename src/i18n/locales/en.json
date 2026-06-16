@@ -20,7 +20,13 @@
     "loading": "Loading...",
     "saving": "Saving...",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "errorBoundary": {
+      "title": "Something went wrong",
+      "message": "An unexpected error occurred.",
+      "reload": "Reload page"
+    },
+    "openAssistPrompts": "Open assist prompts"
   },
   "errors": {
     "personaCreate": "Failed to create the persona.",

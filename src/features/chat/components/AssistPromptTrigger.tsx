@@ -1,4 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function AssistPromptTrigger({ expanded, disabled = false, onClick }: Props) {
+  const { t } = useTranslation();
   const id = useId().replace(/:/g, '');
   const filterId = `assist-filter-${id}`;
   const gradientId = `assist-gradient-${id}`;
@@ -26,7 +28,7 @@ export function AssistPromptTrigger({ expanded, disabled = false, onClick }: Pro
       tabIndex={disabled ? -1 : 0}
       aria-haspopup="menu"
       aria-expanded={expanded}
-      aria-label="Open assist prompts"
+      aria-label={t('common.openAssistPrompts')}
       aria-disabled={disabled}
       onClick={() => {
         if (!disabled) onClick();

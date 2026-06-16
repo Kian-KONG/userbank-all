@@ -20,7 +20,13 @@
     "loading": "加载中...",
     "saving": "保存中...",
     "cancel": "取消",
-    "close": "关闭"
+    "close": "关闭",
+    "errorBoundary": {
+      "title": "出错了",
+      "message": "发生了未预期的错误。",
+      "reload": "重新加载页面"
+    },
+    "openAssistPrompts": "打开提示词菜单"
   },
   "errors": {
     "personaCreate": "创建人格失败。",

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { AppLogo } from '@/components/AppLogo';
 import { APP_NAME, APP_WATERMARK_SRC } from '@/constants';
 
@@ -65,8 +66,9 @@ export function AuthStatusScreen({
 }
 
 function AuthSpinner() {
+  const { t } = useTranslation();
   return (
-    <span role="status" aria-label="Loading" className="relative inline-flex h-10 w-10">
+    <span role="status" aria-label={t('common.loading')} className="relative inline-flex h-10 w-10">
       <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
       <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-primary" />
     </span>

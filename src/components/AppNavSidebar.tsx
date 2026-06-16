@@ -53,24 +53,28 @@ export function AppNavSidebar() {
       label: t('nav.home'),
       icon: Star,
       isActive: isHomePath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.PERSONA_CHAT,
       label: t('nav.chats'),
       icon: MessageSquare,
       isActive: isChatPath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.IDEA,
       label: t('nav.ideaTesting'),
       icon: Lightbulb,
       isActive: isIdeaPath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.KNOWLEDGE,
       label: t('nav.knowledgeLibrary'),
       icon: BookOpen,
       isActive: isKnowledgePath(pathname),
+      dividerAfter: true,
     },
   ];
 
@@ -117,11 +121,8 @@ export function AppNavSidebar() {
       )}
 
       <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto scrollbar-none">
-        {navItems.map(({ to, label, icon: Icon, isActive }, index) => (
+        {navItems.map(({ to, label, icon: Icon, isActive, dividerAfter }) => (
           <div key={to}>
-            {index === 3 && (
-              <div className="mx-1 mb-2 border-t border-border" role="presentation" />
-            )}
             <NavLink
               to={to}
               title={collapsed ? label : undefined}
@@ -130,6 +131,9 @@ export function AppNavSidebar() {
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
+            {dividerAfter && (
+              <div className="mx-1 mt-2 border-t border-border" role="presentation" />
+            )}
           </div>
         ))}
       </nav>

@@ -17,10 +17,16 @@
     "logoutDesc": "Von diesem Gerät abmelden."
   },
   "common": {
-    "loading": "Laden...",
-    "saving": "Speichern...",
+    "loading": "Wird geladen...",
+    "saving": "Wird gespeichert...",
     "cancel": "Abbrechen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "errorBoundary": {
+      "title": "Etwas ist schiefgelaufen",
+      "message": "Ein unerwarteter Fehler ist aufgetreten.",
+      "reload": "Seite neu laden"
+    },
+    "openAssistPrompts": "Assistenten-Vorschläge öffnen"
   },
   "errors": {
     "personaCreate": "Persona konnte nicht erstellt werden.",

@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ROUTES } from '@/constants';
@@ -22,9 +23,10 @@ const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage'))
 const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
 
 function RouteFallback() {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background">
-      <span role="status" aria-label="Loading" className="relative inline-flex h-10 w-10">
+      <span role="status" aria-label={t('common.loading')} className="relative inline-flex h-10 w-10">
         <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
         <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-primary" />
       </span>
