@@ -103,7 +103,10 @@ services:
 
       AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
 
-      MINERU_API_KEY_FILE: ${MINERU_API_KEY_FILE:-}
+      # Bosch AIGC: single unified key for embedding / reranker / LLM.
+      # Set BOSCH_AIGC_API_KEY_FILE to the secret path. Per-client *_FILE
+      # below are optional overrides.
+      BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
       EMBEDDING_API_KEY_FILE: ${EMBEDDING_API_KEY_FILE:-}
       RERANKER_API_KEY_FILE: ${RERANKER_API_KEY_FILE:-}
       LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
