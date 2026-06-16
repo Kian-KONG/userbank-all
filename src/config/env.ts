@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
 import { readFileSync } from 'node:fs';
+import { resolveAllBoschAigcKeys } from './bosch-aigc-key.js';
 
 dotenv.config();
 
@@ -22,10 +23,10 @@ function loadSecretFromFile(key: string): void {
 }
 
 [
-  'MINERU_API_KEY',
   'EMBEDDING_API_KEY',
   'RERANKER_API_KEY',
   'LLM_API_KEY',
+  'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
   'TAVILY_API_KEY',
   'NEWS_REFRESH_SECRET',
@@ -34,6 +35,10 @@ function loadSecretFromFile(key: string): void {
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
 ].forEach(loadSecretFromFile);
+
+// Pre-load Bosch AIGC key resolution so the three per-client z.string()
+// fields can default to the unified key when not explicitly overridden.
+const boschAigcKeys = resolveAllBoschAigcKeys();
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -48,20 +53,20 @@ const envSchema = z.object({
   REDIS_TLS: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : false),
   REDIS_PASSWORD: z.string().default(''),
 
-  MINERU_MODE: z.enum(['agent', 'precision', 'auto']).default('agent'),
-  MINERU_API_URL: z.string().default('https://mineru.net'),
-  MINERU_API_KEY: z.string(),
-
+  // Bosch AIGC: a single key (BOSCH_AIGC_API_KEY) is shared by all three
+  // clients by default. The three per-client vars below override the
+  // unified key when set, and fall back to it otherwise. Empty string in
+  // .env is treated as "not configured" so the unified key still wins.
   EMBEDDING_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v2/embeddings'),
-  EMBEDDING_API_KEY: z.string(),
+  EMBEDDING_API_KEY: z.string().default(boschAigcKeys.embedding ?? ''),
   EMBEDDING_MODEL: z.string().default('qwen3-embedding-8b'),
 
   RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/rerank'),
-  RERANKER_API_KEY: z.string(),
+  RERANKER_API_KEY: z.string().default(boschAigcKeys.reranker ?? ''),
   RERANKER_MODEL: z.string().default('qwen3-rerank'),
 
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
-  LLM_API_KEY: z.string(),
+  LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(4096),
