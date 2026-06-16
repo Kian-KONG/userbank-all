@@ -11,12 +11,12 @@ import { pool } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { hasGroupAccess, requireKnowledgeLibrary, requireKnowledgeUpload } from '../auth/guards.js';
+import { hasGroupAccess, requireOrgId, requireFileUpload } from '../auth/guards.js';
 
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
+    const orgId = requireOrgId(user, reply);
     if (!orgId) return;
     const docs = await listDocuments(orgId);
     return reply.send(docs);
@@ -25,7 +25,7 @@ export async function documentRoutes(app: FastifyInstance) {
   app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
+    const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
     const doc = await getDocumentById(id);
@@ -45,9 +45,8 @@ export async function documentRoutes(app: FastifyInstance) {
 
   app.post('/documents/upload', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const ctx = await requireKnowledgeUpload(user, reply);
-    if (!ctx) return;
-    const orgId = ctx.orgId;
+    const orgId = await requireFileUpload(user, reply);
+    if (!orgId) return;
 
     const data = await request.file();
     if (!data) {
@@ -76,7 +75,7 @@ export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents/status/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
+    const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
     const result = await getTaskStatus(taskId);
@@ -100,7 +99,7 @@ export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents/:id/chunks', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
+    const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
     const doc = await getDocumentById(id);
@@ -135,9 +134,8 @@ export async function documentRoutes(app: FastifyInstance) {
   app.put('/documents/:id/chunks/:chunkIndex', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id, chunkIndex } = request.params as { id: string; chunkIndex: string };
     const { user } = request as { user: LogtoUser };
-    const ctx = await requireKnowledgeUpload(user, reply);
-    if (!ctx) return;
-    const orgId = ctx.orgId;
+    const orgId = await requireFileUpload(user, reply);
+    if (!orgId) return;
 
     const doc = await getDocumentById(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
@@ -173,7 +171,7 @@ export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents/diagnostics/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
+    const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
     const doc = await getDocumentById(taskId);

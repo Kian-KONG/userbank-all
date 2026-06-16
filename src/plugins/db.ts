@@ -40,7 +40,6 @@ export {
   replyStyles,
   personaGenerators,
   productProjects,
-  orgs,
 } from './db/schema.js';
 
 export async function initDB(): Promise<void> {

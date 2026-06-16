@@ -5,7 +5,6 @@ import { checkOssConnectivity } from './plugins/oss.js';
 import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
-import { startOrgExpiryScanner } from './modules/orgs/org-expiry.scanner.js';
 
 // Load skills at startup to register them
 import './modules/skills/persona-distiller.js';
@@ -86,15 +85,6 @@ async function main() {
   const worker = startIndexingWorker();
   worker.on('error', (err) => app.log.error({ err: err.message }, 'Worker error'));
 
-  // ── Background scanner: promote expired trial orgs in DB ──────
-  const expiryScanner = startOrgExpiryScanner({
-    logger: {
-      info: (m) => app.log.info(m),
-      warn: (m, extra) => app.log.warn({ extra }, m),
-      error: (m, extra) => app.log.error({ extra }, m),
-    },
-  });
-
   // ── Graceful shutdown ─────────────────────────────────────────
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
@@ -103,9 +93,6 @@ async function main() {
     app.log.info(`Received ${signal}, shutting down...`);
 
     clearInterval(memCheck);
-
-    // Stop expiry scanner
-    try { expiryScanner.stop(); } catch (err) { app.log.warn({ err }, 'Expiry scanner stop error'); }
 
     // Close worker with 5s timeout
     try { await Promise.race([worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'Worker close error'); }

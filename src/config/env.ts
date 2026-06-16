@@ -100,13 +100,6 @@ const envSchema = z.object({
   LOGTO_SEED_DEFAULT_PACK: z.string().default('default'),
   // Env overrides for org→pack mapping: org-a:bu-consumer,org-b:bu-enterprise
   LOGTO_SEED_ORG_PACKS: z.string().default(''),
-  // Comma-separated org ids with knowledge library disabled (trial orgs).
-  LOGTO_KNOWLEDGE_DISABLED_ORG_IDS: z.string().default(''),
-  // Emergency override: org ids force-marked as trial (wins over DB). Use for rollback.
-  ORG_TRIAL_OVERRIDE_ORG_IDS: z.string().default(''),
-  // Background scan: promote trial orgs to 'expired' when trial_ends_at passes.
-  // Milliseconds. 0 = disable (rely on runtime effective-status computation only).
-  ORG_EXPIRY_SCAN_INTERVAL_MS: z.coerce.number().default(24 * 60 * 60 * 1000),
 
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),

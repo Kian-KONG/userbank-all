@@ -1,4 +1,4 @@
-import { pgTable, text, integer, doublePrecision, jsonb, boolean, primaryKey, timestamp } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, doublePrecision, jsonb, boolean, primaryKey } from 'drizzle-orm/pg-core';
 
 export const documents = pgTable('documents', {
   id: text('id').primaryKey(),
@@ -138,15 +138,6 @@ export const personaGenerators = pgTable('persona_generators', {
   category: text('category').default('general'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
-});
-
-export const orgs = pgTable('orgs', {
-  orgId: text('org_id').primaryKey(),
-  status: text('status').$type<'active' | 'trial' | 'expired' | 'suspended'>().notNull().default('active'),
-  trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
-  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const productProjects = pgTable('product_projects', {

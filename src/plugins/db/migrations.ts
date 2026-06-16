@@ -192,19 +192,8 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE persona_documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
-    `CREATE TABLE IF NOT EXISTS orgs (
-      org_id TEXT PRIMARY KEY,
-      status TEXT NOT NULL DEFAULT 'active',
-      trial_ends_at TIMESTAMPTZ,
-      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )`,
-    `ALTER TABLE orgs ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ`,
-    `CREATE INDEX IF NOT EXISTS orgs_status_idx ON orgs (status)`,
-    `CREATE INDEX IF NOT EXISTS orgs_trial_expiry_idx ON orgs (status, trial_ends_at)
-      WHERE status = 'trial'`,
     `DROP TABLE IF EXISTS shared_conversations`,
+    `DROP TABLE IF EXISTS orgs`,
   ];
 }
 
