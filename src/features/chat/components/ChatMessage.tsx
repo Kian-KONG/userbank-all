@@ -7,7 +7,6 @@ import { ChatMessageContent } from './ChatMessageContent';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { ThinkingLabel } from './ThinkingLabel';
-import { BlockBar } from './BlockBar';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -86,12 +85,6 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
             </Badge>
           )}
         </div>
-
-        {!isUser && isStreaming && (
-          <p className="mt-1 px-1">
-            <BlockBar />
-          </p>
-        )}
       </div>
     </article>
   );
