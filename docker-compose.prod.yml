@@ -15,7 +15,7 @@ name: userbank-prod
 services:
   postgres:
     profiles: ["full"]
-    image: ${PGVECTOR_IMAGE_REF:-pgvector/pgvector:pg17}
+    image: ${PGVECTOR_IMAGE_REF:-pgvector/pgvector:0.8.2-pg17}
     restart: unless-stopped
     environment:
       POSTGRES_DB: rag_backend

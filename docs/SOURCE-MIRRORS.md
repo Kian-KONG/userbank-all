@@ -83,7 +83,7 @@ BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
 `.env` 中的 `DOCKER_MIRROR` 被 `docker-compose.yml` 引用：
 
 ```yaml
-image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:pg17
+image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:0.8.2-pg17
 image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
 ```
 

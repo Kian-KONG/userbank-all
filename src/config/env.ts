@@ -69,7 +69,7 @@ const envSchema = z.object({
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
-  VECTOR_STORE_DIMENSION: z.coerce.number().default(4096),
+  VECTOR_STORE_DIMENSION: z.coerce.number().default(2048),
 
   RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
   RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),
