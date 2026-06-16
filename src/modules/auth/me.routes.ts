@@ -1,16 +1,22 @@
 import { FastifyInstance } from 'fastify';
 import { logtoMiddleware } from './logto.js';
 import type { LogtoUser } from './logto.js';
-import { requireOrgId } from './guards.js';
-import { resolveOrgFeatures } from './org-features.js';
+import { resolveOrgContext } from './org-features.js';
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/me', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
-    if (!orgId) return;
+    if (!user.orgId) {
+      return reply.status(403).send({ error: 'Organization context is required' });
+    }
 
-    const features = await resolveOrgFeatures(orgId);
-    return reply.send({ orgId, features });
+    const ctx = await resolveOrgContext(user.orgId);
+    return reply.send({
+      orgId: ctx.orgId,
+      status: ctx.status,
+      dbStatus: ctx.dbStatus,
+      trialEndsAt: ctx.trialEndsAt ? ctx.trialEndsAt.toISOString() : null,
+      features: ctx.features,
+    });
   });
 }

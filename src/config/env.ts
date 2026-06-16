@@ -52,22 +52,22 @@ const envSchema = z.object({
   MINERU_API_URL: z.string().default('https://mineru.net'),
   MINERU_API_KEY: z.string(),
 
-  EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
+  EMBEDDING_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v2/embeddings'),
   EMBEDDING_API_KEY: z.string(),
-  EMBEDDING_MODEL: z.string().default('BAAI/bge-m3'),
+  EMBEDDING_MODEL: z.string().default('qwen3-embedding-8b'),
 
-  RERANKER_API_URL: z.string().default('https://api.siliconflow.cn/v1/rerank'),
+  RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/rerank'),
   RERANKER_API_KEY: z.string(),
-  RERANKER_MODEL: z.string().default('BAAI/bge-reranker-v2-m3'),
+  RERANKER_MODEL: z.string().default('qwen3-rerank'),
 
-  LLM_API_URL: z.string(),
+  LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string(),
-  LLM_MODEL: z.string().default('deepseek-chat'),
+  LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
-  VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
+  VECTOR_STORE_DIMENSION: z.coerce.number().default(4096),
 
-  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
-  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),
+  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
+  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),
 
   INDEXING_CONCURRENCY: z.coerce.number().default(5),
 
@@ -97,6 +97,11 @@ const envSchema = z.object({
   LOGTO_SEED_ORG_PACKS: z.string().default(''),
   // Comma-separated org ids with knowledge library disabled (trial orgs).
   LOGTO_KNOWLEDGE_DISABLED_ORG_IDS: z.string().default(''),
+  // Emergency override: org ids force-marked as trial (wins over DB). Use for rollback.
+  ORG_TRIAL_OVERRIDE_ORG_IDS: z.string().default(''),
+  // Background scan: promote trial orgs to 'expired' when trial_ends_at passes.
+  // Milliseconds. 0 = disable (rely on runtime effective-status computation only).
+  ORG_EXPIRY_SCAN_INTERVAL_MS: z.coerce.number().default(24 * 60 * 60 * 1000),
 
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),

@@ -7,7 +7,7 @@ export type SeedResource = 'personas' | 'products' | 'persona-chats' | 'group-ch
 type SeedManifestFile = {
   defaultPack?: string;
   orgPacks?: Record<string, string>;
-  orgFeatures?: Record<string, { knowledgeLibrary?: boolean }>;
+  orgFeatures?: Record<string, { knowledgeLibrary?: boolean; knowledgeUpload?: boolean }>;
 };
 
 let cachedManifest: SeedManifestFile | null | undefined;

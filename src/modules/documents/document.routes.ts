@@ -11,7 +11,7 @@ import { pool } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { hasGroupAccess, requireKnowledgeLibrary } from '../auth/guards.js';
+import { hasGroupAccess, requireKnowledgeLibrary, requireKnowledgeUpload } from '../auth/guards.js';
 
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -45,8 +45,9 @@ export async function documentRoutes(app: FastifyInstance) {
 
   app.post('/documents/upload', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
-    if (!orgId) return;
+    const ctx = await requireKnowledgeUpload(user, reply);
+    if (!ctx) return;
+    const orgId = ctx.orgId;
 
     const data = await request.file();
     if (!data) {
@@ -134,8 +135,9 @@ export async function documentRoutes(app: FastifyInstance) {
   app.put('/documents/:id/chunks/:chunkIndex', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id, chunkIndex } = request.params as { id: string; chunkIndex: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = await requireKnowledgeLibrary(user, reply);
-    if (!orgId) return;
+    const ctx = await requireKnowledgeUpload(user, reply);
+    if (!ctx) return;
+    const orgId = ctx.orgId;
 
     const doc = await getDocumentById(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });

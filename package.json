@@ -16,7 +16,8 @@
     "test": "tsx --test test/**/*.test.ts",
     "migrate": "npx tsx src/migrate.ts",
     "migrate:prod": "node dist/migrate.js",
-    "init:logto": "bash seed/init-logto.sh"
+    "init:logto": "bash seed/init-logto.sh",
+    "org:set-status": "tsx scripts/set-org-status.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",

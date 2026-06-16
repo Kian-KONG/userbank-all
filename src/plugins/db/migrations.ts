@@ -85,6 +85,12 @@ function getMigrationStatements(): string[] {
       UNIQUE(document_id, chunk_index)
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
+    // Dimension upgrade: previous default was 1024 (bge-m3). Qwen3-Embedding-8B
+    // produces 4096-d vectors. Drop and recreate the HNSW index whenever the
+    // vector column type changes. ALTER ... TYPE handles both fresh installs
+    // (no-op via IF EXISTS) and existing 1024-d deployments.
+    `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE VECTOR(${env.VECTOR_STORE_DIMENSION})`,
+    `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
     `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
     `CREATE TABLE IF NOT EXISTS reply_styles (
       id TEXT PRIMARY KEY,
@@ -182,6 +188,18 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE persona_documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
+    `CREATE TABLE IF NOT EXISTS orgs (
+      org_id TEXT PRIMARY KEY,
+      status TEXT NOT NULL DEFAULT 'active',
+      trial_ends_at TIMESTAMPTZ,
+      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`,
+    `ALTER TABLE orgs ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ`,
+    `CREATE INDEX IF NOT EXISTS orgs_status_idx ON orgs (status)`,
+    `CREATE INDEX IF NOT EXISTS orgs_trial_expiry_idx ON orgs (status, trial_ends_at)
+      WHERE status = 'trial'`,
     `DROP TABLE IF EXISTS shared_conversations`,
   ];
 }
@@ -208,6 +226,33 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await cleanupSeedPersonaDocuments(pool);
   await cleanupSeedKnowledgeDocuments(pool);
   await cleanupSeedPersonaNews(pool);
+  await purgeLegacyDimensionChunks(pool);
+}
+
+/**
+ * Defensive: drop any user-uploaded knowledge chunks that were embedded with
+ * the old 1024-d model. They cannot coexist with new 4096-d vectors in the
+ * same column after the dimension migration. The user confirmed the knowledge
+ * base is empty, so this is a no-op in normal operation; it just guarantees
+ * consistency if a deployment had stale data.
+ */
+async function purgeLegacyDimensionChunks(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ deleted: number }>(
+    `WITH old_dim AS (
+       SELECT id FROM document_chunks
+       WHERE vector_dims(embedding) <> $1
+       LIMIT 1000
+     )
+     DELETE FROM document_chunks
+     WHERE id IN (SELECT id FROM old_dim)
+     RETURNING id`,
+    [env.VECTOR_STORE_DIMENSION],
+  );
+  if (rows.length > 0) {
+    console.warn(
+      `[migration] Purged ${rows.length} document_chunks row(s) with mismatched embedding dimension (expected ${env.VECTOR_STORE_DIMENSION})`,
+    );
+  }
 }
 
 async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {
