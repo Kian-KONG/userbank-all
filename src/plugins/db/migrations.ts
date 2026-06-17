@@ -203,6 +203,8 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
     throw new Error(`Failed to enable pgvector extension. Ensure PostgreSQL has the vector extension installed: ${message}`);
   }
 
+  await purgeLegacyDimensionChunks(pool);
+
   for (const stmt of getMigrationStatements()) {
     await pool.query(stmt);
   }
@@ -216,8 +218,7 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await cleanupDuplicateSegmentationKnowledgeDocuments(pool);
   await cleanupSeedPersonaDocuments(pool);
   await cleanupSeedKnowledgeDocuments(pool);
-  await cleanupSeedPersonaNews(pool);
-  await purgeLegacyDimensionChunks(pool);
+    await cleanupSeedPersonaNews(pool);
 }
 
 /**
