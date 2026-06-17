@@ -80,23 +80,17 @@ function getMigrationStatements(): string[] {
       source_file TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding HALFVEC(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      embedding ${env.VECTOR_STORE_HALFVEC ? 'HALFVEC' : 'VECTOR'}(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(document_id, chunk_index)
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
-    // Type upgrade: storage switched from VECTOR to HALFVEC (pgvector 0.7+).
-    // halfvec stores 16-bit floats, halves disk/memory cost, and raises the
-    // HNSW max-dim ceiling to 4000 (vs 2000 for vector). VECTOR_STORE_DIMENSION
-    // must stay ≤ 4000 — the embedding client requests a truncated vector via
-    // the `dimensions` API field, so the model-side dim and storage dim match.
-    // The USING clause casts existing VECTOR rows to HALFVEC; for fresh
-    // installs the type already matches and the cast is a no-op. The HNSW
-    // index is dropped/recreated because ALTER TYPE invalidates it.
+    // Drop the HNSW index before ALTER TYPE because the operator class must
+    // match the column type. Then recreate it after the column is converted.
+    `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
     env.VECTOR_STORE_HALFVEC
       ? `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE HALFVEC(${env.VECTOR_STORE_DIMENSION}) USING embedding::halfvec(${env.VECTOR_STORE_DIMENSION})`
       : `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE VECTOR(${env.VECTOR_STORE_DIMENSION}) USING embedding::vector(${env.VECTOR_STORE_DIMENSION})`,
-    `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
     env.VECTOR_STORE_HALFVEC
       ? `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)`
       : `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
