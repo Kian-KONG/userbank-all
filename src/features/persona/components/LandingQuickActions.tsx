@@ -72,7 +72,6 @@ export function LandingQuickActions({ personas }: Props) {
 
   const b2bTheme = INTERVIEW_THEME.interview_b2b;
   const b2cTheme = INTERVIEW_THEME.interview_b2c;
-  const ideaTheme = '#43464a';
   const csvUploading = uploadCsvMutation.isPending;
 
   useEffect(() => {
