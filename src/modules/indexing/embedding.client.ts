@@ -38,6 +38,7 @@ async function embedBatch(batch: string[], batchIndex: number): Promise<number[]
     body: JSON.stringify({
       model: env.EMBEDDING_MODEL,
       input: batch,
+      dimensions: env.VECTOR_STORE_DIMENSION,
     }),
     retriesPerUrl: RETRIES_PER_URL,
     timeout: 45_000,

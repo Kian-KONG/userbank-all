@@ -80,17 +80,22 @@ function getMigrationStatements(): string[] {
       source_file TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding VECTOR(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      embedding HALFVEC(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(document_id, chunk_index)
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
-    `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
-    `CREATE TABLE IF NOT EXISTS shared_conversations (
-      id TEXT PRIMARY KEY,
-      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-      created_at TEXT NOT NULL
-    )`,
+    // Type upgrade: storage switched from VECTOR to HALFVEC (pgvector 0.7+).
+    // halfvec stores 16-bit floats, halves disk/memory cost, and raises the
+    // HNSW max-dim ceiling to 4000 (vs 2000 for vector). VECTOR_STORE_DIMENSION
+    // must stay ≤ 4000 — the embedding client requests a truncated vector via
+    // the `dimensions` API field, so the model-side dim and storage dim match.
+    // The USING clause casts existing VECTOR rows to HALFVEC; for fresh
+    // installs the type already matches and the cast is a no-op. The HNSW
+    // index is dropped/recreated because ALTER TYPE invalidates it.
+    `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE HALFVEC(${env.VECTOR_STORE_DIMENSION}) USING embedding::halfvec(${env.VECTOR_STORE_DIMENSION})`,
+    `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
+    `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)`,
     `CREATE TABLE IF NOT EXISTS reply_styles (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -173,6 +178,8 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS persona_ids JSONB`,
+    `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS evaluations JSONB`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'single'`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS style_id TEXT`,
     `ALTER TABLE messages ADD COLUMN IF NOT EXISTS persona_id TEXT`,
@@ -185,6 +192,8 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE conversation_personas ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE persona_documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
+    `DROP TABLE IF EXISTS shared_conversations`,
+    `DROP TABLE IF EXISTS orgs`,
   ];
 }
 
@@ -207,6 +216,67 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await cleanupLegacySingleSeedChats(pool);
   await backfillSeedConversationTitles(pool);
   await cleanupDuplicateSegmentationKnowledgeDocuments(pool);
+  await cleanupSeedPersonaDocuments(pool);
+  await cleanupSeedKnowledgeDocuments(pool);
+  await cleanupSeedPersonaNews(pool);
+  await purgeLegacyDimensionChunks(pool);
+}
+
+/**
+ * Defensive: drop any user-uploaded knowledge chunks that were embedded with
+ * the old 1024-d model. They cannot coexist with new 4096-d vectors in the
+ * same column after the dimension migration. The user confirmed the knowledge
+ * base is empty, so this is a no-op in normal operation; it just guarantees
+ * consistency if a deployment had stale data.
+ */
+async function purgeLegacyDimensionChunks(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ deleted: number }>(
+    `WITH old_dim AS (
+       SELECT id FROM document_chunks
+       WHERE vector_dims(embedding) <> $1
+       LIMIT 1000
+     )
+     DELETE FROM document_chunks
+     WHERE id IN (SELECT id FROM old_dim)
+     RETURNING id`,
+    [env.VECTOR_STORE_DIMENSION],
+  );
+  if (rows.length > 0) {
+    console.warn(
+      `[migration] Purged ${rows.length} document_chunks row(s) with mismatched embedding dimension (expected ${env.VECTOR_STORE_DIMENSION})`,
+    );
+  }
+}
+
+async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM persona_news
+     WHERE source = 'seed' OR provider = 'seed' OR id LIKE '%::seed-news::%'`,
+  );
+}
+
+async function cleanupSeedPersonaDocuments(pool: Pool): Promise<void> {
+  await pool.query(
+    `DELETE FROM persona_documents
+     WHERE source = 'seed' OR id LIKE '%::seed-doc::%'`,
+  );
+}
+
+async function cleanupSeedKnowledgeDocuments(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id
+     FROM documents
+     WHERE source = 'seed' OR id LIKE '%::seed-knowledge::%'`,
+  );
+
+  if (rows.length === 0) {
+    return;
+  }
+
+  const staleIds = rows.map((row) => row.id);
+  await pool.query(`DELETE FROM document_chunks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM tasks WHERE document_id = ANY($1::text[])`, [staleIds]);
+  await pool.query(`DELETE FROM documents WHERE id = ANY($1::text[])`, [staleIds]);
 }
 
 async function cleanupDuplicateSegmentationKnowledgeDocuments(pool: Pool): Promise<void> {
@@ -247,15 +317,6 @@ async function cleanupDeprecatedLeiJunSeedData(pool: Pool): Promise<void> {
   );
   await pool.query(
     `DELETE FROM memories
-     WHERE conversation_id IN (
-       SELECT id FROM conversations
-       WHERE persona_id LIKE '%seed-lei-jun%'
-          OR id LIKE '%seed-lei-jun%'
-          OR title ILIKE 'Seed Interview - %雷军%'
-     )`,
-  );
-  await pool.query(
-    `DELETE FROM shared_conversations
      WHERE conversation_id IN (
        SELECT id FROM conversations
        WHERE persona_id LIKE '%seed-lei-jun%'
@@ -344,13 +405,6 @@ async function cleanupOrphanConversations(pool: Pool): Promise<void> {
     `DELETE FROM memories m
      USING conversations c
      WHERE m.conversation_id = c.id
-       AND c.persona_id IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
-  );
-  await pool.query(
-    `DELETE FROM shared_conversations sc
-     USING conversations c
-     WHERE sc.conversation_id = c.id
        AND c.persona_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM personas p WHERE p.id = c.persona_id)`,
   );

@@ -1,4 +1,5 @@
 import type { FastifyReply } from 'fastify';
+import { isFileUploadDisabled } from '../../config/restricted-orgs.js';
 import {
   canAccessGroup,
   canAccessSeedOrGroup,
@@ -37,7 +38,6 @@ export function requireOrganizationScope(
   return scope;
 }
 
-/** Fixed-tenant check used by current routes. Super-org should use canAccessGroup(scope, ...). */
 export function hasGroupAccess(resourceGroupId: string | null | undefined, orgId: string): boolean {
   return canAccessGroup({ orgId, accessMode: 'fixed' }, resourceGroupId);
 }
@@ -71,4 +71,25 @@ export function hasSeedOrGroupAccessForUser(
     return false;
   }
   return canAccessSeedOrGroup(scope, source, resourceGroupId);
+}
+
+/**
+ * Guard for file upload routes. Returns the orgId on success, or null after
+ * sending 403. Org ids listed in data/restricted-orgs.json (uploadDisabled)
+ * are blocked. The JSON file is reloaded automatically when its mtime
+ * changes — no process restart needed.
+ */
+export async function requireFileUpload(
+  user: LogtoUser,
+  reply: FastifyReply,
+): Promise<string | null> {
+  const orgId = requireOrgId(user, reply);
+  if (!orgId) {
+    return null;
+  }
+  if (await isFileUploadDisabled(orgId)) {
+    reply.status(403).send({ error: 'FILE_UPLOAD_DISABLED' });
+    return null;
+  }
+  return orgId;
 }

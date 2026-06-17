@@ -69,6 +69,47 @@ export function finalizeEvaluation(
   };
 }
 
+function averageDimension(
+  dimensions: Array<EvaluationDimension | undefined>,
+): EvaluationDimension | undefined {
+  const scored = dimensions.filter((d): d is EvaluationDimension => d?.score != null);
+  if (scored.length === 0) return undefined;
+  const avg = scored.reduce((sum, d) => sum + d.score, 0) / scored.length;
+  return {
+    score: roundScore(avg),
+    maxScore: scored[0].maxScore ?? 10,
+    notes: '',
+  };
+}
+
+/**
+ * Combine per-persona evaluations into a single aggregate evaluation.
+ * Averages each dimension across personas and recomputes the overall score.
+ */
+export function aggregateEvaluations(evaluations: ProductEvaluation[]): ProductEvaluation {
+  const firstImpression = averageDimension(evaluations.map((e) => e.firstImpression));
+  const willingnessToPay = averageDimension(evaluations.map((e) => e.willingnessToPay));
+
+  const aggregate: ProductEvaluation = {
+    firstImpression,
+    willingnessToPay,
+    summary: '',
+  };
+
+  const overallScore = computeOverallScore(aggregate);
+  const first = firstImpression?.score;
+  const wtp = willingnessToPay?.score;
+
+  return {
+    ...aggregate,
+    overallScore,
+    formula: DEFAULT_FORMULA,
+    calculation: first != null && wtp != null && overallScore != null
+      ? `(${first} * 0.3) + (${wtp} * 0.7) = ${roundScore(first * 0.3)} + ${roundScore(wtp * 0.7)} = ${overallScore}`
+      : undefined,
+  };
+}
+
 export function parseEvaluationJson(value: unknown): ProductEvaluation | null {
   if (!value || typeof value !== 'object') return null;
 

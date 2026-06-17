@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { db, personaDocuments } from '../../plugins/db.js';
 import { eq, desc } from 'drizzle-orm';
-import { parseDocument } from '../indexing/mineru.client.js';
+import { parseDocument } from '../indexing/liteparse.client.js';
 
 export type PersonaDocumentSource = 'seed' | 'upload';
 

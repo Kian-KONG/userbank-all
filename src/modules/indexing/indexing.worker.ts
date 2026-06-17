@@ -1,7 +1,7 @@
 import { Job } from 'bullmq';
 import { db, documents, tasks } from '../../plugins/db.js';
 import { createWorker } from '../../plugins/queue.js';
-import { parseDocument } from './mineru.client.js';
+import { parseDocument } from './liteparse.client.js';
 import { splitText } from './splitter.js';
 import { embed } from './embedding.client.js';
 import { deleteDocumentVectors, upsertVectors } from './vectorStore.client.js';

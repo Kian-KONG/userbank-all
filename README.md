@@ -16,7 +16,7 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 - Node.js 24.x
 - PostgreSQL
 - Redis (for BullMQ)
-- API keys for: MinerU, Embedding, Reranker, LLM
+- API keys for: Embedding, Reranker, LLM (shared Bosch AIGC key)
 
 ## Installation
 
@@ -208,7 +208,7 @@ src/
 │   └── httpClient.ts        # Unified fetch wrapper with retry/timeout
 ├── modules/
 │   ├── documents/           # Upload & status routes
-│   ├── indexing/            # MinerU → split → embed → store pipeline
+│   ├── indexing/            # liteparse → split → embed → store pipeline
 │   ├── chat/                # RAG retrieval + LLM streaming
 │   └── health/              # Health check
 ├── app.ts                   # Fastify app setup
@@ -217,6 +217,6 @@ src/
 
 ## Architecture
 
-1. **Upload:** POST a file → saved to temp dir → MinerU API parses it → BullMQ job created
-2. **Indexing Worker:** MinerU text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to pgvector
+1. **Upload:** POST a file → saved to temp dir → liteparse (native PDF parser) parses it → BullMQ job created
+2. **Indexing Worker:** liteparse text → recursive chunking (500 chars, 50 overlap) → batch embedding (p-limit 5) → upsert to pgvector
 3. **Chat:** Question embedding → pgvector search (top-10) → reranker (top-4) → LLM streaming via SSE

@@ -39,7 +39,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: pgvector/pgvector:pg17
+          image: pgvector/pgvector:0.8.2-pg17
           ports:
             - containerPort: 5432
           env:

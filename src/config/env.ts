@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
 import { readFileSync } from 'node:fs';
+import { resolveAllBoschAigcKeys } from './bosch-aigc-key.js';
 
 dotenv.config();
 
@@ -22,17 +23,22 @@ function loadSecretFromFile(key: string): void {
 }
 
 [
-  'MINERU_API_KEY',
   'EMBEDDING_API_KEY',
   'RERANKER_API_KEY',
   'LLM_API_KEY',
+  'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
   'TAVILY_API_KEY',
   'NEWS_REFRESH_SECRET',
   'OSS_ACCESS_KEY_SECRET',
   'REDIS_PASSWORD',
   'DEV_AUTH_SECRET',
+  'SMTP_PASSWORD',
 ].forEach(loadSecretFromFile);
+
+// Pre-load Bosch AIGC key resolution so the three per-client z.string()
+// fields can default to the unified key when not explicitly overridden.
+const boschAigcKeys = resolveAllBoschAigcKeys();
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -47,26 +53,26 @@ const envSchema = z.object({
   REDIS_TLS: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : false),
   REDIS_PASSWORD: z.string().default(''),
 
-  MINERU_MODE: z.enum(['agent', 'precision', 'auto']).default('agent'),
-  MINERU_API_URL: z.string().default('https://mineru.net'),
-  MINERU_API_KEY: z.string(),
+  // Bosch AIGC: a single key (BOSCH_AIGC_API_KEY) is shared by all three
+  // clients by default. The three per-client vars below override the
+  // unified key when set, and fall back to it otherwise. Empty string in
+  // .env is treated as "not configured" so the unified key still wins.
+  EMBEDDING_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v2/embeddings'),
+  EMBEDDING_API_KEY: z.string().default(boschAigcKeys.embedding ?? ''),
+  EMBEDDING_MODEL: z.string().default('qwen3-embedding-8b'),
 
-  EMBEDDING_API_URL: z.string().default('https://api.siliconflow.cn/v1/embeddings'),
-  EMBEDDING_API_KEY: z.string(),
-  EMBEDDING_MODEL: z.string().default('BAAI/bge-m3'),
+  RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/rerank'),
+  RERANKER_API_KEY: z.string().default(boschAigcKeys.reranker ?? ''),
+  RERANKER_MODEL: z.string().default('qwen3-rerank'),
 
-  RERANKER_API_URL: z.string().default('https://api.siliconflow.cn/v1/rerank'),
-  RERANKER_API_KEY: z.string(),
-  RERANKER_MODEL: z.string().default('BAAI/bge-reranker-v2-m3'),
+  LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
+  LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
+  LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
-  LLM_API_URL: z.string(),
-  LLM_API_KEY: z.string(),
-  LLM_MODEL: z.string().default('deepseek-chat'),
+  VECTOR_STORE_DIMENSION: z.coerce.number().default(2048),
 
-  VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
-
-  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
-  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),
+  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
+  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),
 
   INDEXING_CONCURRENCY: z.coerce.number().default(5),
 
@@ -113,6 +119,19 @@ const envSchema = z.object({
 
   // File storage backend for avatars: 'local' (default) or 'oss'
   AVATAR_STORAGE: z.enum(['local', 'oss']).default('local'),
+
+  // Public app URL for links in outbound emails (defaults to first CORS origin).
+  APP_PUBLIC_URL: z.string().default(''),
+
+  // SMTP (Alibaba Cloud Direct Mail or any compatible provider).
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_SECURE: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  CONTACT_FROM_EMAIL: z.string().default(''),
+  CONTACT_BMC_UX_TO_EMAIL: z.string().default('Kian.KONG@cn.bosch.com'),
+  CONTACT_FEEDBACK_TO_EMAIL: z.string().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

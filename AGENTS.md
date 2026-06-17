@@ -27,7 +27,7 @@ There is no test script in [package.json](package.json). For validation, prefer 
 - [src/config/env.ts](src/config/env.ts): single source of truth for environment parsing and validation.
 - [src/plugins/db.ts](src/plugins/db.ts), [src/plugins/queue.ts](src/plugins/queue.ts), [src/plugins/httpClient.ts](src/plugins/httpClient.ts): shared infrastructure primitives.
 - [src/modules/documents](src/modules/documents), [src/modules/chat](src/modules/chat), [src/modules/persona](src/modules/persona), [src/modules/product](src/modules/product): HTTP-facing feature modules.
-- [src/modules/indexing](src/modules/indexing): MinerU parse, chunking, embedding, and vector storage pipeline.
+- [src/modules/indexing](src/modules/indexing): liteparse (PDF) parse, chunking, embedding, and vector storage pipeline.
 - [src/modules/skills](src/modules/skills): startup-loaded skill registry extensions.
 
 ## Repo Conventions
@@ -46,7 +46,7 @@ There is no test script in [package.json](package.json). For validation, prefer 
 - PostgreSQL must support `pgvector`; startup enables the `vector` extension.
 - `VECTOR_STORE_DIMENSION` must match the embedding model output dimension.
 - Local startup effectively requires PostgreSQL, Redis, and MinIO because [src/server.ts](src/server.ts) checks all three before listening.
-- MinerU, embedding, reranker, and LLM API keys are required by [src/config/env.ts](src/config/env.ts).
+- Embedding, reranker, and LLM API keys are required by [src/config/env.ts](src/config/env.ts) (single Bosch AIGC key via `BOSCH_AIGC_API_KEY`).
 
 ## Good Reference Files
 

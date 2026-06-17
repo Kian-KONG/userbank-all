@@ -2,7 +2,7 @@ name: userbank-dev
 
 services:
   postgres:
-    image: ${PGVECTOR_IMAGE_REF:-docker.io/pgvector/pgvector:pg17}
+    image: ${PGVECTOR_IMAGE_REF:-docker.io/pgvector/pgvector:0.8.2-pg17}
     restart: unless-stopped
     ports:
       - "5432:5432"

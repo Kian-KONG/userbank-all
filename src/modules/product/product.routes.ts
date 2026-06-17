@@ -18,9 +18,11 @@ import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
 import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
 import {
+  aggregateEvaluations,
   finalizeEvaluation,
   parseEvaluationFromLlm,
   PRODUCT_EVAL_JSON_INSTRUCTION,
+  type ProductEvaluation,
 } from './evaluation.js';
 
 const chatBodySchema = {
@@ -226,6 +228,7 @@ export async function productRoutes(app: FastifyInstance) {
       csvData: {},
       csvFilename: { type: 'string' },
       personaId: { type: 'string' },
+      personaIds: { type: 'array', items: { type: 'string' } },
     },
   } as const;
 
@@ -296,6 +299,8 @@ export async function productRoutes(app: FastifyInstance) {
 
   // ─── Test (Evaluation) ───
 
+  const MAX_TEST_PERSONAS = 5;
+
   app.post('/product/projects/:id/test', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
@@ -308,19 +313,22 @@ export async function productRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
-    const body = (request.body ?? {}) as { personaId?: string };
-    const personaId = body.personaId?.trim() || project.personaId?.trim() || '';
-    let personaPrompt = '';
-    let personaRecord: Awaited<ReturnType<typeof getPersona>> | null = null;
-    if (personaId) {
-      personaRecord = await getPersona(personaId);
-      if (!personaRecord) {
+    const body = (request.body ?? {}) as { personaId?: string; personaIds?: string[] };
+    const personaIds = resolveTestPersonaIds(body, project);
+    if (personaIds.length > MAX_TEST_PERSONAS) {
+      return reply.status(400).send({ error: `At most ${MAX_TEST_PERSONAS} personas can be evaluated at once` });
+    }
+
+    const personaRecords: Array<Awaited<ReturnType<typeof getPersona>>> = [];
+    for (const personaId of personaIds) {
+      const record = await getPersona(personaId);
+      if (!record) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasGroupAccess(personaRecord.groupId, orgId)) {
+      if (!hasGroupAccess(record.groupId, orgId)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      if (personaRecord.systemPrompt) personaPrompt = personaRecord.systemPrompt;
+      personaRecords.push(record);
     }
 
     const evalStyle = await getReplyStyle('product_eval');
@@ -337,50 +345,126 @@ export async function productRoutes(app: FastifyInstance) {
       project.targetAudience ? `Target Audience: ${project.targetAudience}` : '',
     ].filter(Boolean).join('\n');
 
-    const systemContent = personaPrompt
-      ? `${evalPrompt}\n\nPersona: ${personaPrompt}\n\nProduct Concept:\n${productText}`
-      : `${evalPrompt}\n\nProduct Concept:\n${productText}`;
+    const runEvaluation = async (
+      personaRecord: Awaited<ReturnType<typeof getPersona>> | null,
+    ): Promise<{ outputText: string; evaluation: ProductEvaluation | { raw: string } }> => {
+      const personaPrompt = personaRecord?.systemPrompt ?? '';
+      const systemContent = personaPrompt
+        ? `${evalPrompt}\n\nPersona: ${personaPrompt}\n\nProduct Concept:\n${productText}`
+        : `${evalPrompt}\n\nProduct Concept:\n${productText}`;
 
-    const response = await fetch(env.LLM_API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${env.LLM_API_KEY}` },
-      body: JSON.stringify({
-        model: env.LLM_MODEL,
-        messages: [
-          { role: 'system', content: systemContent },
-          { role: 'user', content: PRODUCT_EVAL_JSON_INSTRUCTION },
-        ],
-        temperature: 0.3,
-        max_tokens: 3000,
-        stream: false,
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
+      const response = await fetch(env.LLM_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${env.LLM_API_KEY}` },
+        body: JSON.stringify({
+          model: env.LLM_MODEL,
+          messages: [
+            { role: 'system', content: systemContent },
+            { role: 'user', content: PRODUCT_EVAL_JSON_INSTRUCTION },
+          ],
+          temperature: 0.3,
+          max_tokens: 3000,
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
 
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      return reply.status(502).send({ error: `LLM error: ${response.status} ${text}` });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`LLM error: ${response.status} ${text}`);
+      }
+
+      const data = await response.json() as any;
+      const fullText = data?.choices?.[0]?.message?.content?.trim();
+      if (!fullText) throw new Error('No content in LLM response');
+
+      const { outputText, evaluation: parsedEvaluation } = parseEvaluationFromLlm(fullText);
+      const evaluation = 'raw' in parsedEvaluation
+        ? parsedEvaluation
+        : finalizeEvaluation(
+            parsedEvaluation,
+            personaRecord
+              ? { id: personaRecord.id, name: personaRecord.name, context: personaRecord.context }
+              : undefined,
+          );
+      return { outputText, evaluation };
+    };
+
+    try {
+      // No persona selected: keep legacy single generic evaluation.
+      if (personaRecords.length === 0) {
+        const { outputText, evaluation } = await runEvaluation(null);
+        await updateProject(id, {
+          status: 'tested',
+          personaIds: [],
+          evaluation,
+          evaluations: null,
+        });
+        return reply.send({ text: outputText, evaluation, evaluations: [] });
+      }
+
+      const outputs: string[] = [];
+      const evaluations: ProductEvaluation[] = [];
+      for (const personaRecord of personaRecords) {
+        const { outputText, evaluation } = await runEvaluation(personaRecord);
+        if (outputText) outputs.push(`${personaRecord!.name}: ${outputText}`);
+        if (!('raw' in evaluation)) {
+          evaluations.push(evaluation);
+        }
+      }
+
+      const scored = evaluations.filter((e) => e.firstImpression?.score != null || e.willingnessToPay?.score != null);
+      const aggregate = scored.length > 1
+        ? aggregateEvaluations(scored)
+        : (evaluations[0] ?? { raw: outputs.join('\n\n') });
+
+      await updateProject(id, {
+        status: 'tested',
+        personaIds,
+        evaluation: aggregate,
+        evaluations,
+      });
+
+      return reply.send({ text: outputs.join('\n\n'), evaluation: aggregate, evaluations });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Evaluation failed';
+      return reply.status(502).send({ error: message });
     }
-
-    const data = await response.json() as any;
-    const fullText = data?.choices?.[0]?.message?.content?.trim();
-    if (!fullText) return reply.status(502).send({ error: 'No content in LLM response' });
-
-    const { outputText, evaluation: parsedEvaluation } = parseEvaluationFromLlm(fullText);
-    const evaluation = 'raw' in parsedEvaluation
-      ? parsedEvaluation
-      : finalizeEvaluation(
-          parsedEvaluation,
-          personaRecord
-            ? { id: personaRecord.id, name: personaRecord.name, context: personaRecord.context }
-            : undefined,
-        );
-
-    await updateProject(id, {
-      status: 'tested',
-      evaluation,
-    });
-
-    return reply.send({ text: outputText, evaluation });
   });
+}
+
+/**
+ * Resolve the persona ids to evaluate. Prefers the request `personaIds` array,
+ * falls back to a single `personaId`, then to whatever is stored on the project.
+ */
+function resolveTestPersonaIds(
+  body: { personaId?: string; personaIds?: string[] },
+  project: { personaId?: string | null; personaIds?: unknown },
+): string[] {
+  const dedupe = (ids: string[]): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of ids) {
+      const trimmed = typeof raw === 'string' ? raw.trim() : '';
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        out.push(trimmed);
+      }
+    }
+    return out;
+  };
+
+  if (Array.isArray(body.personaIds)) {
+    return dedupe(body.personaIds);
+  }
+  if (typeof body.personaId === 'string' && body.personaId.trim()) {
+    return [body.personaId.trim()];
+  }
+  if (Array.isArray(project.personaIds)) {
+    return dedupe(project.personaIds as string[]);
+  }
+  if (typeof project.personaId === 'string' && project.personaId.trim()) {
+    return [project.personaId.trim()];
+  }
+  return [];
 }

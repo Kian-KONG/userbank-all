@@ -122,12 +122,6 @@ export const memories = pgTable('memories', {
   createdAt: text('created_at').notNull(),
 });
 
-export const sharedConversations = pgTable('shared_conversations', {
-  id: text('id').primaryKey(),
-  conversationId: text('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
-  createdAt: text('created_at').notNull(),
-});
-
 export const replyStyles = pgTable('reply_styles', {
   id: text('id').primaryKey(),
   name: text('name').notNull().unique(),
@@ -160,10 +154,12 @@ export const productProjects = pgTable('product_projects', {
   csvData: jsonb('csv_data'),
   csvFilename: text('csv_filename'),
   personaId: text('persona_id'),
+  personaIds: jsonb('persona_ids'),
   groupId: text('group_id'),
   source: text('source').default('user'),
   status: text('status').default('draft'),
   evaluation: jsonb('evaluation'),
+  evaluations: jsonb('evaluations'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

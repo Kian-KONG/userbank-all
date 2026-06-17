@@ -83,7 +83,7 @@ BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
 `.env` 中的 `DOCKER_MIRROR` 被 `docker-compose.yml` 引用：
 
 ```yaml
-image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:pg17
+image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:0.8.2-pg17
 image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
 ```
 
@@ -139,10 +139,10 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 
 | 服务 | 地址 |
 |---|---|
-| MinerU 文档解析 | `https://mineru.net` |
-| SiliconFlow Embedding | `https://api.siliconflow.cn/v1/embeddings` |
-| SiliconFlow Reranker | `https://api.siliconflow.cn/v1/rerank` |
-| DeepSeek LLM | `https://api.deepseek.com/v1/chat/completions` |
+| 文档解析 (`@llamaindex/liteparse`) | 本地 native binary,无外部依赖 |
+| Bosch AIGC Embedding | `https://aigc.bosch.com.cn/llmservice/api/v2/embeddings` |
+| Bosch AIGC Reranker | `https://aigc.bosch.com.cn/llmservice/api/rerank` |
+| Bosch AIGC LLM | `https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions` |
 
 ## 快速配置
 

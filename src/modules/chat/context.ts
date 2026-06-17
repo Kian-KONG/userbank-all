@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { db, conversations, conversationPersonas, messages, memories, sharedConversations, personas } from '../../plugins/db.js';
+import { db, conversations, conversationPersonas, messages, memories, personas } from '../../plugins/db.js';
 import { eq, asc, desc, and, inArray } from 'drizzle-orm';
 
 export interface ChatCitation {
@@ -158,48 +158,7 @@ export async function deleteConversation(id: string): Promise<boolean> {
   await db.delete(conversationPersonas).where(eq(conversationPersonas.conversationId, id));
   await db.delete(memories).where(eq(memories.conversationId, id));
   await db.delete(messages).where(eq(messages.conversationId, id));
-  await db.delete(sharedConversations).where(eq(sharedConversations.conversationId, id));
   await db.delete(conversations).where(eq(conversations.id, id));
-  return true;
-}
-
-// --- Share CRUD ---
-
-export interface ShareRow {
-  id: string;
-  conversationId: string;
-  createdAt: string;
-}
-
-export async function createShare(conversationId: string): Promise<ShareRow> {
-  const [existing] = await db.select().from(sharedConversations)
-    .where(eq(sharedConversations.conversationId, conversationId)).limit(1);
-  if (existing) return existing as ShareRow;
-
-  const id = randomUUID().slice(0, 8);
-  const row = { id, conversationId, createdAt: new Date().toISOString() };
-  await db.insert(sharedConversations).values(row);
-  return row;
-}
-
-export async function getShare(shareId: string): Promise<ShareRow | null> {
-  const [row] = await db.select().from(sharedConversations)
-    .where(eq(sharedConversations.id, shareId)).limit(1);
-  return (row ?? null) as ShareRow | null;
-}
-
-export async function deleteShare(shareId: string): Promise<boolean> {
-  const existing = await getShare(shareId);
-  if (!existing) return false;
-  await db.delete(sharedConversations).where(eq(sharedConversations.id, shareId));
-  return true;
-}
-
-export async function deleteShareByConversationId(conversationId: string): Promise<boolean> {
-  const [existing] = await db.select().from(sharedConversations)
-    .where(eq(sharedConversations.conversationId, conversationId)).limit(1);
-  if (!existing) return false;
-  await db.delete(sharedConversations).where(eq(sharedConversations.conversationId, conversationId));
   return true;
 }
 

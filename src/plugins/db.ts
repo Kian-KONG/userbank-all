@@ -37,7 +37,6 @@ export {
   conversationPersonas,
   messages,
   memories,
-  sharedConversations,
   replyStyles,
   personaGenerators,
   productProjects,

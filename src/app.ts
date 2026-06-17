@@ -11,6 +11,8 @@ import { personaNewsRoutes } from './modules/persona/persona-news.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
 import { avatarRoutes } from './modules/avatar/avatar.routes.js';
 import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
+import { meRoutes } from './modules/auth/me.routes.js';
+import { contactRoutes } from './modules/contact/contact.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -42,9 +44,11 @@ export async function buildApp() {
   });
 
   await app.register(devAuthRoutes);
+  await app.register(meRoutes);
   await app.register(documentRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);
+  await app.register(contactRoutes);
   await app.register(personaRoutes);
   await app.register(personaNewsRoutes);
   await app.register(productRoutes);

@@ -33,13 +33,13 @@ export async function ensureCollection(): Promise<void> {
       source_file TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding VECTOR(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      embedding HALFVEC(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(document_id, chunk_index)
     )
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)');
-  await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)');
+  await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)');
 }
 
 export async function upsertVectors(
@@ -72,7 +72,7 @@ export async function upsertVectors(
         chunk.content,
         toVectorLiteral(vectors[index]),
       );
-      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}::vector, '${now}')`;
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}::halfvec, '${now}')`;
     });
 
     await pool.query(
@@ -99,11 +99,11 @@ export async function search(vector: number[], groupId: string, topK: number = 1
         dc.source_file,
         dc.chunk_index,
         dc.content,
-        1 - (dc.embedding <=> $1::vector) AS score
+        1 - (dc.embedding <=> $1::halfvec) AS score
       FROM document_chunks dc
       JOIN documents d ON d.id = dc.document_id
       WHERE d.group_id = $2
-      ORDER BY dc.embedding <=> $1::vector
+      ORDER BY dc.embedding <=> $1::halfvec
       LIMIT $3`,
     [toVectorLiteral(vector), groupId, topK],
   );

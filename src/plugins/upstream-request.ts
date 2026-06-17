@@ -32,21 +32,8 @@ export function isRetriableUpstreamError(err: unknown): boolean {
   return false;
 }
 
-/** Alternate SiliconFlow host when the primary endpoint is unreachable. */
-export function siliconflowAlternateUrl(url: string): string | null {
-  if (url.includes('api.siliconflow.cn')) {
-    return url.replace('api.siliconflow.cn', 'api-st.siliconflow.cn');
-  }
-  if (url.includes('api-st.siliconflow.cn')) {
-    return url.replace('api-st.siliconflow.cn', 'api.siliconflow.cn');
-  }
-  return null;
-}
-
 export function upstreamUrlCandidates(primary: string, explicitFallback?: string): string[] {
   const urls = [primary];
-  const auto = siliconflowAlternateUrl(primary);
-  if (auto) urls.push(auto);
   if (explicitFallback && explicitFallback !== primary) {
     urls.push(explicitFallback);
   }

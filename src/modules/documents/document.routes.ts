@@ -11,7 +11,7 @@ import { pool } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { hasGroupAccess, requireOrgId, requireFileUpload } from '../auth/guards.js';
 
 export async function documentRoutes(app: FastifyInstance) {
   app.get('/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -45,7 +45,7 @@ export async function documentRoutes(app: FastifyInstance) {
 
   app.post('/documents/upload', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
+    const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
 
     const data = await request.file();
@@ -123,7 +123,10 @@ export async function documentRoutes(app: FastifyInstance) {
     );
 
     return reply.send({
-      chunks: result.rows.map((r: any) => ({ index: r.chunk_index, content: r.content })),
+      chunks: result.rows.map((r: { chunk_index: number; content: string }) => ({
+        index: r.chunk_index,
+        content: r.content,
+      })),
       total: count,
       page,
       pageSize,
@@ -134,7 +137,7 @@ export async function documentRoutes(app: FastifyInstance) {
   app.put('/documents/:id/chunks/:chunkIndex', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id, chunkIndex } = request.params as { id: string; chunkIndex: string };
     const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
+    const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
 
     const doc = await getDocumentById(id);
@@ -148,10 +151,10 @@ export async function documentRoutes(app: FastifyInstance) {
     if (!content) return reply.status(400).send({ error: 'content is required' });
 
     const idx = parseInt(chunkIndex, 10);
-    const [chunk] = (await pool.query(
+    const [chunk] = (await pool.query<{ id: string }>(
       `SELECT id FROM document_chunks WHERE document_id = $1 AND chunk_index = $2`,
       [id, idx],
-    )).rows as any[];
+    )).rows;
     if (!chunk) return reply.status(404).send({ error: 'Chunk not found' });
 
     const vectors = await embed([content]);
@@ -160,7 +163,7 @@ export async function documentRoutes(app: FastifyInstance) {
     }
     const [vector] = vectors;
     await pool.query(
-      `UPDATE document_chunks SET content = $1, embedding = $2::vector WHERE document_id = $3 AND chunk_index = $4`,
+      `UPDATE document_chunks SET content = $1, embedding = $2::halfvec WHERE document_id = $3 AND chunk_index = $4`,
       [content, JSON.stringify(vector), id, idx],
     );
 
@@ -206,7 +209,7 @@ export async function documentRoutes(app: FastifyInstance) {
       })),
       pipeline: {
         redis: redisOk ? 'connected' : 'down — indexing worker cannot process jobs',
-        mineru: doc.status === 'completed' ? 'processed' : doc.status === 'processing' ? 'in progress' : doc.status === 'failed' ? `failed: ${doc.errorMessage}` : 'not started — waiting for indexing worker',
+        parser: doc.status === 'completed' ? 'processed' : doc.status === 'processing' ? 'in progress' : doc.status === 'failed' ? `failed: ${doc.errorMessage}` : 'not started — waiting for indexing worker',
         chunks: doc.chunksCount != null ? `${doc.chunksCount} chunks embedded` : 'not yet chunked',
         vectorStore: doc.status === 'completed' ? 'stored in pgvector' : 'pending',
       },

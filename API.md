@@ -308,7 +308,7 @@ Works identically to `/chat` but uses a product-analysis system prompt template.
 ## Pipeline Overview
 
 ```
-Upload → MinerU API parse → chunking (500 chars / 50 overlap)
+Upload → liteparse (native) parse → chunking (500 chars / 50 overlap)
       → batch embedding (SiliconFlow BGE-M3) → pgvector
 
     Chat   → embed question → pgvector search (top-10) 
