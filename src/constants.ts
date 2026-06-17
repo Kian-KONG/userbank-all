@@ -2,6 +2,7 @@
 
 export const API_ENDPOINTS = {
   AUTH_DEV_LOGIN: '/auth/dev/login',
+  AUTH_SIGNOUT: '/auth/signout',
   // Chat & Conversations
   CHAT: '/chat',
   CHAT_NATIVE: '/chat/native',

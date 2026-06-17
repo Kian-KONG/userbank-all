@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { getApiBaseUrl } from '@/constants';
+import { API_ENDPOINTS } from '@/constants';
 
 export interface UserProfile {
   sub: string | null;
@@ -20,6 +22,17 @@ interface AuthState {
   logout: () => void;
 }
 
+async function revokeBackendToken(token: string): Promise<void> {
+  try {
+    await fetch(`${getApiBaseUrl()}${API_ENDPOINTS.AUTH_SIGNOUT}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    // best-effort: network errors should not block local logout
+  }
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   organizationId: null,
@@ -35,8 +48,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setProfile: (profile) => set({ profile }),
   setSignOutFn: (fn) => set({ signOutFn: fn }),
   logout: () => {
-    const fn = get().signOutFn;
-    if (fn) fn();
+    const { token, signOutFn } = get();
+    if (token) {
+      void revokeBackendToken(token);
+    }
+    if (signOutFn) signOutFn();
     set({ token: null, organizationId: null, isAuthenticated: false, profile: null, signOutFn: null });
   },
 }));
