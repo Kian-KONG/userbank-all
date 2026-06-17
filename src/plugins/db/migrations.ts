@@ -224,11 +224,10 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
 }
 
 /**
- * Defensive: drop any user-uploaded knowledge chunks that were embedded with
- * the old 1024-d model. They cannot coexist with new 4096-d vectors in the
- * same column after the dimension migration. The user confirmed the knowledge
- * base is empty, so this is a no-op in normal operation; it just guarantees
- * consistency if a deployment had stale data.
+ * Defensive: drop any user-uploaded knowledge chunks whose vector
+ * dimension does not match the configured VECTOR_STORE_DIMENSION.
+ * These cannot coexist with new-dimension vectors in the same column
+ * after the dimension migration.
  */
 async function purgeLegacyDimensionChunks(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ deleted: number }>(

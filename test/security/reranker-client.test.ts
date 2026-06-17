@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // Force the Bosch AIGC env values for this test file.
-process.env.RERANKER_API_URL = 'https://aigc.bosch.com.cn/llmservice/api/rerank';
+process.env.RERANKER_API_URL = 'https://aigc.bosch.com.cn/llmservice/api/v1/rerank';
 process.env.RERANKER_MODEL = 'qwen3-rerank';
 process.env.RERANKER_API_KEY = 'test-key';
 
@@ -45,7 +45,7 @@ test('rerank posts to the configured URL with the configured model', async () =>
   assert.equal(calls.length, 1);
   assert.equal(
     calls[0].url,
-    'https://aigc.bosch.com.cn/llmservice/api/rerank',
+    'https://aigc.bosch.com.cn/llmservice/api/v1/rerank',
   );
   const body = JSON.parse(calls[0].init.body as string);
   assert.equal(body.model, 'qwen3-rerank');

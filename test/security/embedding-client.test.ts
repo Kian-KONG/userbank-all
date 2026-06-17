@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 // otherwise pin to legacy defaults; we want to verify the client honors
 // the production defaults.
 process.env.EMBEDDING_API_URL = 'https://aigc.bosch.com.cn/llmservice/api/v2/embeddings';
-process.env.EMBEDDING_MODEL = 'qwen3-embedding-8b';
+process.env.EMBEDDING_MODEL = 'text-embedding-v3';
 process.env.EMBEDDING_API_KEY = 'test-key';
 
 const { embed } = await import('../../src/modules/indexing/embedding.client.js');
@@ -32,7 +32,7 @@ function makeOkResponse(vectors: number[][]): Response {
   return new Response(
     JSON.stringify({
       data: vectors.map((embedding, index) => ({ embedding, index })),
-      model: 'qwen3-embedding-8b',
+      model: 'text-embedding-v3',
       usage: { total_tokens: vectors.length },
     }),
     { status: 200, headers: { 'content-type': 'application/json' } },
@@ -44,7 +44,7 @@ test('embed posts to the configured embedding URL with the configured model', as
   await withMockFetch(async (url, init) => {
     calls.push({ url: String(url), init: init ?? {} });
     return makeOkResponse([
-      Array.from({ length: 4096 }, (_, i) => (i === 0 ? 1 : 0)),
+      Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0)),
     ]);
   }, async () => {
     await embed(['hello']);
@@ -56,7 +56,7 @@ test('embed posts to the configured embedding URL with the configured model', as
     'https://aigc.bosch.com.cn/llmservice/api/v2/embeddings',
   );
   const body = JSON.parse(calls[0].init.body as string);
-  assert.equal(body.model, 'qwen3-embedding-8b');
+  assert.equal(body.model, 'text-embedding-v3');
   assert.deepEqual(body.input, ['hello']);
 });
 
@@ -64,7 +64,7 @@ test('embed sends Authorization header with the configured key', async () => {
   const calls: CapturedCall[] = [];
   await withMockFetch(async (url, init) => {
     calls.push({ url: String(url), init: init ?? {} });
-    return makeOkResponse([Array.from({ length: 4096 }, () => 0)]);
+    return makeOkResponse([Array.from({ length: 1024 }, () => 0)]);
   }, async () => {
     await embed(['hi']);
   });
