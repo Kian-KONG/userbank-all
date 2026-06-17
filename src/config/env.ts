@@ -73,6 +73,10 @@ const envSchema = z.object({
   // pgvector storage type: true = HALFVEC (pgvector >= 0.7, default);
   // false = VECTOR (compatible with older pgvector such as Alibaba Cloud RDS).
   VECTOR_STORE_HALFVEC: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  // One-time safety switch: set true to remove document_chunks rows whose
+  // vector dimension does not match VECTOR_STORE_DIMENSION. Useful when
+  // changing dimension or switching from HALFVEC to VECTOR on old data.
+  PURGE_LEGACY_DIMENSION_CHUNKS: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 
   RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
   RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),
