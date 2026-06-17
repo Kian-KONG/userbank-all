@@ -34,6 +34,7 @@ function loadSecretFromFile(key: string): void {
   'REDIS_PASSWORD',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
+  'LOGTO_APP_SECRET',
 ].forEach(loadSecretFromFile);
 
 // Pre-load Bosch AIGC key resolution so the three per-client z.string()
@@ -89,6 +90,8 @@ const envSchema = z.object({
   LEGACY_DEFAULT_GROUP_ID: z.string().default(''),
 
   LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
+  LOGTO_APP_ID: z.string().default(''),
+  LOGTO_APP_SECRET: z.string().default(''),
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
   LOGTO_JWKS_TIMEOUT_MS: z.coerce.number().default(10_000),
