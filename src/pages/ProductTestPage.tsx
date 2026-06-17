@@ -6,7 +6,9 @@ import {
   useProductProjectQuery,
   useRunProductProjectTestMutation,
 } from '../features/product/hooks/useProductProjectQueries';
-import { ProductEvaluationPanel } from '../features/product/components/ProductEvaluationPanel';
+import { usePersonasQuery } from '../features/persona/hooks/usePersonaQueries';
+import { ProductEvaluationResults } from '../features/product/components/ProductEvaluationResults';
+import { ProductPersonaSelectModal } from '../features/product/components/ProductPersonaSelectModal';
 import { hasDisplayableEvaluation } from '../features/product/lib/evaluation';
 import { ProductProjectDetailsPanel } from '../features/product/components/ProductProjectDetailsPanel';
 import { getErrorMessage } from '../lib/errors';
@@ -21,12 +23,15 @@ export function ProductTestPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const productProjectQuery = useProductProjectQuery(id);
+  const personasQuery = usePersonasQuery();
   const deleteProjectMutation = useDeleteProductProjectMutation();
   const runTestMutation = useRunProductProjectTestMutation();
   const [showCsv, setShowCsv] = useState(false);
+  const [personaModalOpen, setPersonaModalOpen] = useState(false);
 
   const currentProject = productProjectQuery.data ?? null;
   const evaluation = currentProject?.evaluation ?? null;
+  const evaluations = currentProject?.evaluations ?? null;
   const loading = productProjectQuery.isPending && !currentProject;
   const testRunning = runTestMutation.isPending;
   const error = deleteProjectMutation.error
@@ -37,6 +42,14 @@ export function ProductTestPage() {
         ? getErrorMessage(productProjectQuery.error, t('errors.projectLoad'))
         : null;
   const hasEvaluation = hasDisplayableEvaluation(evaluation);
+
+  const initialSelectedIds = currentProject?.personaIds
+    ?? (currentProject?.personaId ? [currentProject.personaId] : []);
+
+  const handleRunTest = (personaIds: string[]) => {
+    if (!currentProject) return;
+    runTestMutation.mutate({ id: currentProject.id, personaIds });
+  };
 
   const handleDelete = async () => {
     if (!id) return;
@@ -65,7 +78,9 @@ export function ProductTestPage() {
         onToggleCsv={() => setShowCsv((value) => !value)}
       />
 
-      {hasEvaluation && evaluation && <ProductEvaluationPanel evaluation={evaluation} />}
+      {hasEvaluation && evaluation && (
+        <ProductEvaluationResults evaluation={evaluation} evaluations={evaluations} />
+      )}
     </div>
   );
 
@@ -78,19 +93,17 @@ export function ProductTestPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" />
         </button>
-        {!hasEvaluation && (
-          <Button
-            size="sm"
-            onClick={() => runTestMutation.mutate({
-              id: currentProject.id,
-              personaId: currentProject.personaId ?? undefined,
-            })}
-            disabled={testRunning}
-          >
-            {testRunning ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {t('product.runTest')}
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant={hasEvaluation ? 'ghost' : 'default'}
+          onClick={() => setPersonaModalOpen(true)}
+          disabled={testRunning}
+        >
+          {testRunning
+            ? <RefreshCw className="h-4 w-4 animate-spin" />
+            : <Play className="h-4 w-4" />}
+          {hasEvaluation ? t('product.reRun') : t('product.runTest')}
+        </Button>
         <Button size="sm" variant="ghost" onClick={handleDelete}>
           <Trash2 className="h-4 w-4" />
         </Button>
@@ -100,6 +113,14 @@ export function ProductTestPage() {
         {error && <div className="px-4 py-2"><ErrorMessage message={error} /></div>}
         {content}
       </div>
+
+      <ProductPersonaSelectModal
+        open={personaModalOpen}
+        personas={personasQuery.data ?? []}
+        initialSelectedIds={initialSelectedIds}
+        onClose={() => setPersonaModalOpen(false)}
+        onConfirm={handleRunTest}
+      />
     </main>
   );
 }

@@ -8,11 +8,23 @@
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>User Bank</title>
+    <script>
+      (function () {
+        try {
+          var cm = localStorage.getItem('colorMode');
+          var colorMode = (cm === 'dark' || cm === 'light')
+            ? cm
+            : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          var dt = localStorage.getItem('designTheme');
+          var designTheme = (dt === 'bosch' || dt === 'concrete') ? dt : 'concrete';
+          var root = document.documentElement;
+          root.classList.toggle('dark', colorMode === 'dark');
+          root.setAttribute('data-theme', designTheme);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <script>
-      (function(){try{var t=localStorage.getItem("theme");"dark"===t||!("light"===t)&&matchMedia("(prefers-color-scheme:dark)").matches?document.documentElement.classList.add("dark"):document.documentElement.classList.remove("dark")}catch(e){}})();
-    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

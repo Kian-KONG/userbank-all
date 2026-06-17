@@ -86,6 +86,8 @@ export default {
           active: 'var(--color-bg-active)',
           hover: 'var(--color-bg-hover)',
           highlight: 'var(--color-bg-highlight)',
+          'nav-active': 'var(--color-nav-active)',
+          'nav-hover': 'var(--color-nav-hover)',
         },
         message: {
           user: 'var(--color-bg-message-user)',

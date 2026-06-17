@@ -38,7 +38,7 @@ function navItemClassName(collapsed: boolean, isActive: boolean): string {
   return cn(
     'flex items-center rounded-[10px] text-sm text-foreground transition-colors',
     collapsed ? 'justify-center h-12 w-12 mx-auto' : 'h-12 gap-3 px-3',
-    isActive ? 'bg-[#e4e4e4] font-bold' : 'font-normal hover:bg-[#e9e9e9]',
+    isActive ? 'bg-sidebar-nav-active font-bold' : 'font-normal hover:bg-sidebar-nav-hover',
   );
 }
 
@@ -53,31 +53,35 @@ export function AppNavSidebar() {
       label: t('nav.home'),
       icon: Star,
       isActive: isHomePath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.PERSONA_CHAT,
       label: t('nav.chats'),
       icon: MessageSquare,
       isActive: isChatPath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.IDEA,
       label: t('nav.ideaTesting'),
       icon: Lightbulb,
       isActive: isIdeaPath(pathname),
+      dividerAfter: false,
     },
     {
       to: ROUTES.KNOWLEDGE,
       label: t('nav.knowledgeLibrary'),
       icon: BookOpen,
       isActive: isKnowledgePath(pathname),
+      dividerAfter: true,
     },
   ];
 
   return (
     <aside
       className={cn(
-        'shrink-0 flex flex-col bg-[#eeeeee] transition-[width] duration-200 ease-in-out',
+        'shrink-0 flex flex-col bg-sidebar-icon transition-[width] duration-200 ease-in-out',
         collapsed ? 'w-14' : 'w-[189px]',
       )}
     >
@@ -97,7 +101,7 @@ export function AppNavSidebar() {
           <button
             type="button"
             onClick={toggle}
-            className="h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-sidebar-nav-hover transition-colors"
             aria-label={t('nav.collapseSidebar')}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -109,7 +113,7 @@ export function AppNavSidebar() {
         <button
           type="button"
           onClick={toggle}
-          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-[#e9e9e9] transition-colors"
+          className="mx-auto mt-2 h-7 w-7 inline-flex items-center justify-center rounded-[10px] text-foreground hover:bg-sidebar-nav-hover transition-colors"
           aria-label={t('nav.expandSidebar')}
         >
           <ChevronRight className="h-4 w-4" />
@@ -117,11 +121,8 @@ export function AppNavSidebar() {
       )}
 
       <nav className="flex-1 px-2 py-3 space-y-1 overflow-y-auto scrollbar-none">
-        {navItems.map(({ to, label, icon: Icon, isActive }) => (
+        {navItems.map(({ to, label, icon: Icon, isActive, dividerAfter }) => (
           <div key={to}>
-            {to === ROUTES.KNOWLEDGE && (
-              <div className="mx-1 mb-2 border-t border-border" role="presentation" />
-            )}
             <NavLink
               to={to}
               title={collapsed ? label : undefined}
@@ -130,6 +131,9 @@ export function AppNavSidebar() {
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
               {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
+            {dividerAfter && (
+              <div className="mx-1 mt-2 border-t border-border" role="presentation" />
+            )}
           </div>
         ))}
       </nav>

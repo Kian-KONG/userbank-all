@@ -5,7 +5,8 @@ import { useChatStore } from '@/stores/chat';
 import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
 import { apiClient } from '@/services/api-client';
 import { getErrorMessage } from '@/lib/errors';
-import { INTERVIEW_THEME, resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
+import { resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
+import { useInterviewTheme } from '@/hooks/useInterviewTheme';
 import { OutputActionButton } from './OutputActionButton';
 
 interface Props {
@@ -39,7 +40,7 @@ export function ChatOutputSection({ conversationId: conversationIdProp, audience
   );
   const outputStyle = audience
     ?? resolveConversationStyle(conversationId ?? undefined, activeConversation?.styleId, interviewStyle);
-  const exportTheme = INTERVIEW_THEME[outputStyle];
+  const { bg: exportBg } = useInterviewTheme(outputStyle);
   const canExport = Boolean(conversationId)
     && messages.length > 0
     && status !== 'streaming'
@@ -70,7 +71,7 @@ export function ChatOutputSection({ conversationId: conversationIdProp, audience
           onClick={() => { void handleExportPdf(); }}
           disabled={!canExport}
           loading={exporting}
-          backgroundColor={exportTheme.soft}
+          backgroundColor={exportBg}
         />
       </div>
       {error && (

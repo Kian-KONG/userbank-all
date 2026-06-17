@@ -1,9 +1,32 @@
 {
+  "user": {
+    "pageTitle": "个人中心",
+    "subtitle": "查看你的账户与组织信息。",
+    "openProfile": "打开个人中心",
+    "anonymous": "未命名用户",
+    "unavailable": "暂不可用",
+    "sections": {
+      "profile": "资料",
+      "organization": "组织",
+      "account": "账户"
+    },
+    "username": "用户名",
+    "email": "邮箱",
+    "currentOrg": "当前组织",
+    "logout": "退出登录",
+    "logoutDesc": "在此设备上退出当前账户。"
+  },
   "common": {
     "loading": "加载中...",
     "saving": "保存中...",
     "cancel": "取消",
-    "close": "关闭"
+    "close": "关闭",
+    "errorBoundary": {
+      "title": "出错了",
+      "message": "发生了未预期的错误。",
+      "reload": "重新加载页面"
+    },
+    "openAssistPrompts": "打开提示词菜单"
   },
   "errors": {
     "personaCreate": "创建人格失败。",
@@ -150,7 +173,23 @@
     "defaultPersona": "默认（无人设）",
     "copy": "复制对话",
     "copied": "已复制！",
+    "assistEmail": {
+      "title": "联系 BMC/UX 进行真实用户测试",
+      "description": "我们会通过邮件将你的对话摘要发送给 BMC/UX 团队。",
+      "messageLabel": "补充说明（必填）",
+      "messagePlaceholder": "例如：希望安排下周进行可用性测试…",
+      "send": "发送邮件",
+      "sending": "发送中…",
+      "sent": "请求已发送",
+      "noConversation": "请先发送一条消息后再联系 BMC/UX。",
+      "error": "暂时无法发送邮件，请稍后重试。",
+      "notConfigured": "邮件服务尚未配置，请联系管理员。"
+    },
     "share": "分享链接",
+    "distill": {
+      "action": "从对话提炼人格",
+      "error": "无法从当前对话提炼人格。"
+    },
     "interviewLabel": "用户访谈",
     "interviewEmpty": "提出一个访谈问题。",
     "thought": "思考",
@@ -223,7 +262,43 @@
       "newsTopics": "关注话题",
       "newsTopicsPlaceholder": "用逗号分隔，如：小米汽车, AIoT",
       "newsLocale": "地区/语言",
-      "newsLocalePlaceholder": "如：zh-CN"
+      "newsLocalePlaceholder": "如：zh-CN",
+      "segment": "人物类型",
+      "segmentB2C": "B2C（消费者）",
+      "segmentB2B": "B2B（企业）",
+      "segmentHint": "选择受众类型，自动生成和字段集合会随之调整。",
+      "b2cProfile": "B2C 画像",
+      "b2bProfile": "B2B 画像",
+      "missingCount": "还有 {{count}} 个字段未填写",
+      "selectPlaceholder": "请选择…",
+      "genderMale": "男",
+      "genderFemale": "女",
+      "recomposePrompt": "根据字段重新生成",
+      "systemPromptAutoHint": "根据上方字段自动生成。可手动编辑覆盖，或点击重新生成。"
+    },
+    "segmentFields": {
+      "name": "姓名",
+      "gender": "性别",
+      "age": "年龄",
+      "location": "所在地",
+      "familyInfo": "家庭信息",
+      "personality": "性格",
+      "mbti": "MBTI",
+      "hobby": "爱好",
+      "profession": "职业",
+      "consumptionBehavior": "消费行为",
+      "usageBehavior": "使用行为",
+      "needs": "需求",
+      "problems": "痛点问题",
+      "companyName": "公司名称",
+      "industrySector": "行业 / 领域",
+      "businessUnit": "业务单元（BU）",
+      "department": "部门 / 事业部",
+      "jobTitle": "职位",
+      "leadershipStyle": "领导风格",
+      "strategicPartnerships": "战略合作伙伴",
+      "strategicPriorities": "战略重点（KRAs）",
+      "painPoints": "业务痛点"
     },
     "card": {
       "updated": "更新于 {{date}}",
@@ -284,6 +359,11 @@
     "tested": "已评估",
     "runTest": "运行评估",
     "reRun": "重新评估",
+    "selectPersonas": "选择人格",
+    "selectPersonasDesc": "最多选择 {{max}} 个人格来评估该创意。",
+    "selectedCount": "已选 {{count}} / {{max}}",
+    "noPersonas": "暂无可用人格",
+    "averageTab": "平均",
     "csvPreview": "CSV 预览",
     "evaluationResults": "评估结果",
     "overallScore": "总分",
@@ -323,6 +403,7 @@
     "emptyDesc": "上传文档、图片或其他文件到知识库。",
     "uploadButton": "上传文件",
     "uploading": "上传中...",
+    "uploadDisabled": "上传已禁用",
     "status": {
       "uploading": "上传中",
       "processing": "处理中",
@@ -345,6 +426,7 @@
     "sections": {
       "persona": "Persona",
       "preferences": "偏好设置",
+      "support": "帮助与反馈",
       "account": "账户"
     },
     "personaHome": "Persona",
@@ -358,6 +440,17 @@
     "themeLight": "浅色模式",
     "themeDark": "深色模式",
     "logout": "退出登录",
-    "logoutDesc": "在此设备上退出当前账户。"
+    "logoutDesc": "在此设备上退出当前账户。",
+    "feedback": {
+      "title": "应用反馈",
+      "description": "遇到问题或有改进建议？填写后我们会通过邮件收到你的反馈。",
+      "messageLabel": "反馈内容",
+      "messagePlaceholder": "请描述你遇到的问题或建议…",
+      "send": "发送反馈",
+      "sending": "发送中…",
+      "sent": "反馈已发送，感谢！",
+      "error": "暂时无法发送反馈，请稍后重试。",
+      "notConfigured": "反馈邮件服务尚未配置，请联系管理员。"
+    }
   }
 }

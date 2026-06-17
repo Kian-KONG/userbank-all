@@ -10,10 +10,20 @@ interface ThemeState {
   setDesignTheme: (theme: DesignTheme) => void;
 }
 
-function getInitialColorMode(): ColorMode {
-  const stored = localStorage.getItem('colorMode');
-  if (stored === 'dark' || stored === 'light') return stored;
+function getSystemColorMode(): ColorMode {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function hasUserColorChoice(): boolean {
+  const stored = localStorage.getItem('colorMode');
+  return stored === 'dark' || stored === 'light';
+}
+
+function getInitialColorMode(): ColorMode {
+  if (hasUserColorChoice()) {
+    return localStorage.getItem('colorMode') as ColorMode;
+  }
+  return getSystemColorMode();
 }
 
 function getInitialDesignTheme(): DesignTheme {
@@ -22,10 +32,14 @@ function getInitialDesignTheme(): DesignTheme {
   return 'concrete';
 }
 
-function applyTheme(colorMode: ColorMode, designTheme: DesignTheme) {
+function applyThemeToDom(colorMode: ColorMode, designTheme: DesignTheme) {
   const root = document.documentElement;
-  root.classList.toggle('dark', colorMode === 'dark' && designTheme === 'bosch');
+  root.classList.toggle('dark', colorMode === 'dark');
   root.setAttribute('data-theme', designTheme);
+}
+
+function applyTheme(colorMode: ColorMode, designTheme: DesignTheme) {
+  applyThemeToDom(colorMode, designTheme);
   localStorage.setItem('colorMode', colorMode);
   localStorage.setItem('designTheme', designTheme);
 }
@@ -49,3 +63,15 @@ export const useThemeStore = create<ThemeState>((set) => ({
       return { designTheme };
     }),
 }));
+
+// Follow OS color-scheme changes only when the user hasn't picked one.
+// As soon as the user toggles, applyTheme writes to localStorage and this
+// check becomes false, so system changes stop overriding the user's choice.
+if (!hasUserColorChoice()) {
+  const mql = window.matchMedia('(prefers-color-scheme: dark)');
+  mql.addEventListener('change', (event) => {
+    const next: ColorMode = event.matches ? 'dark' : 'light';
+    applyThemeToDom(next, useThemeStore.getState().designTheme);
+    useThemeStore.setState({ colorMode: next });
+  });
+}

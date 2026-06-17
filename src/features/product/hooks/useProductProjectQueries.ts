@@ -78,15 +78,17 @@ export function useRunProductProjectTestMutation() {
   const queryKeys = useOrgQueryKeys();
 
   return useMutation({
-    mutationFn: ({ id, personaId }: { id: string; personaId?: string }) =>
-      productProjectClient.test(id, personaId),
+    mutationFn: ({ id, personaIds }: { id: string; personaIds?: string[] }) =>
+      productProjectClient.test(id, personaIds),
     onSuccess: (result, variables) => {
       const current = queryClient.getQueryData<ProductProject>(queryKeys.productProject(variables.id));
       if (!current) return;
 
       syncProjectCache(queryClient, queryKeys, {
         ...current,
+        personaIds: variables.personaIds ?? current.personaIds,
         evaluation: result.evaluation,
+        evaluations: result.evaluations ?? null,
         status: 'tested',
       });
     },

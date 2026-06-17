@@ -3,7 +3,6 @@ import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
 import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
-import type { ProductChatResponse, MediaUploadResponse } from '../types/product';
 import { createError, createHttpError } from '@/lib/errors';
 import { mapPersona, mapDocument, mapConversation } from './adapters';
 import { parseChatSSE } from './sse-parser';
@@ -48,7 +47,6 @@ class ApiClient {
       payload.personaId = body.personaId;
     }
     if (body.conversationId) payload.conversationId = body.conversationId;
-    if (body.collection_id) payload.collection_id = body.collection_id;
     if (body.styleId) payload.styleId = body.styleId;
 
     const res = await fetchWithAuth(this.url(API_ENDPOINTS.CHAT), {
@@ -87,6 +85,7 @@ class ApiClient {
         temperature: req.temperature,
         avatar: req.avatar,
         newsEnabled: req.newsEnabled,
+        traits: req.traits,
         context: req.context,
       }),
     });
@@ -103,6 +102,7 @@ class ApiClient {
     if (req.temperature !== undefined) body.temperature = req.temperature;
     if (req.avatar !== undefined) body.avatar = req.avatar;
     if (req.newsEnabled !== undefined) body.newsEnabled = req.newsEnabled;
+    if (req.traits !== undefined) body.traits = req.traits;
     if (req.context !== undefined) body.context = req.context;
 
     const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${id}`, {
@@ -250,53 +250,6 @@ class ApiClient {
     return { blob: await res.blob(), filename };
   }
 
-  // ─── Product ──────────────────────────────────────────────────
-
-  async uploadMedia(file: File): Promise<MediaUploadResponse> {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PRODUCT_MEDIA_UPLOAD), {
-      method: 'POST',
-      body: formData,
-    });
-
-    await this.ensureOk(res, 'Failed to upload the media file.');
-
-    const data = await res.json();
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    return {
-      id: (data.mediaId as string) || (data.id as string) || '',
-      url: (data.url as string) || '',
-      type: ext && ['mp4', 'mov', 'webm', 'avi'].includes(ext) ? 'video' : 'image',
-      name: (data.filename as string) || file.name,
-    };
-  }
-
-  async productChat(body: {
-    messages: { role: string; content: string }[];
-    personaId?: string;
-    productId?: string;
-    media_ids?: string[];
-    collection_id?: string;
-  }): Promise<ProductChatResponse> {
-    const res = await fetchWithAuth(this.url(API_ENDPOINTS.PRODUCT_CHAT), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    await this.ensureOk(res, 'Unable to send your product chat message right now.');
-
-    const { answer, citations, usage } = await parseChatSSE(res);
-
-    return {
-      answer,
-      citations: citations || [],
-      usage: usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
-    };
-  }
-
   // ─── Share ─────────────────────────────────────────────────────
 
   async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
@@ -311,9 +264,41 @@ class ApiClient {
   }
 
   async getSharedConversation(shareId: string): Promise<any> {
-    const res = await fetchWithAuth(this.url(`/shared/${shareId}`));
+    const res = await fetch(this.url(`/shared/${shareId}`));
     await this.ensureOk(res, 'Failed to load the shared conversation.');
     return res.json();
+  }
+
+  // ─── Contact ───────────────────────────────────────────────────
+
+  private async postContact(
+    path: string,
+    body: unknown,
+    fallbackMessage: string,
+  ): Promise<{ ok: true }> {
+    const res = await fetchWithAuth(this.url(path), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    await this.ensureOk(res, fallbackMessage);
+    return res.json();
+  }
+
+  async contactBmcUx(body: { conversationId: string; message: string }): Promise<{ ok: true }> {
+    return this.postContact(
+      API_ENDPOINTS.CONTACT_BMC_UX,
+      body,
+      'Unable to send your BMC/UX request right now.',
+    );
+  }
+
+  async contactFeedback(body: { message: string; page?: string }): Promise<{ ok: true }> {
+    return this.postContact(
+      API_ENDPOINTS.CONTACT_FEEDBACK,
+      body,
+      'Unable to send your feedback right now.',
+    );
   }
 }
 

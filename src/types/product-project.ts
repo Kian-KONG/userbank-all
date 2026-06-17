@@ -12,8 +12,10 @@ export interface ProductProject {
   csvData: Record<string, unknown>[] | null;
   csvFilename: string | null;
   personaId: string | null;
+  personaIds: string[] | null;
   status: 'draft' | 'tested';
   evaluation: EvaluationResult | null;
+  evaluations: EvaluationResult[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,11 +53,13 @@ export interface CreateProjectRequest {
   csvData?: Record<string, unknown>[] | null;
   csvFilename?: string | null;
   personaId?: string | null;
+  personaIds?: string[] | null;
 }
 
 export interface TestResponse {
   text: string;
   evaluation: EvaluationResult;
+  evaluations?: EvaluationResult[];
 }
 
 export interface CsvUploadResponse {

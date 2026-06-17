@@ -30,10 +30,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   const traits = persona.traits;
   const documentsQuery = usePersonaDocumentsQuery(persona.id);
   const documents = documentsQuery.data ?? [];
-  const newsQuery = usePersonaNewsQuery(
-    persona.id,
-    Boolean(persona.newsEnabled) || isOrgPersona(persona),
-  );
+  const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
   const news = newsQuery.data ?? [];
   const newsLoading = newsQuery.isPending;
   const newsError = newsQuery.error ? t('persona.news.loadError') : null;
@@ -66,35 +63,19 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   }, [traits, persona]);
 
   const theyKnowItems = useMemo(() => {
-    if (documents.length > 0) {
-      const isSegmentationFile = (filename: string) => filename.includes('Segmentation');
-      const sorted = [...documents].sort((a, b) => {
-        const aIsSegmentation = isSegmentationFile(a.filename);
-        const bIsSegmentation = isSegmentationFile(b.filename);
-        if (aIsSegmentation && !bIsSegmentation) return 1;
-        if (!aIsSegmentation && bIsSegmentation) return -1;
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      });
-      return sorted.map((doc) => ({
-        id: doc.id,
-        text: doc.filename,
-        date: formatNewsDate(doc.createdAt),
-      }));
+    if (documents.length === 0) {
+      return [];
     }
 
-    const items =
-      (traits?.preferences?.length ? traits.preferences : undefined) ??
-      (traits?.goals?.length ? traits.goals : undefined) ??
-      (traits?.expertise?.length ? traits.expertise : undefined) ??
-      (persona.context?.topics?.length ? persona.context.topics : undefined) ??
-      [];
-    if (items.length === 0) return [];
-    return items.slice(0, 4).map((text, i) => ({
-      id: `${text}-${i}`,
-      text,
-      date: formatNewsDate(new Date(Date.now() - i * 86400000 * 7).toISOString()),
+    const sorted = [...documents].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+    return sorted.map((doc) => ({
+      id: doc.id,
+      text: doc.filename,
+      date: formatNewsDate(doc.createdAt),
     }));
-  }, [documents, traits, persona.context?.topics]);
+  }, [documents]);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">

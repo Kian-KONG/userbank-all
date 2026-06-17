@@ -1,9 +1,32 @@
 {
+  "user": {
+    "pageTitle": "Profile",
+    "subtitle": "View your account and organization details.",
+    "openProfile": "Open profile",
+    "anonymous": "Unnamed user",
+    "unavailable": "Unavailable",
+    "sections": {
+      "profile": "Profile",
+      "organization": "Organization",
+      "account": "Account"
+    },
+    "username": "Username",
+    "email": "Email",
+    "currentOrg": "Current organization",
+    "logout": "Sign out",
+    "logoutDesc": "Sign out of your account on this device."
+  },
   "common": {
     "loading": "Loading...",
     "saving": "Saving...",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "errorBoundary": {
+      "title": "Something went wrong",
+      "message": "An unexpected error occurred.",
+      "reload": "Reload page"
+    },
+    "openAssistPrompts": "Open assist prompts"
   },
   "errors": {
     "personaCreate": "Failed to create the persona.",
@@ -150,7 +173,23 @@
     "defaultPersona": "Default (no persona)",
     "copy": "Copy Chat",
     "copied": "Copied!",
+    "assistEmail": {
+      "title": "Contact BMC/UX for real user testing",
+      "description": "We will email your conversation summary to the BMC/UX team.",
+      "messageLabel": "Additional notes (required)",
+      "messagePlaceholder": "e.g. hoping to schedule usability testing next week…",
+      "send": "Send email",
+      "sending": "Sending…",
+      "sent": "Request sent",
+      "noConversation": "Send a message first before contacting BMC/UX.",
+      "error": "Unable to send the email right now. Please try again later.",
+      "notConfigured": "Email service is not configured yet. Please contact your administrator."
+    },
     "share": "Share Link",
+    "distill": {
+      "action": "Distill persona from chat",
+      "error": "Failed to distill persona from this conversation."
+    },
     "interviewLabel": "Interview",
     "interviewEmpty": "Ask an interview question.",
     "thought": "Thought",
@@ -223,7 +262,43 @@
       "newsTopics": "Tracked topics",
       "newsTopicsPlaceholder": "Comma-separated, e.g. Xiaomi Auto, AIoT",
       "newsLocale": "Locale",
-      "newsLocalePlaceholder": "e.g. zh-CN"
+      "newsLocalePlaceholder": "e.g. zh-CN",
+      "segment": "Persona Type",
+      "segmentB2C": "B2C (Consumer)",
+      "segmentB2B": "B2B (Business)",
+      "segmentHint": "Choose the audience type. Auto-generate and the field set adapt to your choice.",
+      "b2cProfile": "B2C Profile",
+      "b2bProfile": "B2B Profile",
+      "missingCount": "{{count}} field(s) still empty",
+      "selectPlaceholder": "Select...",
+      "genderMale": "Male",
+      "genderFemale": "Female",
+      "recomposePrompt": "Recompose from fields",
+      "systemPromptAutoHint": "Auto-composed from the fields above. Edit to override; recompose to regenerate."
+    },
+    "segmentFields": {
+      "name": "Name",
+      "gender": "Gender",
+      "age": "Age",
+      "location": "Location",
+      "familyInfo": "Family Information",
+      "personality": "Personality",
+      "mbti": "MBTI",
+      "hobby": "Hobby",
+      "profession": "Profession",
+      "consumptionBehavior": "Consumption Behavior",
+      "usageBehavior": "Usage Behavior",
+      "needs": "Needs",
+      "problems": "Problems",
+      "companyName": "Company Name",
+      "industrySector": "Industry / Sector",
+      "businessUnit": "Business Unit (BU)",
+      "department": "Department / Division",
+      "jobTitle": "Job Title",
+      "leadershipStyle": "Leadership Style",
+      "strategicPartnerships": "Strategic Partnerships",
+      "strategicPriorities": "Strategic Priorities (KRAs)",
+      "painPoints": "Pain Points"
     },
     "card": {
       "updated": "Updated {{date}}",
@@ -284,6 +359,11 @@
     "tested": "Tested",
     "runTest": "Run Evaluation",
     "reRun": "Re-evaluate",
+    "selectPersonas": "Select Personas",
+    "selectPersonasDesc": "Choose up to {{max}} personas to evaluate this idea.",
+    "selectedCount": "{{count}} / {{max}} selected",
+    "noPersonas": "No personas available",
+    "averageTab": "Average",
     "csvPreview": "CSV Preview",
     "evaluationResults": "Evaluation Results",
     "overallScore": "Overall Score",
@@ -323,6 +403,7 @@
     "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
     "uploadButton": "Upload Files",
     "uploading": "Uploading...",
+    "uploadDisabled": "Upload disabled",
     "status": {
       "uploading": "Uploading",
       "processing": "Processing",
@@ -345,6 +426,7 @@
     "sections": {
       "persona": "Persona",
       "preferences": "Preferences",
+      "support": "Help & feedback",
       "account": "Account"
     },
     "personaHome": "Persona",
@@ -358,6 +440,17 @@
     "themeLight": "Light mode",
     "themeDark": "Dark mode",
     "logout": "Sign out",
-    "logoutDesc": "Sign out of your account on this device."
+    "logoutDesc": "Sign out of your account on this device.",
+    "feedback": {
+      "title": "App feedback",
+      "description": "Found a problem or have a suggestion? We will receive it by email.",
+      "messageLabel": "Feedback",
+      "messagePlaceholder": "Describe the issue or suggestion…",
+      "send": "Send feedback",
+      "sending": "Sending…",
+      "sent": "Feedback sent. Thank you!",
+      "error": "Unable to send feedback right now. Please try again later.",
+      "notConfigured": "Feedback email is not configured yet. Please contact your administrator."
+    }
   }
 }

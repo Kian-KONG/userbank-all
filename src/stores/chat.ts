@@ -71,7 +71,7 @@ interface ChatState {
   selectedPersonaIds: string[];
   streamingPersonaId: string | null;
   interviewStyle: InterviewStyle;
-  send: (content: string, collectionId?: string, personaIds?: string[]) => Promise<void>;
+  send: (content: string, personaIds?: string[]) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersonaIds: (ids: string[]) => void;
   setSelectedPersonaIdsSilent: (ids: string[]) => void;
@@ -99,7 +99,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingPersonaId: null,
   interviewStyle: 'interview_b2b',
 
-  send: async (content, collectionId, personaIds) => {
+  send: async (content, personaIds) => {
     const { messages, conversationId, status, interviewStyle, selectedPersonaIds } = get();
     if (status === 'streaming') return;
 
@@ -156,7 +156,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
           apiClient.chat(
             {
               messages: apiMessages,
-              collection_id: collectionId,
               conversationId: conversationId ?? undefined,
               personaIds: effectivePersonaIds,
               styleId: interviewStyle,

@@ -1,11 +1,21 @@
 import { create } from 'zustand';
 
+export interface UserProfile {
+  sub: string | null;
+  name: string | null;
+  username: string | null;
+  email: string | null;
+  picture: string | null;
+}
+
 interface AuthState {
   token: string | null;
   organizationId: string | null;
   isAuthenticated: boolean;
+  profile: UserProfile | null;
   signOutFn: (() => void) | null;
   setSession: (token: string | null, organizationId?: string | null) => void;
+  setProfile: (profile: UserProfile | null) => void;
   setSignOutFn: (fn: (() => void) | null) => void;
   logout: () => void;
 }
@@ -14,17 +24,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   organizationId: null,
   isAuthenticated: false,
+  profile: null,
   signOutFn: null,
   setSession: (token, organizationId = null) => set({
     token,
     organizationId: token ? organizationId : null,
     isAuthenticated: !!token,
+    ...(token ? {} : { profile: null }),
   }),
+  setProfile: (profile) => set({ profile }),
   setSignOutFn: (fn) => set({ signOutFn: fn }),
   logout: () => {
     const fn = get().signOutFn;
     if (fn) fn();
-    set({ token: null, organizationId: null, isAuthenticated: false, signOutFn: null });
+    set({ token: null, organizationId: null, isAuthenticated: false, profile: null, signOutFn: null });
   },
 }));
 
