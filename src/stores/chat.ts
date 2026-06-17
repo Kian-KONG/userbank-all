@@ -70,6 +70,7 @@ interface ChatState {
   draftConversation: DraftConversation | null;
   selectedPersonaIds: string[];
   streamingPersonaId: string | null;
+  streamingMessageIds: string[];
   interviewStyle: InterviewStyle;
   send: (content: string, personaIds?: string[]) => Promise<void>;
   clearMessages: () => void;
@@ -97,6 +98,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   draftConversation: null,
   selectedPersonaIds: [],
   streamingPersonaId: null,
+  streamingMessageIds: [],
   interviewStyle: 'interview_b2b',
 
   send: async (content, personaIds) => {
@@ -143,6 +145,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       error: null,
       draftConversation: null,
       streamingPersonaId: effectivePersonaIds[0] ?? null,
+      streamingMessageIds: assistantMsgs.map((m) => m.id),
     });
 
     try {
@@ -202,6 +205,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversationTitle: nextTitle,
         selectedPersonaIds: effectivePersonaIds.length > 0 ? effectivePersonaIds : s.selectedPersonaIds,
         streamingPersonaId: null,
+        streamingMessageIds: [],
       }));
 
       if (newConversationId) {
@@ -214,6 +218,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         status: 'error',
         error: getErrorMessage(e, 'Unable to send your message right now.'),
         streamingPersonaId: null,
+        streamingMessageIds: [],
       });
     } finally {
       if (activeAbortController === ac) {
@@ -232,6 +237,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       conversationTitle: null,
       draftConversation: null,
       streamingPersonaId: null,
+      streamingMessageIds: [],
     });
   },
 
@@ -245,6 +251,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       conversationTitle: null,
       draftConversation: null,
       streamingPersonaId: null,
+      streamingMessageIds: [],
     });
   },
 
@@ -279,6 +286,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       conversationTitle: null,
       draftConversation: { personaIds, style },
       streamingPersonaId: null,
+      streamingMessageIds: [],
     });
   },
 
@@ -296,6 +304,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       status: 'idle',
       error: null,
       streamingPersonaId: null,
+      streamingMessageIds: [],
       ...(personaIds && personaIds.length > 0 ? { selectedPersonaIds: personaIds } : {}),
     });
   },

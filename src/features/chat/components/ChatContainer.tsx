@@ -44,7 +44,7 @@ export function ChatContainer({
   const error = useChatStore((s) => s.error);
   const send = useChatStore((s) => s.send);
   const selectedPersonaIds = useChatStore((s) => s.selectedPersonaIds);
-  const streamingPersonaId = useChatStore((s) => s.streamingPersonaId);
+  const streamingMessageIds = useChatStore((s) => s.streamingMessageIds);
   const conversationId = useChatStore((s) => s.conversationId);
   const conversationTitle = useChatStore((s) => s.conversationTitle);
   const draftConversation = useChatStore((s) => s.draftConversation);
@@ -256,9 +256,7 @@ export function ChatContainer({
             const msgPersona = msg.personaId ? personaMap.get(msg.personaId) : personaMap.get(selectedPersonaIds[0]);
             const isStreamingMsg = isStreaming
               && msg.role === 'assistant'
-              && (streamingPersonaId
-                ? msg.personaId === streamingPersonaId
-                : msg === messages[messages.length - 1]);
+              && streamingMessageIds.includes(msg.id);
             const duration =
               !isStreaming && msg.id === measuredMsgId ? streamDuration : undefined;
             return (
