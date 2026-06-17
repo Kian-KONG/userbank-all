@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js';
-import { db, documents, pool } from '../../plugins/db.js';
+import { db, documents, pool, vectorTypeName, vectorCast, vectorCosineOps } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 
 export interface ChunkMetadata {
@@ -26,6 +26,9 @@ interface ChunkRow {
 
 export async function ensureCollection(): Promise<void> {
   await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
+  const vecType = vectorTypeName();
+  const cast = vectorCast();
+  const ops = vectorCosineOps();
   await pool.query(`
     CREATE TABLE IF NOT EXISTS document_chunks (
       id TEXT PRIMARY KEY,
@@ -33,13 +36,13 @@ export async function ensureCollection(): Promise<void> {
       source_file TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding HALFVEC(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
+      embedding ${vecType}(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(document_id, chunk_index)
     )
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)');
-  await pool.query('CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)');
+  await pool.query(`CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding ${ops})`);
 }
 
 export async function upsertVectors(
@@ -62,6 +65,7 @@ export async function upsertVectors(
   if (chunks.length > 0) {
     const now = new Date().toISOString();
     const values: Array<string | number> = [];
+    const cast = vectorCast();
     const placeholders = chunks.map((chunk, index) => {
       const base = index * 6;
       values.push(
@@ -72,7 +76,7 @@ export async function upsertVectors(
         chunk.content,
         toVectorLiteral(vectors[index]),
       );
-      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}::halfvec, '${now}')`;
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}${cast}, '${now}')`;
     });
 
     await pool.query(
@@ -92,6 +96,7 @@ export async function search(vector: number[], groupId: string, topK: number = 1
     throw new Error(`Query vector has dimension ${vector.length}; expected ${env.VECTOR_STORE_DIMENSION}`);
   }
 
+  const cast = vectorCast();
   const result = await pool.query<ChunkRow>(
     `SELECT
         dc.id,
@@ -99,11 +104,11 @@ export async function search(vector: number[], groupId: string, topK: number = 1
         dc.source_file,
         dc.chunk_index,
         dc.content,
-        1 - (dc.embedding <=> $1::halfvec) AS score
+        1 - (dc.embedding <=> $1${cast}) AS score
       FROM document_chunks dc
       JOIN documents d ON d.id = dc.document_id
       WHERE d.group_id = $2
-      ORDER BY dc.embedding <=> $1::halfvec
+      ORDER BY dc.embedding <=> $1${cast}
       LIMIT $3`,
     [toVectorLiteral(vector), groupId, topK],
   );

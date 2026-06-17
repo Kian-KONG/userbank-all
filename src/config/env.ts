@@ -70,6 +70,9 @@ const envSchema = z.object({
   LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(2048),
+  // pgvector storage type: true = HALFVEC (pgvector >= 0.7, default);
+  // false = VECTOR (compatible with older pgvector such as Alibaba Cloud RDS).
+  VECTOR_STORE_HALFVEC: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 
   RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
   RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),

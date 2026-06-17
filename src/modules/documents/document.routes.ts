@@ -7,7 +7,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 import { getRedis } from '../../plugins/queue.js';
-import { pool } from '../../plugins/db.js';
+import { pool, vectorCast } from '../../plugins/db.js';
 import { embed } from '../indexing/embedding.client.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
@@ -163,7 +163,7 @@ export async function documentRoutes(app: FastifyInstance) {
     }
     const [vector] = vectors;
     await pool.query(
-      `UPDATE document_chunks SET content = $1, embedding = $2::halfvec WHERE document_id = $3 AND chunk_index = $4`,
+      `UPDATE document_chunks SET content = $1, embedding = $2${vectorCast()} WHERE document_id = $3 AND chunk_index = $4`,
       [content, JSON.stringify(vector), id, idx],
     );
 

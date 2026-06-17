@@ -93,9 +93,13 @@ function getMigrationStatements(): string[] {
     // The USING clause casts existing VECTOR rows to HALFVEC; for fresh
     // installs the type already matches and the cast is a no-op. The HNSW
     // index is dropped/recreated because ALTER TYPE invalidates it.
-    `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE HALFVEC(${env.VECTOR_STORE_DIMENSION}) USING embedding::halfvec(${env.VECTOR_STORE_DIMENSION})`,
+    env.VECTOR_STORE_HALFVEC
+      ? `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE HALFVEC(${env.VECTOR_STORE_DIMENSION}) USING embedding::halfvec(${env.VECTOR_STORE_DIMENSION})`
+      : `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE VECTOR(${env.VECTOR_STORE_DIMENSION}) USING embedding::vector(${env.VECTOR_STORE_DIMENSION})`,
     `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
-    `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)`,
+    env.VECTOR_STORE_HALFVEC
+      ? `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)`
+      : `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
     `CREATE TABLE IF NOT EXISTS reply_styles (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
