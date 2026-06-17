@@ -185,10 +185,10 @@ async function handleChat(
       if (persona) personaNames[persona.id] = persona.name;
     }
 
-    const firstUser = newMessages.find(m => m.role === 'user');
-    const userContent = typeof firstUser?.content === 'string'
-      ? firstUser.content
-      : JSON.stringify(firstUser?.content ?? '');
+    const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
+    const userContent = typeof lastUser?.content === 'string'
+      ? lastUser.content
+      : JSON.stringify(lastUser?.content ?? '');
 
     if (!isNewConversation && userContent.trim()) {
       await saveMessage(conversationId, 'user', userContent);

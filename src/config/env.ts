@@ -60,9 +60,9 @@ const envSchema = z.object({
   // .env is treated as "not configured" so the unified key still wins.
   EMBEDDING_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v2/embeddings'),
   EMBEDDING_API_KEY: z.string().default(boschAigcKeys.embedding ?? ''),
-  EMBEDDING_MODEL: z.string().default('qwen3-embedding-8b'),
+  EMBEDDING_MODEL: z.string().default('text-embedding-v3'),
 
-  RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/rerank'),
+  RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/rerank'),
   RERANKER_API_KEY: z.string().default(boschAigcKeys.reranker ?? ''),
   RERANKER_MODEL: z.string().default('qwen3-rerank'),
 
@@ -70,7 +70,7 @@ const envSchema = z.object({
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('deepseek-v4-pro'),
 
-  VECTOR_STORE_DIMENSION: z.coerce.number().default(2048),
+  VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
   // pgvector storage type: true = HALFVEC (pgvector >= 0.7, default);
   // false = VECTOR (compatible with older pgvector such as Alibaba Cloud RDS).
   VECTOR_STORE_HALFVEC: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
@@ -79,8 +79,8 @@ const envSchema = z.object({
   // changing dimension or switching from HALFVEC to VECTOR on old data.
   PURGE_LEGACY_DIMENSION_CHUNKS: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 
-  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.3),
-  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.2),
+  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
+  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),
 
   INDEXING_CONCURRENCY: z.coerce.number().default(5),
 

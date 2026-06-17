@@ -83,6 +83,8 @@ export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
     'X-Accel-Buffering': 'no',
   });
 
+  raw.socket?.setNoDelay(true);
+
   const results: GroupPersonaResult[] = [];
 
   try {
@@ -171,6 +173,8 @@ export async function writeSSE(options: SSEOptions): Promise<void> {
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
+
+  raw.socket?.setNoDelay(true);
 
   try {
     reader = stream.getReader();
