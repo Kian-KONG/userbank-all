@@ -21,6 +21,7 @@
     "saving": "Wird gespeichert...",
     "cancel": "Abbrechen",
     "close": "Schließen",
+    "selectAll": "Alle auswählen",
     "errorBoundary": {
       "title": "Etwas ist schiefgelaufen",
       "message": "Ein unerwarteter Fehler ist aufgetreten.",
@@ -37,6 +38,7 @@
     "projectCreate": "Projekt konnte nicht erstellt werden.",
     "projectDelete": "Projekt konnte nicht gelöscht werden.",
     "projectTestRun": "Projekttest konnte nicht ausgeführt werden.",
+    "projectUpdate": "Projekt konnte nicht aktualisiert werden.",
     "projectLoad": "Projekt konnte nicht geladen werden.",
     "projectsLoad": "Projekte konnten nicht geladen werden.",
     "csvUpload": "CSV-Datei konnte nicht hochgeladen werden."
@@ -362,6 +364,14 @@
     "selectPersonas": "Personas auswählen",
     "selectPersonasDesc": "Wählen Sie bis zu {{max}} Personas, um diese Idee zu bewerten.",
     "selectedCount": "{{count}} / {{max}} ausgewählt",
+    "evaluating": "Bewertung läuft...",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "batchEvaluate": "Auswahl bewerten",
+    "batchDelete": "Auswahl löschen",
+    "batchDeleteConfirm": "{{count}} ausgewählte Projekte löschen?",
+    "batchEvaluating": "Bewertung {{current}}/{{total}}...",
+    "viewDetails": "Details anzeigen",
     "noPersonas": "Keine Personas verfügbar",
     "averageTab": "Durchschnitt",
     "csvPreview": "CSV-Vorschau",
@@ -371,13 +381,11 @@
     "fields": {
       "name": "Projektname",
       "description": "Beschreibung",
-      "ideaDescription": "Ideenbeschreibung",
       "problemStatement": "Problemstellung",
       "valueProposition": "Wertversprechen",
       "competitiveLandscape": "Wettbewerbsumfeld & Differenzierung",
       "salesModel": "Vertriebsmodell",
-      "technicalFactors": "Technische Erfolgsfaktoren",
-      "targetAudience": "Zielgruppe"
+      "technicalFactors": "Technische Erfolgsfaktoren"
     },
     "dimensions": {
       "firstImpression": "Erster Eindruck",

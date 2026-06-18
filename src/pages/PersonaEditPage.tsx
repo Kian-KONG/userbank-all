@@ -17,6 +17,7 @@ import {
 } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
 import { isOrgPersona, type CreatePersonaRequest, type UpdatePersonaRequest } from '@/types/persona';
+import { useCanEditSystemPrompt } from '@/features/auth/hooks/useOrgFeatures';
 
 export function PersonaEditPage() {
   const { t } = useTranslation();
@@ -28,6 +29,7 @@ export function PersonaEditPage() {
   const deletePersonaMutation = useDeletePersonaMutation();
   const personas = personasQuery.data ?? [];
   const [error, setError] = useState<string | null>(null);
+  const canEditSystemPrompt = useCanEditSystemPrompt();
 
   const isNew = !id || id === 'new';
   const deleting = deletePersonaMutation.isPending;
@@ -61,7 +63,7 @@ export function PersonaEditPage() {
     if (!persona) return;
     try {
       await deletePersonaMutation.mutateAsync(persona.id);
-      navigate(-1 as any);
+      navigate(-1);
     } catch (e) {
       setError(getErrorMessage(e, t('errors.personaDelete')));
     }
@@ -122,6 +124,7 @@ export function PersonaEditPage() {
           onSave={handleSave}
           onUpdate={handleUpdate}
           onCancel={() => navigate(-1)}
+          showSystemPrompt={canEditSystemPrompt}
         >
           {!isNew && persona && (
             <>

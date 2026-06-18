@@ -2,13 +2,11 @@ export interface ProductProject {
   id: string;
   name: string;
   description: string;
-  ideaDescription: string;
   problemStatement: string;
   valueProposition: string;
   competitiveLandscape: string;
   salesModel: string;
   technicalFactors: string;
-  targetAudience: string;
   csvData: Record<string, unknown>[] | null;
   csvFilename: string | null;
   personaId: string | null;
@@ -43,13 +41,11 @@ export interface EvaluationResult {
 export interface CreateProjectRequest {
   name: string;
   description?: string;
-  ideaDescription?: string;
   problemStatement?: string;
   valueProposition?: string;
   competitiveLandscape?: string;
   salesModel?: string;
   technicalFactors?: string;
-  targetAudience?: string;
   csvData?: Record<string, unknown>[] | null;
   csvFilename?: string | null;
   personaId?: string | null;

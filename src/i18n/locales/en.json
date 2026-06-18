@@ -21,6 +21,7 @@
     "saving": "Saving...",
     "cancel": "Cancel",
     "close": "Close",
+    "selectAll": "Select All",
     "errorBoundary": {
       "title": "Something went wrong",
       "message": "An unexpected error occurred.",
@@ -37,6 +38,7 @@
     "projectCreate": "Failed to create the project.",
     "projectDelete": "Failed to delete the project.",
     "projectTestRun": "Failed to run the project test.",
+    "projectUpdate": "Failed to update the project.",
     "projectLoad": "Failed to load the project.",
     "projectsLoad": "Failed to load projects.",
     "csvUpload": "Failed to upload the CSV file."
@@ -362,6 +364,14 @@
     "selectPersonas": "Select Personas",
     "selectPersonasDesc": "Choose up to {{max}} personas to evaluate this idea.",
     "selectedCount": "{{count}} / {{max}} selected",
+    "evaluating": "Evaluating...",
+    "edit": "Edit",
+    "save": "Save",
+    "batchEvaluate": "Evaluate Selected",
+    "batchDelete": "Delete Selected",
+    "batchDeleteConfirm": "Delete {{count}} selected projects?",
+    "batchEvaluating": "Evaluating {{current}}/{{total}}...",
+    "viewDetails": "View Details",
     "noPersonas": "No personas available",
     "averageTab": "Average",
     "csvPreview": "CSV Preview",
@@ -371,13 +381,11 @@
     "fields": {
       "name": "Project Name",
       "description": "Description",
-      "ideaDescription": "Idea Description",
       "problemStatement": "Problem Statement",
       "valueProposition": "Value Proposition",
       "competitiveLandscape": "Competitive Landscape & Differentiation",
       "salesModel": "Sales Model",
-      "technicalFactors": "Technical Success Factors",
-      "targetAudience": "Target Audience"
+      "technicalFactors": "Technical Success Factors"
     },
     "dimensions": {
       "firstImpression": "First Impression",

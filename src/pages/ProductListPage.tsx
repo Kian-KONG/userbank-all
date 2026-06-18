@@ -4,15 +4,19 @@ import { useTranslation } from 'react-i18next';
 import {
   useDeleteProductProjectMutation,
   useProductProjectsQuery,
+  useRunProductProjectTestMutation,
   useUploadProductCsvMutation,
 } from '../features/product/hooks/useProductProjectQueries';
+import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '../lib/errors';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
-import { Plus, Upload, Trash2, Table2, RefreshCw } from 'lucide-react';
+import { Plus, Upload, Trash2, Table2, CheckSquare, Square, Zap, Loader2 } from 'lucide-react';
 import { PersonaTag } from '@/components/PersonaTag';
 import { getProjectOverallScore } from '@/features/product/lib/evaluation';
+import { ProductPersonaSelectModal } from '@/features/product/components/ProductPersonaSelectModal';
+import { productProjectClient } from '@/services/product-project-client';
 import type { CsvUploadResponse, ProductProject } from '../types/product-project';
 import { ROUTES } from '@/constants';
 
@@ -48,10 +52,7 @@ const EVALUATION_TAG_COLORS = {
 
 function evaluationTagStyle(status: ProductProject['status']): CSSProperties {
   const color = status === 'tested' ? EVALUATION_TAG_COLORS.evaluated : EVALUATION_TAG_COLORS.drafted;
-  return {
-    backgroundColor: `${color}33`,
-    color,
-  };
+  return { backgroundColor: `${color}33`, color };
 }
 
 function formatEvaluatedAt(iso: string, locale: string): string {
@@ -63,23 +64,13 @@ function evaluationLabel(project: ProductProject, locale: string, drafted: strin
   return formatEvaluatedAt(project.updatedAt, locale);
 }
 
-function ProjectListScore({
-  project,
-  unavailableTitle,
-}: {
-  project: ProductProject;
-  unavailableTitle: string;
-}) {
+function ProjectListScore({ project, unavailableTitle }: { project: ProductProject; unavailableTitle: string }) {
   const score = getProjectOverallScore(project);
-
   if (score == null) {
     return (
-      <span className="text-sm text-muted-foreground tabular-nums" title={unavailableTitle}>
-        —
-      </span>
+      <span className="text-sm text-muted-foreground tabular-nums" title={unavailableTitle}>—</span>
     );
   }
-
   return (
     <span className="text-sm font-semibold tabular-nums text-primary">
       {score}
@@ -93,18 +84,50 @@ export function ProductListPage() {
   const navigate = useNavigate();
   const projectsQuery = useProductProjectsQuery();
   const deleteProjectMutation = useDeleteProductProjectMutation();
+  const runTestMutation = useRunProductProjectTestMutation();
   const uploadCsvMutation = useUploadProductCsvMutation();
+  const personasQuery = usePersonasQuery();
+
   const projects = projectsQuery.data ?? [];
+  const personas = personasQuery.data ?? [];
   const loading = projectsQuery.isPending && projects.length === 0;
+
   const error = deleteProjectMutation.error
     ? getErrorMessage(deleteProjectMutation.error, t('errors.projectDelete'))
-    : projectsQuery.error
-      ? getErrorMessage(projectsQuery.error, t('errors.projectsLoad'))
+    : runTestMutation.error
+      ? getErrorMessage(runTestMutation.error, t('errors.projectTestRun'))
+      : projectsQuery.error
+        ? getErrorMessage(projectsQuery.error, t('errors.projectsLoad'))
       : null;
+
   const [csvData, setCsvData] = useState<CsvUploadResponse | null>(null);
   const [csvError, setCsvError] = useState<string | null>(null);
+  const [batchDeleteError, setBatchDeleteError] = useState<string | null>(null);
   const csvUploading = uploadCsvMutation.isPending;
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [evaluatingId, setEvaluatingId] = useState<string | null>(null);
+  const [batchEvaluating, setBatchEvaluating] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  const [evalModalOpen, setEvalModalOpen] = useState(false);
+  const [evalTarget, setEvalTarget] = useState<'batch' | string | null>(null);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === projects.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(projects.map(p => p.id)));
+    }
+  };
 
   const handleCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -124,7 +147,64 @@ export function ProductListPage() {
     navigate(ROUTES.IDEA_NEW, { state: csvData ?? undefined });
   };
 
+  const openEvaluate = (id: string) => {
+    setEvalTarget(id);
+    setEvalModalOpen(true);
+  };
+
+  const openBatchEvaluate = () => {
+    setEvalTarget('batch');
+    setEvalModalOpen(true);
+  };
+
+  const handleEvaluateConfirm = async (personaIds: string[]) => {
+    setEvalModalOpen(false);
+    if (evalTarget === 'batch') {
+      setBatchEvaluating(true);
+      const ids = Array.from(selectedIds);
+      for (let i = 0; i < ids.length; i++) {
+        setBatchProgress({ current: i + 1, total: ids.length });
+        try {
+          await runTestMutation.mutateAsync({ id: ids[i], personaIds });
+        } catch { /* continue */ }
+      }
+      setBatchEvaluating(false);
+      setBatchProgress(null);
+      setSelectedIds(new Set());
+      await projectsQuery.refetch();
+    } else if (evalTarget) {
+      setEvaluatingId(evalTarget);
+      try {
+        await runTestMutation.mutateAsync({ id: evalTarget, personaIds });
+      } catch { /* error shown via mutation */ }
+      setEvaluatingId(null);
+      setEvalTarget(null);
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!window.confirm(t('product.batchDeleteConfirm', { count: selectedIds.size }))) return;
+    const ids = Array.from(selectedIds);
+    setBatchDeleteError(null);
+    try {
+      await productProjectClient.batchRemove(ids);
+      setSelectedIds(new Set());
+      await projectsQuery.refetch();
+    } catch (err) {
+      setBatchDeleteError(getErrorMessage(err, t('errors.projectDelete')));
+    }
+  };
+
+  const handleDeleteOne = async (id: string) => {
+    try {
+      await deleteProjectMutation.mutateAsync(id);
+      setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
+    } catch { /* error shown via mutation */ }
+  };
+
   const columns = csvData?.rows?.[0] ? Object.keys(csvData.rows[0]) : [];
+  const allSelected = projects.length > 0 && selectedIds.size === projects.length;
 
   if (loading && projects.length === 0) {
     return <div className="flex justify-center py-16"><LoadingSpinner /></div>;
@@ -138,15 +218,9 @@ export function ProductListPage() {
           <p className="mt-1 text-sm text-muted-foreground">{t('product.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv"
-            onChange={handleCsvUpload}
-            className="hidden"
-          />
+          <input ref={fileInputRef} type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
           <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={csvUploading}>
-            {csvUploading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+            <Upload className="h-4 w-4" />
             {t('product.uploadCsv')}
           </Button>
           <Button size="sm" onClick={() => navigate(ROUTES.IDEA_NEW)}>
@@ -158,6 +232,7 @@ export function ProductListPage() {
 
       {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
       {!error && csvError && <div className="mb-4"><ErrorMessage message={csvError} /></div>}
+      {!error && !csvError && batchDeleteError && <div className="mb-4"><ErrorMessage message={batchDeleteError} /></div>}
 
       {csvData && (
         <div className="mb-6 rounded-sm bg-background overflow-hidden">
@@ -193,48 +268,121 @@ export function ProductListPage() {
         </div>
       )}
 
+      {selectedIds.size > 0 && (
+        <div className="mb-3 flex items-center gap-3 px-3 py-2 rounded-sm bg-accent/50">
+          <span className="text-sm text-muted-foreground">
+            {t('product.selectedCount', { count: selectedIds.size, max: projects.length })}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={openBatchEvaluate}
+            disabled={batchEvaluating}
+          >
+            {batchEvaluating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
+            {batchEvaluating && batchProgress
+              ? t('product.batchEvaluating', { current: batchProgress.current, total: batchProgress.total })
+              : t('product.batchEvaluate')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleBatchDelete}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {t('product.batchDelete')}
+          </Button>
+        </div>
+      )}
+
+      {projects.length > 0 && (
+        <div className="flex items-center gap-2 mb-2 px-1">
+          <button
+            type="button"
+            onClick={toggleSelectAll}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            {allSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+            {t('common.selectAll')}
+          </button>
+        </div>
+      )}
+
       {projects.length === 0 && !csvData && (
         <p className="py-12 text-center text-muted-foreground">{t('product.empty')}</p>
       )}
 
       <div className="divide-y divide-[#c3c3c4]">
-        {projects.map(p => (
-          <div
-            key={p.id}
-            onClick={() => navigate(`${ROUTES.IDEA}/test/${p.id}`)}
-            className="flex items-center gap-4 h-[66px] cursor-pointer hover:text-primary transition-colors group"
-          >
-            <ProductIcon name={p.name} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{p.name}</p>
-              {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
-            </div>
-            <div className="flex shrink-0 items-center gap-3">
-              <div className="min-w-[52px] text-center">
-                <ProjectListScore
-                  project={p}
-                  unavailableTitle={t('product.scoreUnavailableTitle')}
-                />
-              </div>
-              <div className="min-w-[108px] flex justify-center">
-                <PersonaTag
-                  className="inline-flex items-center justify-center text-center text-[11px] tabular-nums"
-                  style={evaluationTagStyle(p.status)}
-                  title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
-                >
-                  {evaluationLabel(p, i18n.language, t('product.drafted'))}
-                </PersonaTag>
-              </div>
-            </div>
-            <button
-              onClick={e => { e.stopPropagation(); void deleteProjectMutation.mutateAsync(p.id); }}
-              className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+        {projects.map(p => {
+          const isSelected = selectedIds.has(p.id);
+          const isEvaluating = evaluatingId === p.id;
+          return (
+            <div
+              key={p.id}
+              className="flex items-center gap-4 h-[66px] group"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+              <button
+                type="button"
+                onClick={() => toggleSelect(p.id)}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                {isSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+              </button>
+              <ProductIcon name={p.name} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{p.name}</p>
+                {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="min-w-[52px] text-center">
+                  <ProjectListScore project={p} unavailableTitle={t('product.scoreUnavailableTitle')} />
+                </div>
+                <button
+                  onClick={() => navigate(`${ROUTES.IDEA}/test/${p.id}`)}
+                  className="min-w-[108px] flex justify-center"
+                  title={t('product.viewDetails')}
+                >
+                  <PersonaTag
+                    className="inline-flex items-center justify-center text-center text-[11px] tabular-nums hover:opacity-80 transition-opacity"
+                    style={evaluationTagStyle(p.status)}
+                    title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
+                  >
+                    {evaluationLabel(p, i18n.language, t('product.drafted'))}
+                  </PersonaTag>
+                </button>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs h-7"
+                  disabled={isEvaluating || batchEvaluating}
+                  onClick={() => openEvaluate(p.id)}
+                >
+                  {isEvaluating ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Zap className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+                <button
+                  onClick={e => { e.stopPropagation(); handleDeleteOne(p.id); }}
+                  className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
+
+      <ProductPersonaSelectModal
+        open={evalModalOpen}
+        personas={personas}
+        onClose={() => { setEvalModalOpen(false); setEvalTarget(null); }}
+        onConfirm={handleEvaluateConfirm}
+      />
     </main>
   );
 }

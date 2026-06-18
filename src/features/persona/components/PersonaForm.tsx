@@ -28,6 +28,7 @@ interface Props {
   onUpdate: (id: string, req: UpdatePersonaRequest) => Promise<void>;
   onCancel: () => void;
   children?: React.ReactNode;
+  showSystemPrompt?: boolean;
 }
 
 const MODELS = ['deepseek-v4-pro', 'deepseek-chat'];
@@ -46,7 +47,7 @@ function initTraitValues(persona?: Persona | null): TraitValues {
   return values;
 }
 
-export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: Props) {
+export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, showSystemPrompt }: Props) {
   const { t } = useTranslation();
   const [segment, setSegment] = useState<PersonaSegment>(editing?.traits?.segment ?? 'B2C');
   const [name, setName] = useState(editing?.name ?? '');
@@ -438,6 +439,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
           </div>
 
           {/* System prompt */}
+          {showSystemPrompt !== false && (
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-sm font-medium">{t('persona.form.systemPrompt')}</label>
@@ -467,6 +469,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children }: P
             />
             <p className="text-xs text-muted-foreground">{t('persona.form.systemPromptAutoHint')}</p>
           </div>
+          )}
 
           <div className={cn(showAdvanced && 'border-t border-border pt-3')}>
             <button

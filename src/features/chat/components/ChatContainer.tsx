@@ -55,6 +55,7 @@ export function ChatContainer({
 
   const streamStartRef = useRef(0);
   const prevStatusRef = useRef(status);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [streamDuration, setStreamDuration] = useState(0);
   const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -105,6 +106,46 @@ export function ChatContainer({
       setMeasuredMsgId(null);
     }
   }, [status, messages]);
+
+  const prevMessagesLenRef = useRef(0);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const prevLen = prevMessagesLenRef.current;
+    prevMessagesLenRef.current = messages.length;
+
+    if (messages.length === 0) return;
+
+    const scrollToBottom = () => {
+      el.scrollTop = el.scrollHeight;
+    };
+
+    if (messages.length > prevLen) {
+      scrollToBottom();
+      return;
+    }
+
+    if (isStreaming) {
+      const lastEl = el.lastElementChild;
+      if (!lastEl) return;
+      const bottom = lastEl.getBoundingClientRect().bottom;
+      const container = el.getBoundingClientRect().bottom;
+      if (container - bottom <= 100) {
+        scrollToBottom();
+      }
+    }
+  }, [messages, isStreaming]);
+
+  useEffect(() => {
+    if (!loadingConversation && messages.length > 0) {
+      const el = scrollRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+        prevMessagesLenRef.current = messages.length;
+      }
+    }
+  }, [loadingConversation, messages.length]);
 
   const handleSend = (content: string) => {
     setStreamDuration(0);
@@ -232,7 +273,7 @@ export function ChatContainer({
         </div>
       </header>
 
-      <div className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
+      <div ref={scrollRef} className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
         {loadingConversation && (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner />

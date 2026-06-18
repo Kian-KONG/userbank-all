@@ -13,13 +13,11 @@ import { ROUTES } from '@/constants';
 const FIELDS: { key: string; i18n: string }[] = [
   { key: 'name', i18n: 'product.fields.name' },
   { key: 'description', i18n: 'product.fields.description' },
-  { key: 'ideaDescription', i18n: 'product.fields.ideaDescription' },
   { key: 'problemStatement', i18n: 'product.fields.problemStatement' },
   { key: 'valueProposition', i18n: 'product.fields.valueProposition' },
   { key: 'competitiveLandscape', i18n: 'product.fields.competitiveLandscape' },
   { key: 'salesModel', i18n: 'product.fields.salesModel' },
   { key: 'technicalFactors', i18n: 'product.fields.technicalFactors' },
-  { key: 'targetAudience', i18n: 'product.fields.targetAudience' },
 ];
 
 export function ProductFormPage() {
@@ -44,13 +42,11 @@ export function ProductFormPage() {
       const project = await createProjectMutation.mutateAsync({
         name: form.name.trim(),
         description: form.description.trim() || undefined,
-        ideaDescription: form.ideaDescription.trim() || undefined,
         problemStatement: form.problemStatement.trim() || undefined,
         valueProposition: form.valueProposition.trim() || undefined,
         competitiveLandscape: form.competitiveLandscape.trim() || undefined,
         salesModel: form.salesModel.trim() || undefined,
         technicalFactors: form.technicalFactors.trim() || undefined,
-        targetAudience: form.targetAudience.trim() || undefined,
         csvData: csvState?.rows ?? undefined,
         csvFilename: csvState?.filename ?? undefined,
       });
@@ -80,7 +76,7 @@ export function ProductFormPage() {
           {FIELDS.map(f => (
             <div key={f.key}>
               <label className="text-sm font-medium mb-1 block">{t(f.i18n)}</label>
-              {f.key === 'description' || f.key === 'ideaDescription' || f.key === 'problemStatement' || f.key === 'valueProposition' || f.key === 'competitiveLandscape' ? (
+              {f.key === 'description' || f.key === 'problemStatement' || f.key === 'valueProposition' || f.key === 'competitiveLandscape' ? (
                 <textarea
                   value={form[f.key]}
                   onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}

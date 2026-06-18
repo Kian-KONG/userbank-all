@@ -5,6 +5,7 @@ import {
   useDeleteProductProjectMutation,
   useProductProjectQuery,
   useRunProductProjectTestMutation,
+  useUpdateProductProjectMutation,
 } from '../features/product/hooks/useProductProjectQueries';
 import { usePersonasQuery } from '../features/persona/hooks/usePersonaQueries';
 import { ProductEvaluationResults } from '../features/product/components/ProductEvaluationResults';
@@ -17,6 +18,44 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
 import { ArrowLeft, Play, RefreshCw, Trash2 } from 'lucide-react';
+import type { ProductProject } from '@/types/product-project';
+
+function buildEditData(project: ProductProject): Record<string, string> {
+  return {
+    name: project.name,
+    description: project.description,
+    problemStatement: project.problemStatement,
+    valueProposition: project.valueProposition,
+    competitiveLandscape: project.competitiveLandscape,
+    salesModel: project.salesModel,
+    technicalFactors: project.technicalFactors,
+  };
+}
+
+function pickChangedFields(
+  editData: Record<string, string>,
+  project: ProductProject,
+): Record<string, string> {
+  const current: Record<string, string> = {
+    name: project.name,
+    description: project.description,
+    problemStatement: project.problemStatement,
+    valueProposition: project.valueProposition,
+    competitiveLandscape: project.competitiveLandscape,
+    salesModel: project.salesModel,
+    technicalFactors: project.technicalFactors,
+  };
+  const result: Record<string, string> = {};
+  const keys = Object.keys(editData);
+  for (const key of keys) {
+    const curValue = current[key] ?? '';
+    const next = editData[key]?.trim() ?? '';
+    if (next !== curValue && next.length > 0) {
+      result[key] = next;
+    }
+  }
+  return result;
+}
 
 export function ProductTestPage() {
   const { t } = useTranslation();
@@ -26,28 +65,37 @@ export function ProductTestPage() {
   const personasQuery = usePersonasQuery();
   const deleteProjectMutation = useDeleteProductProjectMutation();
   const runTestMutation = useRunProductProjectTestMutation();
+  const updateProjectMutation = useUpdateProductProjectMutation();
   const [showCsv, setShowCsv] = useState(false);
   const [personaModalOpen, setPersonaModalOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editData, setEditData] = useState<Record<string, string> | null>(null);
+  const [isEdited, setIsEdited] = useState(false);
 
   const currentProject = productProjectQuery.data ?? null;
   const evaluation = currentProject?.evaluation ?? null;
   const evaluations = currentProject?.evaluations ?? null;
   const loading = productProjectQuery.isPending && !currentProject;
   const testRunning = runTestMutation.isPending;
+  const saving = updateProjectMutation.isPending;
   const error = deleteProjectMutation.error
     ? getErrorMessage(deleteProjectMutation.error, t('errors.projectDelete'))
     : runTestMutation.error
       ? getErrorMessage(runTestMutation.error, t('errors.projectTestRun'))
-      : productProjectQuery.error
-        ? getErrorMessage(productProjectQuery.error, t('errors.projectLoad'))
-        : null;
+      : updateProjectMutation.error
+        ? getErrorMessage(updateProjectMutation.error, t('errors.projectUpdate'))
+        : productProjectQuery.error
+          ? getErrorMessage(productProjectQuery.error, t('errors.projectLoad'))
+          : null;
   const hasEvaluation = hasDisplayableEvaluation(evaluation);
+  const showReEvaluate = hasEvaluation && isEdited;
 
   const initialSelectedIds = currentProject?.personaIds
     ?? (currentProject?.personaId ? [currentProject.personaId] : []);
 
   const handleRunTest = (personaIds: string[]) => {
     if (!currentProject) return;
+    setIsEdited(false);
     runTestMutation.mutate({ id: currentProject.id, personaIds });
   };
 
@@ -56,9 +104,38 @@ export function ProductTestPage() {
     try {
       await deleteProjectMutation.mutateAsync(id);
       navigate(ROUTES.IDEA);
-    } catch {
+    } catch { return; }
+  };
+
+  const handleStartEdit = () => {
+    if (!currentProject) return;
+    setEditData(buildEditData(currentProject));
+    setEditing(true);
+  };
+
+  const handleEditChange = (key: string, value: string) => {
+    setEditData(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleCancelEdit = () => {
+    setEditing(false);
+    setEditData(null);
+  };
+
+  const handleSave = async () => {
+    if (!currentProject || !editData || !id) return;
+    const changed = pickChangedFields(editData, currentProject);
+    if (Object.keys(changed).length === 0) {
+      setEditing(false);
+      setEditData(null);
       return;
     }
+    try {
+      await updateProjectMutation.mutateAsync({ id, input: changed });
+      setEditing(false);
+      setEditData(null);
+      setIsEdited(true);
+    } catch { /* error shown via mutation.error */ }
   };
 
   if (loading) {
@@ -76,6 +153,13 @@ export function ProductTestPage() {
         hasEvaluation={hasEvaluation}
         showCsv={showCsv}
         onToggleCsv={() => setShowCsv((value) => !value)}
+        editing={editing}
+        editData={editData}
+        onEditChange={handleEditChange}
+        onStartEdit={handleStartEdit}
+        onSave={handleSave}
+        onCancelEdit={handleCancelEdit}
+        saving={saving}
       />
 
       {hasEvaluation && evaluation && (
@@ -95,14 +179,14 @@ export function ProductTestPage() {
         </button>
         <Button
           size="sm"
-          variant={hasEvaluation ? 'ghost' : 'default'}
+          variant={showReEvaluate ? 'default' : hasEvaluation ? 'ghost' : 'default'}
           onClick={() => setPersonaModalOpen(true)}
           disabled={testRunning}
         >
           {testRunning
             ? <RefreshCw className="h-4 w-4 animate-spin" />
             : <Play className="h-4 w-4" />}
-          {hasEvaluation ? t('product.reRun') : t('product.runTest')}
+          {showReEvaluate ? t('product.reRun') : hasEvaluation ? null : t('product.runTest')}
         </Button>
         <Button size="sm" variant="ghost" onClick={handleDelete}>
           <Trash2 className="h-4 w-4" />

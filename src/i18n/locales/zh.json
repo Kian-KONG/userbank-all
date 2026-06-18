@@ -21,6 +21,7 @@
     "saving": "保存中...",
     "cancel": "取消",
     "close": "关闭",
+    "selectAll": "全选",
     "errorBoundary": {
       "title": "出错了",
       "message": "发生了未预期的错误。",
@@ -37,6 +38,7 @@
     "projectCreate": "创建项目失败。",
     "projectDelete": "删除项目失败。",
     "projectTestRun": "运行项目评估失败。",
+    "projectUpdate": "更新项目失败。",
     "projectLoad": "加载项目失败。",
     "projectsLoad": "加载项目列表失败。",
     "csvUpload": "CSV 上传失败。"
@@ -362,6 +364,14 @@
     "selectPersonas": "选择人格",
     "selectPersonasDesc": "最多选择 {{max}} 个人格来评估该创意。",
     "selectedCount": "已选 {{count}} / {{max}}",
+    "evaluating": "评估中...",
+    "edit": "编辑",
+    "save": "保存",
+    "batchEvaluate": "批量评估",
+    "batchDelete": "删除所选",
+    "batchDeleteConfirm": "确认删除 {{count}} 个选中的项目？",
+    "batchEvaluating": "评估中 {{current}}/{{total}}...",
+    "viewDetails": "查看详情",
     "noPersonas": "暂无可用人格",
     "averageTab": "平均",
     "csvPreview": "CSV 预览",
@@ -371,13 +381,11 @@
     "fields": {
       "name": "项目名称",
       "description": "描述",
-      "ideaDescription": "创意描述",
       "problemStatement": "问题陈述",
       "valueProposition": "价值主张",
       "competitiveLandscape": "竞争格局与差异化",
       "salesModel": "销售模式",
-      "technicalFactors": "技术成功要素",
-      "targetAudience": "目标受众"
+      "technicalFactors": "技术成功要素"
     },
     "dimensions": {
       "firstImpression": "第一印象",

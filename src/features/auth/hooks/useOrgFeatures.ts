@@ -17,3 +17,8 @@ export function useCanUploadFiles(): boolean {
   const { data } = useOrgFeatures();
   return data?.canUploadFiles ?? true;
 }
+
+export function useCanEditSystemPrompt(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canEditSystemPrompt ?? false;
+}

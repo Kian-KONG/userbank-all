@@ -42,6 +42,16 @@ export const productProjectClient = {
     if (!res.ok) throw await createHttpError(res, 'Failed to delete the project.');
   },
 
+  async batchRemove(ids: string[]): Promise<{ deleted: number; total: number; errors?: { id: string; error: string }[] }> {
+    const res = await fetchWithAuth(`${BASE}/product/projects/batch-delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    });
+    if (!res.ok) throw await createHttpError(res, 'Failed to batch-delete projects.');
+    return res.json();
+  },
+
   async test(id: string, personaIds?: string[]): Promise<TestResponse> {
     const res = await fetchWithAuth(`${BASE}/product/projects/${id}/test`, {
       method: 'POST',
