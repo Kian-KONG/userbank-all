@@ -1,6 +1,5 @@
 import { FastifyInstance } from 'fastify';
 import { logtoMiddleware } from './logto.js';
-import type { LogtoUser } from './logto.js';
 import { signout, SignoutError } from './signout.service.js';
 
 const BEARER_PREFIX = 'Bearer ';

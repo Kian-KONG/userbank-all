@@ -10,6 +10,9 @@ import {
 } from '@react-pdf/renderer';
 import { marked, type Token, type Tokens } from 'marked';
 import { PDF_LOGO_SRC, PDF_UX_MARK_SRC } from './chat-pdf.assets.js';
+import { ensureChineseFont } from './chat-pdf.fonts.js';
+
+ensureChineseFont();
 
 export interface ChatPdfMessage {
   role: 'user' | 'assistant';
@@ -48,7 +51,7 @@ const styles = StyleSheet.create({
     paddingRight: '16mm',
     paddingBottom: '18mm',
     paddingLeft: '16mm',
-    fontFamily: 'Helvetica',
+    fontFamily: 'Noto Sans SC',
     fontSize: 12,
     lineHeight: 1.55,
     color: '#111827',
@@ -134,12 +137,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#0000000f',
   },
   codeBlockText: {
-    fontFamily: 'Courier',
+    fontFamily: 'Noto Sans SC',
     fontSize: 11,
     lineHeight: 1.45,
   },
   codespan: {
-    fontFamily: 'Courier',
+    fontFamily: 'Noto Sans SC',
     fontSize: 11,
   },
   bold: {

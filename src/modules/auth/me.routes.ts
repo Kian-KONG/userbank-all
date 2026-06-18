@@ -13,6 +13,7 @@ export async function meRoutes(app: FastifyInstance) {
     return reply.send({
       orgId: user.orgId,
       canUploadFiles: !(await isFileUploadDisabled(user.orgId)),
+      canEditSystemPrompt: user.accessMode === 'all',
     });
   });
 }

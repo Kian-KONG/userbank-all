@@ -218,13 +218,11 @@ export async function productRoutes(app: FastifyInstance) {
     properties: {
       name: { type: 'string' },
       description: { type: 'string' },
-      ideaDescription: { type: 'string' },
       problemStatement: { type: 'string' },
       valueProposition: { type: 'string' },
       competitiveLandscape: { type: 'string' },
       salesModel: { type: 'string' },
       technicalFactors: { type: 'string' },
-      targetAudience: { type: 'string' },
       csvData: {},
       csvFilename: { type: 'string' },
       personaId: { type: 'string' },
@@ -275,6 +273,31 @@ export async function productRoutes(app: FastifyInstance) {
     const deleted = await deleteProject(id);
     if (!deleted) return reply.status(404).send({ error: 'Project not found' });
     return reply.status(204).send();
+  });
+
+  // ─── Batch Delete ───
+
+  app.post('/product/projects/batch-delete', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const body = request.body as { ids?: string[] };
+    const ids = Array.isArray(body.ids) ? [...new Set(body.ids.filter((id): id is string => Boolean(id)))] : [];
+    if (ids.length === 0) return reply.status(400).send({ error: 'ids array is required' });
+    if (ids.length > 50) return reply.status(400).send({ error: 'At most 50 projects can be deleted at once' });
+
+    let deleted = 0;
+    const errors: { id: string; error: string }[] = [];
+    for (const id of ids) {
+      const existing = await getProject(id);
+      if (!existing) { errors.push({ id, error: 'not found' }); continue; }
+      if (existing.source === 'seed') { errors.push({ id, error: 'built-in projects cannot be deleted' }); continue; }
+      if (!canWriteProject(existing, orgId)) { errors.push({ id, error: 'not authorized' }); continue; }
+      await deleteProject(id);
+      deleted++;
+    }
+    return reply.send({ deleted, total: ids.length, errors: errors.length > 0 ? errors : undefined });
   });
 
   // ─── CSV Upload ───
@@ -336,13 +359,12 @@ export async function productRoutes(app: FastifyInstance) {
 
     const productText = [
       project.name ? `Product Name: ${project.name}` : '',
-      project.ideaDescription ? `Idea Description: ${project.ideaDescription}` : '',
+      project.description ? `Description: ${project.description}` : '',
       project.problemStatement ? `Problem Statement: ${project.problemStatement}` : '',
       project.valueProposition ? `Value Proposition: ${project.valueProposition}` : '',
       project.competitiveLandscape ? `Competitive Landscape: ${project.competitiveLandscape}` : '',
       project.salesModel ? `Sales Model: ${project.salesModel}` : '',
       project.technicalFactors ? `Technical Factors: ${project.technicalFactors}` : '',
-      project.targetAudience ? `Target Audience: ${project.targetAudience}` : '',
     ].filter(Boolean).join('\n');
 
     const runEvaluation = async (
