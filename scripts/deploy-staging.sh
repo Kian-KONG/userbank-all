@@ -89,7 +89,7 @@ compose_args=(-f "$COMPOSE_FILE")
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous staging stack..."
-  docker compose "${compose_args[@]}" --profile full down --remove-orphans 2>/dev/null || true
+  docker compose "${compose_args[@]}" down --remove-orphans 2>/dev/null || true
 fi
 
 if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
@@ -97,7 +97,7 @@ if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_STAG_IMAGE_REF:-userbank/api:staging}" "${WEB_STAG_IMAGE_REF:-userbank/web:staging}" 2>/dev/null || true
 fi
 
-up_args=(-d --profile full)
+up_args=(-d)
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   up_args+=(--build)
 fi
