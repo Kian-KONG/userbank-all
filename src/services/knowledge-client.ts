@@ -32,6 +32,28 @@ export const knowledgeClient = {
     return res.json();
   },
 
+  async getPageContent(docId: string, page: number): Promise<{ content: string }> {
+    const res = await fetchWithAuth(url(`/documents/${docId}/pages/${page}/content`));
+    await ensureOk(res, 'Failed to load page content.');
+    return res.json();
+  },
+
+  async getPageImageUrl(docId: string, page: number): Promise<{ url: string | null }> {
+    const res = await fetchWithAuth(url(`/documents/${docId}/pages/${page}/image-url`));
+    await ensureOk(res, 'Failed to load page image URL.');
+    return res.json();
+  },
+
+  async updatePage(docId: string, page: number, content: string): Promise<{ pageNumber: number; content: string }> {
+    const res = await fetchWithAuth(url(`/documents/${docId}/pages/${page}`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    });
+    await ensureOk(res, 'Failed to update the page.');
+    return res.json();
+  },
+
   async deleteDocument(id: string): Promise<void> {
     const res = await fetchWithAuth(url(`/documents/${id}`), {
       method: 'DELETE',

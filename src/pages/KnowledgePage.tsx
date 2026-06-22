@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Button } from '../components/ui/button';
@@ -487,6 +488,7 @@ interface DocumentRowProps {
 }
 
 function DocumentRow({ document: doc, onDelete, isDeleting }: DocumentRowProps) {
+  const navigate = useNavigate();
   const isProcessing = doc.status === 'pending' || doc.status === 'processing';
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
@@ -511,7 +513,10 @@ function DocumentRow({ document: doc, onDelete, isDeleting }: DocumentRowProps) 
   };
 
   return (
-    <Card className="bg-background">
+    <Card
+      className="bg-background cursor-pointer"
+      onClick={() => navigate(`/knowledge/documents/${doc.id}`)}
+    >
       <div className="flex items-center gap-4 h-[66px] px-4">
         <div className="shrink-0 flex items-center justify-center h-10 w-10">
           {doc.sourceType === 'image' ? (
@@ -548,7 +553,10 @@ function DocumentRow({ document: doc, onDelete, isDeleting }: DocumentRowProps) 
           size="icon"
           className="shrink-0"
           disabled={isProcessing || isDeleting}
-          onClick={() => onDelete(doc.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(doc.id);
+          }}
           aria-label={`Delete ${doc.filename}`}
         >
           <Trash2 className="h-4 w-4 text-destructive" />
