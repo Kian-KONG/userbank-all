@@ -12,6 +12,7 @@ import { useCanUploadFiles } from '../features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '../stores/auth';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
+import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '../lib/knowledge-document';
 import type { KnowledgeDocument } from '../types/knowledge';
 import {
   Upload,
@@ -650,10 +651,11 @@ function DocumentRow({
 }: DocumentRowProps) {
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const isOwner = Boolean(currentUserSub && doc.userId === currentUserSub);
+  const canManage = canManageKnowledgeDocument(doc, currentUserSub);
   const isIndexing = doc.status === 'pending' || doc.status === 'processing';
-  const canCancel = isOwner && isIndexing;
-  const canDelete = isOwner && !isIndexing;
+  const isOrphan = isLegacyOrphanDocument(doc);
+  const canCancel = canManage && isIndexing;
+  const canDelete = canManage && (!isIndexing || isOrphan);
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
@@ -720,6 +722,11 @@ function DocumentRow({
                 Indexing was cancelled. You can delete this document when ready.
               </p>
             )}
+            {isOrphan && isIndexing && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Legacy group upload with no owner. Any org member can cancel or delete it.
+              </p>
+            )}
           </div>
         </button>
 
@@ -746,8 +753,10 @@ function DocumentRow({
         {canDelete ? (
           confirmDelete ? (
             <div className="flex items-center gap-1 shrink-0 max-w-[280px]">
-              <span className="text-xs text-destructive font-medium line-clamp-2">
-                Delete &quot;{doc.filename}&quot;? This cannot be undone.
+              <span className="text-xs text-destructive font-medium line-clamp-3">
+                {isOrphan && isIndexing
+                  ? `Delete legacy document "${doc.filename}"? This will stop indexing and cannot be undone.`
+                  : `Delete "${doc.filename}"? This cannot be undone.`}
               </span>
               <Button
                 type="button"

@@ -7,6 +7,7 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
+import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '../lib/knowledge-document';
 import { useAuthStore } from '../stores/auth';
 import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -241,9 +242,10 @@ export function KnowledgeDocumentPage() {
   const doc = docQuery.data;
   const currentUserSub = useAuthStore((s) => s.profile?.sub);
   const isIndexing = doc?.status === 'pending' || doc?.status === 'processing';
-  const isOwner = Boolean(currentUserSub && doc?.userId === currentUserSub);
-  const canCancel = isOwner && isIndexing;
-  const canDelete = isOwner && !isIndexing;
+  const isOrphan = doc ? isLegacyOrphanDocument(doc) : false;
+  const canManage = doc ? canManageKnowledgeDocument(doc, currentUserSub) : false;
+  const canCancel = canManage && isIndexing;
+  const canDelete = canManage && (!isIndexing || isOrphan);
   const canEditDoc = Boolean(
     doc?.status === 'completed'
     && currentUserSub
@@ -365,6 +367,11 @@ export function KnowledgeDocumentPage() {
                   Indexing was cancelled. You can delete this document when ready.
                 </p>
               )}
+              {isOrphan && isIndexing && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Legacy group upload with no owner. Any org member can cancel or delete it.
+                </p>
+              )}
             </div>
           </div>
 
@@ -391,8 +398,10 @@ export function KnowledgeDocumentPage() {
             {canDelete ? (
               confirmDelete ? (
                 <div className="flex items-center gap-1">
-                  <span className="text-xs text-destructive font-medium max-w-[180px] line-clamp-2">
-                    Delete permanently?
+                  <span className="text-xs text-destructive font-medium max-w-[220px] line-clamp-3">
+                    {isOrphan && isIndexing
+                      ? 'Delete legacy document? This stops indexing permanently.'
+                      : 'Delete permanently?'}
                   </span>
                   <Button
                     type="button"
