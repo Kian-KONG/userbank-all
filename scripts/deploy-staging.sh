@@ -71,7 +71,7 @@ fi
 
 cd "$WEB_DIR"
 
-npm ci --silent
+npm ci
 
 export VITE_API_BASE_URL=/api
 export VITE_LOGTO_ENDPOINT=/logto
