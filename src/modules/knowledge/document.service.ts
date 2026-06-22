@@ -77,8 +77,9 @@ export async function insertChunks(
   }>,
 ): Promise<void> {
   const now = new Date().toISOString();
-  for (const c of chunks) {
-    await db.insert(knowledgeChunks).values({
+  if (chunks.length === 0) return;
+  await db.insert(knowledgeChunks).values(
+    chunks.map(c => ({
       id: `${documentId}:${c.pageNumber}`,
       documentId,
       pageNumber: c.pageNumber,
@@ -87,21 +88,21 @@ export async function insertChunks(
       textOssKey: c.textOssKey,
       imageOssKey: c.imageOssKey ?? null,
       createdAt: now,
-    });
-  }
+    })),
+  );
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {
   const doc = await getDocument(id);
   if (!doc) return false;
 
-  bm25RemoveDocument(id);
-  cosineRemoveDocument(id);
-
   await deleteDocumentFiles(doc.groupId, id).catch(() => {});
 
   await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
   await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
+
+  bm25RemoveDocument(id);
+  cosineRemoveDocument(id);
 
   return true;
 }

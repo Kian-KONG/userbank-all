@@ -5,6 +5,7 @@ import {
   cosineClear,
 } from './retriever/index.js';
 import { getAllChunksForIndex } from './document.service.js';
+import { pool } from '../../plugins/db.js';
 
 export async function loadRetrieverIndex(): Promise<void> {
   bm25Clear();
@@ -12,7 +13,6 @@ export async function loadRetrieverIndex(): Promise<void> {
 
   let total = 0;
 
-  const { pool } = await import('../../plugins/db.js');
   const { rows: groups } = await pool.query<{ group_id: string }>(
     `SELECT DISTINCT group_id FROM knowledge_documents WHERE status = 'completed'`,
   );

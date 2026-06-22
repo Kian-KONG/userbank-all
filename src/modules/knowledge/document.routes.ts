@@ -81,10 +81,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     try {
       const docId = await createDocument(filename, 'image', orgId, pageFiles.reduce((sum, f) => sum + f.buffer.length, 0));
 
-      for (let i = 0; i < pageFiles.length; i++) {
-        const pageNum = i + 1;
-        await uploadPageImage(orgId, docId, pageNum, pageFiles[i].buffer);
-      }
+      await Promise.all(
+        pageFiles.map((pf, i) => uploadPageImage(orgId, docId, i + 1, pf.buffer)),
+      );
 
       await getQueue('knowledge').add('knowledge-index-image', {
         documentId: docId,

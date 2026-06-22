@@ -46,7 +46,6 @@ export async function indexImage(
     const base64 = imageBuf.toString('base64');
     const desc = await describeImage(base64);
     texts.push(desc);
-    await uploadChunkText(groupId, documentId, pageNumber, desc, 'desc.txt');
   }
 
   const vectors = await embed(texts);

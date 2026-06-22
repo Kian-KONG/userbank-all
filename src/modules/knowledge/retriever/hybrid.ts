@@ -66,17 +66,17 @@ export async function retrieve(
 
   const candidates = merged.map(r => r.id);
 
-  const texts: string[] = [];
-  for (const chunkId of candidates) {
-    const [docId, pageStr] = chunkId.split(':');
-    const pageNumber = parseInt(pageStr, 10);
-    try {
-      const chunkText = await getChunkText(groupId, docId, pageNumber);
-      texts.push(chunkText);
-    } catch {
-      texts.push('');
-    }
-  }
+  const texts = await Promise.all(
+    candidates.map(async (chunkId) => {
+      const [docId, pageStr] = chunkId.split(':');
+      const pageNumber = parseInt(pageStr, 10);
+      try {
+        return await getChunkText(groupId, docId, pageNumber);
+      } catch {
+        return '';
+      }
+    }),
+  );
 
   const ranked = await rerank(query, texts, topK, { fallbackToSearchOrder: true });
 

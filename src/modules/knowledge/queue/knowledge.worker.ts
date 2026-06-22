@@ -37,70 +37,72 @@ async function markFailed(documentId: string, message: string): Promise<void> {
 
 async function processJob(job: Job<JobData>) {
   const jobName = job.name;
-  const data = job.data as any;
+  const documentId = (job.data as TextJobData).documentId;
 
   const rows = await db.select().from(knowledgeDocuments)
-    .where(eq(knowledgeDocuments.id, data.documentId)).limit(1);
+    .where(eq(knowledgeDocuments.id, documentId)).limit(1);
   const doc = rows[0];
 
   if (!doc) {
-    if ((data as TextJobData).filePath) {
-      await unlink((data as TextJobData).filePath).catch(() => {});
+    if (jobName === 'knowledge-index-text') {
+      await unlink((job.data as TextJobData).filePath).catch(() => {});
     }
-    console.warn(`Skipping stale job: Knowledge document ${data.documentId} no longer exists`);
+    console.warn(`Skipping stale job: Knowledge document ${documentId} no longer exists`);
     return;
   }
 
   if (doc.status === 'completed') {
-    if ((data as TextJobData).filePath) {
-      await unlink((data as TextJobData).filePath).catch(() => {});
+    if (jobName === 'knowledge-index-text') {
+      await unlink((job.data as TextJobData).filePath).catch(() => {});
     }
     return;
   }
 
   if (jobName === 'knowledge-index-text') {
-    const filePath = (data as TextJobData).filePath;
+    const tData = job.data as TextJobData;
+    const filePath = tData.filePath;
     try { await access(filePath); } catch {
-      await markFailed(data.documentId, `Temp file not found: ${filePath}`);
+      await markFailed(documentId, `Temp file not found: ${filePath}`);
       return;
     }
 
     try {
-      await markProcessing(data.documentId);
-      const chunks = await indexText(data.documentId, filePath, data.groupId);
-      await setPageCount(data.documentId, chunks.length);
-      await insertChunks(data.documentId, chunks);
-      bm25AddDocuments(chunks.map(c => ({ id: `${data.documentId}:${c.pageNumber}`, content: c.content })));
-      cosineAddVectors(chunks.map(c => ({ id: `${data.documentId}:${c.pageNumber}`, embedding: c.embedding })));
-      await markCompleted(data.documentId);
+      await markProcessing(documentId);
+      const chunks = await indexText(documentId, filePath, tData.groupId);
+      await setPageCount(documentId, chunks.length);
+      await insertChunks(documentId, chunks);
+      bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
+      cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
+      await markCompleted(documentId);
       await unlink(filePath).catch(() => {});
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      bm25RemoveDocument(data.documentId);
-      cosineRemoveDocument(data.documentId);
+      bm25RemoveDocument(documentId);
+      cosineRemoveDocument(documentId);
       const attempts = job.opts.attempts ?? 1;
       if (job.attemptsMade >= attempts) {
-        await markFailed(data.documentId, message);
+        await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});
       }
       throw err;
     }
   } else if (jobName === 'knowledge-index-image') {
+    const iData = job.data as ImageJobData;
     try {
-      await markProcessing(data.documentId);
-      const chunks = await indexImage(data.documentId, data.groupId, data.pageCount);
-      await setPageCount(data.documentId, chunks.length);
-      await insertChunks(data.documentId, chunks);
-      bm25AddDocuments(chunks.map(c => ({ id: `${data.documentId}:${c.pageNumber}`, content: c.content })));
-      cosineAddVectors(chunks.map(c => ({ id: `${data.documentId}:${c.pageNumber}`, embedding: c.embedding })));
-      await markCompleted(data.documentId);
+      await markProcessing(documentId);
+      const chunks = await indexImage(documentId, iData.groupId, iData.pageCount);
+      await setPageCount(documentId, chunks.length);
+      await insertChunks(documentId, chunks);
+      bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
+      cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
+      await markCompleted(documentId);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      bm25RemoveDocument(data.documentId);
-      cosineRemoveDocument(data.documentId);
+      bm25RemoveDocument(documentId);
+      cosineRemoveDocument(documentId);
       const attempts = job.opts.attempts ?? 1;
       if (job.attemptsMade >= attempts) {
-        await markFailed(data.documentId, message);
+        await markFailed(documentId, message);
       }
       throw err;
     }
