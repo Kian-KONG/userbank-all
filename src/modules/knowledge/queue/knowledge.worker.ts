@@ -2,7 +2,7 @@ import { Job, Worker } from 'bullmq';
 import { db } from '../../../plugins/db.js';
 import { getRedis } from '../../../plugins/queue.js';
 import { eq } from 'drizzle-orm';
-import { knowledgeV2Documents } from '../db/schema.js';
+import { knowledgeDocuments } from '../db/schema.js';
 import { indexText } from '../indexer/text-indexer.js';
 import { indexImage } from '../indexer/image-indexer.js';
 import {
@@ -39,15 +39,15 @@ async function processJob(job: Job<JobData>) {
   const jobName = job.name;
   const data = job.data as any;
 
-  const rows = await db.select().from(knowledgeV2Documents)
-    .where(eq(knowledgeV2Documents.id, data.documentId)).limit(1);
+  const rows = await db.select().from(knowledgeDocuments)
+    .where(eq(knowledgeDocuments.id, data.documentId)).limit(1);
   const doc = rows[0];
 
   if (!doc) {
     if ((data as TextJobData).filePath) {
       await unlink((data as TextJobData).filePath).catch(() => {});
     }
-    console.warn(`Skipping stale job: Knowledge V2 document ${data.documentId} no longer exists`);
+    console.warn(`Skipping stale job: Knowledge document ${data.documentId} no longer exists`);
     return;
   }
 
@@ -107,15 +107,15 @@ async function processJob(job: Job<JobData>) {
   }
 }
 
-export function startKnowledgeV2Worker() {
-  const worker = new Worker('indexing', processJob, {
+export function startKnowledgeWorker() {
+  const worker = new Worker('knowledge', processJob, {
     connection: getRedis(),
     concurrency: env.INDEXING_CONCURRENCY,
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 50 },
   });
   worker.on('failed', (job, err) => {
-    console.error(`Knowledge V2 job ${job?.id} failed:`, err?.message ?? String(err));
+    console.error(`Knowledge job ${job?.id} failed:`, err?.message ?? String(err));
   });
   return worker;
 }

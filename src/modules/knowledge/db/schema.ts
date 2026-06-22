@@ -1,6 +1,6 @@
 import { pgTable, text, integer } from 'drizzle-orm/pg-core';
 
-export const knowledgeV2Documents = pgTable('knowledge_v2_documents', {
+export const knowledgeDocuments = pgTable('knowledge_documents', {
   id: text('id').primaryKey(),
   filename: text('filename').notNull(),
   sourceType: text('source_type').$type<'text' | 'image'>().notNull(),
@@ -12,9 +12,9 @@ export const knowledgeV2Documents = pgTable('knowledge_v2_documents', {
   createdAt: text('created_at').notNull(),
 });
 
-export const knowledgeV2Chunks = pgTable('knowledge_v2_chunks', {
+export const knowledgeChunks = pgTable('knowledge_chunks', {
   id: text('id').primaryKey(),
-  documentId: text('document_id').notNull().references(() => knowledgeV2Documents.id, { onDelete: 'cascade' }),
+  documentId: text('document_id').notNull().references(() => knowledgeDocuments.id, { onDelete: 'cascade' }),
   pageNumber: integer('page_number').notNull(),
   content: text('content').notNull().default(''),
   embedding: text('embedding').notNull(),

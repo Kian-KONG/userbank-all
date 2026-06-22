@@ -2,8 +2,6 @@ import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { checkOssConnectivity } from './plugins/oss.js';
-import { startIndexingWorker } from './modules/indexing/indexing.worker.js';
-import { ensureCollection } from './modules/indexing/vectorStore.client.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
 
 // Load skills at startup to register them
@@ -11,8 +9,8 @@ import './modules/skills/persona-distiller.js';
 import './modules/skills/rag-strategy.js';
 import './modules/skills/memory-extractor.js';
 import './modules/skills/rag-trigger.js';
-import { startKnowledgeV2Worker } from './modules/knowledge-v2/queue/knowledge.worker.js';
-import { loadRetrieverIndex } from './modules/knowledge-v2/index.js';
+import { startKnowledgeWorker } from './modules/knowledge/queue/knowledge.worker.js';
+import { loadRetrieverIndex } from './modules/knowledge/index.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -41,10 +39,6 @@ async function checkRedis(): Promise<void> {
   await getRedis().ping();
 }
 
-async function checkVectorStore(): Promise<void> {
-  await ensureCollection();
-}
-
 async function checkOss(): Promise<void> {
   await checkOssConnectivity();
 }
@@ -59,11 +53,6 @@ async function main() {
     'redis',
     checkRedis,
     `Verify REDIS_URL (${env.REDIS_URL}) and REDIS_TLS/REDIS_PASSWORD settings.`,
-  );
-  await runStartupCheck(
-    'pgvector',
-    checkVectorStore,
-    `Verify DATABASE_URL (${env.DATABASE_URL}) and ensure extension 'vector' is available.`,
   );
   await runStartupCheck(
     'oss',
@@ -83,19 +72,15 @@ async function main() {
     }
   }, 60_000);
 
-  // ── Worker ────────────────────────────────────────────────────
-  const worker = startIndexingWorker();
-  worker.on('error', (err) => app.log.error({ err: err.message }, 'Worker error'));
+  // ── Knowledge Worker ───────────────────────────────────────
+  const knowledgeWorker = startKnowledgeWorker();
+  knowledgeWorker.on('error', (err) => app.log.error({ err: err.message }, 'Knowledge worker error'));
 
-  // ── Knowledge V2 Worker ───────────────────────────────────────
-  const kv2Worker = startKnowledgeV2Worker();
-  kv2Worker.on('error', (err) => app.log.error({ err: err.message }, 'Knowledge V2 worker error'));
-
-  // ── Knowledge V2 Retriever Index ──────────────────────────────
+  // ── Knowledge Retriever Index ──────────────────────────────
   try {
     await loadRetrieverIndex();
   } catch (err) {
-    app.log.warn({ err }, 'Failed to load knowledge-v2 retriever index (will be empty until first indexing completes)');
+    app.log.warn({ err }, 'Failed to load knowledge retriever index (will be empty until first indexing completes)');
   }
 
   // ── Graceful shutdown ─────────────────────────────────────────
@@ -108,8 +93,7 @@ async function main() {
     clearInterval(memCheck);
 
     // Close worker with 5s timeout
-    try { await Promise.race([worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'Worker close error'); }
-    try { await Promise.race([kv2Worker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'KV2 worker close error'); }
+    try { await Promise.race([knowledgeWorker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'Knowledge worker close error'); }
     // Close Fastify
     try { await app.close(); } catch (err) { app.log.warn({ err }, 'Fastify close error'); }
     // Disconnect Redis

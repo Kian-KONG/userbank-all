@@ -1,29 +1,5 @@
 import { pgTable, text, integer, doublePrecision, jsonb, boolean, primaryKey } from 'drizzle-orm/pg-core';
 
-export const documents = pgTable('documents', {
-  id: text('id').primaryKey(),
-  filename: text('filename').notNull(),
-  status: text('status').$type<'pending' | 'processing' | 'completed' | 'failed'>().notNull().default('pending'),
-  chunksCount: integer('chunks_count').default(0),
-  storagePath: text('storage_path'),
-  externalId: text('external_id'),
-  errorMessage: text('error_message'),
-  size: integer('size').default(0),
-  mimeType: text('mime_type'),
-  groupId: text('group_id'),
-  source: text('source').notNull().default('upload'),
-  createdAt: text('created_at').notNull(),
-});
-
-export const tasks = pgTable('tasks', {
-  id: text('id').primaryKey(),
-  documentId: text('document_id').notNull().references(() => documents.id),
-  type: text('type').notNull(),
-  status: text('status').$type<'pending' | 'processing' | 'completed' | 'failed'>().notNull().default('pending'),
-  errorMessage: text('error_message'),
-  createdAt: text('created_at').notNull(),
-});
-
 export const personas = pgTable('personas', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

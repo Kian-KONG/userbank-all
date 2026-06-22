@@ -1,7 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { getRedis } from '../../plugins/queue.js';
 import { pingDB } from '../../plugins/db.js';
-import { pingVectorStore } from '../indexing/vectorStore.client.js';
 import { checkOssConnectivity } from '../../plugins/oss.js';
 
 export async function healthRoutes(app: FastifyInstance) {
@@ -19,15 +18,6 @@ export async function healthRoutes(app: FastifyInstance) {
 
     const dbOk = await pingDB();
     checks.database = dbOk ? 'ok' : 'error: connection failed';
-
-    try {
-      await pingVectorStore();
-      checks.vectorStore = 'ok';
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      app.log.warn({ err: msg }, 'Vector store health check failed');
-      checks.vectorStore = `error: ${msg}`;
-    }
 
     try {
       await checkOssConnectivity();

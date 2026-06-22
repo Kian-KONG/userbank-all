@@ -3,10 +3,10 @@ import { writeFile, mkdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 
-const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge-v2');
+const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge');
 
 function prefixKey(groupId: string, documentId: string): string {
-  return `knowledge-v2/${groupId}/${documentId}`;
+  return `knowledge/${groupId}/${documentId}`;
 }
 
 function chunkKey(groupId: string, documentId: string, pageNumber: number, suffix: string): string {

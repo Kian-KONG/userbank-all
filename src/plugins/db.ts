@@ -38,8 +38,6 @@ export const pingDB = async (): Promise<boolean> => {
 };
 
 export {
-  documents,
-  tasks,
   personas,
   personaDocuments,
   personaNews,

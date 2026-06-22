@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '../../plugins/db.js';
 import { eq, desc, and } from 'drizzle-orm';
-import { knowledgeV2Documents, knowledgeV2Chunks } from './db/schema.js';
+import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
 import { deleteDocumentFiles } from './indexer/oss-storage.js';
 import { bm25RemoveDocument, cosineRemoveDocument } from './retriever/index.js';
 
@@ -18,15 +18,15 @@ export interface DocumentRow {
 }
 
 export async function listDocuments(groupId: string): Promise<DocumentRow[]> {
-  const rows = await db.select().from(knowledgeV2Documents)
-    .where(eq(knowledgeV2Documents.groupId, groupId))
-    .orderBy(desc(knowledgeV2Documents.createdAt));
+  const rows = await db.select().from(knowledgeDocuments)
+    .where(eq(knowledgeDocuments.groupId, groupId))
+    .orderBy(desc(knowledgeDocuments.createdAt));
   return rows as DocumentRow[];
 }
 
 export async function getDocument(id: string): Promise<DocumentRow | null> {
-  const rows = await db.select().from(knowledgeV2Documents)
-    .where(eq(knowledgeV2Documents.id, id)).limit(1);
+  const rows = await db.select().from(knowledgeDocuments)
+    .where(eq(knowledgeDocuments.id, id)).limit(1);
   return (rows[0] ?? null) as DocumentRow | null;
 }
 
@@ -38,7 +38,7 @@ export async function createDocument(
 ): Promise<string> {
   const id = randomUUID();
   const now = new Date().toISOString();
-  await db.insert(knowledgeV2Documents).values({
+  await db.insert(knowledgeDocuments).values({
     id,
     filename,
     sourceType,
@@ -55,15 +55,15 @@ export async function updateDocumentStatus(
   status: string,
   errorMsg?: string,
 ): Promise<void> {
-  await db.update(knowledgeV2Documents)
+  await db.update(knowledgeDocuments)
     .set({ status: status as 'pending', errorMsg: errorMsg ?? null })
-    .where(eq(knowledgeV2Documents.id, id));
+    .where(eq(knowledgeDocuments.id, id));
 }
 
 export async function setPageCount(id: string, pageCount: number): Promise<void> {
-  await db.update(knowledgeV2Documents)
+  await db.update(knowledgeDocuments)
     .set({ pageCount })
-    .where(eq(knowledgeV2Documents.id, id));
+    .where(eq(knowledgeDocuments.id, id));
 }
 
 export async function insertChunks(
@@ -78,7 +78,7 @@ export async function insertChunks(
 ): Promise<void> {
   const now = new Date().toISOString();
   for (const c of chunks) {
-    await db.insert(knowledgeV2Chunks).values({
+    await db.insert(knowledgeChunks).values({
       id: `${documentId}:${c.pageNumber}`,
       documentId,
       pageNumber: c.pageNumber,
@@ -100,8 +100,8 @@ export async function deleteDocument(id: string): Promise<boolean> {
 
   await deleteDocumentFiles(doc.groupId, id).catch(() => {});
 
-  await db.delete(knowledgeV2Chunks).where(eq(knowledgeV2Chunks.documentId, id));
-  await db.delete(knowledgeV2Documents).where(eq(knowledgeV2Documents.id, id));
+  await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
+  await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
 
   return true;
 }
@@ -112,9 +112,9 @@ export async function getDocumentPages(documentId: string): Promise<Array<{
   textOssKey: string;
   imageOssKey: string | null;
 }>> {
-  const rows = await db.select().from(knowledgeV2Chunks)
-    .where(eq(knowledgeV2Chunks.documentId, documentId))
-    .orderBy(knowledgeV2Chunks.pageNumber);
+  const rows = await db.select().from(knowledgeChunks)
+    .where(eq(knowledgeChunks.documentId, documentId))
+    .orderBy(knowledgeChunks.pageNumber);
   return rows.map(r => ({
     pageNumber: r.pageNumber,
     content: r.content,
@@ -133,22 +133,22 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
   imageOssKey: string | null;
 }>> {
   const rows = await db.select({
-    id: knowledgeV2Chunks.id,
-    documentId: knowledgeV2Chunks.documentId,
-    pageNumber: knowledgeV2Chunks.pageNumber,
-    content: knowledgeV2Chunks.content,
-    embedding: knowledgeV2Chunks.embedding,
-    textOssKey: knowledgeV2Chunks.textOssKey,
-    imageOssKey: knowledgeV2Chunks.imageOssKey,
-  }).from(knowledgeV2Chunks)
+    id: knowledgeChunks.id,
+    documentId: knowledgeChunks.documentId,
+    pageNumber: knowledgeChunks.pageNumber,
+    content: knowledgeChunks.content,
+    embedding: knowledgeChunks.embedding,
+    textOssKey: knowledgeChunks.textOssKey,
+    imageOssKey: knowledgeChunks.imageOssKey,
+  }).from(knowledgeChunks)
     .innerJoin(
-      knowledgeV2Documents,
+      knowledgeDocuments,
       and(
-        eq(knowledgeV2Chunks.documentId, knowledgeV2Documents.id),
-        eq(knowledgeV2Documents.groupId, groupId),
+        eq(knowledgeChunks.documentId, knowledgeDocuments.id),
+        eq(knowledgeDocuments.groupId, groupId),
       ),
     )
-    .orderBy(knowledgeV2Chunks.documentId, knowledgeV2Chunks.pageNumber);
+    .orderBy(knowledgeChunks.documentId, knowledgeChunks.pageNumber);
 
   return rows.map(r => ({
     id: r.id,
@@ -159,4 +159,22 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     textOssKey: r.textOssKey,
     imageOssKey: r.imageOssKey,
   }));
+}
+
+export async function getAllChunksForNativeRag(groupId: string): Promise<Array<{
+  documentId: string;
+  filename: string;
+  content: string;
+  pageNumber: number;
+}>> {
+  const rows = await db.select({
+    documentId: knowledgeDocuments.id,
+    filename: knowledgeDocuments.filename,
+    content: knowledgeChunks.content,
+    pageNumber: knowledgeChunks.pageNumber,
+  }).from(knowledgeChunks)
+    .innerJoin(knowledgeDocuments, eq(knowledgeChunks.documentId, knowledgeDocuments.id))
+    .where(eq(knowledgeDocuments.groupId, groupId))
+    .orderBy(knowledgeDocuments.id, knowledgeChunks.pageNumber);
+  return rows;
 }

@@ -4,7 +4,7 @@ import Redis from 'ioredis';
 import { env } from '../config/env.js';
 
 let _connection: Redis | null = null;
-let _queue: Queue | null = null;
+const _queues = new Map<string, Queue>();
 let _events: QueueEvents | null = null;
 
 function getConnection(): Redis {
@@ -37,11 +37,13 @@ export function getRedis(): Redis {
   return getConnection();
 }
 
-export function getQueue(): Queue {
-  if (!_queue) {
-    _queue = new Queue('indexing', { connection: getConnection() });
+export function getQueue(name = 'indexing'): Queue {
+  let queue = _queues.get(name);
+  if (!queue) {
+    queue = new Queue(name, { connection: getConnection() });
+    _queues.set(name, queue);
   }
-  return _queue;
+  return queue;
 }
 
 export function getQueueEvents(): QueueEvents {
@@ -51,8 +53,8 @@ export function getQueueEvents(): QueueEvents {
   return _events;
 }
 
-export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<void>) {
-  return new Worker<T>('indexing', processor, {
+export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<void>, queueName = 'indexing') {
+  return new Worker<T>(queueName, processor, {
     connection: getConnection(),
     concurrency: env.INDEXING_CONCURRENCY,
     removeOnComplete: { count: 100 },
@@ -61,8 +63,11 @@ export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<vo
 }
 
 export async function disconnectRedis(): Promise<void> {
+  for (const queue of _queues.values()) {
+    try { await queue.close(); } catch { /* */ }
+  }
+  _queues.clear();
   try { await _connection?.quit(); } catch { /* */ }
   _connection = null;
-  _queue = null;
   _events = null;
 }

@@ -194,7 +194,7 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload'`,
     `ALTER TABLE product_projects DROP COLUMN IF EXISTS idea_description`,
     `ALTER TABLE product_projects DROP COLUMN IF EXISTS target_audience`,
-    `CREATE TABLE IF NOT EXISTS knowledge_v2_documents (
+    `CREATE TABLE IF NOT EXISTS knowledge_documents (
       id TEXT PRIMARY KEY,
       filename TEXT NOT NULL,
       source_type TEXT NOT NULL,
@@ -205,9 +205,9 @@ function getMigrationStatements(): string[] {
       error_msg TEXT,
       created_at TEXT NOT NULL
     )`,
-    `CREATE TABLE IF NOT EXISTS knowledge_v2_chunks (
+    `CREATE TABLE IF NOT EXISTS knowledge_chunks (
       id TEXT PRIMARY KEY,
-      document_id TEXT NOT NULL REFERENCES knowledge_v2_documents(id) ON DELETE CASCADE,
+      document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
       page_number INTEGER NOT NULL,
       content TEXT NOT NULL DEFAULT '',
       embedding HALFVEC(1024) NOT NULL,
@@ -216,7 +216,7 @@ function getMigrationStatements(): string[] {
       created_at TEXT NOT NULL,
       UNIQUE(document_id, page_number)
     )`,
-    `CREATE INDEX IF NOT EXISTS kv2_chunks_doc_idx ON knowledge_v2_chunks (document_id, page_number)`,
+    `CREATE INDEX IF NOT EXISTS knowledge_chunks_doc_idx ON knowledge_chunks (document_id, page_number)`,
     `DROP TABLE IF EXISTS shared_conversations`,
     `DROP TABLE IF EXISTS orgs`,
   ];

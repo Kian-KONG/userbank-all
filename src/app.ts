@@ -3,7 +3,6 @@ import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { env } from './config/env.js';
-import { documentRoutes } from './modules/documents/document.routes.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { personaRoutes } from './modules/persona/persona.routes.js';
@@ -14,7 +13,7 @@ import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
 import { meRoutes } from './modules/auth/me.routes.js';
 import { signoutRoutes } from './modules/auth/signout.routes.js';
 import { contactRoutes } from './modules/contact/contact.routes.js';
-import { knowledgeV2DocumentRoutes } from './modules/knowledge-v2/document.routes.js';
+import { knowledgeDocumentRoutes } from './modules/knowledge/document.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -48,7 +47,6 @@ export async function buildApp() {
   await app.register(devAuthRoutes);
   await app.register(signoutRoutes);
   await app.register(meRoutes);
-  await app.register(documentRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);
   await app.register(contactRoutes);
@@ -57,7 +55,7 @@ export async function buildApp() {
   await app.register(productRoutes);
 
   await app.register(avatarRoutes);
-  await app.register(knowledgeV2DocumentRoutes);
+  await app.register(knowledgeDocumentRoutes);
 
   return app;
 }

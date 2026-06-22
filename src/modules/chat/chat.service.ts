@@ -1,9 +1,8 @@
 import { embed } from '../indexing/embedding.client.js';
-import { getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { complete } from './llm.client.js';
-import { retrieve } from '../knowledge-v2/retriever/hybrid.js';
+import { retrieve } from '../knowledge/retriever/hybrid.js';
 import { saveMessage, type ChatCitation } from './context.js';
-import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
+import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
@@ -101,22 +100,19 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
   let ragChunks: string[] | undefined;
-  let nativeRAGChunks: { documentId: string; filename: string; content: string; index: number }[] | undefined;
+  let nativeRAGChunks: { documentId: string; filename: string; content: string; pageNumber: number }[] | undefined;
   let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
-    let allChunks = await getCachedDocChunks(groupId);
-    if (!allChunks) {
-      allChunks = await getDocumentChunks(groupId);
-      setCachedDocChunks(groupId, allChunks).catch(() => {});
-    }
-    nativeRAGChunks = allChunks;
+    const { getAllChunksForNativeRag } = await import('../knowledge/document.service.js');
+    const chunks = await getAllChunksForNativeRag(groupId);
+    nativeRAGChunks = chunks;
     ragChunks = undefined;
     const seen = new Set<string>();
-    for (const c of allChunks) {
+    for (const c of chunks) {
       if (!seen.has(c.documentId)) {
         seen.add(c.documentId);
-        citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.index });
+        citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.pageNumber });
       }
     }
   } else {

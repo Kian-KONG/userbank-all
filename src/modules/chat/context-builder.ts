@@ -18,7 +18,7 @@ export interface NativeRAGChunk {
   documentId: string;
   filename: string;
   content: string;
-  index: number;
+  pageNumber: number;
 }
 
 export interface ContextHistoryMessage extends ChatMessage {
@@ -87,10 +87,10 @@ export function formatRAGSection(chunks: string[], docTitle?: string): string {
 
 export function formatNativeRAGSection(allChunks: NativeRAGChunk[], tokenBudget: number): { section: string; included: number; total: number } {
   if (allChunks.length === 0) return { section: '', included: 0, total: 0 };
-  const byDoc = new Map<string, { filename: string; chunks: { index: number; content: string }[] }>();
+  const byDoc = new Map<string, { filename: string; chunks: { pageNumber: number; content: string }[] }>();
   for (const c of allChunks) {
     if (!byDoc.has(c.documentId)) byDoc.set(c.documentId, { filename: c.filename, chunks: [] });
-    byDoc.get(c.documentId)!.chunks.push({ index: c.index, content: c.content });
+    byDoc.get(c.documentId)!.chunks.push({ pageNumber: c.pageNumber, content: c.content });
   }
   let docSections = '', usedTokens = 0, included = 0;
   const total = allChunks.length;
@@ -100,7 +100,7 @@ export function formatNativeRAGSection(allChunks: NativeRAGChunk[], tokenBudget:
     if (usedTokens >= tokenBudget) break;
     let chunkContent = '', docChunksIncluded = 0;
     for (const c of chunks) {
-      const chunkXml = `  <chunk index="${c.index}">${c.content.trim()}</chunk>\n`;
+      const chunkXml = `  <chunk page="${c.pageNumber}">${c.content.trim()}</chunk>\n`;
       const chunkTokens = estimateTokens(chunkXml);
       if (usedTokens + chunkTokens > tokenBudget) break;
       chunkContent += chunkXml;

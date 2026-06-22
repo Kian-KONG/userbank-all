@@ -16,9 +16,9 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 
-export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
+export async function knowledgeDocumentRoutes(app: FastifyInstance) {
   // ─── Text Upload ──────────────────────────────────────────────
-  app.post('/knowledge-v2/documents/upload/text', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.post('/documents/upload/text', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
@@ -33,7 +33,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
 
     try {
       const docId = await createDocument(data.filename, 'text', orgId, buffer.length);
-      await getQueue().add('knowledge-index-text', {
+      await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
         filePath: tmpFile,
         groupId: orgId,
@@ -49,7 +49,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── Image Upload ─────────────────────────────────────────────
-  app.post('/knowledge-v2/documents/upload/image', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.post('/documents/upload/image', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
@@ -86,7 +86,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
         await uploadPageImage(orgId, docId, pageNum, pageFiles[i].buffer);
       }
 
-      await getQueue().add('knowledge-index-image', {
+      await getQueue('knowledge').add('knowledge-index-image', {
         documentId: docId,
         groupId: orgId,
         pageCount,
@@ -102,7 +102,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── Status ───────────────────────────────────────────────────
-  app.get('/knowledge-v2/documents/status/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.get('/documents/status/:taskId', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { taskId } = request.params as { taskId: string };
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
@@ -122,7 +122,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── List ─────────────────────────────────────────────────────
-  app.get('/knowledge-v2/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.get('/documents', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
@@ -132,7 +132,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── Detail ───────────────────────────────────────────────────
-  app.get('/knowledge-v2/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.get('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
@@ -147,7 +147,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── Single Page ──────────────────────────────────────────────
-  app.get('/knowledge-v2/documents/:id/pages/:page', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.get('/documents/:id/pages/:page', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id, page } = request.params as { id: string; page: string };
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
@@ -166,7 +166,7 @@ export async function knowledgeV2DocumentRoutes(app: FastifyInstance) {
   });
 
   // ─── Delete ───────────────────────────────────────────────────
-  app.delete('/knowledge-v2/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);

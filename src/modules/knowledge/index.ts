@@ -14,7 +14,7 @@ export async function loadRetrieverIndex(): Promise<void> {
 
   const { pool } = await import('../../plugins/db.js');
   const { rows: groups } = await pool.query<{ group_id: string }>(
-    `SELECT DISTINCT group_id FROM knowledge_v2_documents WHERE status = 'completed'`,
+    `SELECT DISTINCT group_id FROM knowledge_documents WHERE status = 'completed'`,
   );
 
   for (const { group_id } of groups) {
@@ -30,9 +30,9 @@ export async function loadRetrieverIndex(): Promise<void> {
         total += chunks.length;
       }
     } catch (err) {
-      console.warn(`[knowledge-v2] Failed to load index for group ${group_id}:`, err);
+      console.warn(`[knowledge] Failed to load index for group ${group_id}:`, err);
     }
   }
 
-  console.info(`[knowledge-v2] Retriever index loaded: ${total} chunks from ${groups.length} groups`);
+  console.info(`[knowledge] Retriever index loaded: ${total} chunks from ${groups.length} groups`);
 }
