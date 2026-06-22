@@ -19,6 +19,12 @@ async function ensureOk(response: Response, fallbackMessage: string): Promise<vo
   }
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException('Upload cancelled', 'AbortError');
+  }
+}
+
 export const knowledgeClient = {
   async listDocuments(): Promise<KnowledgeDocument[]> {
     const res = await fetchWithAuth(url('/documents'));
@@ -65,6 +71,14 @@ export const knowledgeClient = {
     return res.json();
   },
 
+  async cancelDocument(id: string): Promise<{ taskId: string; status: string; message: string }> {
+    const res = await fetchWithAuth(url(`/documents/${id}/cancel`), {
+      method: 'POST',
+    });
+    await ensureOk(res, 'Failed to cancel document indexing.');
+    return res.json();
+  },
+
   async deleteDocument(id: string): Promise<void> {
     const res = await fetchWithAuth(url(`/documents/${id}`), {
       method: 'DELETE',
@@ -75,16 +89,20 @@ export const knowledgeClient = {
   async uploadText(
     file: File,
     onProgress?: (pct: number) => void,
+    signal?: AbortSignal,
   ): Promise<KnowledgeDocumentUploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
     onProgress?.(10);
+    throwIfAborted(signal);
 
     const res = await fetchWithAuth(url('/documents/upload/text'), {
       method: 'POST',
       body: formData,
+      signal,
     });
     onProgress?.(90);
+    throwIfAborted(signal);
 
     await ensureOk(res, 'Failed to upload the document.');
     onProgress?.(100);
@@ -95,6 +113,7 @@ export const knowledgeClient = {
     pages: { pageNumber: number; file: File }[],
     filename: string,
     onProgress?: (pct: number) => void,
+    signal?: AbortSignal,
   ): Promise<KnowledgeDocumentUploadResponse> {
     const formData = new FormData();
     formData.append('filename', filename);
@@ -105,12 +124,15 @@ export const knowledgeClient = {
       formData.append(key, page.file);
     }
     onProgress?.(10);
+    throwIfAborted(signal);
 
     const res = await fetchWithAuth(url('/documents/upload/image'), {
       method: 'POST',
       body: formData,
+      signal,
     });
     onProgress?.(90);
+    throwIfAborted(signal);
 
     await ensureOk(res, 'Failed to upload the image pages.');
     onProgress?.(100);
@@ -120,13 +142,17 @@ export const knowledgeClient = {
   async pollStatus(
     taskId: string,
     onProgress?: (pct: number) => void,
+    signal?: AbortSignal,
   ): Promise<KnowledgeDocumentStatusResponse> {
     const maxAttempts = 60;
     let attempts = 0;
 
     while (attempts < maxAttempts) {
+      throwIfAborted(signal);
       await new Promise((r) => setTimeout(r, 1000));
-      const res = await fetchWithAuth(url(`/documents/status/${taskId}`));
+      throwIfAborted(signal);
+
+      const res = await fetchWithAuth(url(`/documents/status/${taskId}`), { signal });
 
       if (!res.ok) {
         throw await createHttpError(res, 'Failed to read document indexing status.');
@@ -135,7 +161,11 @@ export const knowledgeClient = {
       const status: KnowledgeDocumentStatusResponse = await res.json();
       onProgress?.(Math.min((attempts / maxAttempts) * 100, 100));
 
-      if (status.status === 'completed' || status.status === 'failed') {
+      if (
+        status.status === 'completed'
+        || status.status === 'failed'
+        || status.status === 'cancelled'
+      ) {
         onProgress?.(100);
         return status;
       }
@@ -143,8 +173,8 @@ export const knowledgeClient = {
       attempts++;
     }
 
-    // Final attempt after polling loop
-    const res = await fetchWithAuth(url(`/documents/status/${taskId}`));
+    throwIfAborted(signal);
+    const res = await fetchWithAuth(url(`/documents/status/${taskId}`), { signal });
     await ensureOk(res, 'Failed to read document indexing status.');
     onProgress?.(100);
     return res.json();

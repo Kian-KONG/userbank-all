@@ -1,7 +1,7 @@
 // === Knowledge Document types ===
 
 export type KnowledgeSourceType = 'text' | 'image';
-export type KnowledgeDocumentStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type KnowledgeDocumentStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';
 
 export interface KnowledgeDocument {
   id: string;

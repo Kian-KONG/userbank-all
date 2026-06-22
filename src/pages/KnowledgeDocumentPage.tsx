@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -8,7 +8,7 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
 import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { KnowledgeDocumentPage, KnowledgeDocumentStatus, KnowledgeSourceType } from '../types/knowledge';
 
@@ -21,6 +21,8 @@ function statusIcon(status: KnowledgeDocumentStatus) {
       return <CheckCircle2 className="h-4 w-4" />;
     case 'failed':
       return <AlertCircle className="h-4 w-4 text-destructive" />;
+    case 'cancelled':
+      return <CircleStop className="h-4 w-4 text-muted-foreground" />;
   }
 }
 
@@ -34,6 +36,8 @@ function statusLabel(status: KnowledgeDocumentStatus) {
       return 'Ready';
     case 'failed':
       return 'Error';
+    case 'cancelled':
+      return 'Cancelled';
   }
 }
 
@@ -221,6 +225,9 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
 export function KnowledgeDocumentPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   const docQuery = useQuery({
     queryKey: ['knowledge-document', id],
     queryFn: () => knowledgeClient.getDocument(id!),
@@ -233,12 +240,31 @@ export function KnowledgeDocumentPage() {
 
   const doc = docQuery.data;
   const currentUserSub = useAuthStore((s) => s.profile?.sub);
-  const isProcessing = doc?.status === 'pending' || doc?.status === 'processing';
+  const isIndexing = doc?.status === 'pending' || doc?.status === 'processing';
+  const isOwner = Boolean(currentUserSub && doc?.userId === currentUserSub);
+  const canCancel = isOwner && isIndexing;
+  const canDelete = isOwner && !isIndexing;
   const canEditDoc = Boolean(
     doc?.status === 'completed'
     && currentUserSub
     && doc.userId === currentUserSub,
   );
+
+  const cancelMutation = useMutation({
+    mutationFn: () => knowledgeClient.cancelDocument(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
+      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => knowledgeClient.deleteDocument(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
+      navigate('/knowledge');
+    },
+  });
 
   const scrollToPage = (pageNumber: number) => {
     const el = document.getElementById(`page-${pageNumber}`);
@@ -299,45 +325,123 @@ export function KnowledgeDocumentPage() {
       </Button>
 
       <div className="mb-6">
-        <div className="flex items-center gap-3">
-          {doc.sourceType === 'image' ? (
-            <ImageIcon className="h-8 w-8 text-muted-foreground shrink-0" />
-          ) : (
-            <FileText className="h-8 w-8 text-muted-foreground shrink-0" />
-          )}
-          <div className="min-w-0">
-            <h1 className="text-[1.25rem] font-bold truncate">{doc.filename}</h1>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <Badge variant="outline" className="text-[10px] h-5">
-                {doc.sourceType === 'image'
-                  ? (doc.filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Image')
-                  : 'Text'}
-              </Badge>
-              <Badge
-                variant={
-                  doc.status === 'failed' ? 'destructive'
-                  : doc.status === 'completed' ? 'default'
-                  : 'secondary'
-                }
-                className="text-[10px] h-5 gap-1"
-              >
-                {statusIcon(doc.status)}
-                {statusLabel(doc.status)}
-              </Badge>
-              {doc.pageCount != null && doc.pageCount > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
-                </span>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            {doc.sourceType === 'image' ? (
+              <ImageIcon className="h-8 w-8 text-muted-foreground shrink-0" />
+            ) : (
+              <FileText className="h-8 w-8 text-muted-foreground shrink-0" />
+            )}
+            <div className="min-w-0">
+              <h1 className="text-[1.25rem] font-bold truncate">{doc.filename}</h1>
+              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                <Badge variant="outline" className="text-[10px] h-5">
+                  {doc.sourceType === 'image'
+                    ? (doc.filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Image')
+                    : 'Text'}
+                </Badge>
+                <Badge
+                  variant={
+                    doc.status === 'failed' ? 'destructive'
+                    : doc.status === 'completed' ? 'default'
+                    : 'secondary'
+                  }
+                  className="text-[10px] h-5 gap-1"
+                >
+                  {statusIcon(doc.status)}
+                  {statusLabel(doc.status)}
+                </Badge>
+                {doc.pageCount != null && doc.pageCount > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
+                  </span>
+                )}
+              </div>
+              {doc.errorMsg && doc.status === 'failed' && (
+                <p className="text-xs text-destructive mt-2">{doc.errorMsg}</p>
+              )}
+              {doc.status === 'cancelled' && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Indexing was cancelled. You can delete this document when ready.
+                </p>
               )}
             </div>
-            {doc.errorMsg && doc.status === 'failed' && (
-              <p className="text-xs text-destructive mt-2">{doc.errorMsg}</p>
-            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {canCancel ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={cancelMutation.isPending}
+                onClick={() => cancelMutation.mutate()}
+              >
+                {cancelMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <CircleStop className="h-4 w-4 mr-1.5" />
+                    Cancel indexing
+                  </>
+                )}
+              </Button>
+            ) : null}
+
+            {canDelete ? (
+              confirmDelete ? (
+                <div className="flex items-center gap-1">
+                  <span className="text-xs text-destructive font-medium max-w-[180px] line-clamp-2">
+                    Delete permanently?
+                  </span>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => deleteMutation.mutate()}
+                  >
+                    Delete
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setConfirmDelete(false)}
+                    aria-label="Cancel delete"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => setConfirmDelete(true)}
+                  aria-label={`Delete ${doc.filename}`}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )
+            ) : null}
           </div>
         </div>
+
+        {(cancelMutation.error || deleteMutation.error) && (
+          <div className="mt-3">
+            <ErrorMessage
+              message={getErrorMessage(
+                cancelMutation.error ?? deleteMutation.error,
+                'Action failed.',
+              )}
+            />
+          </div>
+        )}
       </div>
 
-      {isProcessing && doc.pages.length === 0 && (
+      {isIndexing && doc.pages.length === 0 && (
         <Card className="p-8 mb-6">
           <div className="flex flex-col items-center justify-center gap-3 text-center">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

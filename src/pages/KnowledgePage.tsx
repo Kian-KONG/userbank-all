@@ -22,6 +22,8 @@ import {
   AlertCircle,
   FileText,
   Image as ImageIcon,
+  X,
+  CircleStop,
 } from 'lucide-react';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -72,6 +74,9 @@ export function KnowledgePage() {
 
   const textInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const activeTaskIdRef = useRef<string | null>(null);
+  const uploadCancelledRef = useRef(false);
 
   // Document list query
   const docsQuery = useQuery({
@@ -90,11 +95,36 @@ export function KnowledgePage() {
     },
   });
 
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => knowledgeClient.cancelDocument(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
+    },
+  });
+
+  const resetUploadState = useCallback(() => {
+    setUploadProgress(null);
+    setUploadError(null);
+    activeTaskIdRef.current = null;
+    uploadAbortRef.current = null;
+  }, []);
+
   // Text upload mutation
   const textUploadMutation = useMutation({
     mutationFn: async (file: File) => {
-      const { taskId } = await knowledgeClient.uploadText(file, setUploadProgress);
-      const status = await knowledgeClient.pollStatus(taskId);
+      uploadCancelledRef.current = false;
+      uploadAbortRef.current = new AbortController();
+      const signal = uploadAbortRef.current.signal;
+
+      const { taskId } = await knowledgeClient.uploadText(file, setUploadProgress, signal);
+      activeTaskIdRef.current = taskId;
+
+      const status = await knowledgeClient.pollStatus(taskId, setUploadProgress, signal);
+      activeTaskIdRef.current = null;
+
+      if (status.status === 'cancelled') {
+        throw new DOMException('Upload cancelled', 'AbortError');
+      }
       if (status.status === 'failed') {
         throw new Error(status.errorMessage ?? 'Document processing failed.');
       }
@@ -102,25 +132,40 @@ export function KnowledgePage() {
     },
     onSuccess: () => {
       setSelectedFile(null);
-      setUploadProgress(null);
+      resetUploadState();
       if (textInputRef.current) textInputRef.current.value = '';
       queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
     },
     onError: (error) => {
+      if (uploadCancelledRef.current || (error instanceof DOMException && error.name === 'AbortError')) {
+        resetUploadState();
+        return;
+      }
       setUploadError(getErrorMessage(error, t('errors.knowledgeUpload')));
-      setUploadProgress(null);
+      resetUploadState();
     },
   });
 
   // Image upload mutation
   const imageUploadMutation = useMutation({
     mutationFn: async ({ pages, filename }: { pages: RenderedPage[]; filename: string }) => {
+      uploadCancelledRef.current = false;
+      uploadAbortRef.current = new AbortController();
+      const signal = uploadAbortRef.current.signal;
+
       const files = pages.map((p) => ({
         pageNumber: p.pageNumber,
         file: new File([p.blob], `page_${p.pageNumber}.png`, { type: 'image/png' }),
       }));
-      const { taskId } = await knowledgeClient.uploadImagePages(files, filename, setUploadProgress);
-      const status = await knowledgeClient.pollStatus(taskId);
+      const { taskId } = await knowledgeClient.uploadImagePages(files, filename, setUploadProgress, signal);
+      activeTaskIdRef.current = taskId;
+
+      const status = await knowledgeClient.pollStatus(taskId, setUploadProgress, signal);
+      activeTaskIdRef.current = null;
+
+      if (status.status === 'cancelled') {
+        throw new DOMException('Upload cancelled', 'AbortError');
+      }
       if (status.status === 'failed') {
         throw new Error(status.errorMessage ?? 'Document processing failed.');
       }
@@ -129,15 +174,38 @@ export function KnowledgePage() {
     onSuccess: () => {
       setSelectedFile(null);
       setRenderedPages([]);
-      setUploadProgress(null);
+      resetUploadState();
       if (imageInputRef.current) imageInputRef.current.value = '';
       queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
     },
     onError: (error) => {
+      if (uploadCancelledRef.current || (error instanceof DOMException && error.name === 'AbortError')) {
+        resetUploadState();
+        return;
+      }
       setUploadError(getErrorMessage(error, t('errors.knowledgeUpload')));
-      setUploadProgress(null);
+      resetUploadState();
     },
   });
+
+  const handleCancelActiveUpload = useCallback(async () => {
+    uploadCancelledRef.current = true;
+    uploadAbortRef.current?.abort();
+
+    const taskId = activeTaskIdRef.current;
+    if (taskId) {
+      try {
+        await knowledgeClient.cancelDocument(taskId);
+        queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
+      } catch (err) {
+        setUploadError(getErrorMessage(err, 'Failed to cancel upload.'));
+      }
+    }
+
+    textUploadMutation.reset();
+    imageUploadMutation.reset();
+    resetUploadState();
+  }, [queryClient, resetUploadState]);
 
   const isUploading = textUploadMutation.isPending || imageUploadMutation.isPending;
 
@@ -257,7 +325,9 @@ export function KnowledgePage() {
     ? getErrorMessage(docsQuery.error, 'Failed to load documents.')
     : deleteMutation.error
       ? getErrorMessage(deleteMutation.error, 'Failed to delete the document.')
-      : null;
+      : cancelMutation.error
+        ? getErrorMessage(cancelMutation.error, 'Failed to cancel indexing.')
+        : null;
 
   const displayError = uploadError || listError;
 
@@ -487,12 +557,23 @@ export function KnowledgePage() {
 
         {/* Upload progress bar */}
         {isUploading && uploadProgress !== null && (
-          <div className="mt-3 space-y-1">
+          <div className="mt-3 space-y-2">
             <div className="h-2 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full bg-primary transition-all duration-300 rounded-full"
                 style={{ width: `${uploadProgress}%` }}
               />
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleCancelActiveUpload()}
+              >
+                <CircleStop className="h-4 w-4 mr-1.5" />
+                Cancel upload
+              </Button>
             </div>
           </div>
         )}
@@ -537,8 +618,10 @@ export function KnowledgePage() {
                 key={doc.id}
                 document={doc}
                 currentUserSub={currentUserSub}
+                onCancel={(id) => cancelMutation.mutate(id)}
                 onDelete={(id) => deleteMutation.mutate(id)}
-                isDeleting={deleteMutation.isPending}
+                isCancelling={cancelMutation.isPending && cancelMutation.variables === doc.id}
+                isDeleting={deleteMutation.isPending && deleteMutation.variables === doc.id}
               />
             ))}
           </div>
@@ -551,20 +634,33 @@ export function KnowledgePage() {
 interface DocumentRowProps {
   document: KnowledgeDocument;
   currentUserSub: string | null | undefined;
+  onCancel: (id: string) => void;
   onDelete: (id: string) => void;
+  isCancelling: boolean;
   isDeleting: boolean;
 }
 
-function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: DocumentRowProps) {
+function DocumentRow({
+  document: doc,
+  currentUserSub,
+  onCancel,
+  onDelete,
+  isCancelling,
+  isDeleting,
+}: DocumentRowProps) {
   const navigate = useNavigate();
-  const isProcessing = doc.status === 'pending' || doc.status === 'processing';
-  const canDelete = Boolean(currentUserSub && doc.userId === currentUserSub);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const isOwner = Boolean(currentUserSub && doc.userId === currentUserSub);
+  const isIndexing = doc.status === 'pending' || doc.status === 'processing';
+  const canCancel = isOwner && isIndexing;
+  const canDelete = isOwner && !isIndexing;
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
     processing: <Loader2 className="h-4 w-4 animate-spin text-foreground/60" />,
     completed: <CheckCircle2 className="h-4 w-4 text-foreground" />,
     failed: <AlertCircle className="h-4 w-4 text-destructive" />,
+    cancelled: <CircleStop className="h-4 w-4 text-muted-foreground" />,
   };
 
   const statusLabels: Record<KnowledgeDocument['status'], string> = {
@@ -572,6 +668,7 @@ function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: Do
     processing: 'Processing',
     completed: 'Ready',
     failed: 'Error',
+    cancelled: 'Cancelled',
   };
 
   const statusVariants: Record<KnowledgeDocument['status'], 'secondary' | 'default' | 'destructive'> = {
@@ -579,11 +676,12 @@ function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: Do
     processing: 'secondary',
     completed: 'default',
     failed: 'destructive',
+    cancelled: 'secondary',
   };
 
   return (
     <Card className="bg-background">
-      <div className="flex items-center gap-4 h-[66px] px-4">
+      <div className="flex items-center gap-4 min-h-[66px] px-4 py-2">
         <button
           type="button"
           className="flex flex-1 items-center gap-4 min-w-0 text-left"
@@ -599,7 +697,7 @@ function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: Do
 
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{doc.filename}</p>
-            <div className="flex items-center gap-2 mt-0.5">
+            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
               <Badge variant="outline" className="text-[10px] h-5">
                 {sourceTypeLabel(doc)}
               </Badge>
@@ -617,21 +715,75 @@ function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: Do
             {doc.errorMsg && doc.status === 'failed' && (
               <p className="text-xs text-destructive mt-1 line-clamp-1">{doc.errorMsg}</p>
             )}
+            {doc.status === 'cancelled' && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Indexing was cancelled. You can delete this document when ready.
+              </p>
+            )}
           </div>
         </button>
 
-        {canDelete ? (
+        {canCancel ? (
           <Button
             type="button"
-            variant="ghost"
-            size="icon"
+            variant="outline"
+            size="sm"
             className="shrink-0"
-            disabled={isProcessing || isDeleting}
-            onClick={() => onDelete(doc.id)}
-            aria-label={`Delete ${doc.filename}`}
+            disabled={isCancelling}
+            onClick={() => onCancel(doc.id)}
           >
-            <Trash2 className="h-4 w-4 text-destructive" />
+            {isCancelling ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <>
+                <CircleStop className="h-4 w-4 mr-1" />
+                Cancel
+              </>
+            )}
           </Button>
+        ) : null}
+
+        {canDelete ? (
+          confirmDelete ? (
+            <div className="flex items-center gap-1 shrink-0 max-w-[280px]">
+              <span className="text-xs text-destructive font-medium line-clamp-2">
+                Delete &quot;{doc.filename}&quot;? This cannot be undone.
+              </span>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={isDeleting}
+                onClick={() => {
+                  onDelete(doc.id);
+                  setConfirmDelete(false);
+                }}
+              >
+                Delete
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setConfirmDelete(false)}
+                aria-label="Cancel delete"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              disabled={isDeleting}
+              onClick={() => setConfirmDelete(true)}
+              aria-label={`Delete ${doc.filename}`}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          )
         ) : null}
       </div>
     </Card>
