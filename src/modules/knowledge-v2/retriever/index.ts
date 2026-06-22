@@ -1,4 +1,2 @@
-export { retrieve } from './hybrid.js';
-export type { RetrieveResult } from './hybrid.js';
-export { bm25AddDocuments, bm25RemoveDocument, bm25Clear, bm25IndexCount } from './bm25.js';
-export { cosineAddVectors, cosineRemoveDocument, cosineClear, cosineIndexCount } from './brute-force.js';
+export { bm25Search, bm25AddDocuments, bm25RemoveDocument, bm25IndexCount, bm25Clear } from './bm25.js';
+export { cosineSearch, cosineAddVectors, cosineRemoveDocument, cosineIndexCount, cosineClear } from './brute-force.js';
