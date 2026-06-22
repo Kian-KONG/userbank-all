@@ -14,6 +14,7 @@ import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
 import { meRoutes } from './modules/auth/me.routes.js';
 import { signoutRoutes } from './modules/auth/signout.routes.js';
 import { contactRoutes } from './modules/contact/contact.routes.js';
+import { knowledgeV2DocumentRoutes } from './modules/knowledge-v2/document.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -56,6 +57,7 @@ export async function buildApp() {
   await app.register(productRoutes);
 
   await app.register(avatarRoutes);
+  await app.register(knowledgeV2DocumentRoutes);
 
   return app;
 }
