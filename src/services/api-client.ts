@@ -1,10 +1,9 @@
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
-import type { KnowledgeFile, KnowledgeUploadResponse } from '../types/knowledge';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
-import { createError, createHttpError } from '@/lib/errors';
-import { mapPersona, mapDocument, mapConversation } from './adapters';
+import { createHttpError } from '@/lib/errors';
+import { mapPersona, mapConversation } from './adapters';
 import { parseChatSSE } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
@@ -152,67 +151,6 @@ class ApiClient {
 
   async deletePersonaDocument(personaId: string, docId: string): Promise<void> {
     const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.PERSONAS)}/${personaId}/documents/${docId}`, {
-      method: 'DELETE',
-    });
-    await this.ensureOk(res, 'Failed to delete the document.');
-  }
-
-  // ─── Documents ────────────────────────────────────────────────
-
-  async listDocuments(): Promise<KnowledgeFile[]> {
-    const res = await fetchWithAuth(this.url(API_ENDPOINTS.DOCUMENTS));
-    await this.ensureOk(res, 'Failed to load documents.');
-    const data = await res.json();
-    return (Array.isArray(data) ? data : data.files || []).map(mapDocument);
-  }
-
-  async uploadDocument(file: File, onProgress?: (pct: number) => void): Promise<KnowledgeUploadResponse> {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const res = await fetchWithAuth(this.url(API_ENDPOINTS.DOCUMENTS_UPLOAD), {
-      method: 'POST',
-      body: formData,
-    });
-
-    await this.ensureOk(res, 'Failed to upload the document.');
-
-    const { taskId } = await res.json();
-    onProgress?.(30);
-
-    // Poll for indexing completion (up to 60 seconds)
-    let attempts = 0;
-    const maxAttempts = 60;
-    while (attempts < maxAttempts) {
-      await new Promise((r) => setTimeout(r, 1000));
-      const statusRes = await fetchWithAuth(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`));
-      if (!statusRes.ok) break;
-      const status = await statusRes.json();
-      onProgress?.(30 + Math.min(attempts / maxAttempts, 1) * 70);
-
-      if (status.status === 'completed') {
-        onProgress?.(100);
-        return { file: mapDocument(status) };
-      }
-      if (status.status === 'failed') {
-        throw createError(status.errorMessage || 'Document indexing failed.', {
-          code: 'server',
-          retriable: true,
-        });
-      }
-      attempts++;
-    }
-
-    // Return what we have after polling
-    const statusRes = await fetchWithAuth(this.url(`${API_ENDPOINTS.DOCUMENTS_STATUS}/${taskId}`));
-    await this.ensureOk(statusRes, 'Failed to read document indexing status.');
-    const finalStatus = await statusRes.json();
-    onProgress?.(100);
-    return { file: mapDocument(finalStatus) };
-  }
-
-  async deleteDocument(id: string): Promise<void> {
-    const res = await fetchWithAuth(`${this.url(API_ENDPOINTS.DOCUMENTS)}/${id}`, {
       method: 'DELETE',
     });
     await this.ensureOk(res, 'Failed to delete the document.');

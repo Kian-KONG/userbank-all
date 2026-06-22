@@ -5,8 +5,6 @@ import type {
   KnowledgeDocumentDetail,
   KnowledgeDocumentUploadResponse,
   KnowledgeDocumentStatusResponse,
-  PaginatedChunks,
-  DocumentChunk,
 } from '../types/knowledge';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -119,20 +117,4 @@ export const knowledgeClient = {
     return res.json();
   },
 
-  async getChunks(docId: string, page = 1, pageSize = 10): Promise<PaginatedChunks> {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    const res = await fetchWithAuth(url(`/documents/${docId}/chunks?${params}`));
-    if (!res.ok) throw await createHttpError(res, 'Failed to load document chunks.');
-    return res.json();
-  },
-
-  async updateChunk(docId: string, chunkIndex: number, content: string): Promise<DocumentChunk> {
-    const res = await fetchWithAuth(url(`/documents/${docId}/chunks/${chunkIndex}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
-    });
-    if (!res.ok) throw await createHttpError(res, 'Failed to update the document chunk.');
-    return res.json();
-  },
 };

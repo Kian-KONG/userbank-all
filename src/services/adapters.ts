@@ -1,5 +1,4 @@
 import type { Persona } from '../types/persona';
-import type { KnowledgeFile, KnowledgeFileSource } from '../types/knowledge';
 import type { Conversation } from '../types/chat';
 
 export function mapPersona(be: Record<string, unknown>): Persona {
@@ -17,26 +16,6 @@ export function mapPersona(be: Record<string, unknown>): Persona {
     source: be.source as string | undefined,
     createdAt: new Date(be.createdAt as string).getTime(),
     updatedAt: new Date(be.updatedAt as string).getTime(),
-  };
-}
-
-export function mapDocument(be: Record<string, unknown>): KnowledgeFile {
-  const statusMap: Record<string, KnowledgeFile['status']> = {
-    pending: 'uploading',
-    processing: 'processing',
-    completed: 'ready',
-    failed: 'error',
-  };
-  return {
-    id: be.id as string,
-    name: (be.filename as string) || (be.name as string) || '',
-    size: (be.size as number) || 0,
-    type: (be.mimeType as string) || (be.type as string) || '',
-    url: (be.url as string) || (be.storagePath as string) || '',
-    status: statusMap[be.status as string] || 'uploading',
-    source: (be.source as KnowledgeFileSource) || 'upload',
-    uploadedAt: new Date(be.createdAt as string).getTime(),
-    summary: (be.errorMessage as string) || (be.summary as string) || undefined,
   };
 }
 

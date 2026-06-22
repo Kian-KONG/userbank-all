@@ -16,7 +16,6 @@ const ProductListPage = lazy(async () => ({ default: (await import('./pages/Prod
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
 const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
 const KnowledgePage = lazy(async () => ({ default: (await import('./pages/KnowledgePage')).KnowledgePage }));
-const ChunkPage = lazy(async () => ({ default: (await import('./pages/ChunkPage')).ChunkPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
 const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
@@ -56,7 +55,6 @@ export default function App() {
               <Route path={ROUTES.USER} element={<UserPage />} />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgePage /></KnowledgeRouteGuard>} />
-              <Route path="/knowledge/chunks/:id" element={<KnowledgeRouteGuard><ChunkPage /></KnowledgeRouteGuard>} />
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />
               <Route path={`${ROUTES.IDEA}/test/:id`} element={<ProductTestPage />} />
