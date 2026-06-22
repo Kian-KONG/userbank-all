@@ -1,8 +1,11 @@
 node_modules/
 dist/
 data/
+web-dist-staging/
+data-staging/
 minio_data/
 .env
+.env.staging
 k8s/base/secrets.yaml
 *.log
 .DS_Store

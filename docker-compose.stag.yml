@@ -1,0 +1,67 @@
+# ====================================================================
+# Staging Docker Compose — User Bank
+# ====================================================================
+# Shares the production infra (postgres, redis, logto) by joining the
+# userbank-prod_default network. Only runs the API container so nginx in
+# the prod stack serves the SPA and proxies /api/ to app-stag.
+#
+# Usage:
+#   scripts/deploy-staging.sh
+# ====================================================================
+
+name: userbank-stag
+
+networks:
+  prod:
+    name: userbank-prod_default
+    external: true
+
+services:
+  app-stag:
+    build:
+      context: .
+      args:
+        - NODE_IMAGE_REF=${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
+        - HTTP_PROXY=${HTTP_PROXY:-}
+        - HTTPS_PROXY=${HTTPS_PROXY:-}
+        - NO_PROXY=${NO_PROXY:-}
+    image: ${APP_IMAGE_REF:-userbank/api:staging}
+    restart: unless-stopped
+    env_file: .env.staging
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
+      DATABASE_SSL: ${DATABASE_SSL:-false}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      REDIS_TLS: ${REDIS_TLS:-false}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
+      LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
+      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
+      LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
+      LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
+      BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
+      EMBEDDING_API_KEY_FILE: ${EMBEDDING_API_KEY_FILE:-}
+      RERANKER_API_KEY_FILE: ${RERANKER_API_KEY_FILE:-}
+      LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
+      EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
+      TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
+      NEWS_REFRESH_SECRET_FILE: ${NEWS_REFRESH_SECRET_FILE:-}
+      OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
+      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
+    volumes:
+      - ./data-staging:/app/data
+      - ./seed:/app/seed:ro
+    networks:
+      prod:
+        aliases:
+          - app-stag
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
