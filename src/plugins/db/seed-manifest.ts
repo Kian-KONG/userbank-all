@@ -115,6 +115,32 @@ export async function resolveSeedFileCandidates(
   ];
 }
 
+export async function resolveSeedKnowledgeDir(orgId: string): Promise<string | null> {
+  const manifest = await loadSeedManifest();
+  const pack = resolveSeedPackForOrg(orgId, manifest);
+  const dir = join(process.cwd(), 'seed', 'packs', pack, 'knowledge');
+  try {
+    const { stat } = await import('node:fs/promises');
+    const s = await stat(dir);
+    return s.isDirectory() ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveSeedPersonaDocsDir(orgId: string): Promise<string | null> {
+  const manifest = await loadSeedManifest();
+  const pack = resolveSeedPackForOrg(orgId, manifest);
+  const dir = join(process.cwd(), 'seed', 'packs', pack, 'persona-docs');
+  try {
+    const { stat } = await import('node:fs/promises');
+    const s = await stat(dir);
+    return s.isDirectory() ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveManifestPath(): string {
   const configured = (process.env.LOGTO_SEED_MANIFEST_PATH ?? env.LOGTO_SEED_MANIFEST_PATH).trim();
   if (!configured) {

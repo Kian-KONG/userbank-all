@@ -54,6 +54,31 @@ export async function indexText(
     throw new Error('Embedding failed during text indexing');
   }
 
+  return await storeChunks(documentId, groupId, pages, vectors);
+}
+
+export async function indexMarkdown(
+  documentId: string,
+  markdown: string,
+  groupId: string,
+): Promise<IndexedChunk[]> {
+  const pages = splitByPage(markdown);
+  const texts = pages.map(p => stripMarkdown(p));
+
+  const vectors = await embed(texts);
+  if (!vectors) {
+    throw new Error('Embedding failed during markdown indexing');
+  }
+
+  return await storeChunks(documentId, groupId, pages, vectors);
+}
+
+async function storeChunks(
+  documentId: string,
+  groupId: string,
+  pages: string[],
+  vectors: number[][],
+): Promise<IndexedChunk[]> {
   const chunks: IndexedChunk[] = [];
   for (let i = 0; i < pages.length; i++) {
     const pageNumber = i + 1;
@@ -65,6 +90,5 @@ export async function indexText(
       textOssKey: key,
     });
   }
-
   return chunks;
 }

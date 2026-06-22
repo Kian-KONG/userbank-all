@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { env } from '../../config/env.js';
@@ -23,6 +24,8 @@ import type { Persona } from '../../modules/persona/persona.service.js';
 import {
   loadSeedManifest,
   resolveSeedFileCandidates,
+  resolveSeedKnowledgeDir,
+  resolveSeedPersonaDocsDir,
   resolveSeedPackForOrg,
   type SeedResource,
 } from './seed-manifest.js';
@@ -56,6 +59,8 @@ export async function ensureOrgSeeded(pool: Pool, orgId: string): Promise<void> 
   await seedPersonasForOrg(pool, orgIdTrimmed);
   await seedGroupChatsForOrg(pool, orgIdTrimmed);
   await seedProductsForOrg(pool, orgIdTrimmed);
+  await seedOrgKnowledge(pool, orgIdTrimmed);
+  await seedOrgPersonaDocs(pool, orgIdTrimmed);
 }
 
 export async function seedConfiguredOrganizations(pool: Pool): Promise<void> {
@@ -664,4 +669,139 @@ async function readSeedResource(orgId: string, resource: SeedResource): Promise<
     }
   }
   return null;
+}
+
+async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
+  const dir = await resolveSeedKnowledgeDir(orgId);
+  if (!dir) return;
+
+  let entries: string[];
+  try {
+    entries = await readdir(dir);
+  } catch {
+    return;
+  }
+
+  const mdFiles = entries.filter((f) => extname(f).toLowerCase() === '.md' && !f.startsWith('.'));
+  if (mdFiles.length === 0) return;
+
+  const now = new Date().toISOString();
+  const { indexMarkdown } = await import('../../modules/knowledge/indexer/text-indexer.js');
+  const {
+    bm25AddDocuments,
+    cosineAddVectors,
+  } = await import('../../modules/knowledge/retriever/index.js');
+
+  for (const filename of mdFiles) {
+    const docId = scopedSeedId(orgId, `seed-knowledge::${filename}`);
+    const content = await readFile(join(dir, filename), 'utf-8');
+
+    await pool.query(
+      `INSERT INTO knowledge_documents (id, filename, source_type, status, page_count, size, group_id, created_at)
+       VALUES ($1, $2, 'text', 'completed', 0, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET
+         filename = EXCLUDED.filename,
+         source_type = EXCLUDED.source_type,
+         status = EXCLUDED.status,
+         size = EXCLUDED.size,
+         group_id = EXCLUDED.group_id`,
+      [docId, filename, Buffer.byteLength(content), orgId, now],
+    );
+
+    const chunks = await indexMarkdown(docId, content, orgId);
+
+    for (const c of chunks) {
+      await pool.query(
+        `INSERT INTO knowledge_chunks (id, document_id, page_number, content, embedding, text_oss_key, image_oss_key, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NULL, $7)
+         ON CONFLICT (id) DO UPDATE SET
+           content = EXCLUDED.content,
+           embedding = EXCLUDED.embedding,
+           text_oss_key = EXCLUDED.text_oss_key`,
+        [
+          `${docId}:${c.pageNumber}`,
+          docId,
+          c.pageNumber,
+          c.content,
+          JSON.stringify(c.embedding),
+          c.textOssKey,
+          now,
+        ],
+      );
+    }
+
+    await pool.query(
+      `UPDATE knowledge_documents SET page_count = $1 WHERE id = $2`,
+      [chunks.length, docId],
+    );
+
+    bm25AddDocuments(
+      chunks.map((c) => ({ id: `${docId}:${c.pageNumber}`, content: c.content })),
+    );
+    cosineAddVectors(
+      chunks.map((c) => ({ id: `${docId}:${c.pageNumber}`, embedding: c.embedding })),
+    );
+  }
+
+  console.info(`[org-seed] Seeded ${mdFiles.length} knowledge doc(s) for org=${orgId}`);
+}
+
+async function seedOrgPersonaDocs(pool: Pool, orgId: string): Promise<void> {
+  const dir = await resolveSeedPersonaDocsDir(orgId);
+  if (!dir) return;
+
+  let rawEntries: string[];
+  try {
+    rawEntries = await readdir(dir);
+  } catch {
+    return;
+  }
+
+  // Filter to subdirectories (each = a persona baseId)
+  const personaDirs: string[] = [];
+  for (const entry of rawEntries) {
+    try {
+      const s = await stat(join(dir, entry));
+      if (s.isDirectory()) personaDirs.push(entry);
+    } catch {
+      // skip
+    }
+  }
+
+  if (personaDirs.length === 0) return;
+
+  const now = new Date().toISOString();
+  let total = 0;
+
+  for (const personaBaseId of personaDirs) {
+    const personaDir = join(dir, personaBaseId);
+    const scopedPersonaId = scopedSeedId(orgId, personaBaseId);
+
+    let files: string[];
+    try {
+      files = await readdir(personaDir);
+    } catch {
+      continue;
+    }
+
+    for (const filename of files) {
+      if (extname(filename).toLowerCase() !== '.md' || filename.startsWith('.')) continue;
+
+      const content = await readFile(join(personaDir, filename), 'utf-8');
+      const docId = `${scopedPersonaId}::seed-doc::${filename}`;
+
+      await pool.query(
+        `INSERT INTO persona_documents (id, persona_id, filename, content, source, created_at)
+         VALUES ($1, $2, $3, $4, 'seed', $5)
+         ON CONFLICT (id) DO UPDATE SET
+           filename = EXCLUDED.filename,
+           content = EXCLUDED.content,
+           source = 'seed'`,
+        [docId, scopedPersonaId, filename, content, now],
+      );
+      total++;
+    }
+  }
+
+  console.info(`[org-seed] Seeded ${total} persona doc(s) for org=${orgId}`);
 }
