@@ -38,9 +38,8 @@ export function ChunkPage() {
     loadPage(1)
       .catch(() => {})
       .finally(() => setLoading(false));
-    knowledgeClient.list().then(res => {
-      const doc = res.files.find(f => f.id === id);
-      if (doc) setFilename(doc.name);
+    knowledgeClient.getDocument(id).then(doc => {
+      setFilename(doc.filename);
     }).catch(() => {});
   }, [id, loadPage]);
 

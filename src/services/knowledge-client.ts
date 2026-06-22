@@ -1,36 +1,133 @@
-import type { KnowledgeListResponse, KnowledgeUploadResponse, DocumentChunk, PaginatedChunks } from '../types/knowledge';
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
-import { apiClient } from './api-client';
 import { createHttpError } from '@/lib/errors';
+import type {
+  KnowledgeDocument,
+  KnowledgeDocumentDetail,
+  KnowledgeDocumentUploadResponse,
+  KnowledgeDocumentStatusResponse,
+  PaginatedChunks,
+  DocumentChunk,
+} from '../types/knowledge';
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+
+function url(path: string): string {
+  return `${BASE_URL}${path}`;
+}
+
+async function ensureOk(response: Response, fallbackMessage: string): Promise<void> {
+  if (!response.ok) {
+    throw await createHttpError(response, fallbackMessage);
+  }
+}
 
 export const knowledgeClient = {
-  async list(): Promise<KnowledgeListResponse> {
-    const docs = await apiClient.listDocuments();
-    return { files: docs, total: docs.length };
+  async listDocuments(): Promise<KnowledgeDocument[]> {
+    const res = await fetchWithAuth(url('/documents'));
+    await ensureOk(res, 'Failed to load documents.');
+    return res.json();
   },
 
-  async upload(
+  async getDocument(id: string): Promise<KnowledgeDocumentDetail> {
+    const res = await fetchWithAuth(url(`/documents/${id}`));
+    await ensureOk(res, 'Failed to load the document.');
+    return res.json();
+  },
+
+  async deleteDocument(id: string): Promise<void> {
+    const res = await fetchWithAuth(url(`/documents/${id}`), {
+      method: 'DELETE',
+    });
+    await ensureOk(res, 'Failed to delete the document.');
+  },
+
+  async uploadText(
     file: File,
     onProgress?: (pct: number) => void,
-  ): Promise<KnowledgeUploadResponse> {
-    return apiClient.uploadDocument(file, onProgress);
+  ): Promise<KnowledgeDocumentUploadResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    onProgress?.(10);
+
+    const res = await fetchWithAuth(url('/documents/upload/text'), {
+      method: 'POST',
+      body: formData,
+    });
+    onProgress?.(90);
+
+    await ensureOk(res, 'Failed to upload the document.');
+    onProgress?.(100);
+    return res.json();
   },
 
-  async delete(id: string): Promise<void> {
-    return apiClient.deleteDocument(id);
+  async uploadImagePages(
+    pages: { pageNumber: number; file: File }[],
+    filename: string,
+    onProgress?: (pct: number) => void,
+  ): Promise<KnowledgeDocumentUploadResponse> {
+    const formData = new FormData();
+    formData.append('filename', filename);
+    formData.append('pageCount', String(pages.length));
+
+    for (const page of pages) {
+      const key = `page_${String(page.pageNumber).padStart(3, '0')}`;
+      formData.append(key, page.file);
+    }
+    onProgress?.(10);
+
+    const res = await fetchWithAuth(url('/documents/upload/image'), {
+      method: 'POST',
+      body: formData,
+    });
+    onProgress?.(90);
+
+    await ensureOk(res, 'Failed to upload the image pages.');
+    onProgress?.(100);
+    return res.json();
+  },
+
+  async pollStatus(
+    taskId: string,
+    onProgress?: (pct: number) => void,
+  ): Promise<KnowledgeDocumentStatusResponse> {
+    const maxAttempts = 60;
+    let attempts = 0;
+
+    while (attempts < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const res = await fetchWithAuth(url(`/documents/status/${taskId}`));
+
+      if (!res.ok) {
+        throw await createHttpError(res, 'Failed to read document indexing status.');
+      }
+
+      const status: KnowledgeDocumentStatusResponse = await res.json();
+      onProgress?.(Math.min((attempts / maxAttempts) * 100, 100));
+
+      if (status.status === 'completed' || status.status === 'failed') {
+        onProgress?.(100);
+        return status;
+      }
+
+      attempts++;
+    }
+
+    // Final attempt after polling loop
+    const res = await fetchWithAuth(url(`/documents/status/${taskId}`));
+    await ensureOk(res, 'Failed to read document indexing status.');
+    onProgress?.(100);
+    return res.json();
   },
 
   async getChunks(docId: string, page = 1, pageSize = 10): Promise<PaginatedChunks> {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-    const res = await fetchWithAuth(`${baseUrl}/documents/${docId}/chunks?${params}`);
+    const res = await fetchWithAuth(url(`/documents/${docId}/chunks?${params}`));
     if (!res.ok) throw await createHttpError(res, 'Failed to load document chunks.');
     return res.json();
   },
 
   async updateChunk(docId: string, chunkIndex: number, content: string): Promise<DocumentChunk> {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
-    const res = await fetchWithAuth(`${baseUrl}/documents/${docId}/chunks/${chunkIndex}`, {
+    const res = await fetchWithAuth(url(`/documents/${docId}/chunks/${chunkIndex}`), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
