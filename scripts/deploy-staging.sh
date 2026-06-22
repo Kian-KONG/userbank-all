@@ -8,7 +8,7 @@ set -euo pipefail
 # Shares postgres, redis, logto from userbank-prod.
 #
 # Prerequisites (one-time):
-#   1. Cloudflare Tunnel → Public Hostname: test.userbank.tech → web-stag:80
+#   1. Cloudflare Tunnel → Public Hostname: test.userbank.tech → nginx-stag:80
 #   2. Logto Admin Console → Application → add URIs:
 #        Redirect:           https://test.userbank.tech/callback
 #        Post Sign-out:      https://test.userbank.tech
@@ -19,7 +19,7 @@ cd "$PROJECT_DIR"
 
 COMPOSE_FILE="docker-compose.stag.yml"
 WEB_SOURCE_DIR="${WEB_SOURCE_DIR:-${PROJECT_DIR}/../userbank-web}"
-STAGING_NGINX_PORT="${STAGING_NGINX_PORT:-81}"
+STAGING_NGINX_PORT="${STAGING_NGINX_PORT:-8081}"
 
 # Reuse single-host knobs
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
@@ -111,7 +111,7 @@ docker compose "${compose_args[@]}" up "${up_args[@]}"
 echo "Waiting for staging API health gate..."
 if ! wait_http "http://127.0.0.1:${STAGING_NGINX_PORT}/api/health" 180; then
   echo "Staging API health check timed out (180s)" >&2
-  docker compose "${compose_args[@]}" logs --tail=80 app-stag web-stag
+  docker compose "${compose_args[@]}" logs --tail=80 app-stag web-stag nginx-stag
   exit 1
 fi
 
