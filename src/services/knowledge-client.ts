@@ -38,10 +38,21 @@ export const knowledgeClient = {
     return res.json();
   },
 
-  async getPageImageUrl(docId: string, page: number): Promise<{ url: string | null }> {
+  async getPageImageUrl(
+    docId: string,
+    page: number,
+  ): Promise<{ url: string | null; proxy: boolean }> {
     const res = await fetchWithAuth(url(`/documents/${docId}/pages/${page}/image-url`));
     await ensureOk(res, 'Failed to load page image URL.');
     return res.json();
+  },
+
+  /** Authenticated PNG fetch for local storage (returns blob object URL). Caller must revoke when done. */
+  async getPageImageObjectUrl(docId: string, page: number): Promise<string> {
+    const res = await fetchWithAuth(url(`/documents/${docId}/pages/${page}/image`));
+    await ensureOk(res, 'Failed to load page image.');
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
   },
 
   async updatePage(docId: string, page: number, content: string): Promise<{ pageNumber: number; content: string }> {

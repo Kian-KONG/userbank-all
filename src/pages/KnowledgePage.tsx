@@ -9,6 +9,7 @@ import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { useCanUploadFiles } from '../features/auth/hooks/useOrgFeatures';
+import { useAuthStore } from '../stores/auth';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
 import type { KnowledgeDocument } from '../types/knowledge';
@@ -28,6 +29,27 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 type Tab = 'text' | 'image';
 
+const TEXT_UPLOAD_ACCEPT = '.txt,.md,.html,.htm,.csv,.json';
+const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
+const MAX_PDF_PAGES = 100;
+
+function isPdfFile(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+}
+
+function isAllowedTextFile(file: File): boolean {
+  if (isPdfFile(file)) return false;
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  return TEXT_UPLOAD_EXTENSIONS.has(ext);
+}
+
+function sourceTypeLabel(doc: KnowledgeDocument): string {
+  if (doc.sourceType === 'image') {
+    return doc.filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Image';
+  }
+  return 'Text';
+}
+
 interface RenderedPage {
   pageNumber: number;
   blob: Blob;
@@ -37,6 +59,7 @@ interface RenderedPage {
 export function KnowledgePage() {
   const { t } = useTranslation();
   const canUploadFiles = useCanUploadFiles();
+  const currentUserSub = useAuthStore((s) => s.profile?.sub);
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<Tab>('text');
@@ -70,7 +93,12 @@ export function KnowledgePage() {
   // Text upload mutation
   const textUploadMutation = useMutation({
     mutationFn: async (file: File) => {
-      return knowledgeClient.uploadText(file, setUploadProgress);
+      const { taskId } = await knowledgeClient.uploadText(file, setUploadProgress);
+      const status = await knowledgeClient.pollStatus(taskId);
+      if (status.status === 'failed') {
+        throw new Error(status.errorMessage ?? 'Document processing failed.');
+      }
+      return status;
     },
     onSuccess: () => {
       setSelectedFile(null);
@@ -91,7 +119,12 @@ export function KnowledgePage() {
         pageNumber: p.pageNumber,
         file: new File([p.blob], `page_${p.pageNumber}.png`, { type: 'image/png' }),
       }));
-      return knowledgeClient.uploadImagePages(files, filename, setUploadProgress);
+      const { taskId } = await knowledgeClient.uploadImagePages(files, filename, setUploadProgress);
+      const status = await knowledgeClient.pollStatus(taskId);
+      if (status.status === 'failed') {
+        throw new Error(status.errorMessage ?? 'Document processing failed.');
+      }
+      return status;
     },
     onSuccess: () => {
       setSelectedFile(null);
@@ -112,8 +145,25 @@ export function KnowledgePage() {
   const handleTextFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    setSelectedFile(files[0]);
+
+    const file = files[0];
     setUploadError(null);
+
+    if (isPdfFile(file)) {
+      setSelectedFile(null);
+      setUploadError('PDF files must be uploaded via the Image Entry tab.');
+      if (textInputRef.current) textInputRef.current.value = '';
+      return;
+    }
+
+    if (!isAllowedTextFile(file)) {
+      setSelectedFile(null);
+      setUploadError('Unsupported file type. Use .txt, .md, .html, .csv, or .json.');
+      if (textInputRef.current) textInputRef.current.value = '';
+      return;
+    }
+
+    setSelectedFile(file);
   };
 
   // Handle PDF selection and page rendering
@@ -136,6 +186,17 @@ export function KnowledgePage() {
     try {
       const arrayBuffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+      if (pdf.numPages > MAX_PDF_PAGES) {
+        setSelectedFile(null);
+        setRenderedPages([]);
+        setPdfError(
+          `Maximum ${MAX_PDF_PAGES} pages allowed. This PDF has ${pdf.numPages} pages.`,
+        );
+        if (imageInputRef.current) imageInputRef.current.value = '';
+        return;
+      }
+
       const pages: RenderedPage[] = [];
 
       for (let i = 1; i <= pdf.numPages; i++) {
@@ -184,7 +245,7 @@ export function KnowledgePage() {
   };
 
   const handleImageUpload = () => {
-    if (!selectedFile || renderedPages.length === 0) return;
+    if (!selectedFile || renderedPages.length === 0 || renderedPages.length > MAX_PDF_PAGES) return;
     setUploadError(null);
     imageUploadMutation.mutate({
       pages: renderedPages,
@@ -254,6 +315,7 @@ export function KnowledgePage() {
               <input
                 ref={textInputRef}
                 type="file"
+                accept={TEXT_UPLOAD_ACCEPT}
                 onChange={handleTextFileChange}
                 className="hidden"
                 disabled={!canUploadFiles}
@@ -389,12 +451,16 @@ export function KnowledgePage() {
               <Button
                 size="sm"
                 disabled={
-                  !selectedFile || renderedPages.length === 0 || !canUploadFiles || isUploading
+                  !selectedFile ||
+                  renderedPages.length === 0 ||
+                  renderedPages.length > MAX_PDF_PAGES ||
+                  !canUploadFiles ||
+                  isUploading
                 }
                 onClick={handleImageUpload}
                 title={
-                  renderedPages.length > 100
-                    ? 'Maximum 100 pages allowed'
+                  renderedPages.length > MAX_PDF_PAGES
+                    ? `Maximum ${MAX_PDF_PAGES} pages allowed`
                     : undefined
                 }
               >
@@ -470,6 +536,7 @@ export function KnowledgePage() {
               <DocumentRow
                 key={doc.id}
                 document={doc}
+                currentUserSub={currentUserSub}
                 onDelete={(id) => deleteMutation.mutate(id)}
                 isDeleting={deleteMutation.isPending}
               />
@@ -483,13 +550,15 @@ export function KnowledgePage() {
 
 interface DocumentRowProps {
   document: KnowledgeDocument;
+  currentUserSub: string | null | undefined;
   onDelete: (id: string) => void;
   isDeleting: boolean;
 }
 
-function DocumentRow({ document: doc, onDelete, isDeleting }: DocumentRowProps) {
+function DocumentRow({ document: doc, currentUserSub, onDelete, isDeleting }: DocumentRowProps) {
   const navigate = useNavigate();
   const isProcessing = doc.status === 'pending' || doc.status === 'processing';
+  const canDelete = Boolean(currentUserSub && doc.userId === currentUserSub);
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
@@ -513,54 +582,57 @@ function DocumentRow({ document: doc, onDelete, isDeleting }: DocumentRowProps) 
   };
 
   return (
-    <Card
-      className="bg-background cursor-pointer"
-      onClick={() => navigate(`/knowledge/documents/${doc.id}`)}
-    >
+    <Card className="bg-background">
       <div className="flex items-center gap-4 h-[66px] px-4">
-        <div className="shrink-0 flex items-center justify-center h-10 w-10">
-          {doc.sourceType === 'image' ? (
-            <ImageIcon className="h-8 w-8 text-muted-foreground" />
-          ) : (
-            <FileText className="h-8 w-8 text-muted-foreground" />
-          )}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium truncate">{doc.filename}</p>
-          <div className="flex items-center gap-2 mt-0.5">
-            <Badge variant="outline" className="text-[10px] h-5">
-              {doc.sourceType === 'image' ? 'Image' : 'Text'}
-            </Badge>
-            {doc.pageCount != null && (
-              <span className="text-xs text-muted-foreground">
-                {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
-              </span>
-            )}
-            <span className="text-xs text-muted-foreground">{formatSize(doc.size)}</span>
-            <Badge variant={statusVariants[doc.status]} className="text-[10px] h-5 gap-1">
-              {statusIcons[doc.status]}
-              {statusLabels[doc.status]}
-            </Badge>
-          </div>
-          {doc.errorMsg && doc.status === 'failed' && (
-            <p className="text-xs text-destructive mt-1 line-clamp-1">{doc.errorMsg}</p>
-          )}
-        </div>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0"
-          disabled={isProcessing || isDeleting}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(doc.id);
-          }}
-          aria-label={`Delete ${doc.filename}`}
+        <button
+          type="button"
+          className="flex flex-1 items-center gap-4 min-w-0 text-left"
+          onClick={() => navigate(`/knowledge/documents/${doc.id}`)}
         >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
+          <div className="shrink-0 flex items-center justify-center h-10 w-10">
+            {doc.sourceType === 'image' ? (
+              <ImageIcon className="h-8 w-8 text-muted-foreground" />
+            ) : (
+              <FileText className="h-8 w-8 text-muted-foreground" />
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{doc.filename}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <Badge variant="outline" className="text-[10px] h-5">
+                {sourceTypeLabel(doc)}
+              </Badge>
+              {doc.pageCount != null && (
+                <span className="text-xs text-muted-foreground">
+                  {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
+                </span>
+              )}
+              <span className="text-xs text-muted-foreground">{formatSize(doc.size)}</span>
+              <Badge variant={statusVariants[doc.status]} className="text-[10px] h-5 gap-1">
+                {statusIcons[doc.status]}
+                {statusLabels[doc.status]}
+              </Badge>
+            </div>
+            {doc.errorMsg && doc.status === 'failed' && (
+              <p className="text-xs text-destructive mt-1 line-clamp-1">{doc.errorMsg}</p>
+            )}
+          </div>
+        </button>
+
+        {canDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            disabled={isProcessing || isDeleting}
+            onClick={() => onDelete(doc.id)}
+            aria-label={`Delete ${doc.filename}`}
+          >
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
+        ) : null}
       </div>
     </Card>
   );

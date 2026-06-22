@@ -7,6 +7,7 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
+import { useAuthStore } from '../stores/auth';
 import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import type { KnowledgeDocumentPage, KnowledgeDocumentStatus, KnowledgeSourceType } from '../types/knowledge';
@@ -40,113 +41,177 @@ interface PageSectionProps {
   docId: string;
   page: KnowledgeDocumentPage;
   sourceType: KnowledgeSourceType;
-  groupId: string;
+  canEdit: boolean;
 }
 
-function PageSection({ docId, page, sourceType }: PageSectionProps) {
-  const [content, setContent] = useState(page.content);
+function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
+  const [content, setContent] = useState('');
+  const [contentLoaded, setContentLoaded] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fullText, setFullText] = useState('');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setContent(page.content);
-  }, [page.content]);
+    let cancelled = false;
 
-  useEffect(() => {
-    if (sourceType === 'text') {
-      knowledgeClient.getPageContent(docId, page.pageNumber)
-        .then((r) => setFullText(r.content))
-        .catch((err) => setLoadError(getErrorMessage(err)));
-    } else {
-      knowledgeClient.getPageImageUrl(docId, page.pageNumber)
-        .then((r) => setImageUrl(r.url))
-        .catch((err) => setLoadError(getErrorMessage(err)));
+    async function loadPageAssets() {
+      setLoadError(null);
+      setContentLoaded(false);
+
+      try {
+        const contentRes = await knowledgeClient.getPageContent(docId, page.pageNumber);
+        if (cancelled) return;
+
+        const indexedText = contentRes.content;
+        setContent(indexedText);
+        setContentLoaded(true);
+
+        if (sourceType === 'text') {
+          setFullText(indexedText);
+        } else {
+          const { url: remoteUrl, proxy } = await knowledgeClient.getPageImageUrl(docId, page.pageNumber);
+          if (cancelled) return;
+
+          if (remoteUrl) {
+            setImageUrl(remoteUrl);
+          } else if (proxy) {
+            const objectUrl = await knowledgeClient.getPageImageObjectUrl(docId, page.pageNumber);
+            if (cancelled) {
+              URL.revokeObjectURL(objectUrl);
+              return;
+            }
+            objectUrlRef.current = objectUrl;
+            setImageUrl(objectUrl);
+          } else {
+            setImageUrl(null);
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(getErrorMessage(err));
+        }
+      }
     }
+
+    void loadPageAssets();
+
+    return () => {
+      cancelled = true;
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+    };
   }, [docId, page.pageNumber, sourceType]);
 
   const doSave = useCallback(async () => {
+    if (!canEdit) return;
     setSaving(true);
     setLoadError(null);
     try {
       await knowledgeClient.updatePage(docId, page.pageNumber, content);
       setSaved(true);
+      setDirty(false);
     } catch (err) {
       setLoadError(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
-  }, [docId, page.pageNumber, content]);
+  }, [canEdit, docId, page.pageNumber, content]);
 
   useEffect(() => {
+    if (!dirty || !canEdit || !contentLoaded) return;
+
     if (timerRef.current) clearTimeout(timerRef.current);
     setSaved(false);
     timerRef.current = setTimeout(() => {
-      doSave();
+      void doSave();
     }, 10000);
+
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [content, doSave]);
+  }, [content, dirty, canEdit, contentLoaded, doSave]);
+
+  const leftLabel = sourceType === 'text' ? 'Source text' : 'Page preview';
+  const rightLabel = sourceType === 'text' ? 'Indexed text (editable)' : 'Extracted description (editable)';
 
   return (
     <div id={`page-${page.pageNumber}`} className="scroll-mt-4">
       <h3 className="text-sm font-semibold mb-3 text-muted-foreground">
         Page {page.pageNumber}
       </h3>
-      <div className="flex gap-4">
-        <div className="w-1/2">
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="w-full md:w-1/2 space-y-2">
+          <p className="text-xs font-medium text-muted-foreground">{leftLabel}</p>
           {loadError && <ErrorMessage message={loadError} />}
           {sourceType === 'text' ? (
-            fullText ? (
-              <div className="whitespace-pre-wrap text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30 max-h-[400px] overflow-y-auto">
+            contentLoaded && fullText ? (
+              <div className="whitespace-pre-wrap text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30 max-h-[480px] overflow-y-auto">
                 {fullText}
               </div>
             ) : (
-              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-48 w-full" />
             )
+          ) : imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={`Page ${page.pageNumber}`}
+              className="w-full rounded-sm border bg-muted/20"
+            />
+          ) : contentLoaded ? (
+            <p className="text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30">
+              Page image not available.
+            </p>
           ) : (
-            imageUrl ? (
-              <img
-                src={imageUrl}
-                alt={`Page ${page.pageNumber}`}
-                className="w-full rounded-sm border"
-              />
-            ) : (
-              <Skeleton className="h-32 w-full" />
-            )
+            <Skeleton className="h-48 w-full" />
           )}
         </div>
-        <div className="w-1/2 space-y-2">
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            rows={sourceType === 'image' ? 12 : 20}
-            className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
-          />
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {saving && (
-                <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Saving...
-                </span>
-              )}
-              {saved && !saving && (
-                <span className="text-xs text-muted-foreground flex items-center gap-1">
-                  <Check className="h-3 w-3" />
-                  Saved
-                </span>
-              )}
+        <div className="w-full md:w-1/2 space-y-2">
+          <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
+          {contentLoaded ? (
+            <textarea
+              value={content}
+              onChange={(e) => {
+                setContent(e.target.value);
+                setDirty(true);
+                setSaved(false);
+              }}
+              readOnly={!canEdit}
+              rows={sourceType === 'image' ? 16 : 20}
+              placeholder={sourceType === 'image' ? 'Vision description will appear after indexing completes.' : ''}
+              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-60"
+            />
+          ) : (
+            <Skeleton className="h-48 w-full" />
+          )}
+          {canEdit && contentLoaded && (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {saving && (
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Saving...
+                  </span>
+                )}
+                {saved && !saving && (
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Check className="h-3 w-3" />
+                    Saved — search index updated
+                  </span>
+                )}
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => void doSave()} disabled={saving || !dirty}>
+                <Save className="h-4 w-4 mr-1.5" />
+                Save
+              </Button>
             </div>
-            <Button size="sm" variant="secondary" onClick={doSave} disabled={saving}>
-              <Save className="h-4 w-4 mr-1.5" />
-              Save
-            </Button>
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -160,9 +225,20 @@ export function KnowledgeDocumentPage() {
     queryKey: ['knowledge-document', id],
     queryFn: () => knowledgeClient.getDocument(id!),
     enabled: Boolean(id),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === 'pending' || status === 'processing' ? 3000 : false;
+    },
   });
 
   const doc = docQuery.data;
+  const currentUserSub = useAuthStore((s) => s.profile?.sub);
+  const isProcessing = doc?.status === 'pending' || doc?.status === 'processing';
+  const canEditDoc = Boolean(
+    doc?.status === 'completed'
+    && currentUserSub
+    && doc.userId === currentUserSub,
+  );
 
   const scrollToPage = (pageNumber: number) => {
     const el = document.getElementById(`page-${pageNumber}`);
@@ -212,7 +288,6 @@ export function KnowledgeDocumentPage() {
 
   return (
     <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto">
-      {/* Back button */}
       <Button
         variant="ghost"
         size="sm"
@@ -223,7 +298,6 @@ export function KnowledgeDocumentPage() {
         Back to Knowledge Base
       </Button>
 
-      {/* Document Header */}
       <div className="mb-6">
         <div className="flex items-center gap-3">
           {doc.sourceType === 'image' ? (
@@ -235,7 +309,9 @@ export function KnowledgeDocumentPage() {
             <h1 className="text-[1.25rem] font-bold truncate">{doc.filename}</h1>
             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
               <Badge variant="outline" className="text-[10px] h-5">
-                {doc.sourceType === 'image' ? 'Image' : 'Text'}
+                {doc.sourceType === 'image'
+                  ? (doc.filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Image')
+                  : 'Text'}
               </Badge>
               <Badge
                 variant={
@@ -248,23 +324,39 @@ export function KnowledgeDocumentPage() {
                 {statusIcon(doc.status)}
                 {statusLabel(doc.status)}
               </Badge>
-              {doc.pageCount != null && (
+              {doc.pageCount != null && doc.pageCount > 0 && (
                 <span className="text-xs text-muted-foreground">
                   {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
                 </span>
               )}
             </div>
+            {doc.errorMsg && doc.status === 'failed' && (
+              <p className="text-xs text-destructive mt-2">{doc.errorMsg}</p>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Page Navigation */}
+      {isProcessing && doc.pages.length === 0 && (
+        <Card className="p-8 mb-6">
+          <div className="flex flex-col items-center justify-center gap-3 text-center">
+            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            <p className="text-sm font-medium">Indexing document…</p>
+            <p className="text-xs text-muted-foreground max-w-md">
+              Page previews and extracted text will appear here when processing completes.
+              This page refreshes automatically.
+            </p>
+          </div>
+        </Card>
+      )}
+
       {doc.pages.length > 1 && (
         <div className="mb-6 flex items-center gap-2 flex-wrap">
           <span className="text-sm font-medium text-muted-foreground mr-1">Page:</span>
           {doc.pages.map((page) => (
             <button
               key={page.pageNumber}
+              type="button"
               onClick={() => scrollToPage(page.pageNumber)}
               className="inline-flex items-center justify-center h-7 min-w-[2rem] px-2 rounded-sm text-xs border border-border bg-background hover:bg-muted transition-colors"
             >
@@ -274,7 +366,6 @@ export function KnowledgeDocumentPage() {
         </div>
       )}
 
-      {/* Page Sections */}
       <div className="space-y-8">
         {doc.pages.map((page) => (
           <Card key={page.pageNumber} className="p-4">
@@ -282,13 +373,12 @@ export function KnowledgeDocumentPage() {
               docId={doc.id}
               page={page}
               sourceType={doc.sourceType}
-              groupId={doc.groupId}
+              canEdit={canEditDoc}
             />
           </Card>
         ))}
       </div>
 
-      {/* Bottom back button */}
       <div className="mt-8 pb-8">
         <Button
           variant="ghost"

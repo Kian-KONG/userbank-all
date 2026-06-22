@@ -11,6 +11,7 @@ export interface KnowledgeDocument {
   pageCount?: number;
   size: number;
   groupId: string;
+  userId?: string | null;
   errorMsg?: string;
   createdAt: string;
 }
