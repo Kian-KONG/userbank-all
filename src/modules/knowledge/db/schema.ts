@@ -4,7 +4,7 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
   id: text('id').primaryKey(),
   filename: text('filename').notNull(),
   sourceType: text('source_type').$type<'text' | 'image'>().notNull(),
-  status: text('status').$type<'pending' | 'processing' | 'completed' | 'failed'>().notNull().default('pending'),
+  status: text('status').$type<'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'>().notNull().default('pending'),
   pageCount: integer('page_count'),
   size: integer('size').default(0),
   groupId: text('group_id').notNull(),

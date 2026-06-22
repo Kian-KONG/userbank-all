@@ -5,12 +5,13 @@ import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
 import { deleteDocumentFiles, uploadChunkText, pageTextSuffix } from './indexer/oss-storage.js';
 import { bm25RemoveDocument, cosineRemoveDocument, bm25UpdateChunk, cosineUpdateVector } from './retriever/index.js';
 import { embed } from '../indexing/embedding.client.js';
+import { cancelKnowledgeJobs } from './queue/knowledge-jobs.js';
 
 export interface DocumentRow {
   id: string;
   filename: string;
   sourceType: 'text' | 'image';
-  status: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';
   pageCount: number | null;
   size: number;
   groupId: string;
@@ -31,6 +32,17 @@ export function canUserDeleteDocument(
   userSub: string,
 ): boolean {
   return doc.userId === userSub;
+}
+
+export function canUserCancelDocument(
+  doc: Pick<DocumentRow, 'userId' | 'status'>,
+  userSub: string,
+): boolean {
+  return doc.userId === userSub && (doc.status === 'pending' || doc.status === 'processing');
+}
+
+export function isDocumentIndexingActive(status: string): boolean {
+  return status === 'pending' || status === 'processing';
 }
 
 export async function listDocuments(groupId: string, userSub: string): Promise<DocumentRow[]> {
@@ -76,7 +88,7 @@ export async function createDocument(
 
 export async function updateDocumentStatus(
   id: string,
-  status: string,
+  status: DocumentRow['status'] | 'cancelled',
   errorMsg?: string,
 ): Promise<void> {
   await db.update(knowledgeDocuments)
@@ -116,9 +128,26 @@ export async function insertChunks(
   );
 }
 
+export async function cancelDocumentIndexing(id: string): Promise<boolean> {
+  const doc = await getDocument(id);
+  if (!doc) return false;
+  if (!isDocumentIndexingActive(doc.status)) return false;
+
+  await cancelKnowledgeJobs(id);
+
+  await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
+  bm25RemoveDocument(id);
+  cosineRemoveDocument(id);
+
+  await updateDocumentStatus(id, 'cancelled');
+  return true;
+}
+
 export async function deleteDocument(id: string): Promise<boolean> {
   const doc = await getDocument(id);
   if (!doc) return false;
+
+  await cancelKnowledgeJobs(id);
 
   await deleteDocumentFiles(doc.groupId, id).catch(() => {});
 

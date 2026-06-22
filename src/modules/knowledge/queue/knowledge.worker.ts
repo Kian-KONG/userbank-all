@@ -1,14 +1,13 @@
 import { Job, Worker } from 'bullmq';
-import { db } from '../../../plugins/db.js';
 import { getRedis } from '../../../plugins/queue.js';
-import { eq } from 'drizzle-orm';
-import { knowledgeDocuments } from '../db/schema.js';
 import { indexText } from '../indexer/text-indexer.js';
 import { indexImage } from '../indexer/image-indexer.js';
 import {
   updateDocumentStatus,
   setPageCount,
   insertChunks,
+  getDocument,
+  isDocumentIndexingActive,
 } from '../document.service.js';
 import {
   bm25AddDocuments,
@@ -35,13 +34,17 @@ async function markFailed(documentId: string, message: string): Promise<void> {
   await updateDocumentStatus(documentId, 'failed', message);
 }
 
+async function isIndexingStillActive(documentId: string): Promise<boolean> {
+  const doc = await getDocument(documentId);
+  if (!doc) return false;
+  return isDocumentIndexingActive(doc.status);
+}
+
 async function processJob(job: Job<JobData>) {
   const jobName = job.name;
   const documentId = (job.data as TextJobData).documentId;
 
-  const rows = await db.select().from(knowledgeDocuments)
-    .where(eq(knowledgeDocuments.id, documentId)).limit(1);
-  const doc = rows[0];
+  const doc = await getDocument(documentId);
 
   if (!doc) {
     if (jobName === 'knowledge-index-text') {
@@ -52,6 +55,13 @@ async function processJob(job: Job<JobData>) {
   }
 
   if (doc.status === 'completed') {
+    if (jobName === 'knowledge-index-text') {
+      await unlink((job.data as TextJobData).filePath).catch(() => {});
+    }
+    return;
+  }
+
+  if (doc.status === 'cancelled') {
     if (jobName === 'knowledge-index-text') {
       await unlink((job.data as TextJobData).filePath).catch(() => {});
     }
@@ -69,8 +79,18 @@ async function processJob(job: Job<JobData>) {
     try {
       await markProcessing(documentId);
       const chunks = await indexText(documentId, filePath, tData.groupId);
+      if (!(await isIndexingStillActive(documentId))) {
+        await unlink(filePath).catch(() => {});
+        return;
+      }
       await setPageCount(documentId, chunks.length);
       await insertChunks(documentId, chunks);
+      if (!(await isIndexingStillActive(documentId))) {
+        bm25RemoveDocument(documentId);
+        cosineRemoveDocument(documentId);
+        await unlink(filePath).catch(() => {});
+        return;
+      }
       bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
       cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
       await markCompleted(documentId);
@@ -80,7 +100,7 @@ async function processJob(job: Job<JobData>) {
       bm25RemoveDocument(documentId);
       cosineRemoveDocument(documentId);
       const attempts = job.opts.attempts ?? 1;
-      if (job.attemptsMade >= attempts) {
+      if (job.attemptsMade >= attempts && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});
       }
@@ -91,6 +111,11 @@ async function processJob(job: Job<JobData>) {
     try {
       await markProcessing(documentId);
       const chunks = await indexImage(documentId, iData.groupId, iData.pageCount);
+      if (!(await isIndexingStillActive(documentId))) {
+        bm25RemoveDocument(documentId);
+        cosineRemoveDocument(documentId);
+        return;
+      }
       await setPageCount(documentId, chunks.length);
       await insertChunks(documentId, chunks.map(c => ({
         pageNumber: c.pageNumber,
@@ -99,6 +124,11 @@ async function processJob(job: Job<JobData>) {
         textOssKey: c.textOssKey,
         imageOssKey: c.imageOssKey,
       })));
+      if (!(await isIndexingStillActive(documentId))) {
+        bm25RemoveDocument(documentId);
+        cosineRemoveDocument(documentId);
+        return;
+      }
       bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
       cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
       await markCompleted(documentId);
@@ -107,7 +137,7 @@ async function processJob(job: Job<JobData>) {
       bm25RemoveDocument(documentId);
       cosineRemoveDocument(documentId);
       const attempts = job.opts.attempts ?? 1;
-      if (job.attemptsMade >= attempts) {
+      if (job.attemptsMade >= attempts && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
       }
       throw err;

@@ -8,6 +8,8 @@ import {
   updatePageContent,
   isDocumentVisibleToUser,
   canUserDeleteDocument,
+  canUserCancelDocument,
+  cancelDocumentIndexing,
 } from './document.service.js';
 import {
   uploadPageImage,
@@ -24,8 +26,15 @@ import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
+import { db } from '../../plugins/db.js';
+import { eq } from 'drizzle-orm';
+import { knowledgeDocuments } from './db/schema.js';
+import { deleteDocumentFiles } from './indexer/oss-storage.js';
 
 const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
+const MAX_TEXT_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_IMAGE_PAGES = 100;
+const MAX_IMAGE_PAGE_BYTES = 10 * 1024 * 1024;
 const PAGE_FIELD_RE = /^page_(\d+)$/;
 
 type ParsedPageFile = { pageNumber: number; buffer: Buffer };
@@ -108,10 +117,16 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const ext = data.filename.split('.').pop() || 'bin';
     const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
     const buffer = await data.toBuffer();
+    if (buffer.length > MAX_TEXT_UPLOAD_BYTES) {
+      return reply.status(413).send({
+        error: `File too large. Maximum size is ${MAX_TEXT_UPLOAD_BYTES / (1024 * 1024)} MB.`,
+      });
+    }
     await writeFile(tmpFile, buffer);
 
+    let docId: string | null = null;
     try {
-      const docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length);
+      docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length);
       await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
         filePath: tmpFile,
@@ -122,6 +137,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       });
       return reply.send({ taskId: docId, message: 'Document queued for text indexing' });
     } catch (err) {
+      if (docId) {
+        await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
+      }
       await unlink(tmpFile).catch(() => {});
       throw err;
     }
@@ -161,6 +179,20 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     }
 
     const { pages } = parsed;
+    if (pages.length > MAX_IMAGE_PAGES) {
+      return reply.status(400).send({
+        error: `Maximum ${MAX_IMAGE_PAGES} pages allowed. Received ${pages.length}.`,
+      });
+    }
+
+    for (const pf of pages) {
+      if (pf.buffer.length > MAX_IMAGE_PAGE_BYTES) {
+        return reply.status(413).send({
+          error: `Page ${pf.pageNumber} exceeds maximum size of ${MAX_IMAGE_PAGE_BYTES / (1024 * 1024)} MB.`,
+        });
+      }
+    }
+
     if (!pageCount) pageCount = pages.length;
     if (pageCount !== pages.length) {
       return reply.status(400).send({
@@ -168,8 +200,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       });
     }
 
+    let docId: string | null = null;
     try {
-      const docId = await createDocument(
+      docId = await createDocument(
         filename,
         'image',
         orgId,
@@ -178,7 +211,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       );
 
       await Promise.all(
-        pages.map((pf) => uploadPageImage(orgId, docId, pf.pageNumber, pf.buffer)),
+        pages.map((pf) => uploadPageImage(orgId, docId!, pf.pageNumber, pf.buffer)),
       );
 
       await getQueue('knowledge').add('knowledge-index-image', {
@@ -192,6 +225,10 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
       return reply.send({ taskId: docId, message: 'Document queued for image indexing' });
     } catch (err) {
+      if (docId) {
+        await deleteDocumentFiles(orgId, docId).catch(() => {});
+        await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
+      }
       throw err;
     }
   });
@@ -336,8 +373,8 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     return reply.send(result);
   });
 
-  // ─── Delete ───────────────────────────────────────────────────
-  app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  // ─── Cancel indexing ──────────────────────────────────────────
+  app.post('/documents/:id/cancel', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
@@ -346,8 +383,33 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const doc = await getDocument(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!canUserCancelDocument(doc, user.sub)) {
+      return reply.status(409).send({ error: 'Document is not being indexed or cannot be cancelled' });
+    }
+
+    const cancelled = await cancelDocumentIndexing(id);
+    if (!cancelled) return reply.status(409).send({ error: 'Document is not being indexed or cannot be cancelled' });
+
+    return reply.send({ taskId: id, status: 'cancelled', message: 'Indexing cancelled' });
+  });
+
+  // ─── Delete ───────────────────────────────────────────────────
+  app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
     if (!canUserDeleteDocument(doc, user.sub)) {
       return reply.status(403).send({ error: 'Only the uploader can delete this document' });
+    }
+    if (doc.status === 'pending' || doc.status === 'processing') {
+      return reply.status(409).send({
+        error: 'Document is still being indexed. Cancel indexing first, then delete.',
+      });
     }
 
     const deleted = await deleteDocument(id);
