@@ -84,6 +84,11 @@ const envSchema = z.object({
 
   INDEXING_CONCURRENCY: z.coerce.number().default(5),
 
+  // Knowledge V2
+  QWEN_VISION_MODEL: z.string().default('qwen3.7-plus'),
+  PADDLEOCR_API_URL: z.string().default(''),
+  MULTIPART_MAX_MB: z.coerce.number().default(50),
+
   CORS_ORIGIN: z.string().default('*'),
 
   // Optional one-time migration aid: assigns legacy rows without group_id to a chosen org.
