@@ -27,18 +27,32 @@ export function isDocumentVisibleToUser(
   return doc.userId == null || doc.userId === userSub;
 }
 
+export function isSeedKnowledgeDocument(docId: string): boolean {
+  return docId.includes('::seed-knowledge::');
+}
+
+/** Pre–user-isolation uploads: visible to the org but with no owner on the row. */
+export function isLegacyOrphanDocument(
+  doc: Pick<DocumentRow, 'id' | 'userId'>,
+): boolean {
+  return doc.userId == null && !isSeedKnowledgeDocument(doc.id);
+}
+
 export function canUserDeleteDocument(
-  doc: Pick<DocumentRow, 'userId'>,
+  doc: Pick<DocumentRow, 'id' | 'userId'>,
   userSub: string,
 ): boolean {
+  if (isLegacyOrphanDocument(doc)) return true;
   return doc.userId === userSub;
 }
 
 export function canUserCancelDocument(
-  doc: Pick<DocumentRow, 'userId' | 'status'>,
+  doc: Pick<DocumentRow, 'id' | 'userId' | 'status'>,
   userSub: string,
 ): boolean {
-  return doc.userId === userSub && (doc.status === 'pending' || doc.status === 'processing');
+  if (!isDocumentIndexingActive(doc.status)) return false;
+  if (isLegacyOrphanDocument(doc)) return true;
+  return doc.userId === userSub;
 }
 
 export function isDocumentIndexingActive(status: string): boolean {

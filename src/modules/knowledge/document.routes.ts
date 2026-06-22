@@ -10,6 +10,7 @@ import {
   canUserDeleteDocument,
   canUserCancelDocument,
   cancelDocumentIndexing,
+  isLegacyOrphanDocument,
 } from './document.service.js';
 import {
   uploadPageImage,
@@ -407,9 +408,11 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Only the uploader can delete this document' });
     }
     if (doc.status === 'pending' || doc.status === 'processing') {
-      return reply.status(409).send({
-        error: 'Document is still being indexed. Cancel indexing first, then delete.',
-      });
+      if (!isLegacyOrphanDocument(doc)) {
+        return reply.status(409).send({
+          error: 'Document is still being indexed. Cancel indexing first, then delete.',
+        });
+      }
     }
 
     const deleted = await deleteDocument(id);
