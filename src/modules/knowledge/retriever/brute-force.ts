@@ -48,6 +48,10 @@ export function cosineRemoveDocument(documentId: string): void {
   }
 }
 
+export function cosineUpdateVector(id: string, embedding: number[]): void {
+  _vectors.set(id, embedding);
+}
+
 export function cosineClear(): void {
   _vectors.clear();
 }

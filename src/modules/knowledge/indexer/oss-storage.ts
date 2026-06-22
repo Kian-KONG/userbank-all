@@ -100,6 +100,19 @@ export async function getPageImage(
   return result.content;
 }
 
+export async function getPageImageUrl(
+  groupId: string,
+  documentId: string,
+  pageNumber: number,
+): Promise<string | null> {
+  const key = imageKey(groupId, documentId, pageNumber);
+  if (!isOssEnabled()) {
+    const p = join(LOCAL_BASE, key);
+    return existsSync(p) ? `/local/knowledge/${key}` : null;
+  }
+  return getOssClient().signatureUrl(key, { expires: 3600 });
+}
+
 export async function deleteDocumentFiles(
   groupId: string,
   documentId: string,

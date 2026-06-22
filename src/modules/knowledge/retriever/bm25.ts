@@ -64,6 +64,14 @@ export function bm25RemoveDocument(documentId: string): void {
   }
 }
 
+export function bm25UpdateChunk(id: string, content: string): void {
+  const index = getOrCreateIndex();
+  index.remove(id);
+  _contents.delete(id);
+  _contents.set(id, content);
+  index.add(id, { content });
+}
+
 export function bm25Clear(): void {
   _index = null;
   _contents.clear();

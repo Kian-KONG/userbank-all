@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../plugins/db.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
-import { deleteDocumentFiles } from './indexer/oss-storage.js';
-import { bm25RemoveDocument, cosineRemoveDocument } from './retriever/index.js';
+import { deleteDocumentFiles, uploadChunkText } from './indexer/oss-storage.js';
+import { bm25RemoveDocument, cosineRemoveDocument, bm25UpdateChunk, cosineUpdateVector } from './retriever/index.js';
+import { embed } from '../indexing/embedding.client.js';
 
 export interface DocumentRow {
   id: string;
@@ -122,6 +123,38 @@ export async function getDocumentPages(documentId: string): Promise<Array<{
     textOssKey: r.textOssKey,
     imageOssKey: r.imageOssKey,
   }));
+}
+
+export async function updatePageContent(
+  documentId: string,
+  pageNumber: number,
+  newContent: string,
+  groupId: string,
+): Promise<{ pageNumber: number; content: string } | null> {
+  const rows = await db.select().from(knowledgeChunks)
+    .where(and(eq(knowledgeChunks.documentId, documentId), eq(knowledgeChunks.pageNumber, pageNumber)))
+    .limit(1);
+  const chunk = rows[0];
+  if (!chunk) return null;
+
+  const vectors = await embed([newContent]);
+  if (!vectors?.[0]) throw new Error('Embedding failed during page update');
+
+  const chunkId = `${documentId}:${pageNumber}`;
+  const key = await uploadChunkText(groupId, documentId, pageNumber, newContent);
+
+  await db.update(knowledgeChunks)
+    .set({
+      content: newContent.slice(0, 200),
+      embedding: JSON.stringify(vectors[0]),
+      textOssKey: key,
+    })
+    .where(eq(knowledgeChunks.id, chunkId));
+
+  bm25UpdateChunk(chunkId, newContent.slice(0, 200));
+  cosineUpdateVector(chunkId, vectors[0]);
+
+  return { pageNumber, content: newContent };
 }
 
 export async function getAllChunksForIndex(groupId: string): Promise<Array<{

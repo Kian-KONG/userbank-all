@@ -5,8 +5,9 @@ import {
   getDocumentPages,
   deleteDocument,
   createDocument,
+  updatePageContent,
 } from './document.service.js';
-import { uploadPageImage } from './indexer/oss-storage.js';
+import { uploadPageImage, getChunkText, getPageImageUrl } from './indexer/oss-storage.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
@@ -162,6 +163,60 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!pageData) return reply.status(404).send({ error: 'Page not found' });
 
     return reply.send(pageData);
+  });
+
+  // ─── Page Content (full text from OSS) ─────────────────────────
+  app.get('/documents/:id/pages/:page/content', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id, page } = request.params as { id: string; page: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+
+    const pageNum = parseInt(page, 10);
+    const content = await getChunkText(doc.groupId, id, pageNum).catch(() => '');
+    return reply.send({ content });
+  });
+
+  // ─── Page Image URL (signed OSS URL) ──────────────────────────
+  app.get('/documents/:id/pages/:page/image-url', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id, page } = request.params as { id: string; page: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+
+    const pageNum = parseInt(page, 10);
+    const url = await getPageImageUrl(doc.groupId, id, pageNum).catch(() => null);
+    return reply.send({ url });
+  });
+
+  // ─── Update Page Content ───────────────────────────────────────
+  app.put('/documents/:id/pages/:page', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id, page } = request.params as { id: string; page: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+
+    const body = request.body as { content?: string };
+    const content = body.content?.trim();
+    if (!content) return reply.status(400).send({ error: 'content is required' });
+
+    const pageNum = parseInt(page, 10);
+    const result = await updatePageContent(id, pageNum, content, doc.groupId);
+    if (!result) return reply.status(404).send({ error: 'Page not found' });
+
+    return reply.send(result);
   });
 
   // ─── Delete ───────────────────────────────────────────────────
