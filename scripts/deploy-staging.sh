@@ -71,7 +71,8 @@ fi
 
 cd "$WEB_DIR"
 
-npm ci
+rm -rf node_modules
+npm install
 
 export VITE_API_BASE_URL=/api
 export VITE_LOGTO_ENDPOINT=/logto
