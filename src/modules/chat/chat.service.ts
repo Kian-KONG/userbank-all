@@ -25,6 +25,7 @@ export interface AnswerResult extends LLMStreamResult {
 export interface ChatOptions {
   conversationId?: string;
   groupId: string;
+  userSub: string;
   newMessages: ChatMessage[];
   personaSystemPrompt?: string;
   personaName?: string;
@@ -51,6 +52,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const {
     conversationId,
     groupId,
+    userSub,
     newMessages,
     personaSystemPrompt,
     personaName,
@@ -105,7 +107,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   if (ragMode === 'native') {
     const { getAllChunksForNativeRag } = await import('../knowledge/document.service.js');
-    const chunks = await getAllChunksForNativeRag(groupId);
+    const chunks = await getAllChunksForNativeRag(groupId, userSub);
     nativeRAGChunks = chunks;
     ragChunks = undefined;
     const seen = new Set<string>();
@@ -130,7 +132,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         conversationId: conversationId || undefined,
       });
       if (trigger.shouldTrigger) {
-        const results = await retrieve(question, groupId, { topK: 4 });
+        const results = await retrieve(question, groupId, { topK: 4, userSub });
 
         if (results.length > 0) {
           ragChunks = results.map(r => r.text);

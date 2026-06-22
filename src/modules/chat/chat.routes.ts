@@ -203,6 +203,7 @@ async function handleChat(
         const result = await answer({
           conversationId: conversationId || undefined,
           groupId: orgId,
+          userSub: user.sub,
           newMessages,
           personaSystemPrompt: persona?.systemPrompt,
           personaName: persona?.name,

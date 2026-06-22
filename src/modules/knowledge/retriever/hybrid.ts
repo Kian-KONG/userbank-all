@@ -2,8 +2,9 @@ import { embed } from '../../indexing/embedding.client.js';
 import { rerank } from '../../chat/reranker.client.js';
 import { bm25Search } from './bm25.js';
 import { cosineSearch } from './brute-force.js';
-import { getChunkText } from '../indexer/oss-storage.js';
+import { getDocumentPageFullText } from '../indexer/oss-storage.js';
 import { getCachedEmbedding, setCachedEmbedding } from '../../chat/cache.js';
+import { filterAccessibleChunkIds, getDocumentSourceTypes } from '../document.service.js';
 
 function mergeResults(
   bm25: Array<{ id: string; score: number }>,
@@ -37,9 +38,10 @@ export interface RetrieveResult {
 export async function retrieve(
   query: string,
   groupId: string,
-  options?: { topK?: number },
+  options?: { topK?: number; userSub?: string },
 ): Promise<RetrieveResult[]> {
   const topK = options?.topK ?? 4;
+  const userSub = options?.userSub;
   if (!query.trim()) return [];
 
   const bm25Results = bm25Search(query, 20);
@@ -64,14 +66,22 @@ export async function retrieve(
   const merged = mergeResults(bm25Results, cosineResults, 20);
   if (merged.length === 0) return [];
 
-  const candidates = merged.map(r => r.id);
+  let candidates = merged.map(r => r.id);
+  if (userSub) {
+    candidates = await filterAccessibleChunkIds(candidates, groupId, userSub);
+  }
+  if (candidates.length === 0) return [];
+
+  const docIds = [...new Set(candidates.map(id => id.split(':')[0]))];
+  const sourceTypes = await getDocumentSourceTypes(docIds);
 
   const texts = await Promise.all(
     candidates.map(async (chunkId) => {
       const [docId, pageStr] = chunkId.split(':');
       const pageNumber = parseInt(pageStr, 10);
+      const sourceType = sourceTypes.get(docId) ?? 'text';
       try {
-        return await getChunkText(groupId, docId, pageNumber);
+        return await getDocumentPageFullText({ sourceType, groupId }, docId, pageNumber);
       } catch {
         return '';
       }

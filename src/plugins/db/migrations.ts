@@ -217,6 +217,7 @@ function getMigrationStatements(): string[] {
       UNIQUE(document_id, page_number)
     )`,
     `CREATE INDEX IF NOT EXISTS knowledge_chunks_doc_idx ON knowledge_chunks (document_id, page_number)`,
+    `ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS user_id TEXT`,
     `DROP TABLE IF EXISTS shared_conversations`,
     `DROP TABLE IF EXISTS orgs`,
   ];

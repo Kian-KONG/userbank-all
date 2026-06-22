@@ -17,6 +17,15 @@ function imageKey(groupId: string, documentId: string, pageNumber: number): stri
   return `${prefixKey(groupId, documentId)}/images/page_${String(pageNumber).padStart(3, '0')}.png`;
 }
 
+export function resolveImageOssKey(
+  groupId: string,
+  documentId: string,
+  pageNumber: number,
+): string {
+  const key = imageKey(groupId, documentId, pageNumber);
+  return isOssEnabled() ? key : `local://${key}`;
+}
+
 async function localWrite(key: string, content: Buffer | string): Promise<void> {
   const p = join(LOCAL_BASE, key);
   await mkdir(join(p, '..'), { recursive: true });
@@ -54,6 +63,10 @@ export async function uploadChunkText(
   return key;
 }
 
+export function pageTextSuffix(sourceType: 'text' | 'image'): string {
+  return sourceType === 'image' ? 'desc.txt' : 'txt';
+}
+
 export async function getChunkText(
   groupId: string,
   documentId: string,
@@ -68,6 +81,14 @@ export async function getChunkText(
   const client = getOssClient();
   const result = await client.get(key);
   return result.content.toString('utf-8');
+}
+
+export async function getDocumentPageFullText(
+  doc: { sourceType: 'text' | 'image'; groupId: string },
+  documentId: string,
+  pageNumber: number,
+): Promise<string> {
+  return getChunkText(doc.groupId, documentId, pageNumber, pageTextSuffix(doc.sourceType));
 }
 
 export async function uploadPageImage(
@@ -105,12 +126,23 @@ export async function getPageImageUrl(
   documentId: string,
   pageNumber: number,
 ): Promise<string | null> {
+  if (!isOssEnabled()) {
+    return null;
+  }
+  const key = imageKey(groupId, documentId, pageNumber);
+  return getOssClient().signatureUrl(key, { expires: 3600 });
+}
+
+export function hasPageImage(
+  groupId: string,
+  documentId: string,
+  pageNumber: number,
+): boolean {
   const key = imageKey(groupId, documentId, pageNumber);
   if (!isOssEnabled()) {
-    const p = join(LOCAL_BASE, key);
-    return existsSync(p) ? `/local/knowledge/${key}` : null;
+    return existsSync(join(LOCAL_BASE, key));
   }
-  return getOssClient().signatureUrl(key, { expires: 3600 });
+  return true;
 }
 
 export async function deleteDocumentFiles(

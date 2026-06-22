@@ -92,7 +92,13 @@ async function processJob(job: Job<JobData>) {
       await markProcessing(documentId);
       const chunks = await indexImage(documentId, iData.groupId, iData.pageCount);
       await setPageCount(documentId, chunks.length);
-      await insertChunks(documentId, chunks);
+      await insertChunks(documentId, chunks.map(c => ({
+        pageNumber: c.pageNumber,
+        content: c.content,
+        embedding: c.embedding,
+        textOssKey: c.textOssKey,
+        imageOssKey: c.imageOssKey,
+      })));
       bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
       cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
       await markCompleted(documentId);

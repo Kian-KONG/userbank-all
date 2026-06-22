@@ -1,4 +1,4 @@
-import { getPageImage, uploadChunkText } from './oss-storage.js';
+import { getPageImage, uploadChunkText, resolveImageOssKey } from './oss-storage.js';
 import { embed } from '../../indexing/embedding.client.js';
 import { env } from '../../../config/env.js';
 import { requestResilient } from '../../../plugins/upstream-request.js';
@@ -55,11 +55,13 @@ export async function indexImage(
 
   const chunks: IndexedChunk[] = [];
   for (let i = 0; i < texts.length; i++) {
+    const pageNumber = i + 1;
     chunks.push({
-      pageNumber: i + 1,
+      pageNumber,
       content: texts[i].slice(0, 200),
       embedding: vectors[i],
-      textOssKey: await uploadChunkText(groupId, documentId, i + 1, texts[i], 'desc.txt'),
+      textOssKey: await uploadChunkText(groupId, documentId, pageNumber, texts[i], 'desc.txt'),
+      imageOssKey: resolveImageOssKey(groupId, documentId, pageNumber),
     });
   }
 

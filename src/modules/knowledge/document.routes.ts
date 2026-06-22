@@ -6,8 +6,16 @@ import {
   deleteDocument,
   createDocument,
   updatePageContent,
+  isDocumentVisibleToUser,
+  canUserDeleteDocument,
 } from './document.service.js';
-import { uploadPageImage, getChunkText, getPageImageUrl } from './indexer/oss-storage.js';
+import {
+  uploadPageImage,
+  getDocumentPageFullText,
+  getPageImageUrl,
+  getPageImage,
+  hasPageImage,
+} from './indexer/oss-storage.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
@@ -16,6 +24,69 @@ import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
+
+const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
+const PAGE_FIELD_RE = /^page_(\d+)$/;
+
+type ParsedPageFile = { pageNumber: number; buffer: Buffer };
+
+function parseAndSortPageFiles(
+  pageFiles: Array<{ name: string; buffer: Buffer }>,
+): { pages: ParsedPageFile[] } | { error: string } {
+  const pages: ParsedPageFile[] = [];
+
+  for (const pf of pageFiles) {
+    const match = PAGE_FIELD_RE.exec(pf.name);
+    if (!match) {
+      return { error: `Invalid page field name "${pf.name}". Expected format page_NNN (e.g. page_001)` };
+    }
+    pages.push({ pageNumber: parseInt(match[1], 10), buffer: pf.buffer });
+  }
+
+  pages.sort((a, b) => a.pageNumber - b.pageNumber);
+
+  for (let i = 0; i < pages.length; i++) {
+    if (pages[i].pageNumber !== i + 1) {
+      return {
+        error: `Page numbers must be contiguous starting from 1. Expected page_${String(i + 1).padStart(3, '0')}, got page_${String(pages[i].pageNumber).padStart(3, '0')}`,
+      };
+    }
+  }
+
+  return { pages };
+}
+
+function isPdfUpload(filename: string, mimeType?: string): boolean {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return ext === 'pdf' || mimeType === 'application/pdf';
+}
+
+function isAllowedTextUpload(filename: string, mimeType?: string): boolean {
+  if (isPdfUpload(filename, mimeType)) return false;
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return TEXT_UPLOAD_EXTENSIONS.has(ext);
+}
+
+function assertDocumentAccess(
+  doc: Awaited<ReturnType<typeof getDocument>>,
+  orgId: string,
+  userSub: string,
+  reply: { status: (code: number) => { send: (body: unknown) => unknown } },
+): doc is NonNullable<typeof doc> {
+  if (!doc) {
+    reply.status(404).send({ error: 'Document not found' });
+    return false;
+  }
+  if (!hasGroupAccess(doc.groupId, orgId)) {
+    reply.status(403).send({ error: 'Not authorized' });
+    return false;
+  }
+  if (!isDocumentVisibleToUser(doc, userSub)) {
+    reply.status(403).send({ error: 'Not authorized' });
+    return false;
+  }
+  return true;
+}
 
 export async function knowledgeDocumentRoutes(app: FastifyInstance) {
   // ─── Text Upload ──────────────────────────────────────────────
@@ -27,13 +98,20 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const data = await request.file();
     if (!data) return reply.status(400).send({ error: 'No file uploaded' });
 
+    if (!isAllowedTextUpload(data.filename, data.mimetype)) {
+      if (isPdfUpload(data.filename, data.mimetype)) {
+        return reply.status(400).send({ error: 'PDF files must be uploaded via Image Entry' });
+      }
+      return reply.status(400).send({ error: 'Unsupported file type for text upload' });
+    }
+
     const ext = data.filename.split('.').pop() || 'bin';
     const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
     const buffer = await data.toBuffer();
     await writeFile(tmpFile, buffer);
 
     try {
-      const docId = await createDocument(data.filename, 'text', orgId, buffer.length);
+      const docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length);
       await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
         filePath: tmpFile,
@@ -77,13 +155,30 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'filename and page files required' });
     }
 
-    if (!pageCount) pageCount = pageFiles.length;
+    const parsed = parseAndSortPageFiles(pageFiles);
+    if ('error' in parsed) {
+      return reply.status(400).send({ error: parsed.error });
+    }
+
+    const { pages } = parsed;
+    if (!pageCount) pageCount = pages.length;
+    if (pageCount !== pages.length) {
+      return reply.status(400).send({
+        error: `pageCount (${pageCount}) does not match uploaded pages (${pages.length})`,
+      });
+    }
 
     try {
-      const docId = await createDocument(filename, 'image', orgId, pageFiles.reduce((sum, f) => sum + f.buffer.length, 0));
+      const docId = await createDocument(
+        filename,
+        'image',
+        orgId,
+        user.sub,
+        pages.reduce((sum, f) => sum + f.buffer.length, 0),
+      );
 
       await Promise.all(
-        pageFiles.map((pf, i) => uploadPageImage(orgId, docId, i + 1, pf.buffer)),
+        pages.map((pf) => uploadPageImage(orgId, docId, pf.pageNumber, pf.buffer)),
       );
 
       await getQueue('knowledge').add('knowledge-index-image', {
@@ -111,6 +206,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const doc = await getDocument(taskId);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
 
     return reply.send({
       taskId: doc.id,
@@ -127,7 +223,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
-    const docs = await listDocuments(orgId);
+    const docs = await listDocuments(orgId, user.sub);
     return reply.send(docs);
   });
 
@@ -139,8 +235,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
 
     const pages = await getDocumentPages(id);
     return reply.send({ ...doc, pages });
@@ -154,8 +249,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
 
     const pageNum = parseInt(page, 10);
     const pages = await getDocumentPages(id);
@@ -173,12 +267,33 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
 
     const pageNum = parseInt(page, 10);
-    const content = await getChunkText(doc.groupId, id, pageNum).catch(() => '');
+    const content = await getDocumentPageFullText(doc, id, pageNum).catch(() => '');
     return reply.send({ content });
+  });
+
+  // ─── Page Image (binary PNG, for local storage / authenticated preview) ──
+  app.get('/documents/:id/pages/:page/image', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id, page } = request.params as { id: string; page: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
+
+    const pageNum = parseInt(page, 10);
+    try {
+      const buffer = await getPageImage(doc.groupId, id, pageNum);
+      return reply
+        .header('Content-Type', 'image/png')
+        .header('Cache-Control', 'private, max-age=3600')
+        .send(buffer);
+    } catch {
+      return reply.status(404).send({ error: 'Page image not found' });
+    }
   });
 
   // ─── Page Image URL (signed OSS URL) ──────────────────────────
@@ -189,12 +304,12 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
 
     const pageNum = parseInt(page, 10);
     const url = await getPageImageUrl(doc.groupId, id, pageNum).catch(() => null);
-    return reply.send({ url });
+    const proxy = !url && hasPageImage(doc.groupId, id, pageNum);
+    return reply.send({ url, proxy });
   });
 
   // ─── Update Page Content ───────────────────────────────────────
@@ -205,8 +320,10 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
-    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
+    if (!canUserDeleteDocument(doc, user.sub)) {
+      return reply.status(403).send({ error: 'Only the uploader can modify this document' });
+    }
 
     const body = request.body as { content?: string };
     const content = body.content?.trim();
@@ -229,6 +346,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const doc = await getDocument(id);
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!canUserDeleteDocument(doc, user.sub)) {
+      return reply.status(403).send({ error: 'Only the uploader can delete this document' });
+    }
 
     const deleted = await deleteDocument(id);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });

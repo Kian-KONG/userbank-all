@@ -8,6 +8,7 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
   pageCount: integer('page_count'),
   size: integer('size').default(0),
   groupId: text('group_id').notNull(),
+  userId: text('user_id'),
   errorMsg: text('error_msg'),
   createdAt: text('created_at').notNull(),
 });

@@ -9,6 +9,7 @@ export interface IndexedChunk {
   content: string;
   embedding: number[];
   textOssKey: string;
+  imageOssKey?: string;
 }
 
 async function paddleOCR(filePath: string): Promise<string> {
