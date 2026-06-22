@@ -1,7 +1,6 @@
 node_modules/
 dist/
 data/
-web-dist-staging/
 data-staging/
 minio_data/
 .env
