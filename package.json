@@ -30,6 +30,7 @@
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.39.1",
     "fastify": "^5.2.1",
+    "flexsearch": "^0.8.212",
     "ioredis": "^5.5.0",
     "jose": "^6.2.3",
     "marked": "^15.0.7",
