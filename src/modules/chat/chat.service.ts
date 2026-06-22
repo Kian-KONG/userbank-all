@@ -1,14 +1,13 @@
 import { embed } from '../indexing/embedding.client.js';
-import { search, getDocumentChunks } from '../indexing/vectorStore.client.js';
-import { rerank } from './reranker.client.js';
+import { getDocumentChunks } from '../indexing/vectorStore.client.js';
 import { complete } from './llm.client.js';
+import { retrieve } from '../knowledge-v2/retriever/hybrid.js';
 import { saveMessage, type ChatCitation } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults, getCachedDocChunks, setCachedDocChunks } from './cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { createHash } from 'node:crypto';
-import { env } from '../../config/env.js';
 import { getReplyStyle } from './reply-styles.service.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
@@ -120,7 +119,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.index });
       }
     }
-  } else if (questionVector) {
+  } else {
     const qHash = hashQuestion(question);
     const cachedRAG = await getCachedRAGResults(qHash, groupId, personaId);
 
@@ -131,34 +130,26 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
       }
     } else {
       const trigger = await runSkill('rag-trigger', {
-        questionEmbedding: questionVector,
+        questionEmbedding: questionVector ?? undefined,
         conversationId: conversationId || undefined,
       });
       if (trigger.shouldTrigger) {
-        const candidates = await search(questionVector, groupId, 10);
-        const relevantCandidates = candidates.filter(c => c.score >= env.RAG_SEARCH_THRESHOLD);
-        if (relevantCandidates.length > 0) {
-          const candidateTexts = relevantCandidates.map(c => c.metadata.text);
-          const ranked = await rerank(question, candidateTexts, 4, { fallbackToSearchOrder: true });
-          const goodRanked = ranked.filter(r => r.score >= env.RAG_RERANK_THRESHOLD);
+        const results = await retrieve(question, groupId, { topK: 4 });
 
-          if (goodRanked.length > 0) {
-            const topContexts = goodRanked.map(r => candidateTexts[r.index]);
-            ragChunks = topContexts;
-
-            const cacheCitations: { id: string; title: string; snippet: string; chunkIndex?: number }[] = [];
-            for (const r of goodRanked) {
-              const c = relevantCandidates[r.index];
-              cacheCitations.push({
-                id: c.metadata.documentId,
-                title: c.metadata.sourceFile,
-                snippet: c.metadata.text.slice(0, 200),
-                chunkIndex: c.metadata.chunkIndex,
-              });
-            }
-            citations = cacheCitations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet, chunkIndex: c.chunkIndex }));
-            await setCachedRAGResults(qHash, groupId, personaId, topContexts, cacheCitations);
-          }
+        if (results.length > 0) {
+          ragChunks = results.map(r => r.text);
+          citations = results.map(r => ({
+            id: r.documentId,
+            title: r.documentId,
+            snippet: r.text.slice(0, 200),
+          }));
+          await setCachedRAGResults(
+            qHash,
+            groupId,
+            personaId,
+            ragChunks,
+            citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet })),
+          );
         }
       }
     }
