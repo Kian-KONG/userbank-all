@@ -53,12 +53,12 @@ export function splitByPage(text: string): string[] {
   return body.split(/\n\n---\n\n/).map(p => p.trim()).filter(p => p.length > 0);
 }
 
-function prepareEmbedTexts(pages: string[]): string[] {
+async function prepareEmbedTexts(pages: string[]): Promise<string[]> {
   const texts: string[] = [];
   for (const page of pages) {
     const plain = stripMarkdown(page);
-    const chunks = splitTextIntoTokenChunks(plain);
-    texts.push(...chunks.filter(chunk => chunk.trim().length > 0));
+    const chunks = await splitTextIntoTokenChunks(plain);
+    texts.push(...chunks);
   }
   return texts;
 }
@@ -78,7 +78,7 @@ export async function indexText(
     structuralText = `${structuralText}\n\n---\n\n${ocrText}`;
   }
 
-  const texts = prepareEmbedTexts(splitByPage(structuralText));
+  const texts = await prepareEmbedTexts(splitByPage(structuralText));
   if (texts.length === 0) {
     throw new Error('Document has no embeddable text after parsing');
   }
@@ -96,7 +96,7 @@ export async function indexMarkdown(
   markdown: string,
   groupId: string,
 ): Promise<IndexedChunk[]> {
-  const texts = prepareEmbedTexts(splitByPage(markdown));
+  const texts = await prepareEmbedTexts(splitByPage(markdown));
   if (texts.length === 0) {
     throw new Error('Document has no embeddable text after parsing');
   }
