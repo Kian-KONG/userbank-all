@@ -7,16 +7,29 @@ export function isOssEnabled(): boolean {
   return !!env.OSS_BUCKET && !!env.OSS_ACCESS_KEY_ID;
 }
 
+function assertOssCredentials(): void {
+  const accessKeyId = env.OSS_ACCESS_KEY_ID?.trim() ?? '';
+  const securityToken = env.OSS_SECURITY_TOKEN?.trim() ?? '';
+  if (accessKeyId.startsWith('STS.') && !securityToken) {
+    throw new Error(
+      'OSS_ACCESS_KEY_ID is an STS temporary credential; set OSS_SECURITY_TOKEN (or OSS_SECURITY_TOKEN_FILE).',
+    );
+  }
+}
+
 /** Alias for isOssEnabled — used by avatar routes. */
 export const hasOssEnabled = isOssEnabled;
 
 export function getOssClient(): OSS {
   if (!_ossClient) {
+    assertOssCredentials();
+    const securityToken = env.OSS_SECURITY_TOKEN?.trim();
     _ossClient = new OSS({
       region: env.OSS_REGION!,
       bucket: env.OSS_BUCKET!,
       accessKeyId: env.OSS_ACCESS_KEY_ID!,
       accessKeySecret: env.OSS_ACCESS_KEY_SECRET!,
+      ...(securityToken ? { stsToken: securityToken } : {}),
       endpoint: env.OSS_ENDPOINT || undefined,
     });
   }

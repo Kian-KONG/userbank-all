@@ -57,7 +57,7 @@ async function main() {
   await runStartupCheck(
     'knowledge-storage',
     checkKnowledgeStorageBackend,
-    'Ensure /app/data/knowledge is writable (Docker volume + entrypoint), or configure OSS for cloud blob storage.',
+    'Ensure /app/data/knowledge is writable (Docker volume + entrypoint), or configure OSS (including OSS_SECURITY_TOKEN for STS credentials).',
   );
 
   const app = await buildApp();

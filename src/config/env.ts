@@ -31,6 +31,7 @@ function loadSecretFromFile(key: string): void {
   'TAVILY_API_KEY',
   'NEWS_REFRESH_SECRET',
   'OSS_ACCESS_KEY_SECRET',
+  'OSS_SECURITY_TOKEN',
   'REDIS_PASSWORD',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
@@ -131,6 +132,8 @@ const envSchema = z.object({
   OSS_BUCKET: z.string().optional(),
   OSS_ACCESS_KEY_ID: z.string().optional(),
   OSS_ACCESS_KEY_SECRET: z.string().optional(),
+  /** Required when OSS_ACCESS_KEY_ID is an STS temporary id (starts with STS.). */
+  OSS_SECURITY_TOKEN: z.string().optional(),
   OSS_ENDPOINT: z.string().optional(),
   OSS_AVATAR_PATH_PREFIX: z.string().default('avatars/'),
 
