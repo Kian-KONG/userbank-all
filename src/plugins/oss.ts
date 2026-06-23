@@ -29,8 +29,7 @@ const OSS_PROBE_KEY = 'knowledge/_healthcheck/probe.txt';
 export async function checkOssConnectivity(): Promise<void> {
   if (!isOssEnabled()) return;
   const client = getOssClient();
-  await client.headBucket(env.OSS_BUCKET!);
-  // headBucket alone does not prove PutObject works for knowledge uploads.
+  // ali-oss has no headBucket (AWS SDK); put+delete proves bucket read/write access.
   await client.put(OSS_PROBE_KEY, Buffer.from('ok'));
   await client.delete(OSS_PROBE_KEY);
 }

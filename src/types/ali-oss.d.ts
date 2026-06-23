@@ -26,8 +26,8 @@ declare module 'ali-oss' {
     put(name: string, content: Buffer | string, options?: Record<string, unknown>): Promise<{ name: string; url: string }>;
     get(name: string, options?: Record<string, unknown>): Promise<GetObjectResult>;
     delete(name: string, options?: Record<string, unknown>): Promise<unknown>;
-    headBucket(bucket: string): Promise<unknown>;
-    listBuckets(): Promise<Array<{ name: string }>>;
+    getBucketInfo(name?: string, options?: Record<string, unknown>): Promise<{ bucket: unknown; res: { status: number } }>;
+    listBuckets(query?: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ buckets: Array<{ name: string }> | null }>;
     signatureUrl(name: string, options?: SignatureUrlOptions): string;
   }
 
