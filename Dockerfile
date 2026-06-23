@@ -21,13 +21,16 @@ ARG TARGETPLATFORM
 FROM --platform=${TARGETPLATFORM} ${NODE_IMAGE_REF} AS runner
 WORKDIR /app
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
+RUN mkdir -p /app/data/knowledge /app/data/avatars && chown -R app:app /app/data
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY package.json ./
 COPY assets/ ./assets/
 COPY seed/ ./seed/
-USER app
 EXPOSE 3000
+ENTRYPOINT ["docker-entrypoint.sh"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3000/health',r=>{process.exit(r.statusCode===200?0:1)})"
 CMD ["node", "dist/server.js"]

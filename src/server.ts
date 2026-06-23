@@ -1,7 +1,7 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
-import { checkOssConnectivity } from './plugins/oss.js';
+import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
 
 // Load skills at startup to register them
@@ -39,8 +39,8 @@ async function checkRedis(): Promise<void> {
   await getRedis().ping();
 }
 
-async function checkOss(): Promise<void> {
-  await checkOssConnectivity();
+async function checkKnowledgeStorageBackend(): Promise<void> {
+  await checkKnowledgeStorage();
 }
 
 async function main() {
@@ -55,9 +55,9 @@ async function main() {
     `Verify REDIS_URL (${env.REDIS_URL}) and REDIS_TLS/REDIS_PASSWORD settings.`,
   );
   await runStartupCheck(
-    'oss',
-    checkOss,
-    `If OSS is enabled, verify bucket (${env.OSS_BUCKET}) and region (${env.OSS_REGION}) credentials.`,
+    'knowledge-storage',
+    checkKnowledgeStorageBackend,
+    'Ensure /app/data/knowledge is writable (Docker volume + entrypoint), or configure OSS for cloud blob storage.',
   );
 
   const app = await buildApp();

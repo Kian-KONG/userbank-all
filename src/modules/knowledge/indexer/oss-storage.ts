@@ -1,4 +1,4 @@
-import { isOssEnabled, getOssClient } from '../../../plugins/oss.js';
+import { isOssEnabled, getOssClient, checkOssConnectivity } from '../../../plugins/oss.js';
 import { writeFile, mkdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -30,6 +30,29 @@ async function localWrite(key: string, content: Buffer | string): Promise<void> 
   const p = join(LOCAL_BASE, key);
   await mkdir(join(p, '..'), { recursive: true });
   await writeFile(p, content);
+}
+
+/** Verify knowledge blobs can be stored (OSS or writable local directory). */
+export async function checkKnowledgeStorage(): Promise<'oss' | 'local'> {
+  if (isOssEnabled()) {
+    await checkOssConnectivity();
+    return 'oss';
+  }
+
+  await mkdir(LOCAL_BASE, { recursive: true });
+  const probe = join(LOCAL_BASE, '._write_probe');
+  try {
+    await writeFile(probe, 'ok');
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Local knowledge storage is not writable (${LOCAL_BASE}): ${detail}. ` +
+      'Ensure the /app/data volume is mounted and writable, or configure OSS_BUCKET + OSS_ACCESS_KEY_ID.',
+    );
+  } finally {
+    await unlink(probe).catch(() => {});
+  }
+  return 'local';
 }
 
 async function localRead(key: string): Promise<Buffer> {
@@ -98,13 +121,22 @@ export async function uploadPageImage(
   buffer: Buffer,
 ): Promise<string> {
   const key = imageKey(groupId, documentId, pageNumber);
-  if (!isOssEnabled()) {
-    await localWrite(key, buffer);
-    return `local://${key}`;
+  try {
+    if (!isOssEnabled()) {
+      await localWrite(key, buffer);
+      return `local://${key}`;
+    }
+    const client = getOssClient();
+    await client.put(key, buffer);
+    return key;
+  } catch (err) {
+    const code = typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+    const detail = err instanceof Error ? err.message : String(err);
+    const suffix = code ? ` (${code})` : '';
+    throw new Error(`Failed to store page ${pageNumber} image${suffix}: ${detail}`);
   }
-  const client = getOssClient();
-  await client.put(key, buffer);
-  return key;
 }
 
 export async function getPageImage(

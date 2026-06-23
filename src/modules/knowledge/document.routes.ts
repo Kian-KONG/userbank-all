@@ -1,4 +1,4 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyBaseLogger, FastifyReply } from 'fastify';
 import {
   listDocuments,
   getDocument,
@@ -98,6 +98,53 @@ function assertDocumentAccess(
   return true;
 }
 
+function isStorageUploadError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('store page')
+    || lower.includes('object storage')
+    || lower.includes('accessdenied')
+    || lower.includes('nosuchbucket')
+    || lower.includes('eacces')
+    || lower.includes('enospc');
+}
+
+function replyUploadFailure(
+  reply: FastifyReply,
+  err: unknown,
+  log: FastifyBaseLogger,
+  context: string,
+): ReturnType<FastifyReply['send']> {
+  const message = err instanceof Error ? err.message : String(err);
+  const code = typeof err === 'object' && err !== null && 'code' in err
+    ? String((err as { code?: string }).code ?? '')
+    : '';
+
+  log.error({ err, code, context }, 'Knowledge upload failed');
+
+  if (code === 'FST_REQ_FILE_TOO_LARGE' || code === 'FST_PARTS_LIMIT' || code === 'FST_FILES_LIMIT') {
+    return reply.status(413).send({ error: 'Uploaded file exceeds the size limit.' });
+  }
+
+  if (isStorageUploadError(message)) {
+    return reply.status(502).send({
+      error: 'Failed to store uploaded pages. Check object storage configuration.',
+      cause: message,
+    });
+  }
+
+  if (message.toLowerCase().includes('redis') || message.toLowerCase().includes('bullmq')) {
+    return reply.status(503).send({
+      error: 'Upload queue is temporarily unavailable. Please try again.',
+      cause: message,
+    });
+  }
+
+  return reply.status(500).send({
+    error: 'Image upload failed. Please try again.',
+    cause: message,
+  });
+}
+
 export async function knowledgeDocumentRoutes(app: FastifyInstance) {
   // ─── Text Upload ──────────────────────────────────────────────
   app.post('/documents/upload/text', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -158,9 +205,11 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     let pageCount = 0;
 
     for await (const part of parts) {
-      if (part.type === 'file' && part.filename) {
+      if (part.type === 'file') {
         const buf = await part.toBuffer();
-        pageFiles.push({ name: part.fieldname, buffer: buf });
+        if (PAGE_FIELD_RE.test(part.fieldname)) {
+          pageFiles.push({ name: part.fieldname, buffer: buf });
+        }
       } else if (part.type === 'field') {
         if (part.fieldname === 'filename') {
           filename = (part.value as string);
@@ -211,9 +260,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         pages.reduce((sum, f) => sum + f.buffer.length, 0),
       );
 
-      await Promise.all(
-        pages.map((pf) => uploadPageImage(orgId, docId!, pf.pageNumber, pf.buffer)),
-      );
+      for (const pf of pages) {
+        await uploadPageImage(orgId, docId, pf.pageNumber, pf.buffer);
+      }
 
       await getQueue('knowledge').add('knowledge-index-image', {
         documentId: docId,
@@ -230,7 +279,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         await deleteDocumentFiles(orgId, docId).catch(() => {});
         await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
       }
-      throw err;
+      return replyUploadFailure(reply, err, request.log, 'image-upload');
     }
   });
 

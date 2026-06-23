@@ -15,11 +15,15 @@ import { signoutRoutes } from './modules/auth/signout.routes.js';
 import { contactRoutes } from './modules/contact/contact.routes.js';
 import { knowledgeDocumentRoutes } from './modules/knowledge/document.routes.js';
 
+const MULTIPART_MAX_BYTES = 100 * 1024 * 1024;
+const MAX_IMAGE_UPLOAD_PAGES = 100;
+
 export async function buildApp() {
   const app = Fastify({
     logger: {
       level: env.NODE_ENV === 'production' ? 'info' : 'debug',
     },
+    bodyLimit: MULTIPART_MAX_BYTES,
   });
 
   const corsOrigin = env.CORS_ORIGIN === '*'
@@ -36,7 +40,10 @@ export async function buildApp() {
   await app.register(multipart, {
     limits: {
       // Match nginx client_max_body_size (100M) for multi-page image uploads.
-      fileSize: 100 * 1024 * 1024,
+      fileSize: MULTIPART_MAX_BYTES,
+      files: MAX_IMAGE_UPLOAD_PAGES,
+      parts: MAX_IMAGE_UPLOAD_PAGES + 10,
+      fields: 10,
     },
   });
 

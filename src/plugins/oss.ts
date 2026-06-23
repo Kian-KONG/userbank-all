@@ -23,8 +23,14 @@ export function getOssClient(): OSS {
   return _ossClient;
 }
 
+const OSS_PROBE_KEY = 'knowledge/_healthcheck/probe.txt';
+
 /** Verify OSS bucket accessibility — used by health check. */
 export async function checkOssConnectivity(): Promise<void> {
   if (!isOssEnabled()) return;
-  await getOssClient().headBucket(env.OSS_BUCKET!);
+  const client = getOssClient();
+  await client.headBucket(env.OSS_BUCKET!);
+  // headBucket alone does not prove PutObject works for knowledge uploads.
+  await client.put(OSS_PROBE_KEY, Buffer.from('ok'));
+  await client.delete(OSS_PROBE_KEY);
 }
