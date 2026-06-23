@@ -105,6 +105,8 @@ const envSchema = z.object({
   DEV_AUTH_SECRET: z.string().default('dev-only-change-me'),
   DEV_AUTH_DEFAULT_ORG_ID: z.string().default('local-dev'),
   DEV_AUTH_DEFAULT_EMAIL: z.string().default('dev@localhost'),
+  /** Stable subject for local dev logins when the client does not send one. */
+  DEV_AUTH_DEFAULT_SUB: z.string().default('dev-local-user'),
   // Reserved: comma-separated org ids that receive accessMode=all (platform / super-org BU).
   LOGTO_SUPER_ORG_IDS: z.string().default(''),
   // Comma-separated Logto organization ids pre-seeded on startup.

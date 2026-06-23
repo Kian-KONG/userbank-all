@@ -75,6 +75,7 @@ export async function embed(
   }
 
   const batchResults = new Map<number, number[][]>();
+  const batchErrors = new Map<number, string>();
   let pending = batches.map((batch, batchIndex) => ({ batch, batchIndex }));
 
   for (let round = 0; round <= BATCH_RETRY_ROUNDS && pending.length > 0; round++) {
@@ -94,6 +95,8 @@ export async function embed(
       if (result.status === 'fulfilled') {
         batchResults.set(result.value.batchIndex, result.value.vectors);
       } else {
+        const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+        batchErrors.set(item.batchIndex, reason);
         nextPending.push(item);
       }
     }
@@ -105,7 +108,10 @@ export async function embed(
   }
 
   if (pending.length > 0) {
-    const message = `Embedding failed for ${pending.length}/${batches.length} batches after retries`;
+    const detail = pending
+      .map(({ batchIndex }) => `batch ${batchIndex}: ${batchErrors.get(batchIndex) ?? 'unknown error'}`)
+      .join('; ');
+    const message = `Embedding failed for ${pending.length}/${batches.length} batches after retries (${detail})`;
     if (options?.softFail) {
       console.warn(message);
       return null;

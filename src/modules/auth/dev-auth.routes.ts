@@ -24,7 +24,7 @@ export async function devAuthRoutes(app: FastifyInstance) {
 
     const orgId = body.orgId?.trim() || env.DEV_AUTH_DEFAULT_ORG_ID;
     const email = body.email?.trim() || env.DEV_AUTH_DEFAULT_EMAIL;
-    const sub = body.sub?.trim() || `dev-${randomUUID()}`;
+    const sub = body.sub?.trim() || env.DEV_AUTH_DEFAULT_SUB.trim() || `dev-${randomUUID()}`;
 
     const accessToken = await devAuth.issueToken({ sub, email, orgId });
     const user = await devAuth.verifyToken(accessToken);

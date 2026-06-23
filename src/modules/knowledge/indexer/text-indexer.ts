@@ -29,9 +29,37 @@ async function paddleOCR(filePath: string): Promise<string> {
   }
 }
 
-function splitByPage(text: string): string[] {
-  const pages = text.split(/\n*---\n*/);
-  return pages.filter(p => p.trim().length > 0);
+/** Strip YAML front matter so its `---` delimiters are not treated as page breaks. */
+function stripYamlFrontMatter(text: string): string {
+  if (!text.startsWith('---')) return text;
+  const end = text.indexOf('\n---', 3);
+  if (end === -1) return text;
+  const after = text.indexOf('\n', end + 4);
+  return after === -1 ? '' : text.slice(after + 1);
+}
+
+/**
+ * Split on page boundaries. Matches liteparse's `buildMarkdownFromPages` separator
+ * (`\n\n---\n\n`) so markdown horizontal rules or table rows with `---` are not
+ * mistaken for page breaks.
+ */
+export function splitByPage(text: string): string[] {
+  const body = stripYamlFrontMatter(text).trim();
+  if (!body) return [];
+  if (!body.includes('\n\n---\n\n')) {
+    return [body];
+  }
+  return body.split(/\n\n---\n\n/).map(p => p.trim()).filter(p => p.length > 0);
+}
+
+function prepareEmbedTexts(pages: string[]): { pages: string[]; texts: string[] } {
+  const pairs = pages
+    .map(page => ({ page, text: stripMarkdown(page) }))
+    .filter(({ text }) => text.trim().length > 0);
+  return {
+    pages: pairs.map(p => p.page),
+    texts: pairs.map(p => p.text),
+  };
 }
 
 export async function indexText(
@@ -47,8 +75,10 @@ export async function indexText(
     text = text + '\n\n' + ocrText;
   }
 
-  const pages = splitByPage(text);
-  const texts = pages.map(p => stripMarkdown(p));
+  const { pages, texts } = prepareEmbedTexts(splitByPage(text));
+  if (texts.length === 0) {
+    throw new Error('Document has no embeddable text after parsing');
+  }
 
   const vectors = await embed(texts);
   if (!vectors) {
@@ -63,8 +93,10 @@ export async function indexMarkdown(
   markdown: string,
   groupId: string,
 ): Promise<IndexedChunk[]> {
-  const pages = splitByPage(markdown);
-  const texts = pages.map(p => stripMarkdown(p));
+  const { pages, texts } = prepareEmbedTexts(splitByPage(markdown));
+  if (texts.length === 0) {
+    throw new Error('Document has no embeddable text after parsing');
+  }
 
   const vectors = await embed(texts);
   if (!vectors) {
