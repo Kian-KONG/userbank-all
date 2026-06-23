@@ -1,8 +1,10 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import PptxRenderer from 'pptx-browser';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+// Vite bundles the worker as a blob URL so pdf.js never needs to fetch /assets/*.mjs at runtime.
+// Legacy build polyfills Map/WeakMap helpers (e.g. getOrInsertComputed) missing in current browsers.
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 
 export const MAX_IMAGE_DOCUMENT_PAGES = 100;
 
