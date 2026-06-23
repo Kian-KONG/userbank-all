@@ -34,6 +34,12 @@ async function markFailed(documentId: string, message: string): Promise<void> {
   await updateDocumentStatus(documentId, 'failed', message);
 }
 
+function isFinalJobAttempt(job: Job<JobData>): boolean {
+  const maxAttempts = job.opts.attempts ?? 1;
+  // attemptsMade is 0-based while the processor is running; +1 is the current attempt.
+  return job.attemptsMade + 1 >= maxAttempts;
+}
+
 async function isIndexingStillActive(documentId: string): Promise<boolean> {
   const doc = await getDocument(documentId);
   if (!doc) return false;
@@ -100,7 +106,7 @@ async function processJob(job: Job<JobData>) {
       bm25RemoveDocument(documentId);
       cosineRemoveDocument(documentId);
       const attempts = job.opts.attempts ?? 1;
-      if (job.attemptsMade >= attempts && (await isIndexingStillActive(documentId))) {
+      if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});
       }
@@ -136,8 +142,7 @@ async function processJob(job: Job<JobData>) {
       const message = err instanceof Error ? err.message : String(err);
       bm25RemoveDocument(documentId);
       cosineRemoveDocument(documentId);
-      const attempts = job.opts.attempts ?? 1;
-      if (job.attemptsMade >= attempts && (await isIndexingStillActive(documentId))) {
+      if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
       }
       throw err;
@@ -153,7 +158,21 @@ export function startKnowledgeWorker() {
     removeOnFail: { count: 50 },
   });
   worker.on('failed', (job, err) => {
-    console.error(`Knowledge job ${job?.id} failed:`, err?.message ?? String(err));
+    const message = err?.message ?? String(err);
+    console.error(`Knowledge job ${job?.id} failed:`, message);
+    if (!job) return;
+    void (async () => {
+      const documentId = (job.data as TextJobData).documentId;
+      const maxAttempts = job.opts.attempts ?? 1;
+      if (job.attemptsMade < maxAttempts) return;
+      if (!(await isIndexingStillActive(documentId))) return;
+      await markFailed(documentId, message);
+      if (job.name === 'knowledge-index-text') {
+        await unlink((job.data as TextJobData).filePath).catch(() => {});
+      }
+    })().catch((markErr) => {
+      console.error(`Failed to mark knowledge document ${job.id} as failed:`, markErr);
+    });
   });
   return worker;
 }
