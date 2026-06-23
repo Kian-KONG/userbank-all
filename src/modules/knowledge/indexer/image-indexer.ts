@@ -4,7 +4,36 @@ import { env } from '../../../config/env.js';
 import { requestResilient } from '../../../plugins/upstream-request.js';
 import type { IndexedChunk } from './text-indexer.js';
 
-const VISION_PROMPT = '请详细描述这张文档页面上的所有内容，包含文字、图表、布局结构。用中文描述。';
+const VISION_PROMPT = `You are an expert at extracting structured data from images of PDF pages containing charts, tables, and figures.
+
+**Task:**
+Extract every visible data point from all charts, tables, and figures on this page.
+Ignore non-data text (e.g., headers, footers, narrative paragraphs) unless it directly labels the visuals.
+
+**Instructions:**
+1. For each visual element, provide:
+   - **Type** (bar chart, line chart, pie chart, table, scatter plot, etc.)
+   - **Title** (if present)
+   - **Axis labels & units** (for charts) or **column headers** (for tables)
+   - **Legend categories** (if any)
+
+2. List all data points as a **single JSON object** with this exact schema:
+   \`\`\`json
+   {
+     "visuals": [
+       {
+         "type": "...",
+         "title": "...",
+         "axes": {"x": "...", "y": "...", "unit": "..."},
+         "legend": ["..."],
+         "data": [
+           {"series": "...", "category": "...", "value": "exact numeric with unit"}
+         ]
+       }
+     ],
+     "summary": "A concise paragraph that highlights key trends and mentions ALL specific numbers from the visuals."
+   }
+   \`\`\``;
 
 async function describeImage(imageBase64: string): Promise<string> {
   const { data } = await requestResilient<{
@@ -26,7 +55,7 @@ async function describeImage(imageBase64: string): Promise<string> {
           ],
         },
       ],
-      max_tokens: 2048,
+      max_tokens: 4096,
     }),
     retriesPerUrl: 1,
     timeout: 60_000,
