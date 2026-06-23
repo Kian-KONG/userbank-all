@@ -67,14 +67,14 @@ export function AppNavSidebar() {
       label: t('nav.ideaTesting'),
       icon: Lightbulb,
       isActive: isIdeaPath(pathname),
-      dividerAfter: false,
+      dividerAfter: true,
     },
     {
       to: ROUTES.KNOWLEDGE,
       label: t('nav.knowledgeLibrary'),
       icon: BookOpen,
       isActive: isKnowledgePath(pathname),
-      dividerAfter: true,
+      dividerAfter: false,
     },
   ];
 
