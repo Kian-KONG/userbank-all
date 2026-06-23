@@ -136,6 +136,9 @@
     },
     "groupTrackTitle": "Gruppe ({{count}})",
     "continueChat": "Chat fortsetzen",
+    "model": {
+      "label": "Chat-Modell"
+    },
     "selectPersonaToChat": "Wählen Sie eine Persona aus, um zu chatten",
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",

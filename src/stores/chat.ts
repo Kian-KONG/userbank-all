@@ -8,6 +8,11 @@ import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors'
 import { queryClient } from '@/lib/query-client';
 import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
+import {
+  DEFAULT_CHAT_MODEL,
+  readPersistedChatModel,
+  type ChatModelId,
+} from '@/lib/chat-models';
 
 let nextId = 1;
 function makeId(): string {
@@ -72,6 +77,7 @@ interface ChatState {
   streamingPersonaId: string | null;
   streamingMessageIds: string[];
   interviewStyle: InterviewStyle;
+  chatModel: ChatModelId;
   send: (content: string, personaIds?: string[]) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersonaIds: (ids: string[]) => void;
@@ -79,6 +85,8 @@ interface ChatState {
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
   setInterviewStyle: (style: InterviewStyle) => void;
+  setChatModel: (model: ChatModelId) => void;
+  initChatModelForOrg: (orgId: string) => void;
   startDraftConversation: (personaIds: string[], style: InterviewStyle) => void;
   clearDraftConversation: () => void;
   loadConversation: (
@@ -100,9 +108,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingPersonaId: null,
   streamingMessageIds: [],
   interviewStyle: 'interview_b2b',
+  chatModel: DEFAULT_CHAT_MODEL,
 
   send: async (content, personaIds) => {
-    const { messages, conversationId, status, interviewStyle, selectedPersonaIds } = get();
+    const { messages, conversationId, status, interviewStyle, selectedPersonaIds, chatModel } = get();
     if (status === 'streaming') return;
 
     cancelActiveStream();
@@ -162,6 +171,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               conversationId: conversationId ?? undefined,
               personaIds: effectivePersonaIds,
               styleId: interviewStyle,
+              model: chatModel,
             },
             (chunk: string, personaId?: string) => {
               if (ac.signal.aborted) return;
@@ -271,6 +281,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setInterviewStyle: (style) => {
     set({ interviewStyle: style });
+  },
+
+  setChatModel: (model) => {
+    set({ chatModel: model });
+  },
+
+  initChatModelForOrg: (orgId) => {
+    set({ chatModel: readPersistedChatModel(orgId) });
   },
 
   startDraftConversation: (personaIds, style) => {

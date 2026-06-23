@@ -22,3 +22,13 @@ export function useCanEditSystemPrompt(): boolean {
   const { data } = useOrgFeatures();
   return data?.canEditSystemPrompt ?? false;
 }
+
+export function useCanSwitchChatModel(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canSwitchChatModel ?? false;
+}
+
+export function useAvailableChatModels(): readonly string[] {
+  const { data } = useOrgFeatures();
+  return data?.chatModels ?? [];
+}

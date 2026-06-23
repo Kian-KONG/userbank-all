@@ -136,6 +136,9 @@
     },
     "groupTrackTitle": "群组 ({{count}})",
     "continueChat": "继续聊天",
+    "model": {
+      "label": "聊天模型"
+    },
     "selectPersonaToChat": "请先选择一个人物再开始对话",
     "generatedTitle": "AI 生成的对话标题",
     "sessionPreview": "会话预览",

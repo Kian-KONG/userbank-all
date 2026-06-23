@@ -6,6 +6,7 @@ export interface ChatRequest {
   personaId?: string;
   personaIds?: string[];
   styleId?: string;
+  model?: string;
   stream?: boolean;
 }
 
