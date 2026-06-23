@@ -19,6 +19,8 @@ import { renderConversationPdf } from './chat-pdf.service.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { isValidChatModel, resolveChatModel } from '../../config/chat-models.js';
+import { isChatModelSwitchEnabled } from '../../config/restricted-orgs.js';
 
 const chatBodySchema = {
   type: 'object',
@@ -29,6 +31,7 @@ const chatBodySchema = {
     personaId: { type: 'string' },
     personaIds: { type: 'array', items: { type: 'string' } },
     styleId: { type: 'string' },
+    model: { type: 'string' },
   },
 } as const;
 
@@ -130,6 +133,19 @@ async function handleChat(
   const newMessages = normalizeMessages(body);
   const styleId = typeof body.styleId === 'string' ? body.styleId : undefined;
   const requestedPersonaIds = parseRequestedPersonaIds(body);
+  const requestedModel = typeof body.model === 'string' ? body.model.trim() : undefined;
+
+  if (requestedModel) {
+    const canSwitch = await isChatModelSwitchEnabled(orgId, user.accessMode);
+    if (!canSwitch) {
+      return reply.status(403).send({ error: 'Chat model switching is not enabled for this organization' });
+    }
+    if (!isValidChatModel(requestedModel)) {
+      return reply.status(400).send({ error: 'Invalid chat model' });
+    }
+  }
+
+  const chatModel = resolveChatModel(requestedModel);
 
   let conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
 
@@ -213,6 +229,7 @@ async function handleChat(
           styleId,
           deferPersistence: isNewConversation,
           skipUserPersistence: true,
+          model: chatModel,
         });
 
         return {

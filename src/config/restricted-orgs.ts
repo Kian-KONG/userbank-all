@@ -1,12 +1,16 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { OrganizationAccessMode } from '../modules/auth/organization-scope.js';
+
 interface RestrictedOrgsFile {
   uploadDisabled?: string[];
+  chatModelSwitchEnabled?: string[];
 }
 
 interface RestrictedOrgsState {
-  ids: Set<string>;
+  uploadDisabledIds: Set<string>;
+  chatModelSwitchIds: Set<string>;
   mtimeMs: number;
 }
 
@@ -22,15 +26,24 @@ async function readFileWithIds(path: string): Promise<RestrictedOrgsState> {
     stat(path),
   ]);
   const parsed = JSON.parse(raw) as RestrictedOrgsFile;
-  const ids = new Set(
+  const uploadDisabledIds = new Set(
     (parsed.uploadDisabled ?? [])
       .map((id) => id.trim())
       .filter((id) => id.length > 0),
   );
-  return { ids, mtimeMs: stats.mtimeMs };
+  const chatModelSwitchIds = new Set(
+    (parsed.chatModelSwitchEnabled ?? [])
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+  );
+  return { uploadDisabledIds, chatModelSwitchIds, mtimeMs: stats.mtimeMs };
 }
 
-const EMPTY_STATE: RestrictedOrgsState = { ids: new Set(), mtimeMs: 0 };
+const EMPTY_STATE: RestrictedOrgsState = {
+  uploadDisabledIds: new Set(),
+  chatModelSwitchIds: new Set(),
+  mtimeMs: 0,
+};
 
 let cached: RestrictedOrgsState | null = null;
 
@@ -56,8 +69,18 @@ export async function getRestrictedOrgs(): Promise<RestrictedOrgsState> {
 
 export async function isFileUploadDisabled(orgId: string): Promise<boolean> {
   if (!orgId || !orgId.trim()) return false;
-  const { ids } = await getRestrictedOrgs();
-  return ids.has(orgId.trim());
+  const { uploadDisabledIds } = await getRestrictedOrgs();
+  return uploadDisabledIds.has(orgId.trim());
+}
+
+export async function isChatModelSwitchEnabled(
+  orgId: string,
+  accessMode: OrganizationAccessMode = 'fixed',
+): Promise<boolean> {
+  if (accessMode === 'all') return true;
+  if (!orgId || !orgId.trim()) return false;
+  const { chatModelSwitchIds } = await getRestrictedOrgs();
+  return chatModelSwitchIds.has(orgId.trim());
 }
 
 export function resetRestrictedOrgsCache(): void {
