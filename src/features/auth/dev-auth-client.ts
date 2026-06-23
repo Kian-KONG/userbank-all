@@ -2,8 +2,10 @@ import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 import {
   devAuthDefaultEmail,
   devAuthDefaultOrgId,
+  devAuthDefaultSub,
 } from '@/features/auth/dev-auth-config';
 import type { DevAuthSession } from '@/features/auth/dev-auth-session';
+import { readDevAuthSession } from '@/features/auth/dev-auth-session';
 
 export interface DevLoginResponse {
   accessToken: string;
@@ -22,13 +24,14 @@ export interface DevLoginInput {
 }
 
 export async function devLogin(input: DevLoginInput = {}): Promise<DevAuthSession> {
+  const cached = readDevAuthSession();
   const res = await fetch(`${getApiBaseUrl()}${API_ENDPOINTS.AUTH_DEV_LOGIN}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      sub: input.sub,
-      email: input.email ?? devAuthDefaultEmail,
-      orgId: input.orgId ?? devAuthDefaultOrgId,
+      sub: input.sub?.trim() || cached?.sub || devAuthDefaultSub,
+      email: input.email ?? cached?.email ?? devAuthDefaultEmail,
+      orgId: input.orgId ?? cached?.organizationId ?? devAuthDefaultOrgId,
     }),
   });
 

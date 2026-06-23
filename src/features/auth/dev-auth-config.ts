@@ -12,6 +12,10 @@ export const devAuthDefaultOrgId = import.meta.env.VITE_DEV_AUTH_DEFAULT_ORG_ID?
 export const devAuthDefaultEmail = import.meta.env.VITE_DEV_AUTH_DEFAULT_EMAIL?.trim()
   || 'dev@localhost';
 
+/** Must match API DEV_AUTH_DEFAULT_SUB when no cached session exists. */
+export const devAuthDefaultSub = import.meta.env.VITE_DEV_AUTH_DEFAULT_SUB?.trim()
+  || 'dev-local-user';
+
 export function warnOnDevAuthConfig(): void {
   if (!import.meta.env.DEV) return;
 

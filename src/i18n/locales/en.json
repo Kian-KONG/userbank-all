@@ -408,6 +408,8 @@
     "pageTitle": "Knowledge Base",
     "subtitle": "Upload documents and manage your knowledge base.",
     "emptyTitle": "No files yet",
+    "emptyTextTitle": "No text documents yet. Upload a file above.",
+    "emptyImageTitle": "No PDF or presentation documents yet. Upload a file above.",
     "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
     "uploadButton": "Upload Files",
     "uploading": "Uploading...",

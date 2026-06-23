@@ -408,6 +408,8 @@
     "pageTitle": "知识库",
     "subtitle": "上传文档，管理知识库。",
     "emptyTitle": "暂无文件",
+    "emptyTextTitle": "暂无文本文档，请在上方上传文件。",
+    "emptyImageTitle": "暂无 PDF 或演示文稿，请在上方上传文件。",
     "emptyDesc": "上传文档、图片或其他文件到知识库。",
     "uploadButton": "上传文件",
     "uploading": "上传中...",

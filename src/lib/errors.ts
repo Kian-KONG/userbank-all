@@ -253,9 +253,14 @@ export function normalizeError(
   }
 
   if (error instanceof TypeError) {
-    return new AppError('Network error. Please check your connection and try again.', {
+    const detail = sanitizeMessage(error.message);
+    const message = detail
+      ? `Network error. Please check your connection and try again. (${detail})`
+      : 'Network error. Please check your connection and try again.';
+    return new AppError(message, {
       code: 'network',
       retriable: true,
+      details: detail ?? undefined,
     });
   }
 

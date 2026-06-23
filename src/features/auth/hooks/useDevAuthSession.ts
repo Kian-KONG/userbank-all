@@ -27,9 +27,21 @@ export function useDevAuthSession() {
   useEffect(() => {
     setTokenRefresher(async () => {
       try {
-        const session = await devLogin();
+        const cached = readDevAuthSession();
+        const session = await devLogin({
+          sub: cached?.sub,
+          email: cached?.email,
+          orgId: cached?.organizationId,
+        });
         writeDevAuthSession(session);
         setSession(session.accessToken, session.organizationId);
+        useAuthStore.getState().setProfile({
+          sub: session.sub,
+          name: null,
+          username: null,
+          email: session.email,
+          picture: null,
+        });
         return session.accessToken;
       } catch {
         return null;

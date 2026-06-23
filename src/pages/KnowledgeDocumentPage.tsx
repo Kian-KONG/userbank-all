@@ -8,6 +8,9 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
 import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '../lib/knowledge-document';
+import { knowledgeEntryPath } from '@/lib/knowledge-routes';
+import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { ROUTES } from '@/constants';
 import { useAuthStore } from '../stores/auth';
 import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -256,17 +259,24 @@ export function KnowledgeDocumentPage() {
     mutationFn: () => knowledgeClient.cancelDocument(id!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
-      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
+      if (doc?.sourceType) {
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+      }
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: () => knowledgeClient.deleteDocument(id!),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['knowledge-documents'] });
-      navigate('/knowledge');
+      const backPath = doc ? knowledgeEntryPath(doc.sourceType) : ROUTES.KNOWLEDGE_TEXT;
+      if (doc?.sourceType) {
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+      }
+      navigate(backPath);
     },
   });
+
+  const backPath = doc ? knowledgeEntryPath(doc.sourceType) : ROUTES.KNOWLEDGE_TEXT;
 
   const scrollToPage = (pageNumber: number) => {
     const el = document.getElementById(`page-${pageNumber}`);
@@ -304,7 +314,7 @@ export function KnowledgeDocumentPage() {
           variant="ghost"
           size="sm"
           className="mb-4 -ml-2"
-          onClick={() => navigate('/knowledge')}
+          onClick={() => navigate(backPath)}
         >
           <ArrowLeft className="h-4 w-4 mr-1.5" />
           Back to Knowledge Base
@@ -320,7 +330,7 @@ export function KnowledgeDocumentPage() {
         variant="ghost"
         size="sm"
         className="mb-4 -ml-2"
-        onClick={() => navigate('/knowledge')}
+        onClick={() => navigate(backPath)}
       >
         <ArrowLeft className="h-4 w-4 mr-1.5" />
         Back to Knowledge Base
@@ -497,7 +507,7 @@ export function KnowledgeDocumentPage() {
           variant="ghost"
           size="sm"
           className="-ml-2"
-          onClick={() => navigate('/knowledge')}
+          onClick={() => navigate(backPath)}
         >
           <ArrowLeft className="h-4 w-4 mr-1.5" />
           Back to Knowledge Base

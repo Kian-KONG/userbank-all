@@ -15,7 +15,9 @@ const PersonaEditPage = lazy(async () => ({ default: (await import('./pages/Pers
 const ProductListPage = lazy(async () => ({ default: (await import('./pages/ProductListPage')).ProductListPage }));
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
 const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
-const KnowledgePage = lazy(async () => ({ default: (await import('./pages/KnowledgePage')).KnowledgePage }));
+const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLayout')).KnowledgeLayout }));
+const KnowledgeTextEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeTextEntryPage')).KnowledgeTextEntryPage }));
+const KnowledgeImageEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeImageEntryPage')).KnowledgeImageEntryPage }));
 const KnowledgeDocumentPage = lazy(async () => ({ default: (await import('./pages/KnowledgeDocumentPage')).KnowledgeDocumentPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
@@ -56,7 +58,11 @@ export default function App() {
               <Route path={ROUTES.USER} element={<UserPage />} />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={`${ROUTES.KNOWLEDGE}/documents/:id`} element={<KnowledgeRouteGuard><KnowledgeDocumentPage /></KnowledgeRouteGuard>} />
-              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgePage /></KnowledgeRouteGuard>} />
+              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgeLayout /></KnowledgeRouteGuard>}>
+                <Route index element={<Navigate to="text" replace />} />
+                <Route path="text" element={<KnowledgeTextEntryPage />} />
+                <Route path="image" element={<KnowledgeImageEntryPage />} />
+              </Route>
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />
               <Route path={`${ROUTES.IDEA}/test/:id`} element={<ProductTestPage />} />
