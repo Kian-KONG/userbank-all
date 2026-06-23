@@ -3,7 +3,7 @@ import { requestResilient, upstreamUrlCandidates } from '../../plugins/upstream-
 import pLimit from 'p-limit';
 
 const limit = pLimit(5);
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 10;
 const BATCH_RETRY_ROUNDS = 2;
 const RETRIES_PER_URL = 2;
 
