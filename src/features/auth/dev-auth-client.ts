@@ -29,7 +29,7 @@ export async function devLogin(input: DevLoginInput = {}): Promise<DevAuthSessio
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      sub: input.sub?.trim() || cached?.sub || devAuthDefaultSub,
+      sub: input.sub?.trim() || devAuthDefaultSub,
       email: input.email ?? cached?.email ?? devAuthDefaultEmail,
       orgId: input.orgId ?? cached?.organizationId ?? devAuthDefaultOrgId,
     }),

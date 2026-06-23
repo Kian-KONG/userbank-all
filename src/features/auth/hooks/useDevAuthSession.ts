@@ -6,12 +6,33 @@ import { warnOnDevAuthConfig } from '@/features/auth/dev-auth-config';
 import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
   clearDevAuthSession,
+  devSessionNeedsSubUpgrade,
   readDevAuthSession,
   writeDevAuthSession,
+  type DevAuthSession,
 } from '@/features/auth/dev-auth-session';
 import { useAuthStore } from '@/stores/auth';
 
 export type DevAuthStage = 'loading' | 'error' | 'ready';
+
+function sessionFromStore(): DevAuthSession | null {
+  const cached = readDevAuthSession();
+  if (cached) {
+    return cached;
+  }
+
+  const { token, organizationId, profile } = useAuthStore.getState();
+  if (!token || !organizationId) {
+    return null;
+  }
+
+  return {
+    accessToken: token,
+    organizationId,
+    email: profile?.email ?? 'dev@localhost',
+    sub: profile?.sub ?? '',
+  };
+}
 
 export function useDevAuthSession() {
   const { setSession, setSignOutFn, isAuthenticated } = useAuthStore();
@@ -24,12 +45,35 @@ export function useDevAuthSession() {
     warnOnDevAuthConfig();
   }, []);
 
+  const applySession = useCallback((session: DevAuthSession) => {
+    setSession(session.accessToken, session.organizationId);
+    useAuthStore.getState().setProfile({
+      sub: session.sub,
+      name: null,
+      username: null,
+      email: session.email,
+      picture: null,
+    });
+    setSignOutFn(() => () => {
+      clearDevAuthSession();
+    });
+    setStage('ready');
+    setErrorMessage(null);
+  }, [setSession, setSignOutFn]);
+
+  const reissueStableDevSession = useCallback(async () => {
+    clearDevAuthSession();
+    const session = await devLogin();
+    writeDevAuthSession(session);
+    applySession(session);
+    return session;
+  }, [applySession]);
+
   useEffect(() => {
     setTokenRefresher(async () => {
       try {
         const cached = readDevAuthSession();
         const session = await devLogin({
-          sub: cached?.sub,
           email: cached?.email,
           orgId: cached?.organizationId,
         });
@@ -50,26 +94,6 @@ export function useDevAuthSession() {
 
     return () => setTokenRefresher(null);
   }, [setSession]);
-
-  const applySession = useCallback((session: ReturnType<typeof readDevAuthSession>) => {
-    if (!session) {
-      return;
-    }
-
-    setSession(session.accessToken, session.organizationId);
-    useAuthStore.getState().setProfile({
-      sub: session.sub,
-      name: null,
-      username: null,
-      email: session.email,
-      picture: null,
-    });
-    setSignOutFn(() => () => {
-      clearDevAuthSession();
-    });
-    setStage('ready');
-    setErrorMessage(null);
-  }, [setSession, setSignOutFn]);
 
   const signIn = useCallback(() => {
     const run = async () => {
@@ -94,23 +118,38 @@ export function useDevAuthSession() {
   }, [applySession, navigate]);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      setStage('ready');
-      return;
-    }
+    const bootstrap = async () => {
+      const existing = sessionFromStore();
+      if (existing && devSessionNeedsSubUpgrade(existing)) {
+        try {
+          await reissueStableDevSession();
+        } catch (error) {
+          setStage('error');
+          setErrorMessage(error instanceof Error ? error.message : 'Dev login failed');
+        }
+        return;
+      }
 
-    const cached = readDevAuthSession();
-    if (cached) {
-      applySession(cached);
-      return;
-    }
+      if (isAuthenticated) {
+        setStage('ready');
+        return;
+      }
 
-    if (autoLoginAttempted.current) {
-      return;
-    }
-    autoLoginAttempted.current = true;
-    signIn();
-  }, [applySession, isAuthenticated, signIn]);
+      const cached = readDevAuthSession();
+      if (cached) {
+        applySession(cached);
+        return;
+      }
+
+      if (autoLoginAttempted.current) {
+        return;
+      }
+      autoLoginAttempted.current = true;
+      signIn();
+    };
+
+    void bootstrap();
+  }, [applySession, isAuthenticated, reissueStableDevSession, signIn]);
 
   return {
     stage,
