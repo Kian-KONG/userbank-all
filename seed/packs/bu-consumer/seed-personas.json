@@ -29,7 +29,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Alexander%20Schmidt.svg"
+      "avatar": "/api/persona-avatars/seed/bu-consumer/Alexander%20Schmidt.svg"
     },
     {
       "id": "seed-b2c-thomas-wagner",
@@ -58,7 +58,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Thomas%20Wagner.svg"
+      "avatar": "/api/persona-avatars/seed/bu-consumer/Thomas%20Wagner.svg"
     },
     {
       "id": "seed-b2c-julia-fischer",
@@ -87,7 +87,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Julia%20Fischer.svg"
+      "avatar": "/api/persona-avatars/seed/bu-consumer/Julia%20Fischer.svg"
     },
     {
       "id": "seed-b2c-nadine-huber",
@@ -116,7 +116,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Nadine%20Huber.svg"
+      "avatar": "/api/persona-avatars/seed/bu-consumer/Nadine%20Huber.svg"
     },
     {
       "id": "seed-b2c-felix-weber",
@@ -145,7 +145,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Felix%20Weber.svg"
+      "avatar": "/api/persona-avatars/seed/bu-consumer/Felix%20Weber.svg"
     }
   ]
 }

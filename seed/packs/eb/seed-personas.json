@@ -29,7 +29,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Clara%20Convenience.svg"
+      "avatar": "/api/persona-avatars/seed/eb/Clara%20Convenience.svg"
     },
     {
       "id": "seed-eb-theo-trendsetter",
@@ -60,7 +60,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/Theo%20Trendsetter.svg"
+      "avatar": "/api/persona-avatars/seed/eb/Theo%20Trendsetter.svg"
     }
   ]
 }

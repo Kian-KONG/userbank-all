@@ -141,6 +141,22 @@ export async function resolveSeedPersonaDocsDir(orgId: string): Promise<string |
   }
 }
 
+export function isSafeSeedPackName(pack: string): boolean {
+  return /^[a-z0-9][a-z0-9-]*$/.test(pack);
+}
+
+export function isSafeSeedAvatarFilename(filename: string): boolean {
+  return !filename.includes('..') && !filename.includes('/') && !filename.includes('\\');
+}
+
+export function buildSeedAvatarUrl(pack: string, filename: string): string {
+  return `/api/persona-avatars/seed/${encodeURIComponent(pack)}/${encodeURIComponent(filename)}`;
+}
+
+export function resolveSeedAvatarFilePath(pack: string, filename: string): string {
+  return join(process.cwd(), 'seed', 'assets', 'persona-avatars', 'packs', pack, filename);
+}
+
 function resolveManifestPath(): string {
   const configured = (process.env.LOGTO_SEED_MANIFEST_PATH ?? env.LOGTO_SEED_MANIFEST_PATH).trim();
   if (!configured) {

@@ -1,8 +1,13 @@
-import { FastifyInstance } from 'fastify';
+import { FastifyInstance, type FastifyReply } from 'fastify';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { env } from '../../config/env.js';
 import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
+import {
+  isSafeSeedAvatarFilename,
+  isSafeSeedPackName,
+  resolveSeedAvatarFilePath,
+} from '../../plugins/db/seed-manifest.js';
 
 const MIME_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -19,28 +24,54 @@ function getMimeType(filename: string): string {
 }
 
 function isSafeFilename(filename: string): boolean {
-  return !filename.includes('..') && !filename.includes('/') && !filename.includes('\\');
+  return isSafeSeedAvatarFilename(filename);
+}
+
+async function readSeedAvatarFile(pack: string, filename: string): Promise<Buffer | null> {
+  try {
+    return await readFile(resolveSeedAvatarFilePath(pack, filename));
+  } catch {
+    return null;
+  }
+}
+
+async function serveSeedAvatar(
+  pack: string,
+  filename: string,
+  reply: FastifyReply,
+): Promise<unknown> {
+  const data = await readSeedAvatarFile(pack, filename);
+  if (!data) {
+    return reply.status(404).send({ error: 'Avatar not found' });
+  }
+
+  return reply
+    .header('Content-Type', getMimeType(filename))
+    .header('X-Content-Type-Options', 'nosniff')
+    .header('Cache-Control', 'public, max-age=86400')
+    .send(data);
 }
 
 export async function avatarRoutes(app: FastifyInstance) {
+  app.get('/persona-avatars/seed/:pack/:filename', async (request, reply) => {
+    const { pack, filename } = request.params as { pack: string; filename: string };
+
+    if (!isSafeSeedPackName(pack) || !isSafeSeedAvatarFilename(filename)) {
+      return reply.status(400).send({ error: 'Invalid avatar path' });
+    }
+
+    return serveSeedAvatar(pack, filename, reply);
+  });
+
+  // Legacy flat URLs (/seed/:filename) resolve to the default pack.
   app.get('/persona-avatars/seed/:filename', async (request, reply) => {
     const { filename } = request.params as { filename: string };
 
-    if (!isSafeFilename(filename)) {
+    if (!isSafeSeedAvatarFilename(filename)) {
       return reply.status(400).send({ error: 'Invalid filename' });
     }
 
-    const filePath = join(process.cwd(), 'seed', 'assets', 'persona-avatars', 'seed', filename);
-    try {
-      const data = await readFile(filePath);
-      return reply
-        .header('Content-Type', getMimeType(filename))
-        .header('X-Content-Type-Options', 'nosniff')
-        .header('Cache-Control', 'public, max-age=86400')
-        .send(data);
-    } catch {
-      return reply.status(404).send({ error: 'Avatar not found' });
-    }
+    return serveSeedAvatar('default', filename, reply);
   });
 
   app.get('/data/avatars/:filename', async (request, reply) => {

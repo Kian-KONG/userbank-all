@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import {
   hasExplicitOrgPackMapping,
+  buildSeedAvatarUrl,
+  isSafeSeedAvatarFilename,
+  isSafeSeedPackName,
   parseOrgPackOverrides,
   resolveSeedFileCandidates,
   resolveSeedPackForOrg,
@@ -85,4 +88,23 @@ test('hasExplicitOrgPackMapping detects manifest and env overrides', () => {
     true,
   );
   assert.equal(hasExplicitOrgPackMapping('unknown', { orgPacks: {} }), false);
+});
+
+test('buildSeedAvatarUrl namespaces avatars by seed pack', () => {
+  assert.equal(
+    buildSeedAvatarUrl('eb', 'Clara Convenience.svg'),
+    '/api/persona-avatars/seed/eb/Clara%20Convenience.svg',
+  );
+});
+
+test('isSafeSeedPackName rejects unsafe pack segments', () => {
+  assert.equal(isSafeSeedPackName('eb'), true);
+  assert.equal(isSafeSeedPackName('bu-consumer'), true);
+  assert.equal(isSafeSeedPackName('../etc'), false);
+  assert.equal(isSafeSeedPackName(''), false);
+});
+
+test('isSafeSeedAvatarFilename rejects path traversal', () => {
+  assert.equal(isSafeSeedAvatarFilename('Clara Convenience.svg'), true);
+  assert.equal(isSafeSeedAvatarFilename('../secret.svg'), false);
 });
