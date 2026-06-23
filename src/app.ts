@@ -35,7 +35,8 @@ export async function buildApp() {
 
   await app.register(multipart, {
     limits: {
-      fileSize: 50 * 1024 * 1024,
+      // Match nginx client_max_body_size (100M) for multi-page image uploads.
+      fileSize: 100 * 1024 * 1024,
     },
   });
 
