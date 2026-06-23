@@ -1,6 +1,7 @@
 import { parseDocument, stripMarkdown } from '../../indexing/liteparse.client.js';
 import { embed } from '../../indexing/embedding.client.js';
 import { uploadChunkText } from './oss-storage.js';
+import { splitTextIntoTokenChunks } from './text-chunker.js';
 import { env } from '../../../config/env.js';
 import { requestResilient } from '../../../plugins/upstream-request.js';
 
@@ -52,14 +53,14 @@ export function splitByPage(text: string): string[] {
   return body.split(/\n\n---\n\n/).map(p => p.trim()).filter(p => p.length > 0);
 }
 
-function prepareEmbedTexts(pages: string[]): { pages: string[]; texts: string[] } {
-  const pairs = pages
-    .map(page => ({ page, text: stripMarkdown(page) }))
-    .filter(({ text }) => text.trim().length > 0);
-  return {
-    pages: pairs.map(p => p.page),
-    texts: pairs.map(p => p.text),
-  };
+function prepareEmbedTexts(pages: string[]): string[] {
+  const texts: string[] = [];
+  for (const page of pages) {
+    const plain = stripMarkdown(page);
+    const chunks = splitTextIntoTokenChunks(plain);
+    texts.push(...chunks.filter(chunk => chunk.trim().length > 0));
+  }
+  return texts;
 }
 
 export async function indexText(
@@ -68,14 +69,16 @@ export async function indexText(
   groupId: string,
 ): Promise<IndexedChunk[]> {
   const parsed = await parseDocument(filePath);
-  let text = parsed.text;
+  // Prefer markdown for structural paging — LiteParse joins physical pages with
+  // `\n\n---\n\n` in markdown; parsed.text is often a flat string without breaks.
+  let structuralText = parsed.markdown.trim() ? parsed.markdown : parsed.text;
 
   const ocrText = await paddleOCR(filePath);
   if (ocrText) {
-    text = text + '\n\n' + ocrText;
+    structuralText = `${structuralText}\n\n---\n\n${ocrText}`;
   }
 
-  const { pages, texts } = prepareEmbedTexts(splitByPage(text));
+  const texts = prepareEmbedTexts(splitByPage(structuralText));
   if (texts.length === 0) {
     throw new Error('Document has no embeddable text after parsing');
   }
@@ -85,7 +88,7 @@ export async function indexText(
     throw new Error('Embedding failed during text indexing');
   }
 
-  return await storeChunks(documentId, groupId, pages, vectors);
+  return await storeChunks(documentId, groupId, texts, vectors);
 }
 
 export async function indexMarkdown(
@@ -93,7 +96,7 @@ export async function indexMarkdown(
   markdown: string,
   groupId: string,
 ): Promise<IndexedChunk[]> {
-  const { pages, texts } = prepareEmbedTexts(splitByPage(markdown));
+  const texts = prepareEmbedTexts(splitByPage(markdown));
   if (texts.length === 0) {
     throw new Error('Document has no embeddable text after parsing');
   }
@@ -103,7 +106,7 @@ export async function indexMarkdown(
     throw new Error('Embedding failed during markdown indexing');
   }
 
-  return await storeChunks(documentId, groupId, pages, vectors);
+  return await storeChunks(documentId, groupId, texts, vectors);
 }
 
 async function storeChunks(
