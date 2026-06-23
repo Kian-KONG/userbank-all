@@ -5,6 +5,7 @@ data-staging/
 minio_data/
 .env
 .env.staging
+.env.prod
 k8s/base/secrets.yaml
 *.log
 .DS_Store

@@ -27,7 +27,7 @@ services:
         - NO_PROXY=${NO_PROXY:-}
     image: ${APP_STAG_IMAGE_REF:-userbank/api:staging}
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.staging
     environment:
       NODE_ENV: production
       PORT: 3000

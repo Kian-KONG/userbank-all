@@ -65,16 +65,17 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -f .env ]]; then
-  echo ".env is missing in ${PROJECT_DIR}" >&2
+if [[ ! -f .env.staging ]]; then
+  if [[ -f .env.staging.example ]]; then
+    cp .env.staging.example .env.staging
+    echo "Created .env.staging from .env.staging.example. Fill required values and re-run." >&2
+  else
+    echo ".env.staging is missing in ${PROJECT_DIR}" >&2
+  fi
   exit 1
 fi
 
-load_env_file .env
-
-if [[ -f .env.staging ]]; then
-  load_env_file .env.staging
-fi
+load_env_file .env.staging
 
 if [[ "$BUILD_FROM_SOURCE" == "1" && ! -d "$WEB_SOURCE_DIR" ]]; then
   echo "web source directory not found: ${WEB_SOURCE_DIR}" >&2
@@ -85,7 +86,7 @@ fi
 echo "Deploy: staging"
 echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE"
 
-compose_args=(-f "$COMPOSE_FILE")
+compose_args=(--env-file .env.staging -f "$COMPOSE_FILE")
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous staging stack..."

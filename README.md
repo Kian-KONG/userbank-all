@@ -27,13 +27,15 @@ docker compose -f docker-compose.infra.yml up -d
 
 ## Configuration
 
-Copy the environment template and fill in your values:
+Environment files are split by target:
 
-```bash
-cp .env.example .env
-```
+| File | Purpose |
+|------|---------|
+| `.env` | Local development only (`cp .env.example .env`) |
+| `.env.prod` | Production servers (`cp .env.prod.example .env.prod`) |
+| `.env.staging` | Staging servers (`cp .env.staging.example .env.staging`) |
 
-Edit `.env` with your API keys and endpoints.
+Copy the template for your environment and fill in API keys and endpoints.
 
 If you are upgrading from an older deployment with legacy rows missing `group_id`, you can set `LEGACY_DEFAULT_GROUP_ID` once to run a controlled startup backfill.
 
@@ -73,7 +75,7 @@ npm run deploy:single-host
 Notes:
 
 - This command uses profile `full` and starts `postgres`, `postgres-logto`, `redis`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml`.
-- When `CF_TUNNEL_TOKEN` is set in `.env`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
+- When `CF_TUNNEL_TOKEN` is set in `.env.prod`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
 - It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when enabled.
@@ -106,9 +108,9 @@ Cloud mode (managed DB/Redis/Logto):
 npm run deploy:cloud
 ```
 
-Image versions are centralized in `.env` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `REDIS_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
+Image versions are centralized in `.env.prod` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `REDIS_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
 
-For production digest locking, use `.env.prod.locked.example` as the base template and replace each `@sha256:<...>` placeholder with real digests from your registry.
+For digest locking, replace image tags in `.env.prod` with `@sha256:<digest>` refs from your registry (see comments in `.env.prod.example`).
 
 ### Cloudflare + subdomain setup
 
@@ -131,7 +133,7 @@ Internet → Cloudflare Tunnel → nginx:80
 
 **Zero Trust → Tunnels → Public Hostname** (Service URL for all three): `http://nginx:80`
 
-**`.env` production values** (then `bash scripts/deploy-single-host.sh`):
+**`.env.prod` values** (then `bash scripts/deploy-single-host.sh`):
 
 ```env
 LOGTO_PUBLIC_ENDPOINT=https://auth.userbank.tech

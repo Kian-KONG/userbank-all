@@ -79,7 +79,7 @@ services:
     image: ${APP_IMAGE_REF:-userbank/api:local}
     pull_policy: ${APP_PULL_POLICY:-missing}
     restart: unless-stopped
-    env_file: .env
+    env_file: .env.prod
     environment:
       NODE_ENV: production
       PORT: 3000

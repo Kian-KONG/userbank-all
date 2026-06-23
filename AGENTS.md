@@ -6,7 +6,7 @@ This repository is a Node 24 / TypeScript / ESM RAG backend built with Fastify, 
 
 - Read [README.md](README.md) for setup, local workflow, and the high-level architecture.
 - Read [API.md](API.md) for endpoint contracts and SSE response behavior.
-- Read [.env.example](.env.example) before changing configuration or startup behavior.
+- Read [.env.example](.env.example) (local dev), [.env.prod.example](.env.prod.example) (production), and [.env.staging.example](.env.staging.example) (staging) before changing configuration or startup behavior.
 - Check [package.json](package.json) for the authoritative runtime version and scripts.
 - Use [docker-compose.infra.yml](docker-compose.infra.yml) for local infra. Avoid assuming [docker-compose.yml](docker-compose.yml) is self-contained; it also references a sibling web app.
 
@@ -34,7 +34,7 @@ There is no test script in [package.json](package.json). For validation, prefer 
 
 - Keep TypeScript source in native ESM style. Imports in `.ts` files use `.js` suffixes.
 - Keep route files thin. Put non-trivial behavior in services, helpers, or clients.
-- Add new environment variables in [src/config/env.ts](src/config/env.ts) and document them in [.env.example](.env.example).
+- Add new environment variables in [src/config/env.ts](src/config/env.ts) and document them in [.env.example](.env.example), [.env.prod.example](.env.prod.example), and [.env.staging.example](.env.staging.example) as appropriate.
 - Reuse the existing plugins for DB, Redis/BullMQ, and HTTP calls instead of introducing parallel clients.
 - Preserve the current startup model: the server fails fast when required infrastructure or env vars are missing.
 - Keep indexing flow changes inside the queue/worker pipeline rather than doing heavy work directly in request handlers.

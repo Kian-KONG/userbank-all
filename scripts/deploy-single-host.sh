@@ -126,21 +126,21 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -f .env ]]; then
-  if [[ -f .env.example ]]; then
-    cp .env.example .env
-    echo "Created .env from .env.example. Fill required values and re-run." >&2
+if [[ ! -f .env.prod ]]; then
+  if [[ -f .env.prod.example ]]; then
+    cp .env.prod.example .env.prod
+    echo "Created .env.prod from .env.prod.example. Fill required values and re-run." >&2
   else
-    echo ".env is missing" >&2
+    echo ".env.prod is missing" >&2
   fi
   exit 1
 fi
 
-load_env_file .env
+load_env_file .env.prod
 build_profile_args
 validate_logto_env
 
-compose_args=(-f "$COMPOSE_FILE")
+compose_args=(--env-file .env.prod -f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   if [[ -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
     if [[ -n "${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}" ]]; then
