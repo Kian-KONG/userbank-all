@@ -22,6 +22,8 @@ const KnowledgeDocumentPage = lazy(async () => ({ default: (await import('./page
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
 const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
+const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
+const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
 const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
 
 function RouteFallback() {
@@ -56,6 +58,14 @@ export default function App() {
                 <Route path="management/:id" element={<PersonaEditPage />} />
               </Route>
               <Route path={ROUTES.USER} element={<UserPage />} />
+              <Route
+                path={ROUTES.CHAT_MODEL_LAB}
+                element={(
+                  <ChatModelLabRouteGuard>
+                    <ChatModelLabPage />
+                  </ChatModelLabRouteGuard>
+                )}
+              />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={`${ROUTES.KNOWLEDGE}/documents/:id`} element={<KnowledgeRouteGuard><KnowledgeDocumentPage /></KnowledgeRouteGuard>} />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgeLayout /></KnowledgeRouteGuard>}>

@@ -1,8 +1,9 @@
-import { Building2, LogOut, Mail, User, type LucideIcon } from 'lucide-react';
+import { Building2, Bot, ChevronRight, LogOut, Mail, User, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { APP_USER_AVATAR_SRC } from '@/constants';
-import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
+import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
+import { useCanAccessChatModelLab, useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 
 function UserSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -47,6 +48,7 @@ export function UserPage() {
   const storeOrgId = useAuthStore((s) => s.organizationId);
   const { data } = useOrgFeatures();
   const orgId = data?.orgId ?? storeOrgId ?? null;
+  const canAccessChatModelLab = useCanAccessChatModelLab();
 
   const displayName =
     profile?.name ?? profile?.username ?? profile?.email ?? t('user.anonymous');
@@ -95,6 +97,24 @@ export function UserPage() {
           value={orgId ?? t('user.unavailable')}
         />
       </UserSection>
+
+      {canAccessChatModelLab && (
+        <UserSection title={t('user.sections.tools')}>
+          <Link
+            to={ROUTES.CHAT_MODEL_LAB}
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
+              <Bot className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-foreground">{t('chatModelLab.title')}</p>
+              <p className="text-xs text-muted-foreground">{t('chatModelLab.linkDesc')}</p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </UserSection>
+      )}
 
       <UserSection title={t('user.sections.account')}>
         <button

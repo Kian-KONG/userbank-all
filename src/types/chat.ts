@@ -7,6 +7,8 @@ export interface ChatRequest {
   personaIds?: string[];
   styleId?: string;
   model?: string;
+  llmApiUrl?: string;
+  llmApiKey?: string;
   stream?: boolean;
 }
 

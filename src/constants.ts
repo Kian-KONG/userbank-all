@@ -49,6 +49,7 @@ export const ROUTES = {
   IDEA: '/idea',
   IDEA_NEW: '/idea/new',
   SETTINGS: '/settings',
+  CHAT_MODEL_LAB: '/persona/chat-lab',
   USER: '/user',
 } as const;
 

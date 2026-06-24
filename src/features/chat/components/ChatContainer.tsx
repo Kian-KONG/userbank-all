@@ -12,12 +12,8 @@ import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
-import { ChatModelSelector } from './ChatModelSelector';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import { useCanSwitchChatModel, useAvailableChatModels } from '@/features/auth/hooks/useOrgFeatures';
-import { useAuthStore } from '@/stores/auth';
-import { type ChatModelId } from '@/lib/chat-models';
 import type { Conversation } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
@@ -53,12 +49,6 @@ export function ChatContainer({
   const conversationTitle = useChatStore((s) => s.conversationTitle);
   const draftConversation = useChatStore((s) => s.draftConversation);
   const interviewStyle = useChatStore((s) => s.interviewStyle);
-  const chatModel = useChatStore((s) => s.chatModel);
-  const setChatModel = useChatStore((s) => s.setChatModel);
-  const initChatModelForOrg = useChatStore((s) => s.initChatModelForOrg);
-  const organizationId = useAuthStore((s) => s.organizationId);
-  const canSwitchChatModel = useCanSwitchChatModel();
-  const availableChatModels = useAvailableChatModels();
 
   const isStreaming = status === 'streaming';
   const isBusy = isStreaming || loadingConversation;
@@ -230,19 +220,6 @@ export function ChatContainer({
   const canChat = activeSelectedPersonaIds.length > 0;
   const isGroupMode = activeSelectedPersonaIds.length > 1;
 
-  useEffect(() => {
-    if (organizationId) {
-      initChatModelForOrg(organizationId);
-    }
-  }, [organizationId, initChatModelForOrg]);
-
-  useEffect(() => {
-    if (!canSwitchChatModel || availableChatModels.length === 0) return;
-    if (!availableChatModels.includes(chatModel)) {
-      setChatModel(availableChatModels[0] as ChatModelId);
-    }
-  }, [canSwitchChatModel, availableChatModels, chatModel, setChatModel]);
-
   return (
     <div
       className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
@@ -352,16 +329,6 @@ export function ChatContainer({
           conversationId={conversationId}
           interviewStyle={interviewStyle}
         />
-      )}
-      {canSwitchChatModel && canChat && (
-        <div className="px-4 lg:px-8 pb-2 flex justify-end">
-          <ChatModelSelector
-            models={availableChatModels}
-            value={chatModel}
-            onChange={setChatModel}
-            disabled={isBusy}
-          />
-        </div>
       )}
       <ChatInput
         onSend={handleSend}

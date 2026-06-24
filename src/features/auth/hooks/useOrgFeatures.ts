@@ -25,7 +25,11 @@ export function useCanEditSystemPrompt(): boolean {
 
 export function useCanSwitchChatModel(): boolean {
   const { data } = useOrgFeatures();
-  return data?.canSwitchChatModel ?? false;
+  return data?.canAccessChatModelLab ?? data?.canSwitchChatModel ?? false;
+}
+
+export function useCanAccessChatModelLab(): boolean {
+  return useCanSwitchChatModel();
 }
 
 export function useAvailableChatModels(): readonly string[] {

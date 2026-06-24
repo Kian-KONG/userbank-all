@@ -8,11 +8,8 @@ import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors'
 import { queryClient } from '@/lib/query-client';
 import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
-import {
-  DEFAULT_CHAT_MODEL,
-  readPersistedChatModel,
-  type ChatModelId,
-} from '@/lib/chat-models';
+import { buildChatLlmPayload } from '@/lib/chat-model-lab';
+import { useAuthStore } from '@/stores/auth';
 
 let nextId = 1;
 function makeId(): string {
@@ -77,7 +74,6 @@ interface ChatState {
   streamingPersonaId: string | null;
   streamingMessageIds: string[];
   interviewStyle: InterviewStyle;
-  chatModel: ChatModelId;
   send: (content: string, personaIds?: string[]) => Promise<void>;
   clearMessages: () => void;
   setSelectedPersonaIds: (ids: string[]) => void;
@@ -85,8 +81,6 @@ interface ChatState {
   setSelectedPersona: (id: string) => void;
   setSelectedPersonaSilent: (id: string) => void;
   setInterviewStyle: (style: InterviewStyle) => void;
-  setChatModel: (model: ChatModelId) => void;
-  initChatModelForOrg: (orgId: string) => void;
   startDraftConversation: (personaIds: string[], style: InterviewStyle) => void;
   clearDraftConversation: () => void;
   loadConversation: (
@@ -108,10 +102,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingPersonaId: null,
   streamingMessageIds: [],
   interviewStyle: 'interview_b2b',
-  chatModel: DEFAULT_CHAT_MODEL,
 
   send: async (content, personaIds) => {
-    const { messages, conversationId, status, interviewStyle, selectedPersonaIds, chatModel } = get();
+    const { messages, conversationId, status, interviewStyle, selectedPersonaIds } = get();
     if (status === 'streaming') return;
 
     cancelActiveStream();
@@ -163,6 +156,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
         { role: 'user' as const, content },
       ];
 
+      const orgId = useAuthStore.getState().organizationId;
+      const me = orgId
+        ? queryClient.getQueryData<{ canAccessChatModelLab?: boolean; canSwitchChatModel?: boolean }>(
+          ['org-features', orgId],
+        )
+        : undefined;
+      const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
+      const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
+
       const res = await withRetry(
         (signal) =>
           apiClient.chat(
@@ -171,7 +173,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               conversationId: conversationId ?? undefined,
               personaIds: effectivePersonaIds,
               styleId: interviewStyle,
-              model: chatModel,
+              ...labPayload,
             },
             (chunk: string, personaId?: string) => {
               if (ac.signal.aborted) return;
@@ -281,14 +283,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setInterviewStyle: (style) => {
     set({ interviewStyle: style });
-  },
-
-  setChatModel: (model) => {
-    set({ chatModel: model });
-  },
-
-  initChatModelForOrg: (orgId) => {
-    set({ chatModel: readPersistedChatModel(orgId) });
   },
 
   startDraftConversation: (personaIds, style) => {

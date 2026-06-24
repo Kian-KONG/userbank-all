@@ -8,6 +8,7 @@
     "sections": {
       "profile": "Profil",
       "organization": "Organisation",
+      "tools": "Tools",
       "account": "Konto"
     },
     "username": "Benutzername",
@@ -15,6 +16,22 @@
     "currentOrg": "Aktuelle Organisation",
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden."
+  },
+  "chatModelLab": {
+    "title": "Modell-Labor",
+    "subtitle": "Chat-Modell und LLM-Endpunkt für die aktuelle Organisation konfigurieren",
+    "linkDesc": "Modelle wechseln sowie API-URL und Key anpassen",
+    "model": "Chat-Modell",
+    "apiUrl": "API-URL",
+    "apiUrlHint": "Leer lassen für den Bosch-AIGC-Standard-Endpunkt des Servers",
+    "apiKey": "API-Key",
+    "apiKeyPlaceholder": "Leer lassen für den Standard-Key des Servers",
+    "apiKeyHint": "Der Key wird nur in diesem Browser gespeichert und mit Chat-Anfragen gesendet",
+    "save": "Speichern",
+    "reset": "Zurücksetzen",
+    "saved": "Gespeichert",
+    "back": "Zurück",
+    "note": "Nach dem Speichern verwendet der Chat in dieser Organisation diese Einstellungen."
   },
   "common": {
     "loading": "Wird geladen...",
@@ -136,9 +153,6 @@
     },
     "groupTrackTitle": "Gruppe ({{count}})",
     "continueChat": "Chat fortsetzen",
-    "model": {
-      "label": "Chat-Modell"
-    },
     "selectPersonaToChat": "Wählen Sie eine Persona aus, um zu chatten",
     "generatedTitle": "Von KI generierter Chat-Titel",
     "sessionPreview": "Sitzungsvorschau",

@@ -8,6 +8,7 @@
     "sections": {
       "profile": "资料",
       "organization": "组织",
+      "tools": "工具",
       "account": "账户"
     },
     "username": "用户名",
@@ -15,6 +16,22 @@
     "currentOrg": "当前组织",
     "logout": "退出登录",
     "logoutDesc": "在此设备上退出当前账户。"
+  },
+  "chatModelLab": {
+    "title": "模型实验室",
+    "subtitle": "为当前组织配置聊天模型与 LLM 接口",
+    "linkDesc": "切换模型、自定义 API 地址与 Key",
+    "model": "聊天模型",
+    "apiUrl": "API 地址",
+    "apiUrlHint": "留空则使用服务器默认的 Bosch AIGC 地址",
+    "apiKey": "API Key",
+    "apiKeyPlaceholder": "留空则使用服务器默认 Key",
+    "apiKeyHint": "Key 仅保存在本机浏览器，聊天时会随请求发送",
+    "save": "保存配置",
+    "reset": "恢复默认",
+    "saved": "已保存",
+    "back": "返回",
+    "note": "保存后，在当前组织的聊天中会使用这里的配置。切换到其他组织后不会生效。"
   },
   "common": {
     "loading": "加载中...",
@@ -136,9 +153,6 @@
     },
     "groupTrackTitle": "群组 ({{count}})",
     "continueChat": "继续聊天",
-    "model": {
-      "label": "聊天模型"
-    },
     "selectPersonaToChat": "请先选择一个人物再开始对话",
     "generatedTitle": "AI 生成的对话标题",
     "sessionPreview": "会话预览",
