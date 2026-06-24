@@ -118,6 +118,10 @@ const envSchema = z.object({
   LOGTO_SEED_DEFAULT_PACK: z.string().default('default'),
   // Env overrides for org→pack mapping: org-a:bu-consumer,org-b:bu-enterprise
   LOGTO_SEED_ORG_PACKS: z.string().default(''),
+  // Comma-separated org ids allowed to use the chat model lab UI.
+  LOGTO_CHAT_MODEL_TEST_ORG_IDS: z.string().default(''),
+  // Deprecated alias for LOGTO_CHAT_MODEL_TEST_ORG_IDS.
+  LOGTO_CHAT_MODEL_SWITCH_ORG_IDS: z.string().default(''),
 
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),

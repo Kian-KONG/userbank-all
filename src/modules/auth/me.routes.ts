@@ -1,8 +1,10 @@
 import { FastifyInstance } from 'fastify';
 import { logtoMiddleware } from './logto.js';
 import type { LogtoUser } from './logto.js';
+import { env } from '../../config/env.js';
 import { CHAT_MODELS } from '../../config/chat-models.js';
-import { isChatModelSwitchEnabled, isFileUploadDisabled } from '../../config/restricted-orgs.js';
+import { isFileUploadDisabled } from '../../config/restricted-orgs.js';
+import { isChatModelLabEnabled } from '../../plugins/db/seed-manifest.js';
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/me', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -11,14 +13,16 @@ export async function meRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Organization context is required' });
     }
 
-    const canSwitchChatModel = await isChatModelSwitchEnabled(user.orgId, user.accessMode);
+    const canAccessChatModelLab = await isChatModelLabEnabled(user.orgId, user.accessMode);
 
     return reply.send({
       orgId: user.orgId,
       canUploadFiles: !(await isFileUploadDisabled(user.orgId)),
       canEditSystemPrompt: user.accessMode === 'all',
-      canSwitchChatModel,
-      chatModels: canSwitchChatModel ? [...CHAT_MODELS] : [],
+      canAccessChatModelLab,
+      canSwitchChatModel: canAccessChatModelLab,
+      chatModels: canAccessChatModelLab ? [...CHAT_MODELS] : [],
+      defaultLlmApiUrl: env.LLM_API_URL,
     });
   });
 }

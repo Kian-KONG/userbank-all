@@ -36,6 +36,8 @@ export interface ChatOptions {
   deferPersistence?: boolean;
   skipUserPersistence?: boolean;
   model?: string;
+  llmApiUrl?: string;
+  llmApiKey?: string;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -64,6 +66,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     deferPersistence = false,
     skipUserPersistence = false,
     model,
+    llmApiUrl,
+    llmApiKey,
   } = options;
   const question = extractQuestion(newMessages);
 
@@ -192,7 +196,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   ];
 
   // 6. LLM call
-  const llmResult = complete(contextMessages, model);
+  const llmResult = complete(contextMessages, { model, apiUrl: llmApiUrl, apiKey: llmApiKey });
 
   // 7. Wrap for persistence + memory extraction (skipped when deferring to route handler)
   if (deferPersistence || !conversationId) {

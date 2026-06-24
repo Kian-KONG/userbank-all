@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import {
   hasExplicitOrgPackMapping,
+  hasChatModelLabAccess,
   buildSeedAvatarUrl,
   isSafeSeedAvatarFilename,
   isSafeSeedPackName,
@@ -88,6 +89,17 @@ test('hasExplicitOrgPackMapping detects manifest and env overrides', () => {
     true,
   );
   assert.equal(hasExplicitOrgPackMapping('unknown', { orgPacks: {} }), false);
+});
+
+test('hasChatModelLabAccess follows chatModelTestOrgs configuration', () => {
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  assert.equal(
+    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    true,
+  );
+  assert.equal(hasChatModelLabAccess('random-org', 'fixed', { chatModelTestOrgs: [] }), false);
+  assert.equal(hasChatModelLabAccess('random-org', 'all', { chatModelTestOrgs: [] }), true);
 });
 
 test('buildSeedAvatarUrl namespaces avatars by seed pack', () => {

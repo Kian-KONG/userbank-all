@@ -13,9 +13,14 @@ interface LLMChunk {
   };
 }
 
-export function complete(messages: ChatMessage[], model?: string): LLMStreamResult {
-  const resolvedModel = model ?? env.LLM_MODEL;
-  return streamChat(env.LLM_API_URL, env.LLM_API_KEY, resolvedModel, messages);
+export function complete(
+  messages: ChatMessage[],
+  options?: { model?: string; apiUrl?: string; apiKey?: string },
+): LLMStreamResult {
+  const apiUrl = options?.apiUrl ?? env.LLM_API_URL;
+  const apiKey = options?.apiKey ?? env.LLM_API_KEY;
+  const model = options?.model ?? env.LLM_MODEL;
+  return streamChat(apiUrl, apiKey, model, messages);
 }
 
 export async function completeJson(

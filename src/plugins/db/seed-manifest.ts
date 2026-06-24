@@ -1,13 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { env } from '../../config/env.js';
+import type { OrganizationAccessMode } from '../../modules/auth/organization-scope.js';
 
 export type SeedResource = 'personas' | 'products' | 'persona-chats' | 'group-chats';
 
 type SeedManifestFile = {
   defaultPack?: string;
   orgPacks?: Record<string, string>;
+  chatModelTestOrgs?: string[];
 };
+
+export type { SeedManifestFile };
 
 let cachedManifest: SeedManifestFile | null | undefined;
 
@@ -30,6 +34,30 @@ export function parseOrgPackOverrides(raw: string): Record<string, string> {
 function getOrgPackOverrides(): Record<string, string> {
   const raw = process.env.LOGTO_SEED_ORG_PACKS ?? env.LOGTO_SEED_ORG_PACKS;
   return parseOrgPackOverrides(raw);
+}
+
+function getChatModelTestOrgOverrides(): Set<string> {
+  const raw = process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS
+    ?? env.LOGTO_CHAT_MODEL_TEST_ORG_IDS
+    ?? process.env.LOGTO_CHAT_MODEL_SWITCH_ORG_IDS
+    ?? env.LOGTO_CHAT_MODEL_SWITCH_ORG_IDS;
+  return new Set(
+    raw.split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+}
+
+function getChatModelTestOrgIds(manifest?: SeedManifestFile | null): Set<string> {
+  const ids = new Set(
+    (manifest?.chatModelTestOrgs ?? [])
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  for (const id of getChatModelTestOrgOverrides()) {
+    ids.add(id);
+  }
+  return ids;
 }
 
 function getConfiguredDefaultPack(manifest?: SeedManifestFile | null): string {
@@ -64,6 +92,34 @@ export function resolveSeedPackForOrg(orgId: string, manifest?: SeedManifestFile
 
   return getConfiguredDefaultPack(manifest);
 }
+
+/**
+ * Orgs allowed to use the chat model lab (custom model / endpoint / API key).
+ * Configured in seed/manifest.json chatModelTestOrgs or LOGTO_CHAT_MODEL_TEST_ORG_IDS.
+ */
+export function hasChatModelLabAccess(
+  orgId: string,
+  accessMode: OrganizationAccessMode = 'fixed',
+  manifest?: SeedManifestFile | null,
+): boolean {
+  if (accessMode === 'all') return true;
+  if (!orgId?.trim()) return false;
+  return getChatModelTestOrgIds(manifest).has(orgId.trim());
+}
+
+export async function isChatModelLabEnabled(
+  orgId: string,
+  accessMode: OrganizationAccessMode = 'fixed',
+): Promise<boolean> {
+  const manifest = await loadSeedManifest();
+  return hasChatModelLabAccess(orgId, accessMode, manifest);
+}
+
+/** @deprecated Use hasChatModelLabAccess */
+export const hasChatModelSwitchAccess = hasChatModelLabAccess;
+
+/** @deprecated Use isChatModelLabEnabled */
+export const isChatModelSwitchEnabled = isChatModelLabEnabled;
 
 export async function loadSeedManifest(): Promise<SeedManifestFile | null> {
   if (cachedManifest !== undefined) {

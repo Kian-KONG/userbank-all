@@ -1,8 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   isValidChatModel,
   resolveChatModel,
@@ -10,9 +7,13 @@ import {
   DEFAULT_CHAT_MODEL,
 } from '../../src/config/chat-models.js';
 import {
-  isChatModelSwitchEnabled,
-  resetRestrictedOrgsCache,
-} from '../../src/config/restricted-orgs.js';
+  isValidCustomLlmApiUrl,
+  resolveChatLlmRequest,
+} from '../../src/config/chat-model-lab.js';
+import {
+  hasChatModelLabAccess,
+  resetSeedManifestCache,
+} from '../../src/plugins/db/seed-manifest.js';
 
 test('isValidChatModel accepts known models', () => {
   for (const model of CHAT_MODELS) {
@@ -27,39 +28,53 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel('qwen3.7-max'), 'qwen3.7-max');
 });
 
-const originalPath = process.env.RESTRICTED_ORGS_PATH;
-let tempDir: string;
-let tempFile: string;
-
-test.before(async () => {
-  tempDir = await mkdtemp(join(tmpdir(), 'chat-model-switch-'));
-  tempFile = join(tempDir, 'restricted-orgs.json');
-  process.env.RESTRICTED_ORGS_PATH = tempFile;
-  resetRestrictedOrgsCache();
+test('isValidCustomLlmApiUrl accepts https and local http', () => {
+  assert.equal(isValidCustomLlmApiUrl('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'), true);
+  assert.equal(isValidCustomLlmApiUrl('http://localhost:8080/v1/chat/completions'), true);
+  assert.equal(isValidCustomLlmApiUrl('ftp://example.com'), false);
 });
 
-test.after(async () => {
-  if (originalPath === undefined) delete process.env.RESTRICTED_ORGS_PATH;
-  else process.env.RESTRICTED_ORGS_PATH = originalPath;
-  resetRestrictedOrgsCache();
-  if (tempDir) await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+test('resolveChatLlmRequest rejects custom fields for non-lab orgs', () => {
+  const result = resolveChatLlmRequest({ model: 'qwen3.7-max' }, false);
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.status, 403);
+  }
 });
 
-test('isChatModelSwitchEnabled returns false for unknown orgs', async () => {
-  await writeFile(tempFile, JSON.stringify({ chatModelSwitchEnabled: [] }), 'utf-8');
-  resetRestrictedOrgsCache();
-  assert.equal(await isChatModelSwitchEnabled('regular-org'), false);
+test('resolveChatLlmRequest accepts lab overrides', () => {
+  const result = resolveChatLlmRequest({
+    model: 'qwen3.7-max',
+    llmApiUrl: 'https://example.com/v1/chat/completions',
+    llmApiKey: 'test-key',
+  }, true);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.config.model, 'qwen3.7-max');
+    assert.equal(result.config.apiUrl, 'https://example.com/v1/chat/completions');
+    assert.equal(result.config.apiKey, 'test-key');
+  }
 });
 
-test('isChatModelSwitchEnabled returns true for allowlisted orgs', async () => {
-  await writeFile(tempFile, JSON.stringify({ chatModelSwitchEnabled: ['pilot-org'] }), 'utf-8');
-  resetRestrictedOrgsCache();
-  assert.equal(await isChatModelSwitchEnabled('pilot-org'), true);
-  assert.equal(await isChatModelSwitchEnabled('other-org'), false);
+const originalSwitchOrgIds = process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS;
+
+test.after(() => {
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = originalSwitchOrgIds;
+  resetSeedManifestCache();
 });
 
-test('isChatModelSwitchEnabled returns true for super-org access mode', async () => {
-  await writeFile(tempFile, JSON.stringify({ chatModelSwitchEnabled: [] }), 'utf-8');
-  resetRestrictedOrgsCache();
-  assert.equal(await isChatModelSwitchEnabled('any-org', 'all'), true);
+test('hasChatModelLabAccess uses chatModelTestOrgs from manifest', () => {
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+  assert.equal(
+    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    true,
+  );
+  assert.equal(
+    hasChatModelLabAccess('other-org', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    false,
+  );
+});
+
+test('hasChatModelLabAccess returns true for super-org access mode', () => {
+  assert.equal(hasChatModelLabAccess('any-org', 'all', { chatModelTestOrgs: [] }), true);
 });
