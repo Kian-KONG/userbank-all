@@ -38,7 +38,7 @@
     "local-dev-eb": { "profile": "local-dev-eb" },
     "pqwpdg7esb4c": { "profile": "eb-trial" },
     "h1qqr3lc7om7": { "profile": "eb-test" },
-    "hc-emea": { "profile": "hc-emea" }
+    "mxe62zlw1chn": { "profile": "hc-emea" }
   },
   "orgPacks": {
     "local-dev": "default",
@@ -46,12 +46,12 @@
     "local-dev-eb": "eb",
     "pqwpdg7esb4c": "eb",
     "h1qqr3lc7om7": "eb",
-    "hc-emea": "hc-emea"
+    "mxe62zlw1chn": "hc-emea"
   },
   "chatModelTestOrgs": [
     "h1qqr3lc7om7",
     "local-dev",
     "local-dev-eb",
-    "hc-emea"
+    "mxe62zlw1chn"
   ]
 }

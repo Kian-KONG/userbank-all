@@ -19,6 +19,6 @@ Avatars live under `seed/assets/persona-avatars/packs/hc-emea/`.
 
 1. Edit `persona-docs/<id>/profile.md` and/or fields in `personas.meta.json`.
 2. Regenerate JSON: `npm run seed:personas -- --pack hc-emea`
-3. Re-seed the org (restart with `LOGTO_SEED_ORG_IDS=hc-emea` or trigger org re-seed).
+3. Re-seed the org (restart with `LOGTO_SEED_ORG_IDS=mxe62zlw1chn` or trigger org re-seed).
 
 This pack has no `seed-products.json` by design.
