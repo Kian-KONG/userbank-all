@@ -57,10 +57,31 @@ export async function getRestrictedOrgs(): Promise<RestrictedOrgsState> {
   return cached;
 }
 
+/**
+ * Checks whether file upload is disabled for an org.
+ *
+ * Resolution order:
+ *   1. manifest.json orgProfiles[orgId].fileUpload (if explicitly set)
+ *   2. data/restricted-orgs.json uploadDisabled (hot-reloaded)
+ *   3. default: allowed (false)
+ */
 export async function isFileUploadDisabled(orgId: string): Promise<boolean> {
   if (!orgId || !orgId.trim()) return false;
+
+  // 1. Check manifest orgProfiles first (unified config source).
+  const { loadSeedManifest, resolveOrgProfileForOrg } = await import('../plugins/db/seed-manifest.js');
+  const manifest = await loadSeedManifest();
+  const id = orgId.trim();
+  const entry = manifest?.orgProfiles?.[id];
+  const template = entry?.profile ? manifest?.orgProfileTemplates?.[entry.profile] : undefined;
+
+  if (entry?.fileUpload !== undefined || template?.fileUpload !== undefined) {
+    return !(entry?.fileUpload ?? template?.fileUpload ?? true);
+  }
+
+  // 2. Fallback to restricted-orgs.json.
   const { uploadDisabledIds } = await getRestrictedOrgs();
-  return uploadDisabledIds.has(orgId.trim());
+  return uploadDisabledIds.has(id);
 }
 
 export function resetRestrictedOrgsCache(): void {

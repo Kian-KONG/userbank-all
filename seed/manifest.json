@@ -1,10 +1,48 @@
 {
   "defaultPack": "empty",
+  "orgProfileTemplates": {
+    "eb-trial": {
+      "pack": "eb",
+      "chatModelLab": false,
+      "fileUpload": false,
+      "label": "EB Trial"
+    },
+    "eb-test": {
+      "pack": "eb",
+      "chatModelLab": true,
+      "fileUpload": true,
+      "label": "EB Test"
+    },
+    "local-dev-default": {
+      "pack": "default",
+      "chatModelLab": true,
+      "fileUpload": true,
+      "label": "Local Dev (default pack)"
+    },
+    "local-dev-eb": {
+      "pack": "eb",
+      "chatModelLab": true,
+      "fileUpload": true,
+      "label": "Local Dev (eb pack)"
+    }
+  },
+  "orgProfiles": {
+    "local-dev": { "profile": "local-dev-default" },
+    "36301gqrzxt4": { "pack": "default", "label": "Demo" },
+    "local-dev-eb": { "profile": "local-dev-eb" },
+    "pqwpdg7esb4c": { "profile": "eb-trial" },
+    "h1qqr3lc7om7": { "profile": "eb-test" }
+  },
   "orgPacks": {
     "local-dev": "default",
     "36301gqrzxt4": "default",
     "local-dev-eb": "eb",
-    "pqwpdg7esb4c": "eb"
+    "pqwpdg7esb4c": "eb",
+    "h1qqr3lc7om7": "eb"
   },
-  "chatModelTestOrgs": ["h1qqr3lc7om7"]
+  "chatModelTestOrgs": [
+    "h1qqr3lc7om7",
+    "local-dev",
+    "local-dev-eb"
+  ]
 }

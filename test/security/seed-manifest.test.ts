@@ -8,6 +8,7 @@ import {
   isSafeSeedAvatarFilename,
   isSafeSeedPackName,
   parseOrgPackOverrides,
+  resolveOrgProfileForOrg,
   resolveSeedFileCandidates,
   resolveSeedPackForOrg,
   resetSeedManifestCache,
@@ -98,6 +99,30 @@ test('hasChatModelLabAccess follows chatModelTestOrgs configuration', () => {
     hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
     true,
   );
+  assert.equal(
+    hasChatModelLabAccess('local-dev-eb', 'fixed', {
+      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
+    }),
+    true,
+  );
+  assert.equal(
+    hasChatModelLabAccess('local-dev', 'fixed', {
+      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
+    }),
+    true,
+  );
+  assert.equal(
+    hasChatModelLabAccess('pqwpdg7esb4c', 'fixed', {
+      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
+    }),
+    false,
+  );
+  assert.equal(
+    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', {
+      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
+    }),
+    true,
+  );
   assert.equal(hasChatModelLabAccess('random-org', 'fixed', { chatModelTestOrgs: [] }), false);
   assert.equal(hasChatModelLabAccess('random-org', 'all', { chatModelTestOrgs: [] }), true);
 });
@@ -119,4 +144,107 @@ test('isSafeSeedPackName rejects unsafe pack segments', () => {
 test('isSafeSeedAvatarFilename rejects path traversal', () => {
   assert.equal(isSafeSeedAvatarFilename('Clara Convenience.svg'), true);
   assert.equal(isSafeSeedAvatarFilename('../secret.svg'), false);
+});
+
+/* ── Unified org profile resolution ──────────────────────────────────────── */
+
+test('resolveOrgProfileForOrg uses orgProfiles with template reference', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+  process.env.LOGTO_CHAT_MODEL_SWITCH_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfileTemplates: {
+      'eb-trial': { pack: 'eb', chatModelLab: false, fileUpload: false, label: 'EB Trial' },
+      'eb-test': { pack: 'eb', chatModelLab: true, fileUpload: true, label: 'EB Test' },
+    },
+    orgProfiles: {
+      'pqwpdg7esb4c': { profile: 'eb-trial' },
+      'h1qqr3lc7om7': { profile: 'eb-test' },
+    },
+  };
+
+  const trial = resolveOrgProfileForOrg('pqwpdg7esb4c', manifest);
+  assert.equal(trial.pack, 'eb');
+  assert.equal(trial.chatModelLab, false);
+  assert.equal(trial.fileUpload, false);
+  assert.equal(trial.label, 'EB Trial');
+
+  const testOrg = resolveOrgProfileForOrg('h1qqr3lc7om7', manifest);
+  assert.equal(testOrg.pack, 'eb');
+  assert.equal(testOrg.chatModelLab, true);
+  assert.equal(testOrg.fileUpload, true);
+  assert.equal(testOrg.label, 'EB Test');
+});
+
+test('resolveOrgProfileForOrg supports inline overrides without template', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfiles: {
+      'custom-org': { pack: 'default', chatModelLab: true, fileUpload: false },
+    },
+  };
+
+  const profile = resolveOrgProfileForOrg('custom-org', manifest);
+  assert.equal(profile.pack, 'default');
+  assert.equal(profile.chatModelLab, true);
+  assert.equal(profile.fileUpload, false);
+});
+
+test('resolveOrgProfileForOrg falls back to legacy orgPacks and chatModelTestOrgs', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgPacks: { 'legacy-org': 'default' },
+    chatModelTestOrgs: ['legacy-org'],
+  };
+
+  const profile = resolveOrgProfileForOrg('legacy-org', manifest);
+  assert.equal(profile.pack, 'default');
+  assert.equal(profile.chatModelLab, true);
+  // fileUpload defaults to true when not declared in orgProfiles
+  assert.equal(profile.fileUpload, true);
+});
+
+test('resolveOrgProfileForOrg returns defaults for unknown org', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+  process.env.LOGTO_SEED_DEFAULT_PACK = 'empty';
+
+  const profile = resolveOrgProfileForOrg('unknown-org', { defaultPack: 'empty' });
+  assert.equal(profile.pack, 'empty');
+  assert.equal(profile.chatModelLab, false);
+  assert.equal(profile.fileUpload, true);
+});
+
+test('resolveOrgProfileForOrg prefers env pack override over manifest', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = 'env-org:bu-enterprise';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfiles: { 'env-org': { pack: 'eb' } },
+  };
+
+  const profile = resolveOrgProfileForOrg('env-org', manifest);
+  assert.equal(profile.pack, 'bu-enterprise');
+});
+
+test('resolveOrgProfileForOrg prefers env chatModelLab override over manifest', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = 'env-lab-org';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfiles: { 'env-lab-org': { chatModelLab: false } },
+  };
+
+  const profile = resolveOrgProfileForOrg('env-lab-org', manifest);
+  assert.equal(profile.chatModelLab, true);
 });

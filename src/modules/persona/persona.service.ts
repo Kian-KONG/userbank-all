@@ -176,7 +176,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     name: input.name,
     systemPrompt: input.systemPrompt ?? '',
     description: input.description ?? '',
-    model: input.model ?? 'deepseek-v4-pro',
+    model: input.model ?? 'gemini-3.5-flash',
     temperature: input.temperature ?? 0.7,
     avatar: input.avatar ?? null,
     traits: input.traits ?? {},

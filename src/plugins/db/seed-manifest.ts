@@ -5,10 +5,44 @@ import type { OrganizationAccessMode } from '../../modules/auth/organization-sco
 
 export type SeedResource = 'personas' | 'products' | 'persona-chats' | 'group-chats';
 
+/**
+ * Unified org capability profile.
+ * One org → one profile describing all feature toggles.
+ */
+export interface OrgProfile {
+  /** Seed pack name (e.g. "eb", "default", "empty"). */
+  pack: string;
+  /** Whether the org can use the chat model lab (custom model / endpoint / key). */
+  chatModelLab: boolean;
+  /** Whether the org can upload knowledge files. */
+  fileUpload: boolean;
+  /** Optional human-readable label for logs / admin UI. */
+  label?: string;
+}
+
+export interface OrgProfileTemplate {
+  pack?: string;
+  chatModelLab?: boolean;
+  fileUpload?: boolean;
+  label?: string;
+}
+
+export interface OrgProfileEntry {
+  pack?: string;
+  chatModelLab?: boolean;
+  fileUpload?: boolean;
+  label?: string;
+  /** Reference to a named template in `orgProfileTemplates`. */
+  profile?: string;
+}
+
 type SeedManifestFile = {
   defaultPack?: string;
   orgPacks?: Record<string, string>;
   chatModelTestOrgs?: string[];
+  /** Unified org capability profiles (new). */
+  orgProfileTemplates?: Record<string, OrgProfileTemplate>;
+  orgProfiles?: Record<string, OrgProfileEntry>;
 };
 
 export type { SeedManifestFile };
@@ -219,4 +253,92 @@ function resolveManifestPath(): string {
     return join(process.cwd(), 'seed', 'manifest.json');
   }
   return join(process.cwd(), configured);
+}
+
+/* ────────────────────────────────────────────────────────────────────────── *
+ * Unified org profile resolution
+ *
+ * Merges the three legacy config sources into one OrgProfile:
+ *   1. Env overrides (LOGTO_SEED_ORG_PACKS, LOGTO_CHAT_MODEL_TEST_ORG_IDS)
+ *   2. manifest.json orgProfiles (new, preferred)
+ *   3. manifest.json orgPacks / chatModelTestOrgs (legacy)
+ *   4. data/restricted-orgs.json uploadDisabled (legacy, hot-reloaded)
+ *   5. defaults (pack=empty, chatModelLab=false, fileUpload=true)
+ * ────────────────────────────────────────────────────────────────────────── */
+
+const DEFAULT_PROFILE: OrgProfile = {
+  pack: 'empty',
+  chatModelLab: false,
+  fileUpload: true,
+};
+
+/**
+ * Resolve the org profile synchronously from the manifest + env.
+ * `fileUpload` is resolved from the manifest only; for the full
+ * resolution (including restricted-orgs.json) use `resolveOrgProfileForOrgAsync`.
+ */
+export function resolveOrgProfileForOrg(
+  orgId: string,
+  manifest?: SeedManifestFile | null,
+): OrgProfile {
+  const id = orgId?.trim();
+  if (!id) return { ...DEFAULT_PROFILE };
+
+  const templates = manifest?.orgProfileTemplates ?? {};
+  const entry = manifest?.orgProfiles?.[id];
+  const template = entry?.profile ? templates[entry.profile] : undefined;
+
+  // --- pack: env > orgProfiles.pack > template.pack > orgPacks > defaultPack ---
+  const envPacks = getOrgPackOverrides();
+  const pack =
+    envPacks[id]
+    ?? entry?.pack
+    ?? template?.pack
+    ?? manifest?.orgPacks?.[id]
+    ?? getConfiguredDefaultPack(manifest);
+
+  // --- chatModelLab: env > orgProfiles > template > chatModelTestOrgs ---
+  const envLabOrgs = getChatModelTestOrgOverrides();
+  const chatModelLab = envLabOrgs.has(id)
+    || Boolean(entry?.chatModelLab ?? template?.chatModelLab)
+    || (manifest?.chatModelTestOrgs?.includes(id) ?? false);
+
+  // --- fileUpload: manifest only (restricted-orgs.json resolved in async variant) ---
+  const manifestDeclaredFileUpload = entry?.fileUpload !== undefined || template?.fileUpload !== undefined;
+  const fileUpload = manifestDeclaredFileUpload
+    ? Boolean(entry?.fileUpload ?? template?.fileUpload ?? true)
+    : true;
+
+  const label = entry?.label ?? template?.label;
+
+  return { pack, chatModelLab: Boolean(chatModelLab), fileUpload, label };
+}
+
+/**
+ * Full async resolution: falls back to data/restricted-orgs.json for
+ * `fileUpload` when the manifest didn't explicitly declare it.
+ */
+export async function resolveOrgProfileForOrgAsync(
+  orgId: string,
+  manifest?: SeedManifestFile | null,
+): Promise<OrgProfile> {
+  const profile = resolveOrgProfileForOrg(orgId, manifest);
+
+  const id = orgId?.trim();
+  if (!id) return profile;
+
+  const entry = manifest?.orgProfiles?.[id];
+  const template = entry?.profile ? manifest?.orgProfileTemplates?.[entry.profile] : undefined;
+  const manifestDeclaredFileUpload =
+    entry?.fileUpload !== undefined || template?.fileUpload !== undefined;
+
+  if (!manifestDeclaredFileUpload) {
+    // Fallback to the legacy restricted-orgs.json file. We call the low-level
+    // reader directly to avoid a circular import back into this module.
+    const { getRestrictedOrgs } = await import('../../config/restricted-orgs.js');
+    const { uploadDisabledIds } = await getRestrictedOrgs();
+    profile.fileUpload = !uploadDisabledIds.has(id);
+  }
+
+  return profile;
 }

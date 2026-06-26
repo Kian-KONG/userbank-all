@@ -28,7 +28,7 @@ function getMigrationStatements(): string[] {
       name TEXT NOT NULL,
       system_prompt TEXT NOT NULL DEFAULT '',
       description TEXT DEFAULT '',
-      model TEXT DEFAULT 'deepseek-v4-pro',
+      model TEXT DEFAULT 'gemini-3.5-flash',
       temperature REAL DEFAULT 0.7,
       avatar TEXT,
       traits JSONB DEFAULT '{}',

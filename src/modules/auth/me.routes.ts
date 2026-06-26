@@ -3,8 +3,11 @@ import { logtoMiddleware } from './logto.js';
 import type { LogtoUser } from './logto.js';
 import { env } from '../../config/env.js';
 import { CHAT_MODELS } from '../../config/chat-models.js';
-import { isFileUploadDisabled } from '../../config/restricted-orgs.js';
-import { isChatModelLabEnabled } from '../../plugins/db/seed-manifest.js';
+import {
+  isChatModelLabEnabled,
+  loadSeedManifest,
+  resolveOrgProfileForOrgAsync,
+} from '../../plugins/db/seed-manifest.js';
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/me', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -13,11 +16,16 @@ export async function meRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Organization context is required' });
     }
 
-    const canAccessChatModelLab = await isChatModelLabEnabled(user.orgId, user.accessMode);
+    const manifest = await loadSeedManifest();
+    const profile = await resolveOrgProfileForOrgAsync(user.orgId, manifest);
+
+    // Super-orgs (accessMode 'all') and env chat-model-test overrides still apply on top.
+    const canAccessChatModelLab = profile.chatModelLab
+      || await isChatModelLabEnabled(user.orgId, user.accessMode);
 
     return reply.send({
       orgId: user.orgId,
-      canUploadFiles: !(await isFileUploadDisabled(user.orgId)),
+      canUploadFiles: profile.fileUpload,
       canEditSystemPrompt: user.accessMode === 'all',
       canAccessChatModelLab,
       canSwitchChatModel: canAccessChatModelLab,

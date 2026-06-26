@@ -18,7 +18,7 @@ data:
   RERANKER_MODEL: BAAI/bge-reranker-v2-m3
 
   LLM_API_URL: https://api.deepseek.com/v1/chat/completions
-  LLM_MODEL: deepseek-v4-pro
+  LLM_MODEL: gemini-3.5-flash
 
   VECTOR_STORE_DIMENSION: "1024"
   CORS_ORIGIN: "*"

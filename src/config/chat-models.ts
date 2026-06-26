@@ -1,6 +1,6 @@
 import { env } from './env.js';
 
-export const DEFAULT_CHAT_MODEL = 'deepseek-v4-pro';
+export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash';
 
 export const CHAT_MODELS = [
   'deepseek-v4-pro',

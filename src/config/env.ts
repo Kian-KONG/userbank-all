@@ -69,7 +69,7 @@ const envSchema = z.object({
 
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
-  LLM_MODEL: z.string().default('deepseek-v4-pro'),
+  LLM_MODEL: z.string().default('gemini-3.5-flash'),
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
   // pgvector storage type: true = HALFVEC (pgvector >= 0.7, default);
