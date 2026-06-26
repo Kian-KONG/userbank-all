@@ -9,7 +9,7 @@ export function useOrgFeatures() {
     queryKey: ['org-features', organizationId] as const,
     queryFn: () => meClient.getMe(),
     enabled: Boolean(organizationId),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
   });
 }
 

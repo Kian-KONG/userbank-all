@@ -1,17 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
-import {
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  Lightbulb,
-  MessageSquare,
-  Settings,
-  Star,
-} from 'lucide-react';
+import { Bot, BookOpen, ChevronLeft, ChevronRight, Lightbulb, MessageSquare, Settings, Star, type LucideIcon } from 'lucide-react';
 import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
+import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
 import { useSidebarStore } from '@/stores/sidebar';
 
 function isHomePath(pathname: string): boolean {
@@ -34,6 +27,10 @@ function isSettingsPath(pathname: string): boolean {
   return pathname.startsWith('/settings') || pathname.startsWith('/persona/management');
 }
 
+function isChatModelLabPath(pathname: string): boolean {
+  return pathname.startsWith(ROUTES.CHAT_MODEL_LAB);
+}
+
 function navItemClassName(collapsed: boolean, isActive: boolean): string {
   return cn(
     'flex items-center rounded-[10px] text-sm text-foreground transition-colors',
@@ -46,8 +43,17 @@ export function AppNavSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { collapsed, toggle } = useSidebarStore();
+  const canAccessChatModelLab = useCanAccessChatModelLab();
 
-  const navItems = [
+  type NavItem = {
+    to: string;
+    label: string;
+    icon: LucideIcon;
+    isActive: boolean;
+    dividerAfter: boolean;
+  };
+
+  const navItems: NavItem[] = [
     {
       to: ROUTES.PERSONA,
       label: t('nav.home'),
@@ -77,6 +83,16 @@ export function AppNavSidebar() {
       dividerAfter: false,
     },
   ];
+
+  if (canAccessChatModelLab) {
+    navItems.push({
+      to: ROUTES.CHAT_MODEL_LAB,
+      label: t('nav.chatModelLab'),
+      icon: Bot,
+      isActive: isChatModelLabPath(pathname),
+      dividerAfter: false,
+    });
+  }
 
   return (
     <aside
