@@ -447,6 +447,11 @@
     "loadingPreview": "Loading preview…",
     "expandPage": "Show chunk",
     "collapsePage": "Hide chunk",
+    "editChunk": "Edit",
+    "saveChunk": "Save",
+    "cancelEdit": "Cancel",
+    "saving": "Saving…",
+    "savedIndex": "Saved — search index updated",
     "editHint": "Ctrl+Enter to save · Esc to cancel"
   },
   "language": {

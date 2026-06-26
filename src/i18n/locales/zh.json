@@ -447,6 +447,11 @@
     "loadingPreview": "正在加载预览…",
     "expandPage": "展开分块",
     "collapsePage": "收起分块",
+    "editChunk": "编辑",
+    "saveChunk": "保存",
+    "cancelEdit": "取消",
+    "saving": "保存中…",
+    "savedIndex": "已保存，搜索索引已更新",
     "editHint": "Ctrl+Enter 保存 · Esc 取消"
   },
   "language": {

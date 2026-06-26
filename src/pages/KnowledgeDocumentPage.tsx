@@ -8,11 +8,12 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
 import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '../lib/knowledge-document';
+import { Markdown } from '@/components/Markdown';
 import { knowledgeEntryPath } from '@/lib/knowledge-routes';
 import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
 import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KnowledgeDocumentPage, KnowledgeDocumentStatus, KnowledgeSourceType } from '../types/knowledge';
@@ -46,6 +47,160 @@ function statusLabel(status: KnowledgeDocumentStatus) {
   }
 }
 
+const chunkMarkdownClassName =
+  'min-w-0 max-w-full text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30 max-h-[480px] overflow-y-auto overflow-x-hidden';
+
+interface EditableChunkContentProps {
+  content: string;
+  canEdit: boolean;
+  onSave: (value: string) => Promise<void>;
+  rows?: number;
+  placeholder?: string;
+}
+
+function EditableChunkContent({
+  content,
+  canEdit,
+  onSave,
+  rows = 16,
+  placeholder,
+}: EditableChunkContentProps) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(content);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setDraft(content);
+    }
+  }, [content, isEditing]);
+
+  const handleStartEdit = () => {
+    setDraft(content);
+    setIsEditing(true);
+    setSaved(false);
+    setSaveError(null);
+  };
+
+  const handleCancel = () => {
+    setDraft(content);
+    setIsEditing(false);
+    setSaveError(null);
+  };
+
+  const handleSave = async () => {
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+
+    if (trimmed === content.trim()) {
+      setIsEditing(false);
+      return;
+    }
+
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onSave(trimmed);
+      setIsEditing(false);
+      setSaved(true);
+    } catch (err) {
+      setSaveError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault();
+      void handleSave();
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      handleCancel();
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      {isEditing ? (
+        <textarea
+          value={draft}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setSaved(false);
+          }}
+          onKeyDown={handleKeyDown}
+          rows={rows}
+          placeholder={placeholder}
+          autoFocus
+          className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y min-h-[12rem]"
+        />
+      ) : (
+        <div className={chunkMarkdownClassName}>
+          {content.trim() ? (
+            <Markdown content={content} />
+          ) : (
+            <p className="text-muted-foreground italic">{placeholder}</p>
+          )}
+        </div>
+      )}
+
+      {saveError && <ErrorMessage message={saveError} />}
+
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-h-7">
+          {saving && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {t('knowledge.saving')}
+            </span>
+          )}
+          {saved && !saving && !isEditing && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Check className="h-3 w-3" />
+              {t('knowledge.savedIndex')}
+            </span>
+          )}
+          {isEditing && (
+            <span className="text-xs text-muted-foreground">{t('knowledge.editHint')}</span>
+          )}
+        </div>
+
+        {canEdit && (
+          <div className="flex items-center gap-2">
+            {!isEditing ? (
+              <Button type="button" size="sm" variant="outline" onClick={handleStartEdit}>
+                <Pencil className="h-4 w-4 mr-1.5" />
+                {t('knowledge.editChunk')}
+              </Button>
+            ) : (
+              <>
+                <Button type="button" size="sm" variant="ghost" onClick={handleCancel} disabled={saving}>
+                  {t('knowledge.cancelEdit')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleSave()}
+                  disabled={saving || !draft.trim()}
+                >
+                  <Save className="h-4 w-4 mr-1.5" />
+                  {t('knowledge.saveChunk')}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface PageSectionProps {
   docId: string;
   page: KnowledgeDocumentPage;
@@ -57,18 +212,14 @@ interface PageSectionProps {
 
 function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: PageSectionProps) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(!lazyLoad);
+  const [expanded, setExpanded] = useState(true);
   const [content, setContent] = useState('');
   const [contentLoaded, setContentLoaded] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [fullText, setFullText] = useState('');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageRequested, setImageRequested] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -162,37 +313,13 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
     setImageRequested(true);
   };
 
-  const doSave = useCallback(async () => {
-    if (!canEdit) return;
-    setSaving(true);
-    setLoadError(null);
-    try {
-      await knowledgeClient.updatePage(docId, page.pageNumber, content);
-      setSaved(true);
-      setDirty(false);
-    } catch (err) {
-      setLoadError(getErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }, [canEdit, docId, page.pageNumber, content]);
-
-  useEffect(() => {
-    if (!dirty || !canEdit || !contentLoaded) return;
-
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setSaved(false);
-    timerRef.current = setTimeout(() => {
-      void doSave();
-    }, 10000);
-
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [content, dirty, canEdit, contentLoaded, doSave]);
+  const handleSaveChunk = useCallback(async (newContent: string) => {
+    await knowledgeClient.updatePage(docId, page.pageNumber, newContent);
+    setContent(newContent);
+  }, [docId, page.pageNumber]);
 
   const leftLabel = sourceType === 'text' ? 'Source text' : 'Page preview';
-  const rightLabel = sourceType === 'text' ? 'Indexed text (editable)' : 'Extracted description (editable)';
+  const rightLabel = sourceType === 'text' ? 'Indexed text' : 'Extracted description';
 
   const collapsedPreview = page.content?.trim();
 
@@ -233,42 +360,15 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
               <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
               {loadError && <ErrorMessage message={loadError} />}
               {contentLoaded ? (
-                <textarea
-                  value={content}
-                  onChange={(e) => {
-                    setContent(e.target.value);
-                    setDirty(true);
-                    setSaved(false);
-                  }}
-                  readOnly={!canEdit}
+                <EditableChunkContent
+                  content={content}
+                  canEdit={canEdit}
+                  onSave={handleSaveChunk}
                   rows={16}
                   placeholder="Vision description will appear after indexing completes."
-                  className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-60"
                 />
               ) : (
                 <Skeleton className="h-48 w-full" />
-              )}
-              {canEdit && contentLoaded && (
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {saving && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Saving...
-                      </span>
-                    )}
-                    {saved && !saving && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Check className="h-3 w-3" />
-                        Saved — search index updated
-                      </span>
-                    )}
-                  </div>
-                  <Button size="sm" variant="secondary" onClick={() => void doSave()} disabled={saving || !dirty}>
-                    <Save className="h-4 w-4 mr-1.5" />
-                    Save
-                  </Button>
-                </div>
               )}
             </div>
             {!imageUrl && !imageLoading && !imageRequested && (
@@ -306,8 +406,8 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
           {loadError && <ErrorMessage message={loadError} />}
           {sourceType === 'text' ? (
             contentLoaded && fullText ? (
-              <div className="whitespace-pre-wrap text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30 max-h-[480px] overflow-y-auto">
-                {fullText}
+              <div className={chunkMarkdownClassName}>
+                <Markdown content={fullText} />
               </div>
             ) : (
               <Skeleton className="h-48 w-full" />
@@ -329,42 +429,15 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
         <div className="w-full md:w-1/2 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
           {contentLoaded ? (
-            <textarea
-              value={content}
-              onChange={(e) => {
-                setContent(e.target.value);
-                setDirty(true);
-                setSaved(false);
-              }}
-              readOnly={!canEdit}
+            <EditableChunkContent
+              content={content}
+              canEdit={canEdit}
+              onSave={handleSaveChunk}
               rows={sourceType === 'image' ? 16 : 20}
-              placeholder={sourceType === 'image' ? 'Vision description will appear after indexing completes.' : ''}
-              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-60"
+              placeholder={sourceType === 'image' ? 'Vision description will appear after indexing completes.' : undefined}
             />
           ) : (
             <Skeleton className="h-48 w-full" />
-          )}
-          {canEdit && contentLoaded && (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {saving && (
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    Saving...
-                  </span>
-                )}
-                {saved && !saving && (
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Check className="h-3 w-3" />
-                    Saved — search index updated
-                  </span>
-                )}
-              </div>
-              <Button size="sm" variant="secondary" onClick={() => void doSave()} disabled={saving || !dirty}>
-                <Save className="h-4 w-4 mr-1.5" />
-                Save
-              </Button>
-            </div>
           )}
         </div>
         </>

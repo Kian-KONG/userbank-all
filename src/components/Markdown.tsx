@@ -51,8 +51,10 @@ interface Props {
 
 export function Markdown({ content, components: extraComponents }: Props) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ ...components, ...extraComponents }}>
-      {content}
-    </ReactMarkdown>
+    <div className="markdown-body">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ ...components, ...extraComponents }}>
+        {content}
+      </ReactMarkdown>
+    </div>
   );
 }

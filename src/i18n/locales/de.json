@@ -445,6 +445,11 @@
     "loadingPreview": "Vorschau wird geladen…",
     "expandPage": "Chunk anzeigen",
     "collapsePage": "Chunk ausblenden",
+    "editChunk": "Bearbeiten",
+    "saveChunk": "Speichern",
+    "cancelEdit": "Abbrechen",
+    "saving": "Speichern…",
+    "savedIndex": "Gespeichert — Suchindex aktualisiert",
     "editHint": "Strg+Eingabe zum Speichern · Esc zum Abbrechen"
   },
   "language": {
