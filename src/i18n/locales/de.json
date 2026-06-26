@@ -441,6 +441,10 @@
     "chunkCount": "{{count}} Chunks",
     "pageOf": "Seite {{page}} von {{total}}",
     "chunkLabel": "Chunk #{{index}}",
+    "loadPagePreview": "Seitenvorschau laden",
+    "loadingPreview": "Vorschau wird geladen…",
+    "expandPage": "Chunk anzeigen",
+    "collapsePage": "Chunk ausblenden",
     "editHint": "Strg+Eingabe zum Speichern · Esc zum Abbrechen"
   },
   "language": {

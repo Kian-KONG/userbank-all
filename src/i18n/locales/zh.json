@@ -443,6 +443,10 @@
     "chunkCount": "{{count}} 个分块",
     "pageOf": "第 {{page}} / {{total}} 页",
     "chunkLabel": "分块 #{{index}}",
+    "loadPagePreview": "加载页面预览",
+    "loadingPreview": "正在加载预览…",
+    "expandPage": "展开分块",
+    "collapsePage": "收起分块",
     "editHint": "Ctrl+Enter 保存 · Esc 取消"
   },
   "language": {

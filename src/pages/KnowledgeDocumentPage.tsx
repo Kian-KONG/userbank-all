@@ -12,8 +12,9 @@ import { knowledgeEntryPath } from '@/lib/knowledge-routes';
 import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
 import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { KnowledgeDocumentPage, KnowledgeDocumentStatus, KnowledgeSourceType } from '../types/knowledge';
 
 function statusIcon(status: KnowledgeDocumentStatus) {
@@ -50,9 +51,13 @@ interface PageSectionProps {
   page: KnowledgeDocumentPage;
   sourceType: KnowledgeSourceType;
   canEdit: boolean;
+  /** PDF/image docs: collapsed by default; content and images load on demand. */
+  lazyLoad?: boolean;
 }
 
-function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
+function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: PageSectionProps) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(!lazyLoad);
   const [content, setContent] = useState('');
   const [contentLoaded, setContentLoaded] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -60,14 +65,18 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
   const [saving, setSaving] = useState(false);
   const [fullText, setFullText] = useState('');
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageRequested, setImageRequested] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!expanded) return;
+
     let cancelled = false;
 
-    async function loadPageAssets() {
+    async function loadPageContent() {
       setLoadError(null);
       setContentLoaded(false);
 
@@ -81,23 +90,6 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
 
         if (sourceType === 'text') {
           setFullText(indexedText);
-        } else {
-          const { url: remoteUrl, proxy } = await knowledgeClient.getPageImageUrl(docId, page.pageNumber);
-          if (cancelled) return;
-
-          if (remoteUrl) {
-            setImageUrl(remoteUrl);
-          } else if (proxy) {
-            const objectUrl = await knowledgeClient.getPageImageObjectUrl(docId, page.pageNumber);
-            if (cancelled) {
-              URL.revokeObjectURL(objectUrl);
-              return;
-            }
-            objectUrlRef.current = objectUrl;
-            setImageUrl(objectUrl);
-          } else {
-            setImageUrl(null);
-          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -106,16 +98,69 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
       }
     }
 
-    void loadPageAssets();
+    void loadPageContent();
 
     return () => {
       cancelled = true;
+    };
+  }, [docId, page.pageNumber, sourceType, expanded]);
+
+  useEffect(() => {
+    if (!expanded || !imageRequested || sourceType === 'text') return;
+
+    let cancelled = false;
+
+    async function loadPageImage() {
+      setImageLoading(true);
+      setLoadError(null);
+
+      try {
+        const { url: remoteUrl, proxy } = await knowledgeClient.getPageImageUrl(docId, page.pageNumber);
+        if (cancelled) return;
+
+        if (remoteUrl) {
+          setImageUrl(remoteUrl);
+        } else if (proxy) {
+          const objectUrl = await knowledgeClient.getPageImageObjectUrl(docId, page.pageNumber);
+          if (cancelled) {
+            URL.revokeObjectURL(objectUrl);
+            return;
+          }
+          objectUrlRef.current = objectUrl;
+          setImageUrl(objectUrl);
+        } else {
+          setImageUrl(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(getErrorMessage(err));
+        }
+      } finally {
+        if (!cancelled) {
+          setImageLoading(false);
+        }
+      }
+    }
+
+    void loadPageImage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [docId, page.pageNumber, sourceType, expanded, imageRequested]);
+
+  useEffect(() => {
+    return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
       }
     };
-  }, [docId, page.pageNumber, sourceType]);
+  }, []);
+
+  const handleLoadPreview = () => {
+    setImageRequested(true);
+  };
 
   const doSave = useCallback(async () => {
     if (!canEdit) return;
@@ -149,12 +194,113 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
   const leftLabel = sourceType === 'text' ? 'Source text' : 'Page preview';
   const rightLabel = sourceType === 'text' ? 'Indexed text (editable)' : 'Extracted description (editable)';
 
+  const collapsedPreview = page.content?.trim();
+
   return (
     <div id={`page-${page.pageNumber}`} className="scroll-mt-4">
-      <h3 className="text-sm font-semibold mb-3 text-muted-foreground">
-        Page {page.pageNumber}
-      </h3>
-      <div className="flex flex-col md:flex-row gap-4">
+      {lazyLoad ? (
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 mb-3 text-left"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+        >
+          {expanded ? (
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          )}
+          <h3 className="text-sm font-semibold text-muted-foreground">
+            {t('knowledge.chunkLabel', { index: page.pageNumber })}
+          </h3>
+          {!expanded && collapsedPreview && (
+            <span className="text-xs text-muted-foreground truncate flex-1">
+              {collapsedPreview}
+            </span>
+          )}
+        </button>
+      ) : (
+        <h3 className="text-sm font-semibold mb-3 text-muted-foreground">
+          Page {page.pageNumber}
+        </h3>
+      )}
+
+      {(!lazyLoad || expanded) && (
+      <div className={lazyLoad ? 'space-y-4' : 'flex flex-col md:flex-row gap-4'}>
+        {lazyLoad ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
+              {loadError && <ErrorMessage message={loadError} />}
+              {contentLoaded ? (
+                <textarea
+                  value={content}
+                  onChange={(e) => {
+                    setContent(e.target.value);
+                    setDirty(true);
+                    setSaved(false);
+                  }}
+                  readOnly={!canEdit}
+                  rows={16}
+                  placeholder="Vision description will appear after indexing completes."
+                  className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y disabled:opacity-60"
+                />
+              ) : (
+                <Skeleton className="h-48 w-full" />
+              )}
+              {canEdit && contentLoaded && (
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    {saving && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Saving...
+                      </span>
+                    )}
+                    {saved && !saving && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Check className="h-3 w-3" />
+                        Saved — search index updated
+                      </span>
+                    )}
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={() => void doSave()} disabled={saving || !dirty}>
+                    <Save className="h-4 w-4 mr-1.5" />
+                    Save
+                  </Button>
+                </div>
+              )}
+            </div>
+            {!imageUrl && !imageLoading && !imageRequested && (
+              <Button type="button" variant="outline" size="sm" onClick={handleLoadPreview}>
+                <ImageIcon className="h-4 w-4 mr-1.5" />
+                {t('knowledge.loadPagePreview')}
+              </Button>
+            )}
+            {imageLoading && (
+              <div className="flex items-center justify-center h-32 border rounded-sm bg-muted/30">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                <span className="ml-2 text-sm text-muted-foreground">{t('knowledge.loadingPreview')}</span>
+              </div>
+            )}
+            {imageUrl && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">{leftLabel}</p>
+                <img
+                  src={imageUrl}
+                  alt={`Page ${page.pageNumber}`}
+                  className="w-full rounded-sm border bg-muted/20"
+                />
+              </div>
+            )}
+            {imageRequested && !imageLoading && !imageUrl && contentLoaded && (
+              <p className="text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30">
+                Page image not available.
+              </p>
+            )}
+          </>
+        ) : (
+        <>
         <div className="w-full md:w-1/2 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">{leftLabel}</p>
           {loadError && <ErrorMessage message={loadError} />}
@@ -221,7 +367,10 @@ function PageSection({ docId, page, sourceType, canEdit }: PageSectionProps) {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
+      )}
     </div>
   );
 }
@@ -497,6 +646,7 @@ export function KnowledgeDocumentPage() {
               page={page}
               sourceType={doc.sourceType}
               canEdit={canEditDoc}
+              lazyLoad={doc.sourceType === 'image'}
             />
           </Card>
         ))}

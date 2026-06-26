@@ -443,6 +443,10 @@
     "chunkCount": "{{count}} chunks",
     "pageOf": "Page {{page}} of {{total}}",
     "chunkLabel": "Chunk #{{index}}",
+    "loadPagePreview": "Load page preview",
+    "loadingPreview": "Loading preview…",
+    "expandPage": "Show chunk",
+    "collapsePage": "Hide chunk",
     "editHint": "Ctrl+Enter to save · Esc to cancel"
   },
   "language": {

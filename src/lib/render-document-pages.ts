@@ -8,6 +8,9 @@ pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 
 export const MAX_IMAGE_DOCUMENT_PAGES = 100;
 
+/** Target canvas width for PDF pages — matches PPTX slide width for consistent vision indexing. */
+export const PDF_RENDER_TARGET_WIDTH = 1536;
+
 export interface RenderedPage {
   pageNumber: number;
   blob: Blob;
@@ -62,7 +65,9 @@ export async function renderPdfPages(file: File): Promise<RenderedPage[]> {
     const pages: RenderedPage[] = [];
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale: 0.5 });
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = PDF_RENDER_TARGET_WIDTH / baseViewport.width;
+      const viewport = page.getViewport({ scale });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
