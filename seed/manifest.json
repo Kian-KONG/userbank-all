@@ -24,6 +24,12 @@
       "chatModelLab": true,
       "fileUpload": true,
       "label": "Local Dev (eb pack)"
+    },
+    "hc-emea": {
+      "pack": "hc-emea",
+      "chatModelLab": true,
+      "fileUpload": true,
+      "label": "HC EMEA"
     }
   },
   "orgProfiles": {
@@ -31,18 +37,21 @@
     "36301gqrzxt4": { "pack": "default", "label": "Demo" },
     "local-dev-eb": { "profile": "local-dev-eb" },
     "pqwpdg7esb4c": { "profile": "eb-trial" },
-    "h1qqr3lc7om7": { "profile": "eb-test" }
+    "h1qqr3lc7om7": { "profile": "eb-test" },
+    "hc-emea": { "profile": "hc-emea" }
   },
   "orgPacks": {
     "local-dev": "default",
     "36301gqrzxt4": "default",
     "local-dev-eb": "eb",
     "pqwpdg7esb4c": "eb",
-    "h1qqr3lc7om7": "eb"
+    "h1qqr3lc7om7": "eb",
+    "hc-emea": "hc-emea"
   },
   "chatModelTestOrgs": [
     "h1qqr3lc7om7",
     "local-dev",
-    "local-dev-eb"
+    "local-dev-eb",
+    "hc-emea"
   ]
 }
