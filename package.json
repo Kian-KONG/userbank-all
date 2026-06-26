@@ -16,7 +16,8 @@
     "test": "tsx --test test/**/*.test.ts",
     "migrate": "npx tsx src/migrate.ts",
     "migrate:prod": "node dist/migrate.js",
-    "init:logto": "bash seed/init-logto.sh"
+    "init:logto": "bash seed/init-logto.sh",
+    "seed:personas": "node seed/scripts/build-personas.mjs"
   },
   "dependencies": {
     "@chonkiejs/core": "^0.0.11",
