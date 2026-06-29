@@ -4,8 +4,29 @@ import { createCanvas } from '@napi-rs/canvas';
 import PptxRenderer from 'pptx-browser';
 
 export const MAX_IMAGE_DOCUMENT_PAGES = 100;
-export const PDF_RENDER_TARGET_WIDTH = 1536;
-export const PPTX_RENDER_WIDTH = 1280;
+/** Render page images with the long edge scaled to this many pixels. */
+export const RENDER_TARGET_LONG_EDGE = 1024;
+
+export function scaleToLongEdge(
+  width: number,
+  height: number,
+  longEdge = RENDER_TARGET_LONG_EDGE,
+): number {
+  return longEdge / Math.max(width, height);
+}
+
+/** Pixel dimensions with max(width, height) === longEdge, preserving aspect ratio. */
+export function dimensionsToLongEdge(
+  width: number,
+  height: number,
+  longEdge = RENDER_TARGET_LONG_EDGE,
+): { width: number; height: number } {
+  const scale = scaleToLongEdge(width, height, longEdge);
+  return {
+    width: Math.ceil(width * scale),
+    height: Math.ceil(height * scale),
+  };
+}
 
 export type DocumentSourceFormat = 'pdf' | 'pptx';
 export type PageRenderCallback = (pageNumber: number, buffer: Buffer) => Promise<void>;
@@ -71,7 +92,7 @@ export async function renderPdfBufferIncremental(
     for (let i = firstPage; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const baseViewport = page.getViewport({ scale: 1 });
-      const scale = PDF_RENDER_TARGET_WIDTH / baseViewport.width;
+      const scale = scaleToLongEdge(baseViewport.width, baseViewport.height);
       const viewport = page.getViewport({ scale });
       const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
       const ctx = canvas.getContext('2d');
@@ -111,9 +132,11 @@ export async function renderPptxBufferIncremental(
     }
 
     const firstSlide = Math.max(1, startPage);
+    const { cx, cy } = (renderer as unknown as { slideSize: { cx: number; cy: number } }).slideSize;
+    const { width: slideWidth, height: slideHeight } = dimensionsToLongEdge(cx, cy);
     for (let i = firstSlide - 1; i < renderer.slideCount; i++) {
-      const canvas = createCanvas(PPTX_RENDER_WIDTH, Math.round(PPTX_RENDER_WIDTH * 9 / 16));
-      await renderer.renderSlide(i, canvas as unknown as HTMLCanvasElement, PPTX_RENDER_WIDTH);
+      const canvas = createCanvas(slideWidth, slideHeight);
+      await renderer.renderSlide(i, canvas as unknown as HTMLCanvasElement, slideWidth);
       await onPage(i + 1, canvas.toBuffer('image/png'));
     }
     return renderer.slideCount;

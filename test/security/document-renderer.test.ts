@@ -4,11 +4,21 @@ import {
   renderPdfToPageImages,
   detectDocumentFormat,
   getDocumentBufferPageCount,
+  scaleToLongEdge,
+  dimensionsToLongEdge,
+  RENDER_TARGET_LONG_EDGE,
 } from '../../src/modules/knowledge/indexer/document-renderer.js';
 
 const MINIMAL_PDF = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R>>endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000052 00000 n \n0000000101 00000 n \ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF',
 );
+
+test('dimensionsToLongEdge scales the longer side to the target', () => {
+  assert.deepEqual(dimensionsToLongEdge(16, 9), { width: 1024, height: 576 });
+  assert.deepEqual(dimensionsToLongEdge(4, 3), { width: 1024, height: 768 });
+  assert.deepEqual(dimensionsToLongEdge(9, 16), { width: 576, height: 1024 });
+  assert.equal(scaleToLongEdge(612, 792), RENDER_TARGET_LONG_EDGE / 792);
+});
 
 test('detectDocumentFormat recognizes pdf and pptx', () => {
   assert.equal(detectDocumentFormat('report.pdf'), 'pdf');
