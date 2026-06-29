@@ -23,6 +23,8 @@ services:
       args:
         - NODE_IMAGE_REF=${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
         - APT_MIRROR=${APT_MIRROR:-mirrors.aliyun.com}
+        - GIT_SHA=${GIT_SHA:-unknown}
+        - BUILD_TIME=${BUILD_TIME:-unknown}
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}
         - NO_PROXY=${NO_PROXY:-}

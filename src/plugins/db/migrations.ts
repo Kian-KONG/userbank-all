@@ -2,6 +2,22 @@ import type { Pool } from 'pg';
 import { env } from '../../config/env.js';
 import { toPgVector } from '../../modules/knowledge/pg-vector.js';
 
+/** Bump when hybrid-search migration logic changes (visible in startup logs). */
+export const MIGRATION_SCHEMA_VERSION = 'vector-only-v2';
+
+async function runMigrationStep(label: string, fn: () => Promise<void>): Promise<void> {
+  const startedAt = Date.now();
+  console.info(`[migration] >> ${label}`);
+  try {
+    await fn();
+    console.info(`[migration] << ${label} OK (${Date.now() - startedAt}ms)`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`[migration] << ${label} FAILED (${Date.now() - startedAt}ms): ${reason}`);
+    throw error;
+  }
+}
+
 function getMigrationStatements(): string[] {
   return [
     `CREATE TABLE IF NOT EXISTS documents (
@@ -215,24 +231,31 @@ function getMigrationStatements(): string[] {
 }
 
 export async function runDbMigrations(pool: Pool): Promise<void> {
-  for (const stmt of getMigrationStatements()) {
-    await pool.query(stmt);
-  }
+  console.info(
+    `[migration] begin schema=${MIGRATION_SCHEMA_VERSION} vector_dim=${env.VECTOR_STORE_DIMENSION}`,
+  );
 
-  await ensureKnowledgeChunkEmbeddingColumn(pool);
-  await ensureKnowledgeHybridSearch(pool);
-  await ensureKnowledgeContentHash(pool);
+  await runMigrationStep('base DDL', async () => {
+    for (const stmt of getMigrationStatements()) {
+      await pool.query(stmt);
+    }
+  });
 
-  await backfillLegacyGroupIds(pool);
-  await backfillConversationPersonas(pool);
-  await cleanupDeprecatedLeiJunSeedData(pool);
-  await cleanupOrphanConversations(pool);
-  await cleanupLegacySingleSeedChats(pool);
-  await backfillSeedConversationTitles(pool);
-  await cleanupDuplicateSegmentationKnowledgeDocuments(pool);
-  await cleanupSeedPersonaDocuments(pool);
-  await cleanupSeedKnowledgeDocuments(pool);
-    await cleanupSeedPersonaNews(pool);
+  await runMigrationStep('knowledge chunk embedding column', () => ensureKnowledgeChunkEmbeddingColumn(pool));
+  await runMigrationStep('knowledge hybrid search', () => ensureKnowledgeHybridSearch(pool));
+  await runMigrationStep('knowledge content hash', () => ensureKnowledgeContentHash(pool));
+  await runMigrationStep('legacy group ids', () => backfillLegacyGroupIds(pool));
+  await runMigrationStep('conversation personas', () => backfillConversationPersonas(pool));
+  await runMigrationStep('deprecated seed cleanup', () => cleanupDeprecatedLeiJunSeedData(pool));
+  await runMigrationStep('orphan conversations', () => cleanupOrphanConversations(pool));
+  await runMigrationStep('legacy single seed chats', () => cleanupLegacySingleSeedChats(pool));
+  await runMigrationStep('seed conversation titles', () => backfillSeedConversationTitles(pool));
+  await runMigrationStep('duplicate segmentation docs', () => cleanupDuplicateSegmentationKnowledgeDocuments(pool));
+  await runMigrationStep('seed persona documents', () => cleanupSeedPersonaDocuments(pool));
+  await runMigrationStep('seed knowledge documents', () => cleanupSeedKnowledgeDocuments(pool));
+  await runMigrationStep('seed persona news', () => cleanupSeedPersonaNews(pool));
+
+  console.info(`[migration] complete schema=${MIGRATION_SCHEMA_VERSION}`);
 }
 
 /** Keep knowledge chunk embeddings in PostgreSQL for pgvector search. */
@@ -243,6 +266,10 @@ async function ensureKnowledgeChunkEmbeddingColumn(pool: Pool): Promise<void> {
 /** pgvector + pg_textsearch BM25 columns and indexes for multi-instance hybrid RAG. */
 async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
   const dim = env.VECTOR_STORE_DIMENSION;
+  console.info(`[migration] knowledge hybrid search schema: ${MIGRATION_SCHEMA_VERSION}`);
+
+  // Fix legacy embedding_vector column types before any query reads that column.
+  await recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool, dim);
 
   await pool.query(`CREATE EXTENSION IF NOT EXISTS vector`);
   try {
@@ -253,10 +280,10 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
     console.warn('[migration] Install pg_textsearch for BM25 keyword search (see docker/postgres/Dockerfile).');
   }
 
+  await logPostgresExtensionVersions(pool);
+
   await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS search_text TEXT NOT NULL DEFAULT ''`);
   await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS source_page_number INTEGER`);
-
-  await ensureKnowledgeEmbeddingVectorColumn(pool, dim);
 
   await pool.query(`
     UPDATE knowledge_chunks
@@ -278,6 +305,7 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
       WITH (m = 16, ef_construction = 64)
       WHERE embedding_vector IS NOT NULL
     `);
+    console.info('[migration] HNSW vector index OK');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(`[migration] HNSW vector index skipped: ${message}`);
@@ -290,34 +318,96 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
       WITH (text_config='simple')
       WHERE search_text <> ''
     `);
+    console.info('[migration] BM25 index OK');
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(`[migration] BM25 index skipped: ${message}`);
   }
+
+  await logKnowledgeSchemaSummary(pool, dim);
 }
 
-async function ensureKnowledgeEmbeddingVectorColumn(pool: Pool, dim: number): Promise<void> {
-  const { rows } = await pool.query<{ udt_name: string | null }>(
-    `SELECT udt_name FROM information_schema.columns
-     WHERE table_schema = 'public' AND table_name = 'knowledge_chunks'
-       AND column_name = 'embedding_vector'`,
+async function getKnowledgeEmbeddingVectorType(pool: Pool): Promise<string | null> {
+  const { rows } = await pool.query<{ typname: string | null }>(
+    `SELECT t.typname
+     FROM pg_attribute a
+     INNER JOIN pg_class c ON c.oid = a.attrelid
+     INNER JOIN pg_type t ON t.oid = a.atttypid
+     INNER JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relname = 'knowledge_chunks'
+       AND a.attname = 'embedding_vector'
+       AND a.attnum > 0
+       AND NOT a.attisdropped`,
   );
-  const udt = rows[0]?.udt_name ?? null;
+  return rows[0]?.typname ?? null;
+}
 
-  if (udt === 'vector') {
+async function recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool: Pool, dim: number): Promise<void> {
+  const typname = await getKnowledgeEmbeddingVectorType(pool);
+  console.info(`[migration] embedding_vector column: ${typname ?? 'absent'} (target vector(${dim}))`);
+
+  if (typname === 'vector') {
     return;
   }
 
-  if (udt) {
-    console.warn(`[migration] replacing embedding_vector type "${udt}" with vector(${dim})`);
-    await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
-    await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN embedding_vector`);
+  if (typname) {
+    console.warn(`[migration] recreating embedding_vector (${typname} -> vector(${dim}))`);
+  } else {
+    console.info(`[migration] creating embedding_vector vector(${dim})`);
   }
 
-  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding_vector vector(${dim})`);
+  await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
+  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding_vector`);
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
+
+  const after = await getKnowledgeEmbeddingVectorType(pool);
+  console.info(`[migration] embedding_vector column after recreate: ${after ?? 'missing'}`);
+}
+
+async function logPostgresExtensionVersions(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ extname: string; extversion: string | null }>(
+    `SELECT extname, extversion FROM pg_extension
+     WHERE extname IN ('vector', 'pg_textsearch')
+     ORDER BY extname`,
+  );
+  if (rows.length === 0) {
+    console.warn('[migration] postgres extensions: none of vector/pg_textsearch installed');
+    return;
+  }
+  console.info(
+    `[migration] postgres extensions: ${rows.map((r) => `${r.extname}@${r.extversion ?? '?'}`).join(', ')}`,
+  );
+}
+
+async function logKnowledgeSchemaSummary(pool: Pool, dim: number): Promise<void> {
+  const typname = await getKnowledgeEmbeddingVectorType(pool);
+  const { rows } = await pool.query<{ total: string; with_json: string; with_vector: string }>(
+    `SELECT COUNT(*)::text AS total,
+            COUNT(*) FILTER (WHERE embedding IS NOT NULL AND embedding <> '')::text AS with_json,
+            COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL)::text AS with_vector
+     FROM knowledge_chunks`,
+  );
+  const counts = rows[0];
+  console.info(
+    `[migration] schema summary: version=${MIGRATION_SCHEMA_VERSION} column=${typname ?? 'missing'} dim=${dim} chunks=${counts?.total ?? '?'} json=${counts?.with_json ?? '?'} vectors=${counts?.with_vector ?? '?'}`,
+  );
 }
 
 async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promise<void> {
+  try {
+    await backfillKnowledgeEmbeddingVectorsInner(pool, dim);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (!message.includes('halfvec')) {
+      throw err;
+    }
+    console.warn('[migration] embedding backfill hit legacy halfvec data; recreating vector column');
+    await recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool, dim);
+  }
+}
+
+async function backfillKnowledgeEmbeddingVectorsInner(pool: Pool, dim: number): Promise<void> {
   const { rows } = await pool.query<{ id: string; embedding: string }>(
     `SELECT id, embedding
      FROM knowledge_chunks
@@ -325,6 +415,8 @@ async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promi
        AND embedding <> ''
        AND embedding_vector IS NULL`,
   );
+
+  console.info(`[migration] embedding_vector backfill candidates: ${rows.length}`);
 
   let updated = 0;
   let skipped = 0;
@@ -354,9 +446,7 @@ async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promi
     }
   }
 
-  if (updated > 0 || skipped > 0) {
-    console.info(`[migration] embedding_vector backfill: ${updated} updated, ${skipped} skipped`);
-  }
+  console.info(`[migration] embedding_vector backfill: ${updated} updated, ${skipped} skipped`);
 }
 
 /** SHA-256 content hash for upload deduplication within a group + user. */

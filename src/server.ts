@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
+import { MIGRATION_SCHEMA_VERSION } from './plugins/db/migrations.js';
 import { env } from './config/env.js';
 import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
@@ -13,8 +14,30 @@ import { backfillKnowledgeSearchIndex } from './modules/knowledge/index.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
+function redactConnectionUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) {
+      parsed.password = '***';
+    }
+    return parsed.toString();
+  } catch {
+    return url.replace(/:([^:@/]+)@/, ':***@');
+  }
+}
+
+function logStartupBanner(): void {
+  console.info('[startup] rag-backend boot');
+  console.info(`[startup] node=${process.version} env=${env.NODE_ENV} migration_schema=${MIGRATION_SCHEMA_VERSION}`);
+  console.info(`[startup] build git=${process.env.APP_GIT_SHA ?? 'unknown'} time=${process.env.APP_BUILD_TIME ?? 'unknown'}`);
+  console.info(`[startup] database=${redactConnectionUrl(env.DATABASE_URL)}`);
+  console.info(`[startup] redis=${redactConnectionUrl(env.REDIS_URL)}`);
+  console.info(`[startup] vector_dim=${env.VECTOR_STORE_DIMENSION}`);
+}
+
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
   const startedAt = Date.now();
+  console.info(`[startup] check: ${name} ...`);
   try {
     await Promise.race([
       fn(),
@@ -23,12 +46,16 @@ async function runStartupCheck(name: string, fn: () => Promise<void>, hint: stri
       }),
     ]);
     const elapsedMs = Date.now() - startedAt;
-    console.info(`[startup] ${name} OK (${elapsedMs}ms)`);
+    console.info(`[startup] check: ${name} OK (${elapsedMs}ms)`);
   } catch (error) {
     const elapsedMs = Date.now() - startedAt;
     const reason = error instanceof Error ? error.message : String(error);
-    console.error(`[startup] ${name} check failed after ${elapsedMs}ms`);
+    const stack = error instanceof Error ? error.stack : undefined;
+    console.error(`[startup] check: ${name} FAILED (${elapsedMs}ms)`);
     console.error(`[startup] reason: ${reason}`);
+    if (stack) {
+      console.error(`[startup] stack: ${stack}`);
+    }
     console.error(`[startup] hint: ${hint}`);
     process.exit(1);
   }
@@ -43,10 +70,12 @@ async function checkKnowledgeStorageBackend(): Promise<void> {
 }
 
 async function main() {
+  logStartupBanner();
+
   await runStartupCheck(
     'database',
     initDB,
-    `Verify DATABASE_URL (${env.DATABASE_URL}) and database network reachability.`,
+    `Verify DATABASE_URL (${redactConnectionUrl(env.DATABASE_URL)}) and database network reachability.`,
   );
   await runStartupCheck(
     'redis',

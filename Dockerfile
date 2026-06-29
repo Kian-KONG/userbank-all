@@ -22,8 +22,11 @@ FROM --platform=${TARGETPLATFORM} ${NODE_IMAGE_REF} AS runner
 
 # Shanghai / CN: default Aliyun Debian mirror; override with --build-arg APT_MIRROR=...
 ARG APT_MIRROR=mirrors.aliyun.com
+ARG GIT_SHA=unknown
+ARG BUILD_TIME=unknown
 
 WORKDIR /app
+ENV APP_GIT_SHA=${GIT_SHA} APP_BUILD_TIME=${BUILD_TIME}
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
