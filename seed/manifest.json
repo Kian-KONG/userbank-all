@@ -29,7 +29,6 @@
       "pack": "hc-emea",
       "chatModelLab": true,
       "fileUpload": true,
-      "visionPagesPerRequest": 3,
       "label": "HC EMEA"
     }
   },

@@ -6,7 +6,7 @@ import {
   type SeedManifestFile,
 } from '../../../plugins/db/seed-manifest.js';
 
-export const DEFAULT_VISION_PAGES_PER_REQUEST = 5;
+export const DEFAULT_VISION_PAGES_PER_REQUEST = 1;
 
 function clampVisionPagesPerRequest(value: number): number {
   return Math.min(10, Math.max(1, value));

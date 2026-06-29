@@ -10,19 +10,14 @@ import {
 } from '../../src/modules/knowledge/indexer/image-indexer.js';
 import { resolveVisionPagesPerRequest, clampVisionPagesPerRequest } from '../../src/modules/knowledge/indexer/vision-config.js';
 
-test('chunkPageNumbers groups pages into batches of five', () => {
-  assert.deepEqual(chunkPageNumbers(12), [
-    [1, 2, 3, 4, 5],
-    [6, 7, 8, 9, 10],
-    [11, 12],
-  ]);
+test('chunkPageNumbers groups pages one per batch by default', () => {
+  assert.deepEqual(chunkPageNumbers(3), [[1], [2], [3]]);
   assert.deepEqual(chunkPageNumbers(1), [[1]]);
-  assert.deepEqual(chunkPageNumbers(5), [[1, 2, 3, 4, 5]]);
 });
 
-test('chunkPageNumbers default batch size is five', () => {
-  assert.equal(VISION_PAGES_PER_REQUEST, 5);
-  assert.deepEqual(chunkPageNumbers(6), [[1, 2, 3, 4, 5], [6]]);
+test('chunkPageNumbers supports explicit batch size', () => {
+  assert.equal(VISION_PAGES_PER_REQUEST, 1);
+  assert.deepEqual(chunkPageNumbers(6, 5), [[1, 2, 3, 4, 5], [6]]);
 });
 
 test('pendingPagesInBatch skips pages with saved vision output', () => {
@@ -134,6 +129,6 @@ test('clampVisionPagesPerRequest clamps to 1-10', () => {
   assert.equal(clampVisionPagesPerRequest(7), 7);
 });
 
-test('resolveVisionPagesPerRequest defaults to five for unknown org', () => {
-  assert.equal(resolveVisionPagesPerRequest('unknown-org'), 5);
+test('resolveVisionPagesPerRequest defaults to one for unknown org', () => {
+  assert.equal(resolveVisionPagesPerRequest('unknown-org'), 1);
 });
