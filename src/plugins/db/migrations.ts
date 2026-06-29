@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { toPgVector } from '../../modules/knowledge/pg-vector.js';
 
 /** Bump when hybrid-search migration logic changes (visible in startup logs). */
-export const MIGRATION_SCHEMA_VERSION = 'vector-only-v2';
+export const MIGRATION_SCHEMA_VERSION = 'vector-only-v3';
 
 async function runMigrationStep(label: string, fn: () => Promise<void>): Promise<void> {
   const startedAt = Date.now();
@@ -343,26 +343,62 @@ async function getKnowledgeEmbeddingVectorType(pool: Pool): Promise<string | nul
   return rows[0]?.typname ?? null;
 }
 
+function isHalfvecError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes('halfvec');
+}
+
+/** Drop and recreate embedding_vector regardless of catalog type (clears legacy halfvec tuple data). */
+async function forceRecreateKnowledgeEmbeddingVectorColumn(
+  pool: Pool,
+  dim: number,
+  reason: string,
+): Promise<void> {
+  console.warn(`[migration] force recreating embedding_vector vector(${dim}): ${reason}`);
+  await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
+  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding_vector`);
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
+  const after = await getKnowledgeEmbeddingVectorType(pool);
+  console.info(`[migration] embedding_vector column after force recreate: ${after ?? 'missing'}`);
+}
+
+/** Returns false when tuple data cannot be read (legacy halfvec bytes under a vector catalog type). */
+async function probeEmbeddingVectorReadable(pool: Pool): Promise<boolean> {
+  try {
+    await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL)::int AS n
+       FROM knowledge_chunks`,
+    );
+    return true;
+  } catch (err) {
+    if (isHalfvecError(err)) {
+      return false;
+    }
+    throw err;
+  }
+}
+
 async function recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool: Pool, dim: number): Promise<void> {
   const typname = await getKnowledgeEmbeddingVectorType(pool);
   console.info(`[migration] embedding_vector column: ${typname ?? 'absent'} (target vector(${dim}))`);
 
-  if (typname === 'vector') {
+  if (typname !== 'vector') {
+    await forceRecreateKnowledgeEmbeddingVectorColumn(
+      pool,
+      dim,
+      typname ? `legacy catalog type ${typname}` : 'column absent',
+    );
     return;
   }
 
-  if (typname) {
-    console.warn(`[migration] recreating embedding_vector (${typname} -> vector(${dim}))`);
-  } else {
-    console.info(`[migration] creating embedding_vector vector(${dim})`);
+  const readable = await probeEmbeddingVectorReadable(pool);
+  if (!readable) {
+    await forceRecreateKnowledgeEmbeddingVectorColumn(
+      pool,
+      dim,
+      'catalog type vector but tuple data unreadable (legacy halfvec)',
+    );
   }
-
-  await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
-  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding_vector`);
-  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
-
-  const after = await getKnowledgeEmbeddingVectorType(pool);
-  console.info(`[migration] embedding_vector column after recreate: ${after ?? 'missing'}`);
 }
 
 async function logPostgresExtensionVersions(pool: Pool): Promise<void> {
@@ -381,6 +417,22 @@ async function logPostgresExtensionVersions(pool: Pool): Promise<void> {
 }
 
 async function logKnowledgeSchemaSummary(pool: Pool, dim: number): Promise<void> {
+  try {
+    await logKnowledgeSchemaSummaryInner(pool, dim);
+  } catch (err) {
+    if (!isHalfvecError(err)) {
+      throw err;
+    }
+    await forceRecreateKnowledgeEmbeddingVectorColumn(
+      pool,
+      dim,
+      'schema summary halfvec error',
+    );
+    await logKnowledgeSchemaSummaryInner(pool, dim);
+  }
+}
+
+async function logKnowledgeSchemaSummaryInner(pool: Pool, dim: number): Promise<void> {
   const typname = await getKnowledgeEmbeddingVectorType(pool);
   const { rows } = await pool.query<{ total: string; with_json: string; with_vector: string }>(
     `SELECT COUNT(*)::text AS total,
@@ -398,12 +450,11 @@ async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promi
   try {
     await backfillKnowledgeEmbeddingVectorsInner(pool, dim);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (!message.includes('halfvec')) {
+    if (!isHalfvecError(err)) {
       throw err;
     }
-    console.warn('[migration] embedding backfill hit legacy halfvec data; recreating vector column');
-    await recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool, dim);
+    console.warn('[migration] embedding backfill hit legacy halfvec data; force recreating vector column');
+    await forceRecreateKnowledgeEmbeddingVectorColumn(pool, dim, 'backfill halfvec error');
   }
 }
 

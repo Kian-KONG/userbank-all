@@ -111,8 +111,8 @@ docker compose "${compose_args[@]}" logs --tail=80 app-stag 2>&1 || true
 
 section "MIGRATION MARKERS"
 logs="$(docker compose "${compose_args[@]}" logs --tail=200 app-stag 2>&1 || true)"
-if echo "$logs" | grep -q 'vector-only-v2'; then
-  echo "OK: vector-only-v2 migration code detected"
+if echo "$logs" | grep -qE 'vector-only-v[23]'; then
+  echo "OK: vector-only migration code detected"
 elif echo "$logs" | grep -qE 'replacing embedding_vector|embedding_vector backfill:'; then
   echo "OK: post-396a150 vector migration markers detected"
 elif echo "$logs" | grep -q 'invalid input syntax for type halfvec'; then

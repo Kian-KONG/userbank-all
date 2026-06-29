@@ -221,7 +221,7 @@ verify_app_stag_migration() {
   local logs
   sleep 3
   logs="$(docker compose "${compose_args[@]}" logs --tail=120 app-stag 2>&1 || true)"
-  if echo "$logs" | grep -qE 'vector-only-v2|replacing embedding_vector|embedding_vector backfill:'; then
+  if echo "$logs" | grep -qE 'vector-only-v[23]|replacing embedding_vector|embedding_vector backfill:|force recreating embedding_vector'; then
     echo "  app-stag migration marker OK (new vector migration code)"
     return 0
   fi
