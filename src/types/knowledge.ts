@@ -1,7 +1,7 @@
 // === Knowledge Document types ===
 
 export type KnowledgeSourceType = 'text' | 'image';
-export type KnowledgeDocumentStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';
+export type KnowledgeDocumentStatus = 'pending' | 'processing' | 'partial' | 'completed' | 'failed' | 'cancelled';
 
 export interface KnowledgeDocument {
   id: string;
@@ -9,6 +9,8 @@ export interface KnowledgeDocument {
   sourceType: KnowledgeSourceType;
   status: KnowledgeDocumentStatus;
   pageCount?: number;
+  indexedDescPages?: number;
+  indexedChunkPages?: number;
   size: number;
   groupId: string;
   userId?: string | null;
@@ -32,10 +34,37 @@ export interface KnowledgeDocumentUploadResponse {
   message: string;
 }
 
+export interface KnowledgeDocumentBatchUploadTask {
+  taskId: string;
+  filename: string;
+  message: string;
+}
+
+export interface KnowledgeDocumentBatchUploadRejected {
+  filename: string;
+  error: string;
+}
+
+export interface KnowledgeDocumentBatchUploadResponse {
+  tasks: KnowledgeDocumentBatchUploadTask[];
+  rejected: KnowledgeDocumentBatchUploadRejected[];
+}
+
 export interface KnowledgeDocumentStatusResponse {
   taskId: string;
   status: KnowledgeDocumentStatus;
   filename: string;
   pageCount?: number;
+  indexedDescPages?: number;
+  indexedChunkPages?: number;
   errorMessage?: string;
+}
+
+export interface KnowledgeDocumentRetryResponse {
+  taskId: string;
+  status: KnowledgeDocumentStatus;
+  pageCount: number;
+  indexedDescPages: number;
+  indexedChunkPages: number;
+  message: string;
 }

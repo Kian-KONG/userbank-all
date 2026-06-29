@@ -452,7 +452,11 @@
     "cancelEdit": "取消",
     "saving": "保存中…",
     "savedIndex": "已保存，搜索索引已更新",
-    "editHint": "Ctrl+Enter 保存 · Esc 取消"
+    "editHint": "Ctrl+Enter 保存 · Esc 取消",
+    "statusPartial": "部分完成",
+    "indexProgress": "已索引 {{indexed}}/{{total}} 页",
+    "retryIndexing": "继续",
+    "partialIndexHint": "点击继续可从断点恢复，无需重新处理已完成页面"
   },
   "language": {
     "switch": "语言"

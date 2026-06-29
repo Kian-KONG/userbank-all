@@ -20,5 +20,10 @@ export function useKnowledgeDocumentMutations(sourceType: KnowledgeSourceType) {
     onSuccess: invalidate,
   });
 
-  return { deleteMutation, cancelMutation, invalidate };
+  const retryMutation = useMutation({
+    mutationFn: (id: string) => knowledgeClient.retryDocument(id),
+    onSuccess: invalidate,
+  });
+
+  return { deleteMutation, cancelMutation, retryMutation, invalidate };
 }

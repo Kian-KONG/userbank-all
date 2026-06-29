@@ -7,15 +7,16 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
-import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '../lib/knowledge-document';
+import { canManageKnowledgeDocument, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
 import { Markdown } from '@/components/Markdown';
 import { knowledgeEntryPath } from '@/lib/knowledge-routes';
 import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
 import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight, Pencil, RefreshCw } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { KnowledgeDocumentPage, KnowledgeDocumentStatus, KnowledgeSourceType } from '../types/knowledge';
 
 function statusIcon(status: KnowledgeDocumentStatus) {
@@ -23,6 +24,8 @@ function statusIcon(status: KnowledgeDocumentStatus) {
     case 'pending':
     case 'processing':
       return <Loader2 className="h-4 w-4 animate-spin" />;
+    case 'partial':
+      return <AlertCircle className="h-4 w-4 text-amber-600" />;
     case 'completed':
       return <CheckCircle2 className="h-4 w-4" />;
     case 'failed':
@@ -32,12 +35,14 @@ function statusIcon(status: KnowledgeDocumentStatus) {
   }
 }
 
-function statusLabel(status: KnowledgeDocumentStatus) {
+function statusLabel(status: KnowledgeDocumentStatus, t: TFunction) {
   switch (status) {
     case 'pending':
       return 'Pending';
     case 'processing':
       return 'Processing';
+    case 'partial':
+      return t('knowledge.statusPartial', { defaultValue: 'Partial' });
     case 'completed':
       return 'Ready';
     case 'failed':
@@ -46,7 +51,6 @@ function statusLabel(status: KnowledgeDocumentStatus) {
       return 'Cancelled';
   }
 }
-
 const chunkMarkdownClassName =
   'min-w-0 max-w-full text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30 max-h-[480px] overflow-y-auto overflow-x-hidden';
 
@@ -452,6 +456,7 @@ export function KnowledgeDocumentPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const docQuery = useQuery({
@@ -470,6 +475,7 @@ export function KnowledgeDocumentPage() {
   const isOrphan = doc ? isLegacyOrphanDocument(doc) : false;
   const canManage = doc ? canManageKnowledgeDocument(doc, currentUserSub) : false;
   const canCancel = canManage && isIndexing;
+  const canRetry = canManage && doc ? isRetryableImageDocument(doc) : false;
   const canDelete = canManage && (!isIndexing || isOrphan);
   const canEditDoc = Boolean(
     doc?.status === 'completed'
@@ -479,6 +485,16 @@ export function KnowledgeDocumentPage() {
 
   const cancelMutation = useMutation({
     mutationFn: () => knowledgeClient.cancelDocument(id!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
+      if (doc?.sourceType) {
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+      }
+    },
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: () => knowledgeClient.retryDocument(id!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
       if (doc?.sourceType) {
@@ -583,16 +599,25 @@ export function KnowledgeDocumentPage() {
                   className="text-[10px] h-5 gap-1"
                 >
                   {statusIcon(doc.status)}
-                  {statusLabel(doc.status)}
+                  {statusLabel(doc.status, t)}
                 </Badge>
                 {doc.pageCount != null && doc.pageCount > 0 && (
                   <span className="text-xs text-muted-foreground">
                     {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
                   </span>
                 )}
+                {showImageIndexProgress(doc) && (
+                  <span className="text-xs text-muted-foreground">
+                    {t('knowledge.indexProgress', {
+                      indexed: doc.indexedChunkPages ?? 0,
+                      total: doc.pageCount,
+                      defaultValue: '{{indexed}}/{{total}} pages indexed',
+                    })}
+                  </span>
+                )}
               </div>
-              {doc.errorMsg && doc.status === 'failed' && (
-                <p className="text-xs text-destructive mt-2">{doc.errorMsg}</p>
+              {doc.errorMsg && isRetryableImageDocument(doc) && (
+                <p className={`text-xs mt-2 ${imageIndexErrorMessageClass(doc.status)}`}>{doc.errorMsg}</p>
               )}
               {doc.status === 'cancelled' && (
                 <p className="text-xs text-muted-foreground mt-2">
@@ -608,6 +633,25 @@ export function KnowledgeDocumentPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {canRetry ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={retryMutation.isPending}
+                onClick={() => retryMutation.mutate()}
+              >
+                {retryMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-1.5" />
+                    {t('knowledge.retryIndexing', 'Continue indexing')}
+                  </>
+                )}
+              </Button>
+            ) : null}
+
             {canCancel ? (
               <Button
                 type="button"
@@ -670,11 +714,11 @@ export function KnowledgeDocumentPage() {
           </div>
         </div>
 
-        {(cancelMutation.error || deleteMutation.error) && (
+        {(cancelMutation.error || retryMutation.error || deleteMutation.error) && (
           <div className="mt-3">
             <ErrorMessage
               message={getErrorMessage(
-                cancelMutation.error ?? deleteMutation.error,
+                cancelMutation.error ?? retryMutation.error ?? deleteMutation.error,
                 'Action failed.',
               )}
             />

@@ -452,7 +452,11 @@
     "cancelEdit": "Cancel",
     "saving": "Saving…",
     "savedIndex": "Saved — search index updated",
-    "editHint": "Ctrl+Enter to save · Esc to cancel"
+    "editHint": "Ctrl+Enter to save · Esc to cancel",
+    "statusPartial": "Partial",
+    "indexProgress": "{{indexed}}/{{total}} pages indexed",
+    "retryIndexing": "Continue",
+    "partialIndexHint": "Use Continue to resume without re-processing completed pages"
   },
   "language": {
     "switch": "Language"

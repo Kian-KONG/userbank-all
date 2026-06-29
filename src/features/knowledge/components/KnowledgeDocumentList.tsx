@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { canManageKnowledgeDocument, isLegacyOrphanDocument } from '@/lib/knowledge-document';
+import { canManageKnowledgeDocument, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '@/lib/knowledge-document';
 import type { KnowledgeDocument } from '@/types/knowledge';
 import {
   AlertCircle,
@@ -14,6 +14,7 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -33,7 +34,6 @@ function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-
 interface KnowledgeDocumentListProps {
   title: string;
   documents: KnowledgeDocument[];
@@ -42,8 +42,10 @@ interface KnowledgeDocumentListProps {
   currentUserSub: string | null | undefined;
   onCancel: (id: string) => void;
   onDelete: (id: string) => void;
+  onRetry?: (id: string) => void;
   cancellingId?: string;
   deletingId?: string;
+  retryingId?: string;
 }
 
 export function KnowledgeDocumentList({
@@ -54,8 +56,10 @@ export function KnowledgeDocumentList({
   currentUserSub,
   onCancel,
   onDelete,
+  onRetry,
   cancellingId,
   deletingId,
+  retryingId,
 }: KnowledgeDocumentListProps) {
   return (
     <div>
@@ -89,8 +93,10 @@ export function KnowledgeDocumentList({
               currentUserSub={currentUserSub}
               onCancel={onCancel}
               onDelete={onDelete}
+              onRetry={onRetry}
               isCancelling={cancellingId === doc.id}
               isDeleting={deletingId === doc.id}
+              isRetrying={retryingId === doc.id}
             />
           ))}
         </div>
@@ -104,8 +110,10 @@ interface DocumentRowProps {
   currentUserSub: string | null | undefined;
   onCancel: (id: string) => void;
   onDelete: (id: string) => void;
+  onRetry?: (id: string) => void;
   isCancelling: boolean;
   isDeleting: boolean;
+  isRetrying: boolean;
 }
 
 function DocumentRow({
@@ -113,8 +121,10 @@ function DocumentRow({
   currentUserSub,
   onCancel,
   onDelete,
+  onRetry,
   isCancelling,
   isDeleting,
+  isRetrying,
 }: DocumentRowProps) {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -123,11 +133,13 @@ function DocumentRow({
   const isIndexing = doc.status === 'pending' || doc.status === 'processing';
   const isOrphan = isLegacyOrphanDocument(doc);
   const canCancel = canManage && isIndexing;
+  const canRetry = canManage && isRetryableImageDocument(doc);
   const canDelete = canManage && (!isIndexing || isOrphan);
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
     processing: <Loader2 className="h-4 w-4 animate-spin text-foreground/60" />,
+    partial: <AlertCircle className="h-4 w-4 text-amber-600" />,
     completed: <CheckCircle2 className="h-4 w-4 text-foreground" />,
     failed: <AlertCircle className="h-4 w-4 text-destructive" />,
     cancelled: <CircleStop className="h-4 w-4 text-muted-foreground" />,
@@ -136,6 +148,7 @@ function DocumentRow({
   const statusLabels: Record<KnowledgeDocument['status'], string> = {
     pending: 'Pending',
     processing: 'Processing',
+    partial: t('knowledge.statusPartial', 'Partial'),
     completed: 'Ready',
     failed: 'Error',
     cancelled: 'Cancelled',
@@ -144,6 +157,7 @@ function DocumentRow({
   const statusVariants: Record<KnowledgeDocument['status'], 'secondary' | 'default' | 'destructive'> = {
     pending: 'secondary',
     processing: 'secondary',
+    partial: 'secondary',
     completed: 'default',
     failed: 'destructive',
     cancelled: 'secondary',
@@ -176,14 +190,25 @@ function DocumentRow({
                   {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
                 </span>
               )}
+              {showImageIndexProgress(doc) && (
+                <Badge variant="outline" className="text-[10px] h-5">
+                  {t('knowledge.indexProgress', {
+                    indexed: doc.indexedChunkPages ?? 0,
+                    total: doc.pageCount,
+                    defaultValue: '{{indexed}}/{{total}} pages indexed',
+                  })}
+                </Badge>
+              )}
               <span className="text-xs text-muted-foreground">{formatSize(doc.size)}</span>
               <Badge variant={statusVariants[doc.status]} className="text-[10px] h-5 gap-1">
                 {statusIcons[doc.status]}
                 {statusLabels[doc.status]}
               </Badge>
             </div>
-            {doc.errorMsg && doc.status === 'failed' && (
-              <p className="text-xs text-destructive mt-1 line-clamp-1">{doc.errorMsg}</p>
+            {doc.errorMsg && isRetryableImageDocument(doc) && (
+              <p className={`text-xs mt-1 line-clamp-1 ${imageIndexErrorMessageClass(doc.status)}`}>
+                {doc.errorMsg}
+              </p>
             )}
             {doc.status === 'cancelled' && (
               <p className="text-xs text-muted-foreground mt-1">
@@ -200,6 +225,26 @@ function DocumentRow({
             )}
           </div>
         </button>
+
+        {canRetry && onRetry ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            disabled={isRetrying}
+            onClick={() => onRetry(doc.id)}
+          >
+            {isRetrying ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4 mr-1" />
+                {t('knowledge.retryIndexing', 'Continue')}
+              </>
+            )}
+          </Button>
+        ) : null}
 
         {canCancel ? (
           <Button

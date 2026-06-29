@@ -12,7 +12,7 @@ import { useCanUploadFiles } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 import { knowledgeClient } from '@/services/knowledge-client';
 import { getErrorMessage } from '@/lib/errors';
-import { isPdfFile, isPptxFile } from '@/lib/render-document-pages';
+import { isPdfFile, isPptxFile } from '@/lib/document-upload-utils';
 import { ROUTES } from '@/constants';
 import { CircleStop, FileText, Loader2, Lock, Upload } from 'lucide-react';
 

@@ -4,7 +4,9 @@ import type {
   KnowledgeDocument,
   KnowledgeDocumentDetail,
   KnowledgeDocumentUploadResponse,
+  KnowledgeDocumentBatchUploadResponse,
   KnowledgeDocumentStatusResponse,
+  KnowledgeDocumentRetryResponse,
 } from '../types/knowledge';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -79,6 +81,14 @@ export const knowledgeClient = {
     return res.json();
   },
 
+  async retryDocument(id: string): Promise<KnowledgeDocumentRetryResponse> {
+    const res = await fetchWithAuth(url(`/documents/${id}/retry`), {
+      method: 'POST',
+    });
+    await ensureOk(res, 'Failed to retry document indexing.');
+    return res.json();
+  },
+
   async deleteDocument(id: string): Promise<void> {
     const res = await fetchWithAuth(url(`/documents/${id}`), {
       method: 'DELETE',
@@ -105,6 +115,31 @@ export const knowledgeClient = {
     throwIfAborted(signal);
 
     await ensureOk(res, 'Failed to upload the document.');
+    onProgress?.(100);
+    return res.json();
+  },
+
+  async uploadDocuments(
+    files: File[],
+    onProgress?: (pct: number) => void,
+    signal?: AbortSignal,
+  ): Promise<KnowledgeDocumentBatchUploadResponse> {
+    const formData = new FormData();
+    for (const file of files) {
+      formData.append('files', file);
+    }
+    onProgress?.(10);
+    throwIfAborted(signal);
+
+    const res = await fetchWithAuth(url('/documents/upload/document'), {
+      method: 'POST',
+      body: formData,
+      signal,
+    });
+    onProgress?.(90);
+    throwIfAborted(signal);
+
+    await ensureOk(res, 'Failed to upload documents.');
     onProgress?.(100);
     return res.json();
   },

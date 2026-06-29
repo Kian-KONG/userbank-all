@@ -14,183 +14,167 @@ import { knowledgeClient } from '@/services/knowledge-client';
 import { getErrorMessage } from '@/lib/errors';
 import {
   isLegacyPptFile,
-  isPdfFile,
-  isPptxFile,
-  renderImageDocumentPages,
-  MAX_IMAGE_DOCUMENT_PAGES,
-  type RenderedPage,
-} from '@/lib/render-document-pages';
+  isSupportedImageDocument,
+} from '@/lib/document-upload-utils';
 import { ROUTES } from '@/constants';
-import { CircleStop, FileText, Loader2, Lock, Upload } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
 
-const IMAGE_DOCUMENT_ACCEPT = '.pdf,.ppt,.pptx';
+const IMAGE_DOCUMENT_ACCEPT = '.pdf,.pptx';
+const MAX_BATCH_FILES = 20;
 
 export function KnowledgeImageEntryPage() {
   const { t } = useTranslation();
   const canUploadFiles = useCanUploadFiles();
   const currentUserSub = useAuthStore((s) => s.profile?.sub);
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [renderedPages, setRenderedPages] = useState<RenderedPage[]>([]);
-  const [renderingPages, setRenderingPages] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [renderError, setRenderError] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const uploadAbortRef = useRef<AbortController | null>(null);
-  const activeTaskIdRef = useRef<string | null>(null);
-  const uploadCancelledRef = useRef(false);
 
   const docsQuery = useKnowledgeDocuments('image');
   const documents = docsQuery.data ?? [];
-  const { deleteMutation, cancelMutation, invalidate } = useKnowledgeDocumentMutations('image');
+  const { deleteMutation, cancelMutation, retryMutation, invalidate } = useKnowledgeDocumentMutations('image');
 
-  const resetUploadState = useCallback(() => {
-    setUploadProgress(null);
-    setUploadError(null);
-    activeTaskIdRef.current = null;
-    uploadAbortRef.current = null;
-  }, []);
-
-  const imageUploadMutation = useMutation({
-    mutationFn: async ({ pages, filename }: { pages: RenderedPage[]; filename: string }) => {
-      uploadCancelledRef.current = false;
-      uploadAbortRef.current = new AbortController();
-      const signal = uploadAbortRef.current.signal;
-
-      const files = pages.map((p) => ({
-        pageNumber: p.pageNumber,
-        file: new File([p.blob], `page_${p.pageNumber}.png`, { type: 'image/png' }),
-      }));
-      const { taskId } = await knowledgeClient.uploadImagePages(files, filename, setUploadProgress, signal);
-      activeTaskIdRef.current = taskId;
-
-      const status = await knowledgeClient.pollStatus(taskId, setUploadProgress, signal);
-      activeTaskIdRef.current = null;
-
-      if (status.status === 'cancelled') {
-        throw new DOMException('Upload cancelled', 'AbortError');
-      }
-      if (status.status === 'failed') {
-        throw new Error(status.errorMessage ?? 'Document processing failed.');
-      }
-      return status;
-    },
-    onSuccess: () => {
-      setSelectedFile(null);
-      setRenderedPages([]);
-      resetUploadState();
+  const documentUploadMutation = useMutation({
+    mutationFn: (files: File[]) => knowledgeClient.uploadDocuments(files),
+    onSuccess: (result) => {
+      const queued = result.tasks.length;
+      const rejected = result.rejected.length;
+      setSelectedFiles([]);
+      setValidationError(null);
+      setUploadError(null);
       if (imageInputRef.current) imageInputRef.current.value = '';
+
+      if (queued > 0 && rejected === 0) {
+        setUploadSuccess(
+          queued === 1
+            ? t('knowledge.documentQueuedSingle', 'Document queued for processing. You can leave this page.')
+            : t('knowledge.documentQueuedBatch', '{{count}} documents queued for processing. You can leave this page.', { count: queued }),
+        );
+      } else if (queued > 0) {
+        setUploadSuccess(
+          t('knowledge.documentQueuedPartial', '{{queued}} queued, {{rejected}} failed.', { queued, rejected }),
+        );
+      }
+      if (rejected > 0 && queued === 0) {
+        setUploadError(result.rejected.map((r) => `${r.filename}: ${r.error}`).join('\n'));
+      } else if (rejected > 0) {
+        setUploadError(result.rejected.map((r) => `${r.filename}: ${r.error}`).join('\n'));
+      }
+
       invalidate();
     },
     onError: (error) => {
-      if (uploadCancelledRef.current || (error instanceof DOMException && error.name === 'AbortError')) {
-        resetUploadState();
-        return;
-      }
+      setUploadSuccess(null);
       setUploadError(getErrorMessage(error, t('errors.knowledgeUpload')));
-      resetUploadState();
     },
   });
 
-  const handleCancelActiveUpload = useCallback(async () => {
-    uploadCancelledRef.current = true;
-    uploadAbortRef.current?.abort();
+  const validateAndSetFiles = useCallback((files: FileList | File[]) => {
+    const list = Array.from(files);
+    setUploadSuccess(null);
+    setUploadError(null);
 
-    const taskId = activeTaskIdRef.current;
-    if (taskId) {
-      try {
-        await knowledgeClient.cancelDocument(taskId);
-        invalidate();
-      } catch (err) {
-        setUploadError(getErrorMessage(err, 'Failed to cancel upload.'));
-      }
+    if (list.length === 0) {
+      setSelectedFiles([]);
+      setValidationError(null);
+      return;
     }
 
-    imageUploadMutation.reset();
-    resetUploadState();
-  }, [imageUploadMutation, invalidate, resetUploadState]);
+    if (list.length > MAX_BATCH_FILES) {
+      setSelectedFiles([]);
+      setValidationError(
+        t('knowledge.documentBatchLimit', 'Maximum {{count}} files per upload.', { count: MAX_BATCH_FILES }),
+      );
+      return;
+    }
 
-  const handleImageDocumentFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const legacy = list.filter(isLegacyPptFile);
+    if (legacy.length > 0) {
+      setSelectedFiles([]);
+      setValidationError(
+        t('knowledge.legacyPptUnsupported', 'Legacy .ppt format is not supported. Save as .pptx and try again.'),
+      );
+      return;
+    }
+
+    const unsupported = list.filter((file) => !isSupportedImageDocument(file));
+    if (unsupported.length > 0) {
+      setSelectedFiles([]);
+      setValidationError(
+        t('knowledge.unsupportedDocumentType', 'Please select PDF or PowerPoint (.pptx) files only.'),
+      );
+      return;
+    }
+
+    setValidationError(null);
+    setSelectedFiles(list);
+  }, [t]);
+
+  const handleImageDocumentFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-
-    const file = files[0];
-    setSelectedFile(file);
-    setRenderedPages([]);
-    setRenderError(null);
-    setUploadError(null);
-
-    if (isLegacyPptFile(file)) {
-      setRenderError('Legacy .ppt format is not supported. Please save as .pptx and try again.');
-      return;
-    }
-
-    if (!isPdfFile(file) && !isPptxFile(file)) {
-      setRenderError('Please select a PDF or PowerPoint (.pptx) file.');
-      return;
-    }
-
-    setRenderingPages(true);
-    try {
-      const pages = await renderImageDocumentPages(file);
-      setRenderedPages(pages);
-    } catch (err) {
-      setRenderError(getErrorMessage(err, 'Failed to render document pages.'));
-    } finally {
-      setRenderingPages(false);
-    }
+    validateAndSetFiles(files);
   };
 
-  const handleImageUpload = () => {
-    if (!selectedFile || renderedPages.length === 0 || renderedPages.length > MAX_IMAGE_DOCUMENT_PAGES) return;
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleUpload = () => {
+    if (selectedFiles.length === 0 || !canUploadFiles) return;
     setUploadError(null);
-    imageUploadMutation.mutate({
-      pages: renderedPages,
-      filename: selectedFile.name,
-    });
+    setUploadSuccess(null);
+    documentUploadMutation.mutate(selectedFiles);
   };
 
   const listError = docsQuery.error
     ? getErrorMessage(docsQuery.error, 'Failed to load image documents.')
     : deleteMutation.error
       ? getErrorMessage(deleteMutation.error, 'Failed to delete the document.')
+      : retryMutation.error
+        ? getErrorMessage(retryMutation.error, 'Failed to retry indexing.')
       : cancelMutation.error
         ? getErrorMessage(cancelMutation.error, 'Failed to cancel indexing.')
         : null;
 
-  const displayError = uploadError || listError;
-  const isUploading = imageUploadMutation.isPending;
+  const displayError = uploadError || validationError || listError;
+  const isUploading = documentUploadMutation.isPending;
 
   return (
     <>
       <Card className="p-6 mb-6">
         <div className="space-y-4">
           <div
-            onClick={() => imageInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+            onClick={() => canUploadFiles && imageInputRef.current?.click()}
+            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
               !canUploadFiles
                 ? 'border-muted-foreground/20 bg-muted/30 cursor-not-allowed'
-                : selectedFile
-                  ? 'border-primary/40 bg-primary/5'
-                  : 'border-muted-foreground/25 hover:border-primary/40 hover:bg-muted/30'
+                : selectedFiles.length > 0
+                  ? 'border-primary/40 bg-primary/5 cursor-pointer'
+                  : 'border-muted-foreground/25 hover:border-primary/40 hover:bg-muted/30 cursor-pointer'
             }`}
           >
             <input
               ref={imageInputRef}
               type="file"
               accept={IMAGE_DOCUMENT_ACCEPT}
+              multiple
               onChange={handleImageDocumentFileChange}
               className="hidden"
               disabled={!canUploadFiles}
             />
-            {selectedFile ? (
+            {selectedFiles.length > 0 ? (
               <div>
                 <FileText className="h-8 w-8 mx-auto mb-2 text-primary" />
-                <p className="text-sm font-medium">{selectedFile.name}</p>
+                <p className="text-sm font-medium">
+                  {selectedFiles.length} file{selectedFiles.length !== 1 ? 's' : ''} selected
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {(selectedFile.size / 1024).toFixed(1)} KB
+                  {t('knowledge.documentUploadHint', 'Pages will be rendered on the server after upload.')}
                 </p>
               </div>
             ) : (
@@ -198,66 +182,55 @@ export function KnowledgeImageEntryPage() {
                 <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
                   {canUploadFiles
-                    ? 'Click to select a PDF or PowerPoint (.pptx) file'
+                    ? t('knowledge.documentSelectPrompt', 'Click to select PDF or PowerPoint (.pptx) files')
                     : t('knowledge.uploadDisabled')}
                 </p>
               </div>
             )}
           </div>
 
-          {renderError && <ErrorMessage message={renderError} />}
-
-          {renderingPages && (
-            <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              <span className="text-sm text-muted-foreground">Rendering pages...</span>
-            </div>
+          {selectedFiles.length > 0 && (
+            <ul className="space-y-2">
+              {selectedFiles.map((file, index) => (
+                <li
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{file.name}</p>
+                    <p className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    disabled={isUploading}
+                    onClick={() => handleRemoveFile(index)}
+                    aria-label={`Remove ${file.name}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
 
-          {renderedPages.length > 0 && (
-            <div>
-              <p className="text-sm font-medium mb-3">
-                {renderedPages.length} page{renderedPages.length !== 1 ? 's' : ''} rendered
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {renderedPages.map((page) => (
-                  <div
-                    key={page.pageNumber}
-                    className="relative border rounded-lg overflow-hidden bg-muted/30"
-                  >
-                    <img
-                      src={page.dataUrl}
-                      alt={`Page ${page.pageNumber}`}
-                      className="w-full h-auto"
-                    />
-                    <span className="absolute bottom-0 right-0 bg-background/80 text-xs px-1.5 py-0.5 rounded-tl">
-                      {page.pageNumber}
-                    </span>
-                  </div>
-                ))}
-              </div>
+          {uploadSuccess && (
+            <div className="flex items-start gap-2 rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm text-green-800 dark:text-green-200">
+              <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
+              <span>{uploadSuccess}</span>
             </div>
           )}
 
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground">
-              PDF and PowerPoint (.pptx) files
+              {t('knowledge.documentFormats', 'PDF and PowerPoint (.pptx), up to {{count}} files', { count: MAX_BATCH_FILES })}
             </span>
             <Button
               size="sm"
-              disabled={
-                !selectedFile ||
-                renderedPages.length === 0 ||
-                renderedPages.length > MAX_IMAGE_DOCUMENT_PAGES ||
-                !canUploadFiles ||
-                isUploading
-              }
-              onClick={handleImageUpload}
-              title={
-                renderedPages.length > MAX_IMAGE_DOCUMENT_PAGES
-                  ? `Maximum ${MAX_IMAGE_DOCUMENT_PAGES} pages allowed`
-                  : undefined
-              }
+              disabled={selectedFiles.length === 0 || !canUploadFiles || isUploading}
+              onClick={handleUpload}
             >
               {!canUploadFiles ? (
                 <>
@@ -272,34 +245,14 @@ export function KnowledgeImageEntryPage() {
               ) : (
                 <>
                   <Upload className="h-4 w-4 mr-1.5" />
-                  Upload {renderedPages.length > 0 ? `${renderedPages.length} Pages` : ''}
+                  {selectedFiles.length > 1
+                    ? t('knowledge.uploadDocuments', 'Upload {{count}} files', { count: selectedFiles.length })
+                    : t('knowledge.uploadDocument', 'Upload document')}
                 </>
               )}
             </Button>
           </div>
         </div>
-
-        {isUploading && uploadProgress !== null && (
-          <div className="mt-3 space-y-2">
-            <div className="h-2 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full bg-primary transition-all duration-300 rounded-full"
-                style={{ width: `${uploadProgress}%` }}
-              />
-            </div>
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handleCancelActiveUpload()}
-              >
-                <CircleStop className="h-4 w-4 mr-1.5" />
-                Cancel upload
-              </Button>
-            </div>
-          </div>
-        )}
       </Card>
 
       {displayError && (
@@ -315,8 +268,10 @@ export function KnowledgeImageEntryPage() {
         emptyTitle={t('knowledge.emptyImageTitle', 'No PDF or presentation documents yet. Upload a file above.')}
         currentUserSub={currentUserSub}
         onCancel={(id) => cancelMutation.mutate(id)}
+        onRetry={(id) => retryMutation.mutate(id)}
         onDelete={(id) => deleteMutation.mutate(id)}
         cancellingId={cancelMutation.isPending ? cancelMutation.variables : undefined}
+        retryingId={retryMutation.isPending ? retryMutation.variables : undefined}
         deletingId={deleteMutation.isPending ? deleteMutation.variables : undefined}
       />
 
