@@ -44,3 +44,11 @@ export function resolveVisionPagesPerRequest(groupId: string): number {
 
   return clampVisionPagesPerRequest(value);
 }
+
+/** HTTP timeout for a vision API call covering `pageCount` page(s) in one batch. */
+export function visionRequestTimeoutMs(pageCount: number): number {
+  const pages = Math.max(1, pageCount);
+  const base = env.VISION_REQUEST_TIMEOUT_MS;
+  const perExtraPage = Math.round(base * 0.75);
+  return base + (pages - 1) * perExtraPage;
+}

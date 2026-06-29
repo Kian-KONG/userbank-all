@@ -6,6 +6,7 @@ import { listIndexedChunkPages, upsertChunk } from '../document-chunks.js';
 import {
   DEFAULT_VISION_PAGES_PER_REQUEST,
   resolveVisionPagesPerRequest,
+  visionRequestTimeoutMs,
 } from './vision-config.js';
 
 /** Default pages per Qwen vision API request (tests and chunkPageNumbers default). */
@@ -183,7 +184,7 @@ async function describeImageBatch(
       max_tokens: Math.min(20_000, 4096 * pages.length),
     }),
     retriesPerUrl: 1,
-    timeout: 60_000 + (pages.length - 1) * 45_000,
+    timeout: visionRequestTimeoutMs(pages.length),
   });
 
   const raw = data.choices[0]?.message?.content ?? '';
