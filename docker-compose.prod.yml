@@ -15,7 +15,7 @@ name: userbank-prod
 services:
   postgres:
     profiles: ["full"]
-    image: ${PGVECTOR_IMAGE_REF:-pgvector/pgvector:0.8.2-pg17}
+    image: ${POSTGRES_IMAGE_REF:-postgres:17.5-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_DB: rag_backend
@@ -25,6 +25,18 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    profiles: ["full"]
+    image: ${QDRANT_IMAGE_REF:-qdrant/qdrant:v1.13.5}
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:6333/healthz >/dev/null || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -90,6 +102,8 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       REDIS_TLS: ${REDIS_TLS:-false}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
@@ -131,6 +145,9 @@ services:
       retries: 5
     depends_on:
       postgres:
+        condition: service_healthy
+        required: false
+      qdrant:
         condition: service_healthy
         required: false
       redis:
@@ -194,3 +211,4 @@ volumes:
   postgres_data:
   postgres_logto_data:
   redis_data:
+  qdrant_data:

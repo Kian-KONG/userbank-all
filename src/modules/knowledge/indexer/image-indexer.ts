@@ -271,7 +271,7 @@ async function persistIndexedPage(
     IMAGE_DESC_SUFFIX,
   );
 
-  await upsertChunk(documentId, {
+  await upsertChunk(documentId, groupId, {
     pageNumber,
     content: text,
     embedding: vector,

@@ -712,18 +712,16 @@ async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
 
     for (const c of chunks) {
       await pool.query(
-        `INSERT INTO knowledge_chunks (id, document_id, page_number, content, embedding, text_oss_key, image_oss_key, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, NULL, $7)
+        `INSERT INTO knowledge_chunks (id, document_id, page_number, content, text_oss_key, image_oss_key, created_at)
+         VALUES ($1, $2, $3, $4, $5, NULL, $6)
          ON CONFLICT (id) DO UPDATE SET
            content = EXCLUDED.content,
-           embedding = EXCLUDED.embedding,
            text_oss_key = EXCLUDED.text_oss_key`,
         [
           `${docId}:${c.pageNumber}`,
           docId,
           c.pageNumber,
           c.content,
-          JSON.stringify(c.embedding),
           c.textOssKey,
           now,
         ],
@@ -738,8 +736,15 @@ async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
     bm25AddDocuments(
       chunks.map((c) => ({ id: `${docId}:${c.pageNumber}`, content: c.content })),
     );
-    cosineAddVectors(
-      chunks.map((c) => ({ id: `${docId}:${c.pageNumber}`, embedding: c.embedding })),
+    await cosineAddVectors(
+      orgId,
+      chunks.map((c) => ({
+        id: `${docId}:${c.pageNumber}`,
+        embedding: c.embedding,
+        documentId: docId,
+        pageNumber: c.pageNumber,
+        content: c.content,
+      })),
     );
   }
 

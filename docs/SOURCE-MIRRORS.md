@@ -33,7 +33,8 @@
 |---|---|
 | 镜像仓库 | `registry.cn-hangzhou.aliyuncs.com/usebank/api` |
 | 对象存储 | `oss-cn-hangzhou.aliyuncs.com` |
-| 数据库 | 阿里云 RDS PostgreSQL（pgvector 插件） |
+| 数据库 | 阿里云 RDS PostgreSQL |
+| 向量库 | Qdrant（ECS 自建或容器） |
 | Redis | 阿里云云数据库 Redis |
 | npm / Docker 基础镜像 | 同 cn |
 
@@ -83,7 +84,8 @@ BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
 `.env` 中的 `DOCKER_MIRROR` 被 `docker-compose.yml` 引用：
 
 ```yaml
-image: ${DOCKER_MIRROR:-docker.io}/pgvector/pgvector:0.8.2-pg17
+image: ${DOCKER_MIRROR:-docker.io}/postgres:17.5-alpine
+image: ${DOCKER_MIRROR:-docker.io}/qdrant/qdrant:v1.13.5
 image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
 ```
 

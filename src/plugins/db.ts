@@ -16,18 +16,6 @@ export const pool = new Pool(poolConfig);
 
 export const db = drizzle(pool);
 
-export function vectorTypeName(): string {
-  return env.VECTOR_STORE_HALFVEC ? 'HALFVEC' : 'VECTOR';
-}
-
-export function vectorCast(): string {
-  return env.VECTOR_STORE_HALFVEC ? '::halfvec' : '::vector';
-}
-
-export function vectorCosineOps(): string {
-  return env.VECTOR_STORE_HALFVEC ? 'halfvec_cosine_ops' : 'vector_cosine_ops';
-}
-
 export const pingDB = async (): Promise<boolean> => {
   try {
     await pool.query('SELECT 1');

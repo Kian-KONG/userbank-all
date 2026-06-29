@@ -1,15 +1,18 @@
 import {
   bm25AddDocuments,
   bm25Clear,
-  cosineAddVectors,
-  cosineClear,
 } from './retriever/index.js';
+import { ensureKnowledgeCollection } from '../../plugins/qdrant.js';
+import { env } from '../../config/env.js';
 import { getAllChunksForIndex } from './document.service.js';
 import { pool } from '../../plugins/db.js';
 
 export async function loadRetrieverIndex(): Promise<void> {
   bm25Clear();
-  cosineClear();
+
+  if (env.VECTOR_STORE === 'qdrant') {
+    await ensureKnowledgeCollection();
+  }
 
   let total = 0;
 
@@ -24,9 +27,6 @@ export async function loadRetrieverIndex(): Promise<void> {
         bm25AddDocuments(
           chunks.map(c => ({ id: c.id, content: c.content })),
         );
-        cosineAddVectors(
-          chunks.map(c => ({ id: c.id, embedding: c.embedding })),
-        );
         total += chunks.length;
       }
     } catch (err) {
@@ -34,5 +34,5 @@ export async function loadRetrieverIndex(): Promise<void> {
     }
   }
 
-  console.info(`[knowledge] Retriever index loaded: ${total} chunks from ${groups.length} groups`);
+  console.info(`[knowledge] Retriever index loaded: ${total} BM25 chunks from ${groups.length} groups (vectors in ${env.VECTOR_STORE})`);
 }

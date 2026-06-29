@@ -15,8 +15,6 @@ import {
   countIndexedChunkPagesInRange,
 } from '../document.service.js';
 import {
-  bm25AddDocuments,
-  cosineAddVectors,
   bm25RemoveDocument,
   cosineRemoveDocument,
 } from '../retriever/index.js';
@@ -171,21 +169,19 @@ async function processJob(job: Job<JobData>) {
         return;
       }
       await setPageCount(documentId, chunks.length);
-      await insertChunks(documentId, chunks);
+      await insertChunks(documentId, tData.groupId, chunks);
       if (!(await isIndexingStillActive(documentId))) {
-        bm25RemoveDocument(documentId);
-        cosineRemoveDocument(documentId);
+        await bm25RemoveDocument(documentId);
+        await cosineRemoveDocument(documentId);
         await unlink(filePath).catch(() => {});
         return;
       }
-      bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
-      cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
       await markCompleted(documentId);
       await unlink(filePath).catch(() => {});
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       bm25RemoveDocument(documentId);
-      cosineRemoveDocument(documentId);
+      await cosineRemoveDocument(documentId);
       if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});

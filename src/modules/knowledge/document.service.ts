@@ -207,7 +207,7 @@ export async function cancelDocumentIndexing(id: string): Promise<boolean> {
 
   await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
   bm25RemoveDocument(id);
-  cosineRemoveDocument(id);
+  await cosineRemoveDocument(id);
 
   await updateDocumentStatus(id, 'cancelled');
   return true;
@@ -253,7 +253,7 @@ export async function deleteDocument(id: string): Promise<boolean> {
   await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
 
   bm25RemoveDocument(id);
-  cosineRemoveDocument(id);
+  await cosineRemoveDocument(id);
 
   return true;
 }
@@ -311,13 +311,16 @@ export async function updatePageContent(
   await db.update(knowledgeChunks)
     .set({
       content: newContent.slice(0, 200),
-      embedding: JSON.stringify(vectors[0]),
       textOssKey: key,
     })
     .where(eq(knowledgeChunks.id, chunkId));
 
   bm25UpdateChunk(chunkId, newContent.slice(0, 200));
-  cosineUpdateVector(chunkId, vectors[0]);
+  await cosineUpdateVector(groupId, chunkId, vectors[0], {
+    documentId,
+    pageNumber,
+    content: newContent.slice(0, 200),
+  });
 
   return { pageNumber, content: newContent };
 }
@@ -327,7 +330,6 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
   documentId: string;
   pageNumber: number;
   content: string;
-  embedding: number[];
   textOssKey: string;
   imageOssKey: string | null;
 }>> {
@@ -336,7 +338,6 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     documentId: knowledgeChunks.documentId,
     pageNumber: knowledgeChunks.pageNumber,
     content: knowledgeChunks.content,
-    embedding: knowledgeChunks.embedding,
     textOssKey: knowledgeChunks.textOssKey,
     imageOssKey: knowledgeChunks.imageOssKey,
   }).from(knowledgeChunks)
@@ -355,7 +356,6 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     documentId: r.documentId,
     pageNumber: r.pageNumber,
     content: r.content,
-    embedding: JSON.parse(r.embedding) as number[],
     textOssKey: r.textOssKey,
     imageOssKey: r.imageOssKey,
   }));

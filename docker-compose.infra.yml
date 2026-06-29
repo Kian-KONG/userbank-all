@@ -1,4 +1,4 @@
-# Development Infrastructure — PostgreSQL + pgvector, Redis, LogTo
+# Development Infrastructure — PostgreSQL, Qdrant, Redis, LogTo
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
@@ -6,7 +6,7 @@ name: userbank-infra
 
 services:
   postgres:
-    image: ${PGVECTOR_IMAGE_REF:-docker.io/pgvector/pgvector:0.8.2-pg17}
+    image: ${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}
     restart: unless-stopped
     ports:
       - "5432:5432"
@@ -18,6 +18,19 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    image: ${QDRANT_IMAGE_REF:-docker.io/qdrant/qdrant:v1.13.5}
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:6333/healthz >/dev/null || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -69,3 +82,4 @@ volumes:
   postgres_data:
   postgres_logto_data:
   redis_data:
+  qdrant_data:

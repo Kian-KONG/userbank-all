@@ -2,6 +2,8 @@ import { FastifyInstance } from 'fastify';
 import { getRedis } from '../../plugins/queue.js';
 import { pingDB } from '../../plugins/db.js';
 import { checkKnowledgeStorage } from '../knowledge/indexer/oss-storage.js';
+import { env } from '../../config/env.js';
+import { checkQdrantConnectivity } from '../../plugins/qdrant.js';
 
 export async function healthRoutes(app: FastifyInstance) {
   app.get('/health', async (_request, reply) => {
@@ -18,6 +20,17 @@ export async function healthRoutes(app: FastifyInstance) {
 
     const dbOk = await pingDB();
     checks.database = dbOk ? 'ok' : 'error: connection failed';
+
+    if (env.VECTOR_STORE === 'qdrant') {
+      try {
+        await checkQdrantConnectivity();
+        checks.qdrant = 'ok';
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        app.log.warn({ err: msg }, 'Qdrant health check failed');
+        checks.qdrant = `error: ${msg}`;
+      }
+    }
 
     try {
       const backend = await checkKnowledgeStorage();

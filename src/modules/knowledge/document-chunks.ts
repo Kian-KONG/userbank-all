@@ -55,6 +55,7 @@ export async function batchCountIndexedChunkPagesInRange(
 
 export async function insertChunks(
   documentId: string,
+  groupId: string,
   chunks: Array<{
     pageNumber: number;
     content: string;
@@ -65,22 +66,34 @@ export async function insertChunks(
 ): Promise<void> {
   const now = new Date().toISOString();
   if (chunks.length === 0) return;
+
   await db.insert(knowledgeChunks).values(
     chunks.map(c => ({
       id: `${documentId}:${c.pageNumber}`,
       documentId,
       pageNumber: c.pageNumber,
       content: c.content,
-      embedding: JSON.stringify(c.embedding),
       textOssKey: c.textOssKey,
       imageOssKey: c.imageOssKey ?? null,
       createdAt: now,
     })),
   );
+
+  const indexed = chunks.map(c => ({
+    id: `${documentId}:${c.pageNumber}`,
+    content: c.content,
+    embedding: c.embedding,
+    documentId,
+    pageNumber: c.pageNumber,
+  }));
+
+  bm25AddDocuments(indexed.map(c => ({ id: c.id, content: c.content })));
+  await cosineAddVectors(groupId, indexed);
 }
 
 export async function upsertChunk(
   documentId: string,
+  groupId: string,
   chunk: {
     pageNumber: number;
     content: string;
@@ -102,13 +115,16 @@ export async function upsertChunk(
     await db.update(knowledgeChunks)
       .set({
         content: preview,
-        embedding: JSON.stringify(chunk.embedding),
         textOssKey: chunk.textOssKey,
         imageOssKey: chunk.imageOssKey ?? null,
       })
       .where(eq(knowledgeChunks.id, chunkId));
     bm25UpdateChunk(chunkId, preview);
-    cosineUpdateVector(chunkId, chunk.embedding);
+    await cosineUpdateVector(groupId, chunkId, chunk.embedding, {
+      documentId,
+      pageNumber: chunk.pageNumber,
+      content: preview,
+    });
     return;
   }
 
@@ -117,11 +133,16 @@ export async function upsertChunk(
     documentId,
     pageNumber: chunk.pageNumber,
     content: preview,
-    embedding: JSON.stringify(chunk.embedding),
     textOssKey: chunk.textOssKey,
     imageOssKey: chunk.imageOssKey ?? null,
     createdAt: now,
   });
   bm25AddDocuments([{ id: chunkId, content: preview }]);
-  cosineAddVectors([{ id: chunkId, embedding: chunk.embedding }]);
+  await cosineAddVectors(groupId, [{
+    id: chunkId,
+    embedding: chunk.embedding,
+    documentId,
+    pageNumber: chunk.pageNumber,
+    content: preview,
+  }]);
 }

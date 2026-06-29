@@ -1,7 +1,7 @@
 import { embed } from '../../indexing/embedding.client.js';
 import { rerank } from '../../chat/reranker.client.js';
 import { bm25Search } from './bm25.js';
-import { cosineSearch } from './brute-force.js';
+import { cosineSearch } from './vector-store.js';
 import { getDocumentPageFullText } from '../indexer/oss-storage.js';
 import { getCachedEmbedding, setCachedEmbedding } from '../../chat/cache.js';
 import { filterAccessibleChunkIds, getDocumentSourceTypes } from '../document.service.js';
@@ -60,7 +60,7 @@ export async function retrieve(
 
   let cosineResults: Array<{ id: string; score: number }> = [];
   if (queryVector) {
-    cosineResults = cosineSearch(queryVector, 20);
+    cosineResults = await cosineSearch(queryVector, 20, groupId);
   }
 
   const merged = mergeResults(bm25Results, cosineResults, 20);

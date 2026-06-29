@@ -80,20 +80,10 @@ function getMigrationStatements(): string[] {
       source_file TEXT NOT NULL,
       chunk_index INTEGER NOT NULL,
       content TEXT NOT NULL,
-      embedding ${env.VECTOR_STORE_HALFVEC ? 'HALFVEC' : 'VECTOR'}(${env.VECTOR_STORE_DIMENSION}) NOT NULL,
       created_at TEXT NOT NULL,
       UNIQUE(document_id, chunk_index)
     )`,
     `CREATE INDEX IF NOT EXISTS document_chunks_document_id_idx ON document_chunks (document_id, chunk_index)`,
-    // Drop the HNSW index before ALTER TYPE because the operator class must
-    // match the column type. Then recreate it after the column is converted.
-    `DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`,
-    env.VECTOR_STORE_HALFVEC
-      ? `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE HALFVEC(${env.VECTOR_STORE_DIMENSION}) USING embedding::halfvec(${env.VECTOR_STORE_DIMENSION})`
-      : `ALTER TABLE document_chunks ALTER COLUMN embedding TYPE VECTOR(${env.VECTOR_STORE_DIMENSION}) USING embedding::vector(${env.VECTOR_STORE_DIMENSION})`,
-    env.VECTOR_STORE_HALFVEC
-      ? `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding halfvec_cosine_ops)`
-      : `CREATE INDEX IF NOT EXISTS document_chunks_embedding_hnsw_idx ON document_chunks USING hnsw (embedding vector_cosine_ops)`,
     `CREATE TABLE IF NOT EXISTS reply_styles (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -210,7 +200,6 @@ function getMigrationStatements(): string[] {
       document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
       page_number INTEGER NOT NULL,
       content TEXT NOT NULL DEFAULT '',
-      embedding HALFVEC(1024) NOT NULL,
       text_oss_key TEXT NOT NULL,
       image_oss_key TEXT,
       created_at TEXT NOT NULL,
@@ -224,20 +213,11 @@ function getMigrationStatements(): string[] {
 }
 
 export async function runDbMigrations(pool: Pool): Promise<void> {
-  try {
-    await pool.query('CREATE EXTENSION IF NOT EXISTS vector');
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to enable pgvector extension. Ensure PostgreSQL has the vector extension installed: ${message}`);
-  }
-
-  if (env.PURGE_LEGACY_DIMENSION_CHUNKS) {
-    await purgeLegacyDimensionChunks(pool);
-  }
-
   for (const stmt of getMigrationStatements()) {
     await pool.query(stmt);
   }
+
+  await dropLegacyEmbeddingColumns(pool);
 
   await backfillLegacyGroupIds(pool);
   await backfillConversationPersonas(pool);
@@ -251,29 +231,11 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
     await cleanupSeedPersonaNews(pool);
 }
 
-/**
- * Defensive: drop any user-uploaded knowledge chunks whose vector
- * dimension does not match the configured VECTOR_STORE_DIMENSION.
- * These cannot coexist with new-dimension vectors in the same column
- * after the dimension migration.
- */
-async function purgeLegacyDimensionChunks(pool: Pool): Promise<void> {
-  const { rows } = await pool.query<{ deleted: number }>(
-    `WITH old_dim AS (
-       SELECT id FROM document_chunks
-       WHERE vector_dims(embedding) <> $1
-       LIMIT 1000
-     )
-     DELETE FROM document_chunks
-     WHERE id IN (SELECT id FROM old_dim)
-     RETURNING id`,
-    [env.VECTOR_STORE_DIMENSION],
-  );
-  if (rows.length > 0) {
-    console.warn(
-      `[migration] Purged ${rows.length} document_chunks row(s) with mismatched embedding dimension (expected ${env.VECTOR_STORE_DIMENSION})`,
-    );
-  }
+/** Remove legacy pgvector embedding columns; vectors live in Qdrant only. */
+async function dropLegacyEmbeddingColumns(pool: Pool): Promise<void> {
+  await pool.query(`DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`);
+  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding`);
+  await pool.query(`ALTER TABLE document_chunks DROP COLUMN IF EXISTS embedding`);
 }
 
 async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {

@@ -18,7 +18,6 @@ export const knowledgeChunks = pgTable('knowledge_chunks', {
   documentId: text('document_id').notNull().references(() => knowledgeDocuments.id, { onDelete: 'cascade' }),
   pageNumber: integer('page_number').notNull(),
   content: text('content').notNull().default(''),
-  embedding: text('embedding').notNull(),
   textOssKey: text('text_oss_key').notNull(),
   imageOssKey: text('image_oss_key'),
   createdAt: text('created_at').notNull(),
