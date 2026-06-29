@@ -76,6 +76,15 @@ status:    {{.State.Status}}' 2>/dev/null || true
   echo "extensions:"
   docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
     "SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector','pg_textsearch') ORDER BY extname;" 2>&1 || true
+  echo "embedding column:"
+  docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
+    "SELECT t.typname AS type
+     FROM pg_attribute a
+     JOIN pg_class c ON c.oid = a.attrelid
+     JOIN pg_type t ON t.oid = a.atttypid
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relname = 'knowledge_chunks'
+       AND a.attname = 'embedding' AND NOT a.attisdropped;" 2>&1 || true
   echo "embedding_vector column:"
   docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
     "SELECT t.typname AS type, a.attnotnull AS not_null
@@ -111,7 +120,7 @@ docker compose "${compose_args[@]}" logs --tail=80 app-stag 2>&1 || true
 
 section "MIGRATION MARKERS"
 logs="$(docker compose "${compose_args[@]}" logs --tail=200 app-stag 2>&1 || true)"
-if echo "$logs" | grep -qE 'vector-only-v[23]'; then
+if echo "$logs" | grep -qE 'vector-only-v[234]'; then
   echo "OK: vector-only migration code detected"
 elif echo "$logs" | grep -qE 'replacing embedding_vector|embedding_vector backfill:'; then
   echo "OK: post-396a150 vector migration markers detected"

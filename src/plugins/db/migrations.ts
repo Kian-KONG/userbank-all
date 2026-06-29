@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { toPgVector } from '../../modules/knowledge/pg-vector.js';
 
 /** Bump when hybrid-search migration logic changes (visible in startup logs). */
-export const MIGRATION_SCHEMA_VERSION = 'vector-only-v3';
+export const MIGRATION_SCHEMA_VERSION = 'vector-only-v4';
 
 async function runMigrationStep(label: string, fn: () => Promise<void>): Promise<void> {
   const startedAt = Date.now();
@@ -260,7 +260,7 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
 
 /** Keep knowledge chunk embeddings in PostgreSQL for pgvector search. */
 async function ensureKnowledgeChunkEmbeddingColumn(pool: Pool): Promise<void> {
-  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding TEXT`);
+  await ensureKnowledgeEmbeddingTextColumn(pool);
 }
 
 /** pgvector + pg_textsearch BM25 columns and indexes for multi-instance hybrid RAG. */
@@ -268,7 +268,8 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
   const dim = env.VECTOR_STORE_DIMENSION;
   console.info(`[migration] knowledge hybrid search schema: ${MIGRATION_SCHEMA_VERSION}`);
 
-  // Fix legacy embedding_vector column types before any query reads that column.
+  // Legacy halfvec may live on embedding (JSON text) — fix before any column reads.
+  await ensureKnowledgeEmbeddingTextColumn(pool);
   await recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool, dim);
 
   await pool.query(`CREATE EXTENSION IF NOT EXISTS vector`);
@@ -327,7 +328,7 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
   await logKnowledgeSchemaSummary(pool, dim);
 }
 
-async function getKnowledgeEmbeddingVectorType(pool: Pool): Promise<string | null> {
+async function getKnowledgeColumnType(pool: Pool, column: string): Promise<string | null> {
   const { rows } = await pool.query<{ typname: string | null }>(
     `SELECT t.typname
      FROM pg_attribute a
@@ -336,11 +337,87 @@ async function getKnowledgeEmbeddingVectorType(pool: Pool): Promise<string | nul
      INNER JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = 'public'
        AND c.relname = 'knowledge_chunks'
-       AND a.attname = 'embedding_vector'
+       AND a.attname = $1
        AND a.attnum > 0
        AND NOT a.attisdropped`,
+    [column],
   );
   return rows[0]?.typname ?? null;
+}
+
+async function getKnowledgeEmbeddingVectorType(pool: Pool): Promise<string | null> {
+  return getKnowledgeColumnType(pool, 'embedding_vector');
+}
+
+function isTextLikeType(typname: string): boolean {
+  return typname === 'text' || typname === 'varchar' || typname === 'bpchar';
+}
+
+async function probeKnowledgeColumnReadable(pool: Pool, column: 'embedding' | 'embedding_vector'): Promise<boolean> {
+  try {
+    if (column === 'embedding') {
+      await pool.query(`SELECT embedding FROM knowledge_chunks LIMIT 1`);
+    } else {
+      await pool.query(
+        `SELECT COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL)::int AS n
+         FROM knowledge_chunks`,
+      );
+    }
+    return true;
+  } catch (err) {
+    if (isHalfvecError(err)) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+async function dropLegacyKnowledgeChunkIndexes(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ indexname: string; indexdef: string }>(
+    `SELECT indexname, indexdef
+     FROM pg_indexes
+     WHERE schemaname = 'public' AND tablename = 'knowledge_chunks'`,
+  );
+  for (const row of rows) {
+    if (row.indexdef.includes('halfvec')) {
+      console.warn(`[migration] dropping legacy halfvec index: ${row.indexname}`);
+      await pool.query(`DROP INDEX IF EXISTS ${row.indexname}`);
+    }
+  }
+}
+
+async function forceRecreateKnowledgeEmbeddingTextColumn(pool: Pool, reason: string): Promise<void> {
+  console.warn(`[migration] force recreating embedding TEXT column: ${reason}`);
+  await dropLegacyKnowledgeChunkIndexes(pool);
+  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding`);
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding TEXT`);
+  const after = await getKnowledgeColumnType(pool, 'embedding');
+  console.info(`[migration] embedding column after force recreate: ${after ?? 'missing'}`);
+}
+
+/** embedding must be TEXT (JSON array); legacy deployments may have halfvec here instead. */
+async function ensureKnowledgeEmbeddingTextColumn(pool: Pool): Promise<void> {
+  const typname = await getKnowledgeColumnType(pool, 'embedding');
+  console.info(`[migration] embedding column: ${typname ?? 'absent'} (target text)`);
+
+  if (typname === null) {
+    await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding TEXT`);
+    return;
+  }
+
+  if (isTextLikeType(typname)) {
+    const readable = await probeKnowledgeColumnReadable(pool, 'embedding');
+    if (readable) {
+      return;
+    }
+    await forceRecreateKnowledgeEmbeddingTextColumn(pool, 'TEXT catalog type but tuple data unreadable');
+    return;
+  }
+
+  await forceRecreateKnowledgeEmbeddingTextColumn(
+    pool,
+    typname === 'halfvec' ? 'legacy halfvec catalog type on embedding' : `unexpected type ${typname}`,
+  );
 }
 
 function isHalfvecError(err: unknown): boolean {
@@ -355,6 +432,7 @@ async function forceRecreateKnowledgeEmbeddingVectorColumn(
   reason: string,
 ): Promise<void> {
   console.warn(`[migration] force recreating embedding_vector vector(${dim}): ${reason}`);
+  await dropLegacyKnowledgeChunkIndexes(pool);
   await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
   await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding_vector`);
   await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
@@ -364,18 +442,7 @@ async function forceRecreateKnowledgeEmbeddingVectorColumn(
 
 /** Returns false when tuple data cannot be read (legacy halfvec bytes under a vector catalog type). */
 async function probeEmbeddingVectorReadable(pool: Pool): Promise<boolean> {
-  try {
-    await pool.query(
-      `SELECT COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL)::int AS n
-       FROM knowledge_chunks`,
-    );
-    return true;
-  } catch (err) {
-    if (isHalfvecError(err)) {
-      return false;
-    }
-    throw err;
-  }
+  return probeKnowledgeColumnReadable(pool, 'embedding_vector');
 }
 
 async function recreateKnowledgeEmbeddingVectorColumnIfNeeded(pool: Pool, dim: number): Promise<void> {
@@ -423,11 +490,9 @@ async function logKnowledgeSchemaSummary(pool: Pool, dim: number): Promise<void>
     if (!isHalfvecError(err)) {
       throw err;
     }
-    await forceRecreateKnowledgeEmbeddingVectorColumn(
-      pool,
-      dim,
-      'schema summary halfvec error',
-    );
+    console.warn('[migration] schema summary hit halfvec; repairing embedding columns');
+    await ensureKnowledgeEmbeddingTextColumn(pool);
+    await forceRecreateKnowledgeEmbeddingVectorColumn(pool, dim, 'schema summary halfvec error');
     await logKnowledgeSchemaSummaryInner(pool, dim);
   }
 }
@@ -453,7 +518,8 @@ async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promi
     if (!isHalfvecError(err)) {
       throw err;
     }
-    console.warn('[migration] embedding backfill hit legacy halfvec data; force recreating vector column');
+    console.warn('[migration] embedding backfill hit legacy halfvec data; repairing embedding columns');
+    await ensureKnowledgeEmbeddingTextColumn(pool);
     await forceRecreateKnowledgeEmbeddingVectorColumn(pool, dim, 'backfill halfvec error');
   }
 }
