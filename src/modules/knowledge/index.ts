@@ -14,7 +14,7 @@ export async function loadRetrieverIndex(): Promise<void> {
   let total = 0;
 
   const { rows: groups } = await pool.query<{ group_id: string }>(
-    `SELECT DISTINCT group_id FROM knowledge_documents WHERE status = 'completed'`,
+    `SELECT DISTINCT group_id FROM knowledge_documents WHERE status IN ('completed', 'partial')`,
   );
 
   for (const { group_id } of groups) {

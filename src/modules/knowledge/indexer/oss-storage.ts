@@ -1,12 +1,20 @@
 import { isOssEnabled, getOssClient, checkOssConnectivity } from '../../../plugins/oss.js';
-import { writeFile, mkdir, readFile, unlink } from 'node:fs/promises';
+import { writeFile, mkdir, readFile, unlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
+
+const PAGE_IMAGE_FILE_RE = /^page_(\d+)\.png$/;
+const PAGE_DESC_FILE_RE = /^page_(\d+)\.desc\.txt$/;
+const DOC_DESC_PATH_RE = /^([^/]+)\/chunks\/page_(\d+)\.desc\.txt$/;
 
 const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge');
 
 function prefixKey(groupId: string, documentId: string): string {
   return `knowledge/${groupId}/${documentId}`;
+}
+
+function groupPrefixKey(groupId: string): string {
+  return `knowledge/${groupId}`;
 }
 
 function chunkKey(groupId: string, documentId: string, pageNumber: number, suffix: string): string {
@@ -23,6 +31,16 @@ export function resolveImageOssKey(
   pageNumber: number,
 ): string {
   const key = imageKey(groupId, documentId, pageNumber);
+  return isOssEnabled() ? key : `local://${key}`;
+}
+
+export function resolveChunkTextOssKey(
+  groupId: string,
+  documentId: string,
+  pageNumber: number,
+  suffix = 'txt',
+): string {
+  const key = chunkKey(groupId, documentId, pageNumber, suffix);
   return isOssEnabled() ? key : `local://${key}`;
 }
 
@@ -90,6 +108,48 @@ export function pageTextSuffix(sourceType: 'text' | 'image'): string {
   return sourceType === 'image' ? 'desc.txt' : 'txt';
 }
 
+function parsePageNumbersFromFiles(
+  filenames: string[],
+  pattern: RegExp,
+): number[] {
+  const pages = new Set<number>();
+  for (const name of filenames) {
+    const match = pattern.exec(name);
+    if (match) pages.add(parseInt(match[1], 10));
+  }
+  return [...pages].sort((a, b) => a - b);
+}
+
+async function listLocalDirectoryFilenames(relativeDir: string): Promise<string[]> {
+  const dir = join(LOCAL_BASE, relativeDir);
+  if (!existsSync(dir)) return [];
+  return readdir(dir);
+}
+
+async function listOssObjectNames(prefix: string): Promise<string[]> {
+  const client = getOssClient() as unknown as Record<string, (...args: unknown[]) => Promise<{ objects?: Array<{ name: string }> }>>;
+  const result = await client.list({ prefix, 'max-keys': 1000 }, {});
+  return (result.objects ?? []).map(o => o.name.slice(prefix.length));
+}
+
+export async function hasChunkText(
+  groupId: string,
+  documentId: string,
+  pageNumber: number,
+  suffix = 'txt',
+): Promise<boolean> {
+  const key = chunkKey(groupId, documentId, pageNumber, suffix);
+  if (!isOssEnabled()) {
+    return existsSync(join(LOCAL_BASE, key));
+  }
+  try {
+    await getOssClient().get(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getChunkText(
   groupId: string,
   documentId: string,
@@ -104,6 +164,93 @@ export async function getChunkText(
   const client = getOssClient();
   const result = await client.get(key);
   return result.content.toString('utf-8');
+}
+
+export async function listPageImageNumbers(
+  groupId: string,
+  documentId: string,
+): Promise<number[]> {
+  const imagesDir = `${prefixKey(groupId, documentId)}/images/`;
+  const filenames = isOssEnabled()
+    ? await listOssObjectNames(imagesDir)
+    : await listLocalDirectoryFilenames(imagesDir);
+  return parsePageNumbersFromFiles(filenames, PAGE_IMAGE_FILE_RE);
+}
+
+export async function countPageImages(
+  groupId: string,
+  documentId: string,
+): Promise<number> {
+  const pages = await listPageImageNumbers(groupId, documentId);
+  return pages.length;
+}
+
+export async function listDescIndexedPages(
+  groupId: string,
+  documentId: string,
+): Promise<number[]> {
+  const chunksDir = `${prefixKey(groupId, documentId)}/chunks/`;
+  const filenames = isOssEnabled()
+    ? await listOssObjectNames(chunksDir)
+    : await listLocalDirectoryFilenames(chunksDir);
+  return parsePageNumbersFromFiles(filenames, PAGE_DESC_FILE_RE);
+}
+
+async function listGroupDescChunkRelativePaths(groupId: string): Promise<string[]> {
+  const groupPrefix = `${groupPrefixKey(groupId)}/`;
+  if (isOssEnabled()) {
+    return (await listOssObjectNames(groupPrefix)).filter(name => name.includes('/chunks/page_') && name.endsWith('.desc.txt'));
+  }
+
+  const groupDir = join(LOCAL_BASE, groupPrefixKey(groupId));
+  if (!existsSync(groupDir)) return [];
+
+  const docIds = await readdir(groupDir);
+  const paths: string[] = [];
+  for (const documentId of docIds) {
+    const chunksDir = join(groupDir, documentId, 'chunks');
+    if (!existsSync(chunksDir)) continue;
+    const filenames = await readdir(chunksDir);
+    for (const filename of filenames) {
+      if (PAGE_DESC_FILE_RE.test(filename)) {
+        paths.push(`${documentId}/chunks/${filename}`);
+      }
+    }
+  }
+  return paths;
+}
+
+export function countDescPathsInRange(
+  relativePaths: string[],
+  docs: Array<{ id: string; pageCount: number }>,
+): Map<string, number> {
+  if (docs.length === 0) return new Map();
+
+  const pageLimits = new Map(docs.map(doc => [doc.id, doc.pageCount]));
+  const counts = new Map<string, number>(docs.map(doc => [doc.id, 0]));
+
+  for (const relativePath of relativePaths) {
+    const match = DOC_DESC_PATH_RE.exec(relativePath);
+    if (!match) continue;
+    const documentId = match[1];
+    const pageLimit = pageLimits.get(documentId);
+    if (pageLimit === undefined) continue;
+    const pageNumber = parseInt(match[2], 10);
+    if (pageNumber >= 1 && pageNumber <= pageLimit) {
+      counts.set(documentId, (counts.get(documentId) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+}
+
+export async function batchCountDescIndexedPagesInRange(
+  groupId: string,
+  docs: Array<{ id: string; pageCount: number }>,
+): Promise<Map<string, number>> {
+  if (docs.length === 0) return new Map();
+  const relativePaths = await listGroupDescChunkRelativePaths(groupId);
+  return countDescPathsInRange(relativePaths, docs);
 }
 
 export async function getDocumentPageFullText(

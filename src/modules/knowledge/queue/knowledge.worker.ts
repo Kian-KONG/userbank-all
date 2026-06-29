@@ -1,13 +1,18 @@
 import { Job, Worker } from 'bullmq';
 import { getRedis } from '../../../plugins/queue.js';
 import { indexText } from '../indexer/text-indexer.js';
-import { indexImage } from '../indexer/image-indexer.js';
+import { indexImage, INDEXING_CANCELLED_ERROR } from '../indexer/image-indexer.js';
+import { renderDocumentFileToPageImages } from '../indexer/document-renderer.js';
+import { uploadPageImage } from '../indexer/oss-storage.js';
 import {
   updateDocumentStatus,
+  markPartialIndexingProgress,
   setPageCount,
   insertChunks,
   getDocument,
   isDocumentIndexingActive,
+  listIndexedChunkPages,
+  countIndexedChunkPagesInRange,
 } from '../document.service.js';
 import {
   bm25AddDocuments,
@@ -20,7 +25,27 @@ import { env } from '../../../config/env.js';
 
 interface TextJobData { documentId: string; filePath: string; groupId: string; }
 interface ImageJobData { documentId: string; groupId: string; pageCount: number; }
-type JobData = TextJobData | ImageJobData;
+interface DocumentImageJobData {
+  documentId: string;
+  filePath: string;
+  groupId: string;
+  format: 'pdf' | 'pptx';
+}
+type JobData = TextJobData | ImageJobData | DocumentImageJobData;
+
+function jobFilePath(job: Job<JobData>): string | undefined {
+  if (job.name === 'knowledge-index-text' || job.name === 'knowledge-index-image-document') {
+    return (job.data as TextJobData | DocumentImageJobData).filePath;
+  }
+  return undefined;
+}
+
+async function unlinkJobTempFile(job: Job<JobData>): Promise<void> {
+  const filePath = jobFilePath(job);
+  if (filePath) {
+    await unlink(filePath).catch(() => {});
+  }
+}
 
 async function markProcessing(documentId: string): Promise<void> {
   await updateDocumentStatus(documentId, 'processing');
@@ -36,7 +61,6 @@ async function markFailed(documentId: string, message: string): Promise<void> {
 
 function isFinalJobAttempt(job: Job<JobData>): boolean {
   const maxAttempts = job.opts.attempts ?? 1;
-  // attemptsMade is 0-based while the processor is running; +1 is the current attempt.
   return job.attemptsMade + 1 >= maxAttempts;
 }
 
@@ -46,6 +70,69 @@ async function isIndexingStillActive(documentId: string): Promise<boolean> {
   return isDocumentIndexingActive(doc.status);
 }
 
+function isIndexingCancelledError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message === INDEXING_CANCELLED_ERROR;
+}
+
+async function finishImageIndexJob(
+  documentId: string,
+  groupId: string,
+  pageCount: number,
+): Promise<void> {
+  await setPageCount(documentId, pageCount);
+  try {
+    await indexImage(
+      documentId,
+      groupId,
+      pageCount,
+      () => isIndexingStillActive(documentId),
+    );
+  } catch (err) {
+    if (isIndexingCancelledError(err)) {
+      return;
+    }
+    throw err;
+  }
+  if (!(await isIndexingStillActive(documentId))) {
+    return;
+  }
+  await markCompleted(documentId);
+}
+
+async function markImageJobFailedIfNeeded(
+  job: Job<JobData>,
+  documentId: string,
+  err: unknown,
+): Promise<void> {
+  const message = err instanceof Error ? err.message : String(err);
+  if (isIndexingCancelledError(err)) {
+    return;
+  }
+  if (!isFinalJobAttempt(job)) {
+    throw err;
+  }
+
+  const doc = await getDocument(documentId);
+  if (!doc) throw err;
+
+  const indexedChunkPages = doc.pageCount
+    ? await countIndexedChunkPagesInRange(documentId, doc.pageCount)
+    : (await listIndexedChunkPages(documentId)).length;
+  if (indexedChunkPages > 0 && doc.pageCount && indexedChunkPages < doc.pageCount) {
+    await markPartialIndexingProgress(
+      documentId,
+      `${message} (${indexedChunkPages}/${doc.pageCount} pages indexed; use Continue to resume)`,
+    );
+    return;
+  }
+
+  if (await isIndexingStillActive(documentId)) {
+    await markFailed(documentId, message);
+  }
+  throw err;
+}
+
 async function processJob(job: Job<JobData>) {
   const jobName = job.name;
   const documentId = (job.data as TextJobData).documentId;
@@ -53,24 +140,18 @@ async function processJob(job: Job<JobData>) {
   const doc = await getDocument(documentId);
 
   if (!doc) {
-    if (jobName === 'knowledge-index-text') {
-      await unlink((job.data as TextJobData).filePath).catch(() => {});
-    }
+    await unlinkJobTempFile(job);
     console.warn(`Skipping stale job: Knowledge document ${documentId} no longer exists`);
     return;
   }
 
   if (doc.status === 'completed') {
-    if (jobName === 'knowledge-index-text') {
-      await unlink((job.data as TextJobData).filePath).catch(() => {});
-    }
+    await unlinkJobTempFile(job);
     return;
   }
 
   if (doc.status === 'cancelled') {
-    if (jobName === 'knowledge-index-text') {
-      await unlink((job.data as TextJobData).filePath).catch(() => {});
-    }
+    await unlinkJobTempFile(job);
     return;
   }
 
@@ -105,7 +186,6 @@ async function processJob(job: Job<JobData>) {
       const message = err instanceof Error ? err.message : String(err);
       bm25RemoveDocument(documentId);
       cosineRemoveDocument(documentId);
-      const attempts = job.opts.attempts ?? 1;
       if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});
@@ -116,36 +196,40 @@ async function processJob(job: Job<JobData>) {
     const iData = job.data as ImageJobData;
     try {
       await markProcessing(documentId);
-      const chunks = await indexImage(documentId, iData.groupId, iData.pageCount);
-      if (!(await isIndexingStillActive(documentId))) {
-        bm25RemoveDocument(documentId);
-        cosineRemoveDocument(documentId);
-        return;
-      }
-      await setPageCount(documentId, chunks.length);
-      await insertChunks(documentId, chunks.map(c => ({
-        pageNumber: c.pageNumber,
-        content: c.content,
-        embedding: c.embedding,
-        textOssKey: c.textOssKey,
-        imageOssKey: c.imageOssKey,
-      })));
-      if (!(await isIndexingStillActive(documentId))) {
-        bm25RemoveDocument(documentId);
-        cosineRemoveDocument(documentId);
-        return;
-      }
-      bm25AddDocuments(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, content: c.content })));
-      cosineAddVectors(chunks.map(c => ({ id: `${documentId}:${c.pageNumber}`, embedding: c.embedding })));
-      await markCompleted(documentId);
+      await finishImageIndexJob(documentId, iData.groupId, iData.pageCount);
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      bm25RemoveDocument(documentId);
-      cosineRemoveDocument(documentId);
-      if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
-        await markFailed(documentId, message);
+      await markImageJobFailedIfNeeded(job, documentId, err);
+    }
+  } else if (jobName === 'knowledge-index-image-document') {
+    const dData = job.data as DocumentImageJobData;
+    const filePath = dData.filePath;
+    try {
+      await access(filePath);
+    } catch {
+      await markFailed(documentId, `Temp file not found: ${filePath}`);
+      return;
+    }
+
+    try {
+      await markProcessing(documentId);
+      const pageBuffers = await renderDocumentFileToPageImages(filePath, dData.format);
+      if (!(await isIndexingStillActive(documentId))) {
+        await unlink(filePath).catch(() => {});
+        return;
       }
-      throw err;
+
+      for (let i = 0; i < pageBuffers.length; i++) {
+        await uploadPageImage(dData.groupId, documentId, i + 1, pageBuffers[i]);
+      }
+      await unlink(filePath).catch(() => {});
+      await setPageCount(documentId, pageBuffers.length);
+
+      await finishImageIndexJob(documentId, dData.groupId, pageBuffers.length);
+    } catch (err) {
+      if (isFinalJobAttempt(job)) {
+        await unlink(filePath).catch(() => {});
+      }
+      await markImageJobFailedIfNeeded(job, documentId, err);
     }
   }
 }
@@ -165,11 +249,17 @@ export function startKnowledgeWorker() {
       const documentId = (job.data as TextJobData).documentId;
       const maxAttempts = job.opts.attempts ?? 1;
       if (job.attemptsMade < maxAttempts) return;
+
+      const isImageJob = job.name === 'knowledge-index-image'
+        || job.name === 'knowledge-index-image-document';
+      if (isImageJob) {
+        const doc = await getDocument(documentId);
+        if (doc?.status === 'failed' || doc?.status === 'partial') return;
+      }
+
       if (!(await isIndexingStillActive(documentId))) return;
       await markFailed(documentId, message);
-      if (job.name === 'knowledge-index-text') {
-        await unlink((job.data as TextJobData).filePath).catch(() => {});
-      }
+      await unlinkJobTempFile(job);
     })().catch((markErr) => {
       console.error(`Failed to mark knowledge document ${job.id} as failed:`, markErr);
     });

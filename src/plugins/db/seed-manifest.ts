@@ -18,6 +18,8 @@ export interface OrgProfile {
   fileUpload: boolean;
   /** Optional human-readable label for logs / admin UI. */
   label?: string;
+  /** Pages per Qwen vision API request for image indexing (1–10). */
+  visionPagesPerRequest?: number;
 }
 
 export interface OrgProfileTemplate {
@@ -25,6 +27,7 @@ export interface OrgProfileTemplate {
   chatModelLab?: boolean;
   fileUpload?: boolean;
   label?: string;
+  visionPagesPerRequest?: number;
 }
 
 export interface OrgProfileEntry {
@@ -32,6 +35,7 @@ export interface OrgProfileEntry {
   chatModelLab?: boolean;
   fileUpload?: boolean;
   label?: string;
+  visionPagesPerRequest?: number;
   /** Reference to a named template in `orgProfileTemplates`. */
   profile?: string;
 }
@@ -310,8 +314,15 @@ export function resolveOrgProfileForOrg(
     : true;
 
   const label = entry?.label ?? template?.label;
+  const visionPagesPerRequest = entry?.visionPagesPerRequest ?? template?.visionPagesPerRequest;
 
-  return { pack, chatModelLab: Boolean(chatModelLab), fileUpload, label };
+  return {
+    pack,
+    chatModelLab: Boolean(chatModelLab),
+    fileUpload,
+    label,
+    ...(visionPagesPerRequest !== undefined ? { visionPagesPerRequest } : {}),
+  };
 }
 
 /**

@@ -86,6 +86,7 @@ const envSchema = z.object({
   INDEXING_CONCURRENCY: z.coerce.number().default(5),
 
   // Knowledge V2
+  VISION_PAGES_PER_REQUEST: z.coerce.number().default(5),
   QWEN_VISION_MODEL: z.string().default('qwen3.7-plus'),
   PADDLEOCR_API_URL: z.string().default(''),
   MULTIPART_MAX_MB: z.coerce.number().default(50),

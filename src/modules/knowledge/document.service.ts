@@ -2,16 +2,29 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../plugins/db.js';
 import { eq, desc, and, or, isNull, inArray } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
-import { deleteDocumentFiles, uploadChunkText, pageTextSuffix } from './indexer/oss-storage.js';
+import { deleteDocumentFiles, uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange } from './indexer/oss-storage.js';
 import { bm25RemoveDocument, cosineRemoveDocument, bm25UpdateChunk, cosineUpdateVector } from './retriever/index.js';
 import { embed } from '../indexing/embedding.client.js';
-import { cancelKnowledgeJobs } from './queue/knowledge-jobs.js';
+import { cancelKnowledgeJobs, enqueueImageIndexJob } from './queue/knowledge-jobs.js';
+import {
+  countPagesInRange,
+  countIndexedChunkPagesInRange,
+  batchCountIndexedChunkPagesInRange,
+} from './document-chunks.js';
+
+export {
+  countPagesInRange,
+  listIndexedChunkPages,
+  countIndexedChunkPagesInRange,
+  insertChunks,
+  upsertChunk,
+} from './document-chunks.js';
 
 export interface DocumentRow {
   id: string;
   filename: string;
   sourceType: 'text' | 'image';
-  status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled';
+  status: 'pending' | 'processing' | 'completed' | 'partial' | 'failed' | 'cancelled';
   pageCount: number | null;
   size: number;
   groupId: string;
@@ -55,11 +68,54 @@ export function canUserCancelDocument(
   return doc.userId === userSub;
 }
 
+export function isRetryableImageDocument(
+  doc: Pick<DocumentRow, 'sourceType' | 'status'>,
+): boolean {
+  return doc.sourceType === 'image' && (doc.status === 'failed' || doc.status === 'partial');
+}
+
+export function canUserRetryDocument(
+  doc: Pick<DocumentRow, 'id' | 'userId' | 'status' | 'sourceType'>,
+  userSub: string,
+): boolean {
+  if (!isRetryableImageDocument(doc)) return false;
+  if (isLegacyOrphanDocument(doc)) return true;
+  return doc.userId === userSub;
+}
+
+
+export async function countDescIndexedPagesInRange(
+  groupId: string,
+  documentId: string,
+  pageCount: number,
+): Promise<number> {
+  const pages = await listDescIndexedPages(groupId, documentId);
+  return countPagesInRange(pages, pageCount);
+}
+
+export async function getImageDocumentIndexProgress(
+  doc: Pick<DocumentRow, 'sourceType' | 'groupId' | 'id' | 'pageCount'>,
+): Promise<{ indexedDescPages: number; indexedChunkPages: number } | undefined> {
+  if (doc.sourceType !== 'image' || !doc.pageCount || doc.pageCount <= 0) {
+    return undefined;
+  }
+  const [indexedDescPages, indexedChunkPages] = await Promise.all([
+    countDescIndexedPagesInRange(doc.groupId, doc.id, doc.pageCount),
+    countIndexedChunkPagesInRange(doc.id, doc.pageCount),
+  ]);
+  return { indexedDescPages, indexedChunkPages };
+}
+
 export function isDocumentIndexingActive(status: string): boolean {
   return status === 'pending' || status === 'processing';
 }
 
-export async function listDocuments(groupId: string, userSub: string): Promise<DocumentRow[]> {
+export interface DocumentListRow extends DocumentRow {
+  indexedDescPages?: number;
+  indexedChunkPages?: number;
+}
+
+export async function listDocuments(groupId: string, userSub: string): Promise<DocumentListRow[]> {
   const rows = await db.select().from(knowledgeDocuments)
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
@@ -69,7 +125,27 @@ export async function listDocuments(groupId: string, userSub: string): Promise<D
       ),
     ))
     .orderBy(desc(knowledgeDocuments.createdAt));
-  return rows as DocumentRow[];
+
+  const imageDocs = rows.filter(
+    (r): r is typeof r & { pageCount: number } =>
+      r.sourceType === 'image' && r.pageCount != null && r.pageCount > 0,
+  );
+  const docProgressKeys = imageDocs.map(doc => ({ id: doc.id, pageCount: doc.pageCount }));
+  const [chunkCounts, descCounts] = await Promise.all([
+    batchCountIndexedChunkPagesInRange(docProgressKeys),
+    batchCountDescIndexedPagesInRange(groupId, docProgressKeys),
+  ]);
+
+  return rows.map((row) => {
+    if (row.sourceType !== 'image' || !row.pageCount || row.pageCount <= 0) {
+      return row as DocumentListRow;
+    }
+    return {
+      ...row,
+      indexedDescPages: descCounts.get(row.id) ?? 0,
+      indexedChunkPages: chunkCounts.get(row.id) ?? 0,
+    } as DocumentListRow;
+  });
 }
 
 export async function getDocument(id: string): Promise<DocumentRow | null> {
@@ -102,44 +178,24 @@ export async function createDocument(
 
 export async function updateDocumentStatus(
   id: string,
-  status: DocumentRow['status'] | 'cancelled',
-  errorMsg?: string,
+  status: DocumentRow['status'],
+  errorMsg?: string | null,
 ): Promise<void> {
   await db.update(knowledgeDocuments)
-    .set({ status: status as 'pending', errorMsg: errorMsg ?? null })
+    .set({ status, errorMsg: errorMsg ?? null })
     .where(eq(knowledgeDocuments.id, id));
+}
+
+export async function markPartialIndexingProgress(documentId: string, message: string): Promise<void> {
+  await db.update(knowledgeDocuments)
+    .set({ status: 'partial', errorMsg: message })
+    .where(eq(knowledgeDocuments.id, documentId));
 }
 
 export async function setPageCount(id: string, pageCount: number): Promise<void> {
   await db.update(knowledgeDocuments)
     .set({ pageCount })
     .where(eq(knowledgeDocuments.id, id));
-}
-
-export async function insertChunks(
-  documentId: string,
-  chunks: Array<{
-    pageNumber: number;
-    content: string;
-    embedding: number[];
-    textOssKey: string;
-    imageOssKey?: string;
-  }>,
-): Promise<void> {
-  const now = new Date().toISOString();
-  if (chunks.length === 0) return;
-  await db.insert(knowledgeChunks).values(
-    chunks.map(c => ({
-      id: `${documentId}:${c.pageNumber}`,
-      documentId,
-      pageNumber: c.pageNumber,
-      content: c.content,
-      embedding: JSON.stringify(c.embedding),
-      textOssKey: c.textOssKey,
-      imageOssKey: c.imageOssKey ?? null,
-      createdAt: now,
-    })),
-  );
 }
 
 export async function cancelDocumentIndexing(id: string): Promise<boolean> {
@@ -155,6 +211,34 @@ export async function cancelDocumentIndexing(id: string): Promise<boolean> {
 
   await updateDocumentStatus(id, 'cancelled');
   return true;
+}
+
+export async function retryDocumentIndexing(id: string): Promise<
+  | { ok: true; taskId: string; pageCount: number; indexedDescPages: number; indexedChunkPages: number }
+  | { ok: false; reason: 'not_found' | 'not_retryable' | 'no_page_images' }
+> {
+  const doc = await getDocument(id);
+  if (!doc) return { ok: false, reason: 'not_found' };
+  if (!isRetryableImageDocument(doc)) {
+    return { ok: false, reason: 'not_retryable' };
+  }
+
+  const pageCount = doc.pageCount && doc.pageCount > 0
+    ? doc.pageCount
+    : await countPageImages(doc.groupId, id);
+  if (pageCount <= 0) {
+    return { ok: false, reason: 'no_page_images' };
+  }
+
+  const indexedDescPages = await countDescIndexedPagesInRange(doc.groupId, id, pageCount);
+  const indexedChunkPages = await countIndexedChunkPagesInRange(id, pageCount);
+
+  await cancelKnowledgeJobs(id);
+  await updateDocumentStatus(id, 'pending');
+  await setPageCount(id, pageCount);
+  await enqueueImageIndexJob(id, doc.groupId, pageCount);
+
+  return { ok: true, taskId: id, pageCount, indexedDescPages, indexedChunkPages };
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {
@@ -258,11 +342,12 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
   }).from(knowledgeChunks)
     .innerJoin(
       knowledgeDocuments,
-      and(
-        eq(knowledgeChunks.documentId, knowledgeDocuments.id),
-        eq(knowledgeDocuments.groupId, groupId),
-      ),
+      eq(knowledgeChunks.documentId, knowledgeDocuments.id),
     )
+    .where(and(
+      eq(knowledgeDocuments.groupId, groupId),
+      inArray(knowledgeDocuments.status, ['completed', 'partial']),
+    ))
     .orderBy(knowledgeChunks.documentId, knowledgeChunks.pageNumber);
 
   return rows.map(r => ({

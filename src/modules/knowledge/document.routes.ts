@@ -8,9 +8,13 @@ import {
   updatePageContent,
   isDocumentVisibleToUser,
   canUserDeleteDocument,
+  canUserRetryDocument,
   canUserCancelDocument,
   cancelDocumentIndexing,
   isLegacyOrphanDocument,
+  retryDocumentIndexing,
+  isRetryableImageDocument,
+  getImageDocumentIndexProgress,
 } from './document.service.js';
 import {
   uploadPageImage,
@@ -18,11 +22,18 @@ import {
   getPageImageUrl,
   getPageImage,
   hasPageImage,
+  deleteDocumentFiles,
 } from './indexer/oss-storage.js';
+import {
+  detectDocumentFormat,
+  isLegacyPptFilename,
+  type DocumentSourceFormat,
+} from './indexer/document-renderer.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
 import { getQueue } from '../../plugins/queue.js';
+import { IMAGE_INDEX_JOB_OPTIONS } from './queue/knowledge-jobs.js';
 import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -30,10 +41,11 @@ import os from 'node:os';
 import { db } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 import { knowledgeDocuments } from './db/schema.js';
-import { deleteDocumentFiles } from './indexer/oss-storage.js';
 
 const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
 const MAX_TEXT_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_DOCUMENT_UPLOAD_BYTES = 100 * 1024 * 1024;
+const MAX_DOCUMENT_BATCH_FILES = 20;
 const MAX_IMAGE_PAGES = 100;
 const MAX_IMAGE_PAGE_BYTES = 10 * 1024 * 1024;
 const PAGE_FIELD_RE = /^page_(\d+)$/;
@@ -157,7 +169,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     if (!isAllowedTextUpload(data.filename, data.mimetype)) {
       if (isPdfUpload(data.filename, data.mimetype)) {
-        return reply.status(400).send({ error: 'PDF files must be uploaded via Image Entry' });
+        return reply.status(400).send({ error: 'PDF files must be uploaded via Image Entry (document upload)' });
       }
       return reply.status(400).send({ error: 'Unsupported file type for text upload' });
     }
@@ -268,10 +280,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         documentId: docId,
         groupId: orgId,
         pageCount,
-      }, {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 2000 },
-      });
+      }, IMAGE_INDEX_JOB_OPTIONS);
 
       return reply.send({ taskId: docId, message: 'Document queued for image indexing' });
     } catch (err) {
@@ -281,6 +290,121 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       }
       return replyUploadFailure(reply, err, request.log, 'image-upload');
     }
+  });
+
+  // ─── Document Upload (PDF/PPTX → server-side render + index) ──
+  app.post('/documents/upload/document', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const orgId = await requireFileUpload(user, reply);
+    if (!orgId) return;
+
+    const parts = request.parts();
+    const pendingUploads: Array<{
+      filename: string;
+      buffer: Buffer;
+      format: DocumentSourceFormat;
+    }> = [];
+    const rejected: Array<{ filename: string; error: string }> = [];
+
+    for await (const part of parts) {
+      if (part.type !== 'file') continue;
+      if (part.fieldname !== 'file' && part.fieldname !== 'files') continue;
+
+      const filename = part.filename;
+      if (!filename) {
+        rejected.push({ filename: '(unnamed)', error: 'Missing filename' });
+        continue;
+      }
+
+      if (isLegacyPptFilename(filename, part.mimetype)) {
+        rejected.push({
+          filename,
+          error: 'Legacy .ppt format is not supported. Save as .pptx and try again.',
+        });
+        continue;
+      }
+
+      const format = detectDocumentFormat(filename, part.mimetype);
+      if (!format) {
+        rejected.push({
+          filename,
+          error: 'Unsupported file type. Upload PDF or PowerPoint (.pptx) only.',
+        });
+        continue;
+      }
+
+      const buffer = await part.toBuffer();
+      if (buffer.length > MAX_DOCUMENT_UPLOAD_BYTES) {
+        rejected.push({
+          filename,
+          error: `File too large. Maximum size is ${MAX_DOCUMENT_UPLOAD_BYTES / (1024 * 1024)} MB.`,
+        });
+        continue;
+      }
+
+      pendingUploads.push({ filename, buffer, format });
+    }
+
+    if (pendingUploads.length === 0) {
+      return reply.status(400).send({
+        error: rejected.length > 0
+          ? rejected.map(r => `${r.filename}: ${r.error}`).join('; ')
+          : 'No files uploaded. Use field name "file" or "files".',
+        rejected,
+      });
+    }
+
+    if (pendingUploads.length > MAX_DOCUMENT_BATCH_FILES) {
+      return reply.status(400).send({
+        error: `Maximum ${MAX_DOCUMENT_BATCH_FILES} files per upload. Received ${pendingUploads.length}.`,
+      });
+    }
+
+    const tasks: Array<{ taskId: string; filename: string; message: string }> = [];
+
+    for (const upload of pendingUploads) {
+      const ext = upload.format === 'pdf' ? 'pdf' : 'pptx';
+      const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
+      let docId: string | null = null;
+
+      try {
+        await writeFile(tmpFile, upload.buffer);
+        docId = await createDocument(
+          upload.filename,
+          'image',
+          orgId,
+          user.sub,
+          upload.buffer.length,
+        );
+        await getQueue('knowledge').add('knowledge-index-image-document', {
+          documentId: docId,
+          filePath: tmpFile,
+          groupId: orgId,
+          format: upload.format,
+        }, IMAGE_INDEX_JOB_OPTIONS);
+        tasks.push({
+          taskId: docId,
+          filename: upload.filename,
+          message: 'Document queued for rendering and indexing',
+        });
+      } catch (err) {
+        if (docId) {
+          await deleteDocumentFiles(orgId, docId).catch(() => {});
+          await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
+        }
+        await unlink(tmpFile).catch(() => {});
+        rejected.push({
+          filename: upload.filename,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    if (tasks.length === 0) {
+      return replyUploadFailure(reply, new Error(rejected.map(r => r.error).join('; ')), request.log, 'document-upload');
+    }
+
+    return reply.send({ tasks, rejected });
   });
 
   // ─── Status ───────────────────────────────────────────────────
@@ -295,12 +419,61 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
 
+    const progress = await getImageDocumentIndexProgress(doc);
+
     return reply.send({
       taskId: doc.id,
       status: doc.status,
       filename: doc.filename,
       pageCount: doc.pageCount,
+      indexedDescPages: progress?.indexedDescPages,
+      indexedChunkPages: progress?.indexedChunkPages,
       errorMessage: doc.errorMsg,
+    });
+  });
+
+  // ─── Retry failed image indexing (resume from vision checkpoints) ──
+  app.post('/documents/:id/retry', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const doc = await getDocument(id);
+    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
+    if (!isRetryableImageDocument(doc)) {
+      return reply.status(409).send({ error: 'Document is not retryable (must be a failed or partial image document)' });
+    }
+    if (!canUserRetryDocument(doc, user.sub)) {
+      return reply.status(403).send({ error: 'Only the uploader can retry this document' });
+    }
+
+    const result = await retryDocumentIndexing(id);
+    if (!result.ok) {
+      if (result.reason === 'not_found') {
+        return reply.status(404).send({ error: 'Document not found' });
+      }
+      if (result.reason === 'not_retryable') {
+        return reply.status(409).send({ error: 'Document is not retryable (must be a failed or partial image document)' });
+      }
+      return reply.status(409).send({
+        error: 'Cannot resume indexing because page images are missing. Please upload the document again.',
+      });
+    }
+
+    return reply.send({
+      taskId: result.taskId,
+      status: 'pending',
+      pageCount: result.pageCount,
+      indexedDescPages: result.indexedDescPages,
+      indexedChunkPages: result.indexedChunkPages,
+      message: result.indexedChunkPages > 0
+        ? `Resuming indexing (${result.indexedChunkPages}/${result.pageCount} pages searchable; continuing from checkpoints)`
+        : result.indexedDescPages > 0
+          ? `Resuming indexing (${result.indexedDescPages}/${result.pageCount} vision steps saved)`
+          : 'Document queued for image indexing',
     });
   });
 
