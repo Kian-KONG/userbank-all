@@ -2,8 +2,9 @@ import { Job, Worker } from 'bullmq';
 import { getRedis } from '../../../plugins/queue.js';
 import { indexText } from '../indexer/text-indexer.js';
 import { indexImage, INDEXING_CANCELLED_ERROR } from '../indexer/image-indexer.js';
-import { renderDocumentFileToPageImages } from '../indexer/document-renderer.js';
-import { uploadPageImage } from '../indexer/oss-storage.js';
+import { renderDocumentBufferIncremental } from '../indexer/document-renderer.js';
+import { uploadPageImage, listPageImageNumbers } from '../indexer/oss-storage.js';
+import { readDocumentSource } from '../indexer/document-source-storage.js';
 import {
   updateDocumentStatus,
   markPartialIndexingProgress,
@@ -15,25 +16,30 @@ import {
   countIndexedChunkPagesInRange,
 } from '../document.service.js';
 import { bumpKnowledgeGroupVersion } from '../knowledge-cache.js';
+import { enqueueImageIndexJob } from './knowledge-jobs.js';
 import { db } from '../../../plugins/db.js';
 import { knowledgeChunks } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { unlink, access } from 'node:fs/promises';
+import { unlink, access, readFile } from 'node:fs/promises';
 import { env } from '../../../config/env.js';
 
 interface TextJobData { documentId: string; filePath: string; groupId: string; }
 interface ImageJobData { documentId: string; groupId: string; pageCount: number; }
 interface DocumentImageJobData {
   documentId: string;
-  filePath: string;
+  filePath?: string;
   groupId: string;
   format: 'pdf' | 'pptx';
+  useStoredSource?: boolean;
 }
 type JobData = TextJobData | ImageJobData | DocumentImageJobData;
 
 function jobFilePath(job: Job<JobData>): string | undefined {
-  if (job.name === 'knowledge-index-text' || job.name === 'knowledge-index-image-document') {
-    return (job.data as TextJobData | DocumentImageJobData).filePath;
+  if (job.name === 'knowledge-index-text') {
+    return (job.data as TextJobData).filePath;
+  }
+  if (job.name === 'knowledge-index-image-document') {
+    return (job.data as DocumentImageJobData).filePath;
   }
   return undefined;
 }
@@ -202,30 +208,68 @@ async function processJob(job: Job<JobData>) {
   } else if (jobName === 'knowledge-index-image-document') {
     const dData = job.data as DocumentImageJobData;
     const filePath = dData.filePath;
-    try {
-      await access(filePath);
-    } catch {
-      await markFailed(documentId, `Temp file not found: ${filePath}`);
-      return;
+    let uploadedCount = 0;
+
+    let buffer: Buffer;
+    if (dData.useStoredSource) {
+      const stored = await readDocumentSource(dData.groupId, documentId, dData.format);
+      if (!stored) {
+        await markFailed(documentId, 'Original document source file not found');
+        return;
+      }
+      buffer = stored;
+    } else {
+      if (!filePath) {
+        await markFailed(documentId, 'No source file path provided');
+        return;
+      }
+      try {
+        await access(filePath);
+      } catch {
+        await markFailed(documentId, `Temp file not found: ${filePath}`);
+        return;
+      }
+      buffer = await readFile(filePath);
     }
+
+    const existingPages = await listPageImageNumbers(dData.groupId, documentId);
+    const startPage = existingPages.length > 0 ? Math.max(...existingPages) + 1 : 1;
 
     try {
       await markProcessing(documentId);
-      const pageBuffers = await renderDocumentFileToPageImages(filePath, dData.format);
+      const totalPages = await renderDocumentBufferIncremental(
+        buffer,
+        dData.format,
+        startPage,
+        async (pageNumber, pageBuffer) => {
+          await uploadPageImage(dData.groupId, documentId, pageNumber, pageBuffer);
+          uploadedCount = pageNumber;
+        },
+      );
+
       if (!(await isIndexingStillActive(documentId))) {
-        await unlink(filePath).catch(() => {});
+        if (filePath) await unlink(filePath).catch(() => {});
         return;
       }
 
-      for (let i = 0; i < pageBuffers.length; i++) {
-        await uploadPageImage(dData.groupId, documentId, i + 1, pageBuffers[i]);
-      }
-      await unlink(filePath).catch(() => {});
-      await setPageCount(documentId, pageBuffers.length);
-
-      await finishImageIndexJob(documentId, dData.groupId, pageBuffers.length);
+      if (filePath) await unlink(filePath).catch(() => {});
+      await setPageCount(documentId, totalPages);
+      await finishImageIndexJob(documentId, dData.groupId, totalPages);
     } catch (err) {
-      if (isFinalJobAttempt(job)) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (uploadedCount > 0) {
+        await setPageCount(documentId, uploadedCount);
+        await markPartialIndexingProgress(
+          documentId,
+          `${message} (${uploadedCount} page images saved; use Continue to resume)`,
+        );
+        await enqueueImageIndexJob(documentId, dData.groupId, uploadedCount);
+        if (filePath && isFinalJobAttempt(job)) {
+          await unlink(filePath).catch(() => {});
+        }
+        return;
+      }
+      if (isFinalJobAttempt(job) && filePath) {
         await unlink(filePath).catch(() => {});
       }
       await markImageJobFailedIfNeeded(job, documentId, err);

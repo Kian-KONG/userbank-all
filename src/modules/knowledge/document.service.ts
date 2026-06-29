@@ -3,6 +3,8 @@ import { db } from '../../plugins/db.js';
 import { eq, desc, and, or, isNull, inArray } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
 import { deleteDocumentFiles, uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange, getDocumentPageFullText } from './indexer/oss-storage.js';
+import { deleteDocumentSource } from './indexer/document-source-storage.js';
+import { detectDocumentFormat } from './indexer/document-renderer.js';
 import { chunkContentPreview } from './chunk-content.js';
 import { bumpKnowledgeGroupVersion, getKnowledgeGroupVersion } from './knowledge-cache.js';
 import { toPgVector } from './pg-vector.js';
@@ -10,7 +12,7 @@ import { pool } from '../../plugins/db.js';
 import { getCachedNativeDocChunks, setCachedNativeDocChunks } from '../chat/cache.js';
 import pLimit from 'p-limit';
 import { embed } from '../indexing/embedding.client.js';
-import { cancelKnowledgeJobs, enqueueImageIndexJob } from './queue/knowledge-jobs.js';
+import { cancelKnowledgeJobs, enqueueImageIndexJob, enqueueImageDocumentJob } from './queue/knowledge-jobs.js';
 import {
   countPagesInRange,
   countIndexedChunkPagesInRange,
@@ -34,6 +36,7 @@ export interface DocumentRow {
   size: number;
   groupId: string;
   userId: string | null;
+  contentHash: string | null;
   errorMsg: string | null;
   createdAt: string;
 }
@@ -165,6 +168,7 @@ export async function createDocument(
   groupId: string,
   userId: string,
   size = 0,
+  contentHash?: string | null,
 ): Promise<string> {
   const id = randomUUID();
   const now = new Date().toISOString();
@@ -176,6 +180,7 @@ export async function createDocument(
     size,
     groupId,
     userId,
+    contentHash: contentHash ?? null,
     createdAt: now,
   });
   return id;
@@ -230,6 +235,32 @@ export async function retryDocumentIndexing(id: string): Promise<
   const pageCount = doc.pageCount && doc.pageCount > 0
     ? doc.pageCount
     : await countPageImages(doc.groupId, id);
+  const imageCount = await countPageImages(doc.groupId, id);
+
+  if (imageCount <= 0) {
+    const format = detectDocumentFormat(doc.filename);
+    if (!format) {
+      return { ok: false, reason: 'no_page_images' };
+    }
+
+    await cancelKnowledgeJobs(id);
+    await updateDocumentStatus(id, 'pending');
+    await enqueueImageDocumentJob({
+      documentId: id,
+      groupId: doc.groupId,
+      format,
+      useStoredSource: true,
+    });
+
+    return {
+      ok: true,
+      taskId: id,
+      pageCount: 0,
+      indexedDescPages: 0,
+      indexedChunkPages: 0,
+    };
+  }
+
   if (pageCount <= 0) {
     return { ok: false, reason: 'no_page_images' };
   }
@@ -252,6 +283,7 @@ export async function deleteDocument(id: string): Promise<boolean> {
   await cancelKnowledgeJobs(id);
 
   await deleteDocumentFiles(doc.groupId, id).catch(() => {});
+  await deleteDocumentSource(doc.groupId, id).catch(() => {});
 
   await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
   await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));

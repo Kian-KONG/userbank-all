@@ -220,6 +220,7 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
 
   await ensureKnowledgeChunkEmbeddingColumn(pool);
   await ensureKnowledgeHybridSearch(pool);
+  await ensureKnowledgeContentHash(pool);
 
   await backfillLegacyGroupIds(pool);
   await backfillConversationPersonas(pool);
@@ -306,6 +307,16 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(`[migration] BM25 index skipped: ${message}`);
   }
+}
+
+/** SHA-256 content hash for upload deduplication within a group + user. */
+async function ensureKnowledgeContentHash(pool: Pool): Promise<void> {
+  await pool.query(`ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS content_hash TEXT`);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS knowledge_documents_dedup_idx
+    ON knowledge_documents (group_id, user_id, content_hash, source_type)
+    WHERE content_hash IS NOT NULL
+  `);
 }
 
 async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {

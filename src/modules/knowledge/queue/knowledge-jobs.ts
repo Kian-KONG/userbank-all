@@ -6,8 +6,8 @@ const KNOWLEDGE_JOB_NAMES = [
   'knowledge-index-image-document',
 ] as const;
 
-const IMAGE_INDEX_JOB_OPTIONS = {
-  attempts: 1,
+const KNOWLEDGE_INDEX_JOB_OPTIONS = {
+  attempts: 3,
   backoff: { type: 'exponential' as const, delay: 2000 },
 };
 
@@ -36,7 +36,17 @@ export async function enqueueImageIndexJob(
     documentId,
     groupId,
     pageCount,
-  }, IMAGE_INDEX_JOB_OPTIONS);
+  }, KNOWLEDGE_INDEX_JOB_OPTIONS);
 }
 
-export { IMAGE_INDEX_JOB_OPTIONS };
+export async function enqueueImageDocumentJob(params: {
+  documentId: string;
+  groupId: string;
+  format: 'pdf' | 'pptx';
+  filePath?: string;
+  useStoredSource?: boolean;
+}): Promise<void> {
+  await getQueue('knowledge').add('knowledge-index-image-document', params, KNOWLEDGE_INDEX_JOB_OPTIONS);
+}
+
+export { KNOWLEDGE_INDEX_JOB_OPTIONS };

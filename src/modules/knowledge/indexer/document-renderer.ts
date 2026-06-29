@@ -8,6 +8,7 @@ export const PDF_RENDER_TARGET_WIDTH = 1536;
 export const PPTX_RENDER_WIDTH = 1280;
 
 export type DocumentSourceFormat = 'pdf' | 'pptx';
+export type PageRenderCallback = (pageNumber: number, buffer: Buffer) => Promise<void>;
 
 export function isPdfFilename(filename: string, mimeType?: string): boolean {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
@@ -42,6 +43,18 @@ function wrapRenderError(label: string, err: unknown): Error {
 }
 
 export async function renderPdfToPageImages(buffer: Buffer): Promise<Buffer[]> {
+  const pages: Buffer[] = [];
+  await renderPdfBufferIncremental(buffer, 1, async (_pageNumber, pageBuffer) => {
+    pages.push(pageBuffer);
+  });
+  return pages;
+}
+
+export async function renderPdfBufferIncremental(
+  buffer: Buffer,
+  startPage: number,
+  onPage: PageRenderCallback,
+): Promise<number> {
   try {
     const pdf = await pdfjsLib.getDocument({
       data: new Uint8Array(buffer),
@@ -54,8 +67,8 @@ export async function renderPdfToPageImages(buffer: Buffer): Promise<Buffer[]> {
       );
     }
 
-    const pages: Buffer[] = [];
-    for (let i = 1; i <= pdf.numPages; i++) {
+    const firstPage = Math.max(1, startPage);
+    for (let i = firstPage; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const baseViewport = page.getViewport({ scale: 1 });
       const scale = PDF_RENDER_TARGET_WIDTH / baseViewport.width;
@@ -67,15 +80,27 @@ export async function renderPdfToPageImages(buffer: Buffer): Promise<Buffer[]> {
         viewport,
         canvas: canvas as unknown as HTMLCanvasElement,
       }).promise;
-      pages.push(canvas.toBuffer('image/png'));
+      await onPage(i, canvas.toBuffer('image/png'));
     }
-    return pages;
+    return pdf.numPages;
   } catch (err) {
     throw wrapRenderError('Failed to render PDF', err);
   }
 }
 
 export async function renderPptxToPageImages(buffer: Buffer): Promise<Buffer[]> {
+  const pages: Buffer[] = [];
+  await renderPptxBufferIncremental(buffer, 1, async (_pageNumber, pageBuffer) => {
+    pages.push(pageBuffer);
+  });
+  return pages;
+}
+
+export async function renderPptxBufferIncremental(
+  buffer: Buffer,
+  startPage: number,
+  onPage: PageRenderCallback,
+): Promise<number> {
   const renderer = new PptxRenderer();
   try {
     await renderer.load(new Uint8Array(buffer));
@@ -85,18 +110,30 @@ export async function renderPptxToPageImages(buffer: Buffer): Promise<Buffer[]> 
       );
     }
 
-    const pages: Buffer[] = [];
-    for (let i = 0; i < renderer.slideCount; i++) {
+    const firstSlide = Math.max(1, startPage);
+    for (let i = firstSlide - 1; i < renderer.slideCount; i++) {
       const canvas = createCanvas(PPTX_RENDER_WIDTH, Math.round(PPTX_RENDER_WIDTH * 9 / 16));
       await renderer.renderSlide(i, canvas as unknown as HTMLCanvasElement, PPTX_RENDER_WIDTH);
-      pages.push(canvas.toBuffer('image/png'));
+      await onPage(i + 1, canvas.toBuffer('image/png'));
     }
-    return pages;
+    return renderer.slideCount;
   } catch (err) {
     throw wrapRenderError('Failed to render PowerPoint', err);
   } finally {
     renderer.destroy();
   }
+}
+
+export async function renderDocumentBufferIncremental(
+  buffer: Buffer,
+  format: DocumentSourceFormat,
+  startPage: number,
+  onPage: PageRenderCallback,
+): Promise<number> {
+  if (format === 'pdf') {
+    return renderPdfBufferIncremental(buffer, startPage, onPage);
+  }
+  return renderPptxBufferIncremental(buffer, startPage, onPage);
 }
 
 export async function renderDocumentFileToPageImages(

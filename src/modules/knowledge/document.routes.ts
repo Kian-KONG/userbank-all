@@ -17,13 +17,15 @@ import {
   getImageDocumentIndexProgress,
 } from './document.service.js';
 import {
-  uploadPageImage,
   getDocumentPageFullText,
   getPageImageUrl,
   getPageImage,
   hasPageImage,
   deleteDocumentFiles,
 } from './indexer/oss-storage.js';
+import { storeDocumentSource } from './indexer/document-source-storage.js';
+import { hashFileContent } from './content-hash.js';
+import { findDuplicateUpload } from './document-dedup.js';
 import {
   detectDocumentFormat,
   isLegacyPptFilename,
@@ -33,7 +35,7 @@ import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
 import { getQueue } from '../../plugins/queue.js';
-import { IMAGE_INDEX_JOB_OPTIONS } from './queue/knowledge-jobs.js';
+import { KNOWLEDGE_INDEX_JOB_OPTIONS, enqueueImageDocumentJob } from './queue/knowledge-jobs.js';
 import { randomUUID } from 'node:crypto';
 import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -46,36 +48,26 @@ const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json
 const MAX_TEXT_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_DOCUMENT_UPLOAD_BYTES = 100 * 1024 * 1024;
 const MAX_DOCUMENT_BATCH_FILES = 20;
-const MAX_IMAGE_PAGES = 100;
-const MAX_IMAGE_PAGE_BYTES = 10 * 1024 * 1024;
-const PAGE_FIELD_RE = /^page_(\d+)$/;
 
-type ParsedPageFile = { pageNumber: number; buffer: Buffer };
+type DuplicateSkipReason = 'completed' | 'in_progress';
 
-function parseAndSortPageFiles(
-  pageFiles: Array<{ name: string; buffer: Buffer }>,
-): { pages: ParsedPageFile[] } | { error: string } {
-  const pages: ParsedPageFile[] = [];
+function duplicateUploadMessage(reason: DuplicateSkipReason): string {
+  return reason === 'completed'
+    ? 'Identical file already indexed; skipped.'
+    : 'Identical file is already being processed; skipped.';
+}
 
-  for (const pf of pageFiles) {
-    const match = PAGE_FIELD_RE.exec(pf.name);
-    if (!match) {
-      return { error: `Invalid page field name "${pf.name}". Expected format page_NNN (e.g. page_001)` };
-    }
-    pages.push({ pageNumber: parseInt(match[1], 10), buffer: pf.buffer });
-  }
-
-  pages.sort((a, b) => a.pageNumber - b.pageNumber);
-
-  for (let i = 0; i < pages.length; i++) {
-    if (pages[i].pageNumber !== i + 1) {
-      return {
-        error: `Page numbers must be contiguous starting from 1. Expected page_${String(i + 1).padStart(3, '0')}, got page_${String(pages[i].pageNumber).padStart(3, '0')}`,
-      };
-    }
-  }
-
-  return { pages };
+function buildSkippedUpload(
+  filename: string,
+  taskId: string,
+  reason: DuplicateSkipReason,
+) {
+  return {
+    filename,
+    taskId,
+    reason,
+    message: duplicateUploadMessage(reason),
+  };
 }
 
 function isPdfUpload(filename: string, mimeType?: string): boolean {
@@ -184,17 +176,31 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     }
     await writeFile(tmpFile, buffer);
 
+    const contentHash = hashFileContent(buffer);
+    const duplicate = await findDuplicateUpload({
+      groupId: orgId,
+      userSub: user.sub,
+      contentHash,
+      sourceType: 'text',
+    });
+    if (duplicate) {
+      await unlink(tmpFile).catch(() => {});
+      return reply.send({
+        taskId: duplicate.document.id,
+        skipped: true,
+        reason: duplicate.reason,
+        message: duplicateUploadMessage(duplicate.reason),
+      });
+    }
+
     let docId: string | null = null;
     try {
-      docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length);
+      docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length, contentHash);
       await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
         filePath: tmpFile,
         groupId: orgId,
-      }, {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 2000 },
-      });
+      }, KNOWLEDGE_INDEX_JOB_OPTIONS);
       return reply.send({ taskId: docId, message: 'Document queued for text indexing' });
     } catch (err) {
       if (docId) {
@@ -202,93 +208,6 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       }
       await unlink(tmpFile).catch(() => {});
       throw err;
-    }
-  });
-
-  // ─── Image Upload ─────────────────────────────────────────────
-  app.post('/documents/upload/image', { preHandler: [logtoMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: LogtoUser };
-    const orgId = await requireFileUpload(user, reply);
-    if (!orgId) return;
-
-    const parts = request.parts();
-    const pageFiles: Array<{ name: string; buffer: Buffer }> = [];
-    let filename = '';
-    let pageCount = 0;
-
-    for await (const part of parts) {
-      if (part.type === 'file') {
-        const buf = await part.toBuffer();
-        if (PAGE_FIELD_RE.test(part.fieldname)) {
-          pageFiles.push({ name: part.fieldname, buffer: buf });
-        }
-      } else if (part.type === 'field') {
-        if (part.fieldname === 'filename') {
-          filename = (part.value as string);
-        } else if (part.fieldname === 'pageCount') {
-          pageCount = parseInt(part.value as string, 10);
-        }
-      }
-    }
-
-    if (!filename || pageFiles.length === 0) {
-      return reply.status(400).send({ error: 'filename and page files required' });
-    }
-
-    const parsed = parseAndSortPageFiles(pageFiles);
-    if ('error' in parsed) {
-      return reply.status(400).send({ error: parsed.error });
-    }
-
-    const { pages } = parsed;
-    if (pages.length > MAX_IMAGE_PAGES) {
-      return reply.status(400).send({
-        error: `Maximum ${MAX_IMAGE_PAGES} pages allowed. Received ${pages.length}.`,
-      });
-    }
-
-    for (const pf of pages) {
-      if (pf.buffer.length > MAX_IMAGE_PAGE_BYTES) {
-        return reply.status(413).send({
-          error: `Page ${pf.pageNumber} exceeds maximum size of ${MAX_IMAGE_PAGE_BYTES / (1024 * 1024)} MB.`,
-        });
-      }
-    }
-
-    if (!pageCount) pageCount = pages.length;
-    if (pageCount !== pages.length) {
-      return reply.status(400).send({
-        error: `pageCount (${pageCount}) does not match uploaded pages (${pages.length})`,
-      });
-    }
-
-    let docId: string | null = null;
-    try {
-      docId = await createDocument(
-        filename,
-        'image',
-        orgId,
-        user.sub,
-        pages.reduce((sum, f) => sum + f.buffer.length, 0),
-      );
-
-      for (const pf of pages) {
-        await uploadPageImage(orgId, docId, pf.pageNumber, pf.buffer);
-      }
-
-      await getQueue('knowledge').add('knowledge-index-image', {
-        documentId: docId,
-        groupId: orgId,
-        pageCount,
-      }, IMAGE_INDEX_JOB_OPTIONS);
-
-      return reply.send({ taskId: docId, message: 'Document queued for image indexing' });
-    } catch (err) {
-      if (docId) {
-        await deleteDocumentFiles(orgId, docId).catch(() => {});
-        await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
-      }
-      return replyUploadFailure(reply, err, request.log, 'image-upload');
     }
   });
 
@@ -361,8 +280,30 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     }
 
     const tasks: Array<{ taskId: string; filename: string; message: string }> = [];
+    const skipped: Array<{
+      filename: string;
+      taskId: string;
+      reason: DuplicateSkipReason;
+      message: string;
+    }> = [];
 
     for (const upload of pendingUploads) {
+      const contentHash = hashFileContent(upload.buffer);
+      const duplicate = await findDuplicateUpload({
+        groupId: orgId,
+        userSub: user.sub,
+        contentHash,
+        sourceType: 'image',
+      });
+      if (duplicate) {
+        skipped.push(buildSkippedUpload(
+          upload.filename,
+          duplicate.document.id,
+          duplicate.reason,
+        ));
+        continue;
+      }
+
       const ext = upload.format === 'pdf' ? 'pdf' : 'pptx';
       const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
       let docId: string | null = null;
@@ -375,13 +316,15 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           orgId,
           user.sub,
           upload.buffer.length,
+          contentHash,
         );
-        await getQueue('knowledge').add('knowledge-index-image-document', {
+        await storeDocumentSource(orgId, docId, upload.buffer, upload.format);
+        await enqueueImageDocumentJob({
           documentId: docId,
           filePath: tmpFile,
           groupId: orgId,
           format: upload.format,
-        }, IMAGE_INDEX_JOB_OPTIONS);
+        });
         tasks.push({
           taskId: docId,
           filename: upload.filename,
@@ -400,11 +343,11 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       }
     }
 
-    if (tasks.length === 0) {
+    if (tasks.length === 0 && skipped.length === 0) {
       return replyUploadFailure(reply, new Error(rejected.map(r => r.error).join('; ')), request.log, 'document-upload');
     }
 
-    return reply.send({ tasks, rejected });
+    return reply.send({ tasks, rejected, skipped });
   });
 
   // ─── Status ───────────────────────────────────────────────────
