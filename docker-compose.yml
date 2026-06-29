@@ -70,6 +70,7 @@ services:
       context: .
       args:
         - NODE_IMAGE_REF=${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
+        - APT_MIRROR=${APT_MIRROR:-mirrors.aliyun.com}
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}
         - NO_PROXY=${NO_PROXY:-}
