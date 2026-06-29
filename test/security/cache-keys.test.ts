@@ -27,10 +27,10 @@ test('RAG cache key is partitioned by group and persona scope', () => {
   assert.ok(k4.includes('global'));
 });
 
-test('native doc chunk cache key is partitioned by group', () => {
-  const a = buildNativeDocChunksCacheKey('org-a');
-  const b = buildNativeDocChunksCacheKey('org-b');
+test('native doc chunk cache key is partitioned by group user and version', () => {
+  const a = buildNativeDocChunksCacheKey('org-a', 'user-1', 1);
+  const b = buildNativeDocChunksCacheKey('org-b', 'user-1', 1);
 
   assert.notEqual(a, b);
-  assert.equal(a, 'native:doc-chunks:org-a');
+  assert.equal(a, 'native:doc-chunks:org-a:user-1:1');
 });

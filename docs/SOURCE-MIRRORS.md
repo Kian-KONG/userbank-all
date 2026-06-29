@@ -34,7 +34,7 @@
 | 镜像仓库 | `registry.cn-hangzhou.aliyuncs.com/usebank/api` |
 | 对象存储 | `oss-cn-hangzhou.aliyuncs.com` |
 | 数据库 | 阿里云 RDS PostgreSQL |
-| 向量库 | Qdrant（ECS 自建或容器） |
+| 向量搜索 | PostgreSQL 存 embedding JSON，进程内 cosine 索引 |
 | Redis | 阿里云云数据库 Redis |
 | npm / Docker 基础镜像 | 同 cn |
 
@@ -85,7 +85,6 @@ BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
 
 ```yaml
 image: ${DOCKER_MIRROR:-docker.io}/postgres:17.5-alpine
-image: ${DOCKER_MIRROR:-docker.io}/qdrant/qdrant:v1.13.5
 image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
 ```
 

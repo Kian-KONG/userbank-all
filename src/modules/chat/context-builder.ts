@@ -18,7 +18,10 @@ export interface NativeRAGChunk {
   documentId: string;
   filename: string;
   content: string;
-  pageNumber: number;
+  chunkIndex: number;
+  sourcePageNumber?: number | null;
+  /** @deprecated Use chunkIndex */
+  pageNumber?: number;
 }
 
 export interface ContextHistoryMessage extends ChatMessage {
@@ -90,7 +93,9 @@ export function formatNativeRAGSection(allChunks: NativeRAGChunk[], tokenBudget:
   const byDoc = new Map<string, { filename: string; chunks: { pageNumber: number; content: string }[] }>();
   for (const c of allChunks) {
     if (!byDoc.has(c.documentId)) byDoc.set(c.documentId, { filename: c.filename, chunks: [] });
-    byDoc.get(c.documentId)!.chunks.push({ pageNumber: c.pageNumber, content: c.content });
+    const chunkIndex = c.chunkIndex ?? c.pageNumber ?? 0;
+    const pageLabel = c.sourcePageNumber ?? chunkIndex;
+    byDoc.get(c.documentId)!.chunks.push({ pageNumber: pageLabel, content: c.content });
   }
   let docSections = '', usedTokens = 0, included = 0;
   const total = allChunks.length;
@@ -150,8 +155,8 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
   }
 
   // 2. Long-term memories
-  if (questionEmbedding) {
-    const memories = await retrieveMemories(questionEmbedding, 5);
+  if (questionEmbedding && conversationId) {
+    const memories = await retrieveMemories(conversationId, questionEmbedding, 5);
     const section = formatMemorySection(memories);
     const t = estimateTokens(section);
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }

@@ -14,6 +14,8 @@ DEPLOY_CLEAN="${DEPLOY_CLEAN:-1}"
 FORCE_RECREATE="${FORCE_RECREATE:-1}"
 # Remove local app/web images before build (forces fresh image layers).
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
+# Rebuild RAG PostgreSQL image (pgvector + pg_textsearch) on full-profile deploy.
+REBUILD_POSTGRES="${REBUILD_POSTGRES:-1}"
 # auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
 ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
 
@@ -116,6 +118,40 @@ wait_http() {
   done
 }
 
+verify_rag_postgres_extensions() {
+  local missing
+  missing="$(docker compose "${compose_args[@]}" --profile full exec -T postgres \
+    psql -U postgres -d rag_backend -t -A -c \
+    "SELECT string_agg(ext, ',') FROM (
+       SELECT unnest(ARRAY['vector','pg_textsearch']) AS ext
+       EXCEPT
+       SELECT extname FROM pg_extension
+     ) AS missing")"
+
+  if [[ -n "${missing// /}" ]]; then
+    echo "RAG PostgreSQL is missing extensions: ${missing}" >&2
+    echo "Ensure postgres uses userbank-postgres:17-pgvector-pgtextsearch and re-run deploy." >&2
+    return 1
+  fi
+
+  echo "  postgres extensions OK (vector, pg_textsearch)"
+  return 0
+}
+
+build_rag_postgres_if_needed() {
+  if [[ "$DEPLOY_PROFILE" != "full" ]]; then
+    return 0
+  fi
+
+  if [[ "$REBUILD_POSTGRES" != "1" ]]; then
+    echo "Skipping PostgreSQL image build (REBUILD_POSTGRES=$REBUILD_POSTGRES)"
+    return 0
+  fi
+
+  echo "Building RAG PostgreSQL image (pgvector + pg_textsearch)..."
+  docker compose "${compose_args[@]}" --profile full build postgres
+}
+
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -166,7 +202,7 @@ if should_enable_tunnel; then
 fi
 
 echo "Deploy profiles: $profiles_label"
-echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
+echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES REBUILD_POSTGRES=$REBUILD_POSTGRES"
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous stack (volumes preserved)..."
@@ -178,8 +214,10 @@ if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_IMAGE_REF:-userbank/api:local}" "${WEB_IMAGE_REF:-userbank/web:local}" 2>/dev/null || true
 fi
 
+build_rag_postgres_if_needed
+
 up_args=(-d)
-if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+if [[ "$BUILD_FROM_SOURCE" == "1" || ( "$DEPLOY_PROFILE" == "full" && "$REBUILD_POSTGRES" == "1" ) ]]; then
   up_args+=(--build)
 fi
 if [[ "$FORCE_RECREATE" == "1" ]]; then
@@ -211,6 +249,14 @@ if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
   echo "api health gate failed (timeout 180s)" >&2
   docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app
   exit 1
+fi
+
+if [[ "$DEPLOY_PROFILE" == "full" ]]; then
+  echo "Verifying RAG PostgreSQL extensions..."
+  if ! verify_rag_postgres_extensions; then
+    docker compose "${compose_args[@]}" --profile full logs --tail=80 postgres app
+    exit 1
+  fi
 fi
 
 if should_enable_tunnel; then

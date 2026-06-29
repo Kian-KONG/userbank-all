@@ -55,6 +55,32 @@ wait_http() {
   done
 }
 
+verify_shared_prod_postgres_extensions() {
+  local cid missing
+  cid="$(docker ps -qf 'name=userbank-prod-postgres' | head -1)"
+  if [[ -z "$cid" ]]; then
+    echo "Warning: prod postgres container not found; skipping extension check." >&2
+    echo "  Run deploy-single-host.sh on prod first (full profile)." >&2
+    return 0
+  fi
+
+  missing="$(docker exec "$cid" psql -U postgres -d rag_backend -t -A -c \
+    "SELECT string_agg(ext, ',') FROM (
+       SELECT unnest(ARRAY['vector','pg_textsearch']) AS ext
+       EXCEPT
+       SELECT extname FROM pg_extension
+     ) AS missing")"
+
+  if [[ -n "${missing// /}" ]]; then
+    echo "Shared prod PostgreSQL is missing extensions: ${missing}" >&2
+    echo "Upgrade prod first: ./scripts/deploy-single-host.sh (REBUILD_POSTGRES=1)" >&2
+    return 1
+  fi
+
+  echo "  shared prod postgres extensions OK (vector, pg_textsearch)"
+  return 0
+}
+
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -85,6 +111,10 @@ fi
 
 echo "Deploy: staging"
 echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE"
+
+if ! verify_shared_prod_postgres_extensions; then
+  exit 1
+fi
 
 compose_args=(--env-file .env.staging -f "$COMPOSE_FILE")
 

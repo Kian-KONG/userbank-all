@@ -40,6 +40,10 @@ const lastEmbeddingByConversation = new Map<string, number[]>();
 async function triggerCosine(input: RAGTriggerInput): Promise<RAGTriggerOutput> {
   const threshold = input.threshold ?? 0.85;
 
+  if (!input.questionEmbedding?.length) {
+    return { shouldTrigger: true, reason: 'No question embedding available — trigger RAG' };
+  }
+
   const prev = input.previousEmbedding
     ?? (input.conversationId ? lastEmbeddingByConversation.get(input.conversationId) : undefined);
 

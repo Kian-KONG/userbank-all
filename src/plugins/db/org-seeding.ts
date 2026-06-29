@@ -687,10 +687,7 @@ async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
 
   const now = new Date().toISOString();
   const { indexMarkdown } = await import('../../modules/knowledge/indexer/text-indexer.js');
-  const {
-    bm25AddDocuments,
-    cosineAddVectors,
-  } = await import('../../modules/knowledge/retriever/index.js');
+  const { insertChunks } = await import('../../modules/knowledge/document-chunks.js');
 
   for (const filename of mdFiles) {
     const docId = scopedSeedId(orgId, `seed-knowledge::${filename}`);
@@ -709,42 +706,11 @@ async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
     );
 
     const chunks = await indexMarkdown(docId, content, orgId);
-
-    for (const c of chunks) {
-      await pool.query(
-        `INSERT INTO knowledge_chunks (id, document_id, page_number, content, text_oss_key, image_oss_key, created_at)
-         VALUES ($1, $2, $3, $4, $5, NULL, $6)
-         ON CONFLICT (id) DO UPDATE SET
-           content = EXCLUDED.content,
-           text_oss_key = EXCLUDED.text_oss_key`,
-        [
-          `${docId}:${c.pageNumber}`,
-          docId,
-          c.pageNumber,
-          c.content,
-          c.textOssKey,
-          now,
-        ],
-      );
-    }
+    await insertChunks(docId, orgId, chunks);
 
     await pool.query(
       `UPDATE knowledge_documents SET page_count = $1 WHERE id = $2`,
       [chunks.length, docId],
-    );
-
-    bm25AddDocuments(
-      chunks.map((c) => ({ id: `${docId}:${c.pageNumber}`, content: c.content })),
-    );
-    await cosineAddVectors(
-      orgId,
-      chunks.map((c) => ({
-        id: `${docId}:${c.pageNumber}`,
-        embedding: c.embedding,
-        documentId: docId,
-        pageNumber: c.pageNumber,
-        content: c.content,
-      })),
     );
   }
 

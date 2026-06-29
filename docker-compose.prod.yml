@@ -15,7 +15,10 @@ name: userbank-prod
 services:
   postgres:
     profiles: ["full"]
-    image: ${POSTGRES_IMAGE_REF:-postgres:17.5-alpine}
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    image: ${POSTGRES_IMAGE_REF:-userbank-postgres:17-pgvector-pgtextsearch}
     restart: unless-stopped
     environment:
       POSTGRES_DB: rag_backend
@@ -23,27 +26,16 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  qdrant:
-    profiles: ["full"]
-    image: ${QDRANT_IMAGE_REF:-qdrant/qdrant:v1.13.5}
-    restart: unless-stopped
-    volumes:
-      - qdrant_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:6333/healthz >/dev/null || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   postgres-logto:
     profiles: ["full"]
-    image: ${POSTGRES_IMAGE_REF:-postgres:17.5-alpine}
+    image: ${POSTGRES_LOGTO_IMAGE_REF:-postgres:17.5-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_DB: logto
@@ -102,8 +94,6 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
-      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       REDIS_TLS: ${REDIS_TLS:-false}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
@@ -145,9 +135,6 @@ services:
       retries: 5
     depends_on:
       postgres:
-        condition: service_healthy
-        required: false
-      qdrant:
         condition: service_healthy
         required: false
       redis:
@@ -211,4 +198,3 @@ volumes:
   postgres_data:
   postgres_logto_data:
   redis_data:
-  qdrant_data:

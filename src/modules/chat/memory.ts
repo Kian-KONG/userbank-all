@@ -38,10 +38,6 @@ export async function getMemoriesByConversation(conversationId: string): Promise
   return rows as MemoryRow[];
 }
 
-export async function getAllMemories(): Promise<MemoryRow[]> {
-  return await db.select().from(memories) as MemoryRow[];
-}
-
 export async function deleteMemory(id: string): Promise<boolean> {
   const [existing] = await db.select().from(memories).where(eq(memories.id, id)).limit(1);
   if (!existing) return false;
@@ -58,17 +54,18 @@ export interface RelevantMemory {
 }
 
 /**
- * Search long-term memories by embedding similarity.
- * Embeds the question, then computes cosine similarity against all stored memories.
+ * Search long-term memories for a conversation by embedding similarity.
  */
 export async function retrieveMemories(
+  conversationId: string,
   questionEmbedding: number[],
   limit: number = 5,
+  similarityThreshold = 0.5,
 ): Promise<RelevantMemory[]> {
-  const all = await getAllMemories();
-  if (all.length === 0) return [];
+  const rows = await getMemoriesByConversation(conversationId);
+  if (rows.length === 0) return [];
 
-  const scored = all
+  return rows
     .map(m => {
       if (!m.embedding) return { content: m.content, type: m.type, score: 0 };
       try {
@@ -78,10 +75,7 @@ export async function retrieveMemories(
         return { content: m.content, type: m.type, score: 0 };
       }
     })
-    .filter(m => m.score > 0.5)
+    .filter(m => m.score >= similarityThreshold)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
-
-  return scored;
 }
-

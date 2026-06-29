@@ -16,8 +16,14 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
 export const knowledgeChunks = pgTable('knowledge_chunks', {
   id: text('id').primaryKey(),
   documentId: text('document_id').notNull().references(() => knowledgeDocuments.id, { onDelete: 'cascade' }),
+  /** Sequential chunk index within the document (1-based). PDF image docs align with source page. */
   pageNumber: integer('page_number').notNull(),
+  /** Original PDF page when source_type=image; null for text documents. */
+  sourcePageNumber: integer('source_page_number'),
   content: text('content').notNull().default(''),
+  /** Full searchable text for pg_textsearch BM25 (OSS is still SSOT for LLM context). */
+  searchText: text('search_text').notNull().default(''),
+  embedding: text('embedding'),
   textOssKey: text('text_oss_key').notNull(),
   imageOssKey: text('image_oss_key'),
   createdAt: text('created_at').notNull(),

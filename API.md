@@ -197,7 +197,7 @@ Status values: `pending` → `processing` → `completed` | `failed`
 
 ### `DELETE /documents/:id`
 
-Delete a document and its chunk metadata (PostgreSQL) and vectors (Qdrant).
+Delete a document and its chunk metadata and embeddings from PostgreSQL.
 
 **Response 204** — deleted.  
 **Response 404** — not found.
@@ -230,7 +230,7 @@ Multi-turn conversation with RAG context. Response is **SSE stream**.
 | messages[].content | string | yes | Message text |
 | personaId | string | no | Persona ID to inject system prompt |
 
-The last `user` message is used for RAG retrieval (embed → Qdrant + BM25 → rerank → LLM).
+The last `user` message is used for RAG retrieval (embed → cosine + BM25 → rerank → LLM).
 
 **SSE Response:**
 
@@ -309,8 +309,8 @@ Works identically to `/chat` but uses a product-analysis system prompt template.
 
 ```
 Upload → liteparse (native) parse → chunking (500 chars / 50 overlap)
-      → batch embedding → PostgreSQL metadata + Qdrant vectors
+      → batch embedding → PostgreSQL metadata + embeddings
 
-    Chat   → embed question → Qdrant search + BM25
+    Chat   → embed question → cosine search + BM25
        → reranker (top-4) → LLM streaming via SSE
 ```

@@ -70,7 +70,7 @@ export function classifyChatDependencyError(err: unknown): ChatDependencyErrorBo
     };
   }
 
-  if (lower.includes('vector') || lower.includes('qdrant') || lower.includes('search')) {
+  if (lower.includes('vector') || lower.includes('search')) {
     return {
       dependency: 'vector_store',
       error: 'Vector search is unavailable. Check the database and vector store configuration.',

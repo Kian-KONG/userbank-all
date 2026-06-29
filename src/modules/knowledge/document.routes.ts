@@ -617,6 +617,16 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     return reply.send({ taskId: id, status: 'cancelled', message: 'Indexing cancelled' });
   });
 
+  app.get('/search-index/health', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const { getKnowledgeIndexHealth } = await import('./index-health.js');
+    const health = await getKnowledgeIndexHealth(orgId);
+    return reply.send(health);
+  });
+
   // ─── Delete ───────────────────────────────────────────────────
   app.delete('/documents/:id', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { id } = request.params as { id: string };

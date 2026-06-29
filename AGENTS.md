@@ -1,6 +1,6 @@
 # AGENTS
 
-This repository is a Node 24 / TypeScript / ESM RAG backend built with Fastify, BullMQ, PostgreSQL, and Qdrant.
+This repository is a Node 24 / TypeScript / ESM RAG backend built with Fastify, BullMQ, and PostgreSQL.
 
 ## Start Here
 
@@ -43,7 +43,7 @@ There is no test script in [package.json](package.json). For validation, prefer 
 ## Environment Pitfalls
 
 - Node is pinned to 24.x.
-- PostgreSQL stores relational data and knowledge chunk metadata; vectors are stored in Qdrant (`QDRANT_URL`).
+- PostgreSQL stores relational data, knowledge chunk metadata, and embedding JSON; cosine search runs in-process from a startup-loaded index.
 - `VECTOR_STORE_DIMENSION` must match the embedding model output dimension.
 - Local startup effectively requires PostgreSQL, Redis, and MinIO because [src/server.ts](src/server.ts) checks all three before listening.
 - Embedding, reranker, and LLM API keys are required by [src/config/env.ts](src/config/env.ts) (single Bosch AIGC key via `BOSCH_AIGC_API_KEY`).

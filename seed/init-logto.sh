@@ -24,7 +24,7 @@ PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-${DB_PASSWORD:-postgres}}"
 LOGTO_DB_URL="postgresql://postgres:${LOGTO_DB_PASSWORD}@postgres-logto:5432/logto"
 LOGTO_IMAGE="${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}"
-LOGTO_POSTGRES_IMAGE="${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}"
+LOGTO_POSTGRES_IMAGE="${POSTGRES_LOGTO_IMAGE_REF:-${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}}"
 
 # Self-hosted auth.userbank.tech resolves to the default tenant, not admin.
 TENANT_ID="${LOGTO_TENANT_ID:-default}"

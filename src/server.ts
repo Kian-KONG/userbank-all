@@ -2,16 +2,14 @@ import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
 import { env } from './config/env.js';
 import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
-import { checkQdrantConnectivity } from './plugins/qdrant.js';
 import { getRedis, disconnectRedis } from './plugins/queue.js';
 
 // Load skills at startup to register them
 import './modules/skills/persona-distiller.js';
-import './modules/skills/rag-strategy.js';
 import './modules/skills/memory-extractor.js';
 import './modules/skills/rag-trigger.js';
 import { startKnowledgeWorker } from './modules/knowledge/queue/knowledge.worker.js';
-import { loadRetrieverIndex } from './modules/knowledge/index.js';
+import { backfillKnowledgeSearchIndex } from './modules/knowledge/index.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -44,11 +42,6 @@ async function checkKnowledgeStorageBackend(): Promise<void> {
   await checkKnowledgeStorage();
 }
 
-async function checkQdrant(): Promise<void> {
-  if (env.VECTOR_STORE !== 'qdrant') return;
-  await checkQdrantConnectivity();
-}
-
 async function main() {
   await runStartupCheck(
     'database',
@@ -60,13 +53,6 @@ async function main() {
     checkRedis,
     `Verify REDIS_URL (${env.REDIS_URL}) and REDIS_TLS/REDIS_PASSWORD settings.`,
   );
-  if (env.VECTOR_STORE === 'qdrant') {
-    await runStartupCheck(
-      'qdrant',
-      checkQdrant,
-      `Verify QDRANT_URL (${env.QDRANT_URL}) and QDRANT_API_KEY if required.`,
-    );
-  }
   await runStartupCheck(
     'knowledge-storage',
     checkKnowledgeStorageBackend,
@@ -89,11 +75,11 @@ async function main() {
   const knowledgeWorker = startKnowledgeWorker();
   knowledgeWorker.on('error', (err) => app.log.error({ err: err.message }, 'Knowledge worker error'));
 
-  // ── Knowledge Retriever Index ──────────────────────────────
+  // ── Knowledge search index backfill (pgvector + pg_textsearch) ──
   try {
-    await loadRetrieverIndex();
+    await backfillKnowledgeSearchIndex();
   } catch (err) {
-    app.log.warn({ err }, 'Failed to load knowledge retriever index (will be empty until first indexing completes)');
+    app.log.warn({ err }, 'Knowledge search index backfill failed (hybrid RAG may be incomplete until next run)');
   }
 
   // ── Graceful shutdown ─────────────────────────────────────────

@@ -2,8 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../plugins/db.js';
 import { eq, desc, and, or, isNull, inArray } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
-import { deleteDocumentFiles, uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange } from './indexer/oss-storage.js';
-import { bm25RemoveDocument, cosineRemoveDocument, bm25UpdateChunk, cosineUpdateVector } from './retriever/index.js';
+import { deleteDocumentFiles, uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange, getDocumentPageFullText } from './indexer/oss-storage.js';
+import { chunkContentPreview } from './chunk-content.js';
+import { bumpKnowledgeGroupVersion, getKnowledgeGroupVersion } from './knowledge-cache.js';
+import { toPgVector } from './pg-vector.js';
+import { pool } from '../../plugins/db.js';
+import { getCachedNativeDocChunks, setCachedNativeDocChunks } from '../chat/cache.js';
+import pLimit from 'p-limit';
 import { embed } from '../indexing/embedding.client.js';
 import { cancelKnowledgeJobs, enqueueImageIndexJob } from './queue/knowledge-jobs.js';
 import {
@@ -206,10 +211,9 @@ export async function cancelDocumentIndexing(id: string): Promise<boolean> {
   await cancelKnowledgeJobs(id);
 
   await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
-  bm25RemoveDocument(id);
-  await cosineRemoveDocument(id);
 
   await updateDocumentStatus(id, 'cancelled');
+  await bumpKnowledgeGroupVersion(doc.groupId);
   return true;
 }
 
@@ -252,8 +256,7 @@ export async function deleteDocument(id: string): Promise<boolean> {
   await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
   await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
 
-  bm25RemoveDocument(id);
-  await cosineRemoveDocument(id);
+  await bumpKnowledgeGroupVersion(doc.groupId);
 
   return true;
 }
@@ -287,6 +290,18 @@ export async function getDocumentSourceTypes(
   return new Map(rows.map(r => [r.id, r.sourceType]));
 }
 
+export async function getDocumentFilenames(
+  docIds: string[],
+): Promise<Map<string, string>> {
+  if (docIds.length === 0) return new Map();
+  const rows = await db.select({
+    id: knowledgeDocuments.id,
+    filename: knowledgeDocuments.filename,
+  }).from(knowledgeDocuments)
+    .where(inArray(knowledgeDocuments.id, docIds));
+  return new Map(rows.map(r => [r.id, r.filename]));
+}
+
 export async function updatePageContent(
   documentId: string,
   pageNumber: number,
@@ -308,19 +323,25 @@ export async function updatePageContent(
   const chunkId = `${documentId}:${pageNumber}`;
   const key = await uploadChunkText(groupId, documentId, pageNumber, newContent, pageTextSuffix(doc.sourceType));
 
-  await db.update(knowledgeChunks)
-    .set({
-      content: newContent.slice(0, 200),
-      textOssKey: key,
-    })
-    .where(eq(knowledgeChunks.id, chunkId));
+  await pool.query(
+    `UPDATE knowledge_chunks
+     SET content = $1,
+         search_text = $2,
+         embedding = $3,
+         embedding_vector = $4::vector,
+         text_oss_key = $5
+     WHERE id = $6`,
+    [
+      chunkContentPreview(newContent),
+      newContent,
+      JSON.stringify(vectors[0]),
+      toPgVector(vectors[0]),
+      key,
+      chunkId,
+    ],
+  );
 
-  bm25UpdateChunk(chunkId, newContent.slice(0, 200));
-  await cosineUpdateVector(groupId, chunkId, vectors[0], {
-    documentId,
-    pageNumber,
-    content: newContent.slice(0, 200),
-  });
+  await bumpKnowledgeGroupVersion(groupId);
 
   return { pageNumber, content: newContent };
 }
@@ -329,7 +350,9 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
   id: string;
   documentId: string;
   pageNumber: number;
+  sourceType: 'text' | 'image';
   content: string;
+  embedding: number[] | null;
   textOssKey: string;
   imageOssKey: string | null;
 }>> {
@@ -337,7 +360,9 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     id: knowledgeChunks.id,
     documentId: knowledgeChunks.documentId,
     pageNumber: knowledgeChunks.pageNumber,
+    sourceType: knowledgeDocuments.sourceType,
     content: knowledgeChunks.content,
+    embedding: knowledgeChunks.embedding,
     textOssKey: knowledgeChunks.textOssKey,
     imageOssKey: knowledgeChunks.imageOssKey,
   }).from(knowledgeChunks)
@@ -355,7 +380,9 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     id: r.id,
     documentId: r.documentId,
     pageNumber: r.pageNumber,
+    sourceType: r.sourceType,
     content: r.content,
+    embedding: r.embedding ? JSON.parse(r.embedding) as number[] : null,
     textOssKey: r.textOssKey,
     imageOssKey: r.imageOssKey,
   }));
@@ -368,25 +395,79 @@ export async function getAllChunksForNativeRag(
   documentId: string;
   filename: string;
   content: string;
+  chunkIndex: number;
+  sourcePageNumber?: number | null;
+  /** @deprecated Use chunkIndex */
   pageNumber: number;
 }>> {
+  const version = await getKnowledgeGroupVersion(groupId);
+  const cached = await getCachedNativeDocChunks(groupId, userSub, version);
+  if (cached) {
+    return cached.map(entry => ({
+      ...entry,
+      pageNumber: entry.chunkIndex,
+    }));
+  }
+
   const rows = await db.select({
     documentId: knowledgeDocuments.id,
     filename: knowledgeDocuments.filename,
     userId: knowledgeDocuments.userId,
-    content: knowledgeChunks.content,
+    sourceType: knowledgeDocuments.sourceType,
+    searchText: knowledgeChunks.searchText,
+    preview: knowledgeChunks.content,
     pageNumber: knowledgeChunks.pageNumber,
+    sourcePageNumber: knowledgeChunks.sourcePageNumber,
   }).from(knowledgeChunks)
     .innerJoin(knowledgeDocuments, eq(knowledgeChunks.documentId, knowledgeDocuments.id))
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
+      inArray(knowledgeDocuments.status, ['completed', 'partial']),
       or(
         isNull(knowledgeDocuments.userId),
         eq(knowledgeDocuments.userId, userSub),
       ),
     ))
     .orderBy(knowledgeDocuments.id, knowledgeChunks.pageNumber);
-  return rows.map(({ userId: _userId, ...row }) => row);
+
+  const limit = pLimit(12);
+  const chunks = await Promise.all(
+    rows.map(row => limit(async () => {
+      const { userId: _userId, preview, searchText, sourceType, documentId, filename, pageNumber, sourcePageNumber } = row;
+      let content = searchText || preview;
+      if (!searchText || searchText.length <= preview.length) {
+        try {
+          content = await getDocumentPageFullText({ sourceType, groupId }, documentId, pageNumber);
+        } catch {
+          // Fall back to stored preview when OSS is unavailable.
+        }
+      }
+      return {
+        documentId,
+        filename,
+        content,
+        chunkIndex: pageNumber,
+        sourcePageNumber,
+        pageNumber,
+      };
+    })),
+  );
+
+  const filtered = chunks.filter(chunk => chunk.content.trim().length > 0);
+  await setCachedNativeDocChunks(
+    groupId,
+    userSub,
+    version,
+    filtered.map(({ documentId, filename, content, chunkIndex, sourcePageNumber }) => ({
+      documentId,
+      filename,
+      content,
+      chunkIndex,
+      sourcePageNumber,
+    })),
+  );
+
+  return filtered;
 }
 
 export async function filterAccessibleChunkIds(

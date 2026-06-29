@@ -8,7 +8,7 @@ Production-grade Retrieval-Augmented Generation backend built with Node.js, Fast
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
 - **Task Queue:** BullMQ + Redis
 - **Database:** PostgreSQL via Drizzle ORM
-- **Vector Search:** Qdrant (cosine similarity, filtered by org `group_id`)
+- **Vector Search:** In-process cosine similarity over embeddings loaded from PostgreSQL
 - **AI:** External APIs for document parsing, embedding, reranking, and LLM
 
 ## Prerequisites
@@ -220,5 +220,5 @@ src/
 ## Architecture
 
 1. **Upload:** POST a file → saved to temp dir → liteparse (native PDF parser) parses it → BullMQ job created
-2. **Indexing Worker:** liteparse text → recursive chunking → batch embedding → metadata in PostgreSQL, vectors in Qdrant
-3. **Chat:** Question embedding → Qdrant search + BM25 → reranker → LLM streaming via SSE
+2. **Indexing Worker:** liteparse text → recursive chunking → batch embedding → PostgreSQL metadata + embeddings
+3. **Chat:** Question embedding → cosine search + BM25 → reranker → LLM streaming via SSE

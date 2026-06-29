@@ -72,10 +72,6 @@ const envSchema = z.object({
   LLM_MODEL: z.string().default('gemini-3.5-flash'),
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
-  VECTOR_STORE: z.enum(['qdrant', 'memory']).default('qdrant'),
-  QDRANT_URL: z.string().default('http://localhost:6333'),
-  QDRANT_API_KEY: z.string().default(''),
-  QDRANT_COLLECTION: z.string().default('knowledge_chunks'),
 
   RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
   RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),

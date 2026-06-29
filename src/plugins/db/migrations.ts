@@ -200,6 +200,7 @@ function getMigrationStatements(): string[] {
       document_id TEXT NOT NULL REFERENCES knowledge_documents(id) ON DELETE CASCADE,
       page_number INTEGER NOT NULL,
       content TEXT NOT NULL DEFAULT '',
+      embedding TEXT,
       text_oss_key TEXT NOT NULL,
       image_oss_key TEXT,
       created_at TEXT NOT NULL,
@@ -217,7 +218,8 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
     await pool.query(stmt);
   }
 
-  await dropLegacyEmbeddingColumns(pool);
+  await ensureKnowledgeChunkEmbeddingColumn(pool);
+  await ensureKnowledgeHybridSearch(pool);
 
   await backfillLegacyGroupIds(pool);
   await backfillConversationPersonas(pool);
@@ -231,11 +233,79 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
     await cleanupSeedPersonaNews(pool);
 }
 
-/** Remove legacy pgvector embedding columns; vectors live in Qdrant only. */
-async function dropLegacyEmbeddingColumns(pool: Pool): Promise<void> {
-  await pool.query(`DROP INDEX IF EXISTS document_chunks_embedding_hnsw_idx`);
-  await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN IF EXISTS embedding`);
-  await pool.query(`ALTER TABLE document_chunks DROP COLUMN IF EXISTS embedding`);
+/** Keep knowledge chunk embeddings in PostgreSQL for pgvector search. */
+async function ensureKnowledgeChunkEmbeddingColumn(pool: Pool): Promise<void> {
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding TEXT`);
+}
+
+/** pgvector + pg_textsearch BM25 columns and indexes for multi-instance hybrid RAG. */
+async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
+  const dim = env.VECTOR_STORE_DIMENSION;
+
+  await pool.query(`CREATE EXTENSION IF NOT EXISTS vector`);
+  try {
+    await pool.query(`CREATE EXTENSION IF NOT EXISTS pg_textsearch`);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[migration] pg_textsearch unavailable: ${message}`);
+    console.warn('[migration] Install pg_textsearch for BM25 keyword search (see docker/postgres/Dockerfile).');
+  }
+
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS search_text TEXT NOT NULL DEFAULT ''`);
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS source_page_number INTEGER`);
+
+  const { rows: vectorCol } = await pool.query<{ exists: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM information_schema.columns
+       WHERE table_name = 'knowledge_chunks' AND column_name = 'embedding_vector'
+     ) AS exists`,
+  );
+  if (!vectorCol[0]?.exists) {
+    await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
+  }
+
+  await pool.query(`
+    UPDATE knowledge_chunks
+    SET search_text = content
+    WHERE search_text = '' AND content <> ''
+  `);
+
+  await pool.query(`
+    UPDATE knowledge_chunks
+    SET embedding_vector = (
+      '[' || (
+        SELECT string_agg(elem::text, ',')
+        FROM json_array_elements_text(embedding::json) AS elem
+      ) || ']'
+    )::vector
+    WHERE embedding IS NOT NULL
+      AND embedding <> ''
+      AND embedding_vector IS NULL
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS knowledge_chunks_doc_group_idx
+    ON knowledge_chunks (document_id)
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS knowledge_chunks_embedding_hnsw_idx
+    ON knowledge_chunks USING hnsw (embedding_vector vector_cosine_ops)
+    WITH (m = 16, ef_construction = 64)
+    WHERE embedding_vector IS NOT NULL
+  `);
+
+  try {
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS knowledge_chunks_search_text_bm25_idx
+      ON knowledge_chunks USING bm25(search_text)
+      WITH (text_config='simple')
+      WHERE search_text <> ''
+    `);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[migration] BM25 index skipped: ${message}`);
+  }
 }
 
 async function cleanupSeedPersonaNews(pool: Pool): Promise<void> {

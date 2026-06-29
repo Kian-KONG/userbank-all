@@ -121,7 +121,7 @@ async function storeChunks(
     const key = await uploadChunkText(groupId, documentId, pageNumber, pages[i]);
     chunks.push({
       pageNumber,
-      content: pages[i].slice(0, 200),
+      content: pages[i],
       embedding: vectors[i],
       textOssKey: key,
     });

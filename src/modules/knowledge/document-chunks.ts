@@ -1,12 +1,10 @@
+import { pool } from '../../plugins/db.js';
 import { db } from '../../plugins/db.js';
 import { eq, inArray } from 'drizzle-orm';
 import { knowledgeChunks } from './db/schema.js';
-import {
-  bm25AddDocuments,
-  bm25UpdateChunk,
-  cosineAddVectors,
-  cosineUpdateVector,
-} from './retriever/index.js';
+import { chunkContentPreview } from './chunk-content.js';
+import { toPgVector } from './pg-vector.js';
+import { bumpKnowledgeGroupVersion } from './knowledge-cache.js';
 
 export function countPagesInRange(pages: number[], pageCount: number): number {
   return pages.filter(pageNumber => pageNumber >= 1 && pageNumber <= pageCount).length;
@@ -53,96 +51,77 @@ export async function batchCountIndexedChunkPagesInRange(
   return counts;
 }
 
+interface ChunkWriteInput {
+  pageNumber: number;
+  content: string;
+  embedding: number[];
+  textOssKey: string;
+  imageOssKey?: string;
+  /** PDF/PPTX source page; omit for text documents. */
+  sourcePageNumber?: number;
+}
+
+async function writeChunkRow(
+  documentId: string,
+  chunk: ChunkWriteInput,
+  createdAt: string,
+): Promise<void> {
+  const chunkId = `${documentId}:${chunk.pageNumber}`;
+  const preview = chunkContentPreview(chunk.content);
+  const embeddingJson = JSON.stringify(chunk.embedding);
+  const embeddingVector = toPgVector(chunk.embedding);
+
+  await pool.query(
+    `INSERT INTO knowledge_chunks (
+       id, document_id, page_number, source_page_number,
+       content, search_text, embedding, embedding_vector,
+       text_oss_key, image_oss_key, created_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::vector, $9, $10, $11)
+     ON CONFLICT (id) DO UPDATE SET
+       page_number = EXCLUDED.page_number,
+       source_page_number = EXCLUDED.source_page_number,
+       content = EXCLUDED.content,
+       search_text = EXCLUDED.search_text,
+       embedding = EXCLUDED.embedding,
+       embedding_vector = EXCLUDED.embedding_vector,
+       text_oss_key = EXCLUDED.text_oss_key,
+       image_oss_key = EXCLUDED.image_oss_key`,
+    [
+      chunkId,
+      documentId,
+      chunk.pageNumber,
+      chunk.sourcePageNumber ?? null,
+      preview,
+      chunk.content,
+      embeddingJson,
+      embeddingVector,
+      chunk.textOssKey,
+      chunk.imageOssKey ?? null,
+      createdAt,
+    ],
+  );
+}
+
 export async function insertChunks(
   documentId: string,
   groupId: string,
-  chunks: Array<{
-    pageNumber: number;
-    content: string;
-    embedding: number[];
-    textOssKey: string;
-    imageOssKey?: string;
-  }>,
+  chunks: ChunkWriteInput[],
 ): Promise<void> {
   const now = new Date().toISOString();
   if (chunks.length === 0) return;
 
-  await db.insert(knowledgeChunks).values(
-    chunks.map(c => ({
-      id: `${documentId}:${c.pageNumber}`,
-      documentId,
-      pageNumber: c.pageNumber,
-      content: c.content,
-      textOssKey: c.textOssKey,
-      imageOssKey: c.imageOssKey ?? null,
-      createdAt: now,
-    })),
-  );
+  for (const chunk of chunks) {
+    await writeChunkRow(documentId, chunk, now);
+  }
 
-  const indexed = chunks.map(c => ({
-    id: `${documentId}:${c.pageNumber}`,
-    content: c.content,
-    embedding: c.embedding,
-    documentId,
-    pageNumber: c.pageNumber,
-  }));
-
-  bm25AddDocuments(indexed.map(c => ({ id: c.id, content: c.content })));
-  await cosineAddVectors(groupId, indexed);
+  await bumpKnowledgeGroupVersion(groupId);
 }
 
 export async function upsertChunk(
   documentId: string,
   groupId: string,
-  chunk: {
-    pageNumber: number;
-    content: string;
-    embedding: number[];
-    textOssKey: string;
-    imageOssKey?: string;
-  },
+  chunk: ChunkWriteInput,
 ): Promise<void> {
-  const chunkId = `${documentId}:${chunk.pageNumber}`;
-  const now = new Date().toISOString();
-  const preview = chunk.content.slice(0, 200);
-
-  const existing = await db.select({ id: knowledgeChunks.id })
-    .from(knowledgeChunks)
-    .where(eq(knowledgeChunks.id, chunkId))
-    .limit(1);
-
-  if (existing.length > 0) {
-    await db.update(knowledgeChunks)
-      .set({
-        content: preview,
-        textOssKey: chunk.textOssKey,
-        imageOssKey: chunk.imageOssKey ?? null,
-      })
-      .where(eq(knowledgeChunks.id, chunkId));
-    bm25UpdateChunk(chunkId, preview);
-    await cosineUpdateVector(groupId, chunkId, chunk.embedding, {
-      documentId,
-      pageNumber: chunk.pageNumber,
-      content: preview,
-    });
-    return;
-  }
-
-  await db.insert(knowledgeChunks).values({
-    id: chunkId,
-    documentId,
-    pageNumber: chunk.pageNumber,
-    content: preview,
-    textOssKey: chunk.textOssKey,
-    imageOssKey: chunk.imageOssKey ?? null,
-    createdAt: now,
-  });
-  bm25AddDocuments([{ id: chunkId, content: preview }]);
-  await cosineAddVectors(groupId, [{
-    id: chunkId,
-    embedding: chunk.embedding,
-    documentId,
-    pageNumber: chunk.pageNumber,
-    content: preview,
-  }]);
+  await writeChunkRow(documentId, chunk, new Date().toISOString());
+  await bumpKnowledgeGroupVersion(groupId);
 }

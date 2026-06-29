@@ -3,6 +3,7 @@ import { complete } from './llm.client.js';
 import { retrieve } from '../knowledge/retriever/hybrid.js';
 import { saveMessage, type ChatCitation } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
+import { getCachedConversationRAG, setCachedConversationRAG } from '../knowledge/knowledge-cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
@@ -108,7 +109,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 3. Knowledge base — two modes (memory retrieval happens inside buildStructuredContext)
   let ragChunks: string[] | undefined;
-  let nativeRAGChunks: { documentId: string; filename: string; content: string; pageNumber: number }[] | undefined;
+  let nativeRAGChunks: { documentId: string; filename: string; content: string; chunkIndex: number; sourcePageNumber?: number | null; pageNumber: number }[] | undefined;
   let citations: ChatCitation[] = [];
 
   if (ragMode === 'native') {
@@ -120,7 +121,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     for (const c of chunks) {
       if (!seen.has(c.documentId)) {
         seen.add(c.documentId);
-        citations.push({ id: c.documentId, title: c.filename, snippet: c.content.slice(0, 200), chunkIndex: c.pageNumber });
+        citations.push({
+          id: c.documentId,
+          title: c.filename,
+          snippet: c.content.slice(0, 200),
+          chunkIndex: c.chunkIndex,
+        });
       }
     }
   } else {
@@ -133,27 +139,40 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         citations = cachedRAG.citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet }));
       }
     } else {
+      const convCached = conversationId
+        ? await getCachedConversationRAG(conversationId, groupId, personaId)
+        : null;
+
       const trigger = await runSkill('rag-trigger', {
         questionEmbedding: questionVector ?? undefined,
         conversationId: conversationId || undefined,
       });
-      if (trigger.shouldTrigger) {
-        const results = await retrieve(question, groupId, { topK: 4, userSub });
+
+      if (!trigger.shouldTrigger && convCached) {
+        ragChunks = convCached.texts;
+        citations = convCached.citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet }));
+      } else if (trigger.shouldTrigger) {
+        const results = await retrieve(question, groupId, {
+          topK: 4,
+          userSub,
+          queryVector: questionVector,
+        });
 
         if (results.length > 0) {
           ragChunks = results.map(r => r.text);
           citations = results.map(r => ({
             id: r.documentId,
-            title: r.documentId,
+            title: r.filename,
             snippet: r.text.slice(0, 200),
           }));
-          await setCachedRAGResults(
-            qHash,
-            groupId,
-            personaId,
-            ragChunks,
-            citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet })),
-          );
+          const cachedPayload = {
+            texts: ragChunks,
+            citations: citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet })),
+          };
+          await setCachedRAGResults(qHash, groupId, personaId, cachedPayload.texts, cachedPayload.citations);
+          if (conversationId) {
+            await setCachedConversationRAG(conversationId, groupId, personaId, cachedPayload);
+          }
         }
       }
     }

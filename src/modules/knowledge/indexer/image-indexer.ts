@@ -273,6 +273,7 @@ async function persistIndexedPage(
 
   await upsertChunk(documentId, groupId, {
     pageNumber,
+    sourcePageNumber: pageNumber,
     content: text,
     embedding: vector,
     textOssKey,

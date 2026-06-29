@@ -2,7 +2,10 @@ name: userbank-dev
 
 services:
   postgres:
-    image: ${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    image: ${POSTGRES_IMAGE_REF:-userbank-postgres:17-pgvector-pgtextsearch}
     restart: unless-stopped
     ports:
       - "5432:5432"
@@ -12,27 +15,15 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  qdrant:
-    image: ${QDRANT_IMAGE_REF:-docker.io/qdrant/qdrant:v1.13.5}
-    restart: unless-stopped
-    ports:
-      - "6333:6333"
-    volumes:
-      - qdrant_data:/qdrant/storage
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:6333/healthz >/dev/null || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   postgres-logto:
-    image: ${POSTGRES_IMAGE_REF:-docker.io/postgres:17.5-alpine}
+    image: ${POSTGRES_LOGTO_IMAGE_REF:-docker.io/postgres:17.5-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_DB: logto
@@ -89,7 +80,6 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
       REDIS_URL: redis://redis:6379
-      QDRANT_URL: http://qdrant:6333
       CORS_ORIGIN: "*"
       LOGTO_ENDPOINT: http://logto:3001
       LOGTO_ISSUER: http://localhost:8080/logto/oidc
@@ -98,8 +88,6 @@ services:
       - ./data:/app/data
     depends_on:
       postgres:
-        condition: service_healthy
-      qdrant:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -134,4 +122,3 @@ volumes:
   postgres_data:
   postgres_logto_data:
   redis_data:
-  qdrant_data:

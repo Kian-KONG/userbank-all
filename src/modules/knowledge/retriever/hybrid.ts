@@ -1,27 +1,28 @@
-import { embed } from '../../indexing/embedding.client.js';
+import { env } from '../../../config/env.js';
 import { rerank } from '../../chat/reranker.client.js';
-import { bm25Search } from './bm25.js';
-import { cosineSearch } from './vector-store.js';
+import { bm25Search, cosineSearch } from './index.js';
 import { getDocumentPageFullText } from '../indexer/oss-storage.js';
-import { getCachedEmbedding, setCachedEmbedding } from '../../chat/cache.js';
-import { filterAccessibleChunkIds, getDocumentSourceTypes } from '../document.service.js';
+import {
+  filterAccessibleChunkIds,
+  getDocumentFilenames,
+  getDocumentSourceTypes,
+} from '../document.service.js';
 
-function mergeResults(
+const RRF_K = 60;
+
+function mergeResultsRRF(
   bm25: Array<{ id: string; score: number }>,
   cosine: Array<{ id: string; score: number }>,
   topK = 20,
 ): Array<{ id: string; score: number }> {
-  const map = new Map<string, number>();
-  for (const r of bm25) {
-    map.set(r.id, r.score);
+  const scores = new Map<string, number>();
+  for (const [rank, result] of bm25.entries()) {
+    scores.set(result.id, (scores.get(result.id) ?? 0) + 1 / (RRF_K + rank + 1));
   }
-  for (const r of cosine) {
-    const existing = map.get(r.id);
-    if (existing === undefined || r.score > existing) {
-      map.set(r.id, r.score);
-    }
+  for (const [rank, result] of cosine.entries()) {
+    scores.set(result.id, (scores.get(result.id) ?? 0) + 1 / (RRF_K + rank + 1));
   }
-  return [...map.entries()]
+  return [...scores.entries()]
     .map(([id, score]) => ({ id, score }))
     .sort((a, b) => b.score - a.score)
     .slice(0, topK);
@@ -31,6 +32,7 @@ export interface RetrieveResult {
   chunkId: string;
   documentId: string;
   pageNumber: number;
+  filename: string;
   text: string;
   score: number;
 }
@@ -38,32 +40,21 @@ export interface RetrieveResult {
 export async function retrieve(
   query: string,
   groupId: string,
-  options?: { topK?: number; userSub?: string },
+  options?: { topK?: number; userSub?: string; queryVector?: number[] },
 ): Promise<RetrieveResult[]> {
   const topK = options?.topK ?? 4;
   const userSub = options?.userSub;
   if (!query.trim()) return [];
 
-  const bm25Results = bm25Search(query, 20);
-
-  let queryVector: number[] | undefined;
-  const cachedEmb = await getCachedEmbedding(query);
-  if (cachedEmb) {
-    queryVector = cachedEmb;
-  } else {
-    const vectors = await embed([query], { softFail: true });
-    if (vectors?.[0]) {
-      queryVector = vectors[0];
-      await setCachedEmbedding(query, queryVector);
-    }
-  }
+  const bm25Results = await bm25Search(groupId, query, 20);
 
   let cosineResults: Array<{ id: string; score: number }> = [];
-  if (queryVector) {
-    cosineResults = await cosineSearch(queryVector, 20, groupId);
+  if (options?.queryVector) {
+    cosineResults = await cosineSearch(options.queryVector, 20, groupId);
+    cosineResults = cosineResults.filter(r => r.score >= env.RAG_SEARCH_THRESHOLD);
   }
 
-  const merged = mergeResults(bm25Results, cosineResults, 20);
+  const merged = mergeResultsRRF(bm25Results, cosineResults, 20);
   if (merged.length === 0) return [];
 
   let candidates = merged.map(r => r.id);
@@ -73,31 +64,46 @@ export async function retrieve(
   if (candidates.length === 0) return [];
 
   const docIds = [...new Set(candidates.map(id => id.split(':')[0]))];
-  const sourceTypes = await getDocumentSourceTypes(docIds);
+  const [sourceTypes, filenames] = await Promise.all([
+    getDocumentSourceTypes(docIds),
+    getDocumentFilenames(docIds),
+  ]);
 
-  const texts = await Promise.all(
+  const entries = await Promise.all(
     candidates.map(async (chunkId) => {
       const [docId, pageStr] = chunkId.split(':');
       const pageNumber = parseInt(pageStr, 10);
       const sourceType = sourceTypes.get(docId) ?? 'text';
       try {
-        return await getDocumentPageFullText({ sourceType, groupId }, docId, pageNumber);
+        const text = await getDocumentPageFullText({ sourceType, groupId }, docId, pageNumber);
+        return { chunkId, documentId: docId, pageNumber, filename: filenames.get(docId) ?? docId, text };
       } catch {
-        return '';
+        return { chunkId, documentId: docId, pageNumber, filename: filenames.get(docId) ?? docId, text: '' };
       }
     }),
   );
 
-  const ranked = await rerank(query, texts, topK, { fallbackToSearchOrder: true });
+  const nonEmpty = entries.filter(entry => entry.text.trim().length > 0);
+  if (nonEmpty.length === 0) return [];
 
-  return ranked.map(r => {
-    const chunkId = candidates[r.index];
-    const [docId, pageStr] = chunkId.split(':');
+  const ranked = await rerank(
+    query,
+    nonEmpty.map(entry => entry.text),
+    topK,
+    { fallbackToSearchOrder: true },
+  );
+
+  const filtered = ranked.filter(r => r.score >= env.RAG_RERANK_THRESHOLD);
+  const finalRanked = filtered.length > 0 ? filtered : ranked.slice(0, Math.min(topK, ranked.length));
+
+  return finalRanked.map(r => {
+    const entry = nonEmpty[r.index];
     return {
-      chunkId,
-      documentId: docId,
-      pageNumber: parseInt(pageStr, 10),
-      text: texts[r.index],
+      chunkId: entry.chunkId,
+      documentId: entry.documentId,
+      pageNumber: entry.pageNumber,
+      filename: entry.filename,
+      text: entry.text,
       score: r.score,
     };
   });

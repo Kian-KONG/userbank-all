@@ -73,32 +73,77 @@ export async function setCachedRAGResults(
   await getRedis().set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
 
-// --- Native RAG document chunks cache ---
+// --- Native RAG document chunks cache (ACL + group version aware) ---
 
 const DOC_CHUNKS_PREFIX = 'native:doc-chunks:';
-const DOC_CHUNKS_TTL = 600; // 10 minutes
+const DOC_CHUNKS_TTL = 1800; // 30 minutes
 
-export function buildNativeDocChunksCacheKey(groupId: string): string {
-  return `${DOC_CHUNKS_PREFIX}${groupId}`;
-}
-
-export interface CachedDocChunks {
+export interface NativeDocChunkCacheEntry {
   documentId: string;
   filename: string;
   content: string;
-  index: number;
+  chunkIndex: number;
+  sourcePageNumber?: number | null;
 }
 
-export async function getCachedDocChunks(groupId: string): Promise<CachedDocChunks[] | null> {
-  const raw = await getRedis().get(buildNativeDocChunksCacheKey(groupId));
+export function buildNativeDocChunksCacheKey(
+  groupId: string,
+  userSub: string,
+  version: number,
+): string {
+  return `${DOC_CHUNKS_PREFIX}${groupId}:${userSub}:${version}`;
+}
+
+export async function getCachedNativeDocChunks(
+  groupId: string,
+  userSub: string,
+  version: number,
+): Promise<NativeDocChunkCacheEntry[] | null> {
+  const raw = await getRedis().get(buildNativeDocChunksCacheKey(groupId, userSub, version));
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as CachedDocChunks[];
+    return JSON.parse(raw) as NativeDocChunkCacheEntry[];
   } catch {
     return null;
   }
 }
 
-export async function setCachedDocChunks(groupId: string, chunks: CachedDocChunks[]): Promise<void> {
-  await getRedis().set(buildNativeDocChunksCacheKey(groupId), JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
+export async function setCachedNativeDocChunks(
+  groupId: string,
+  userSub: string,
+  version: number,
+  chunks: NativeDocChunkCacheEntry[],
+): Promise<void> {
+  await getRedis().set(
+    buildNativeDocChunksCacheKey(groupId, userSub, version),
+    JSON.stringify(chunks),
+    'EX',
+    DOC_CHUNKS_TTL,
+  );
+}
+
+/** @deprecated Use buildNativeDocChunksCacheKey with userSub and version. */
+export function buildNativeDocChunksCacheKeyLegacy(groupId: string): string {
+  return `${DOC_CHUNKS_PREFIX}${groupId}`;
+}
+
+/** @deprecated Use getCachedNativeDocChunks with userSub and version. */
+export async function getCachedDocChunks(groupId: string): Promise<NativeDocChunkCacheEntry[] | null> {
+  const raw = await getRedis().get(buildNativeDocChunksCacheKeyLegacy(groupId));
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as NativeDocChunkCacheEntry[];
+  } catch {
+    return null;
+  }
+}
+
+/** @deprecated Use setCachedNativeDocChunks with userSub and version. */
+export async function setCachedDocChunks(groupId: string, chunks: NativeDocChunkCacheEntry[]): Promise<void> {
+  await getRedis().set(buildNativeDocChunksCacheKeyLegacy(groupId), JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
+}
+
+export interface CachedDocChunks extends NativeDocChunkCacheEntry {
+  /** @deprecated Use chunkIndex */
+  index: number;
 }

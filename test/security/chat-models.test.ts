@@ -6,6 +6,7 @@ import {
   CHAT_MODELS,
   DEFAULT_CHAT_MODEL,
 } from '../../src/config/chat-models.js';
+import { env } from '../../src/config/env.js';
 import {
   isValidCustomLlmApiUrl,
   resolveChatLlmRequest,
@@ -23,8 +24,9 @@ test('isValidChatModel accepts known models', () => {
 });
 
 test('resolveChatModel falls back to env default when missing or invalid', () => {
-  assert.equal(resolveChatModel(undefined), DEFAULT_CHAT_MODEL);
-  assert.equal(resolveChatModel('not-a-model'), DEFAULT_CHAT_MODEL);
+  const expectedDefault = env.LLM_MODEL || DEFAULT_CHAT_MODEL;
+  assert.equal(resolveChatModel(undefined), expectedDefault);
+  assert.equal(resolveChatModel('not-a-model'), expectedDefault);
   assert.equal(resolveChatModel('qwen3.7-max'), 'qwen3.7-max');
 });
 

@@ -36,6 +36,7 @@ export interface MemoryExtractOutput {
 }
 
 export interface MemoryRetrieveInput {
+  conversationId: string;
   questionEmbedding: number[];
   limit?: number;
   similarityThreshold?: number;
@@ -110,19 +111,21 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
 
 async function retrieve(input: MemoryRetrieveInput): Promise<MemoryRetrieveOutput> {
   const {
+    conversationId,
     questionEmbedding,
     limit = 5,
     similarityThreshold = 0.5,
   } = input;
 
-  // Override the default threshold by temporarily injecting it
-  const memories = await retrieveMemories(questionEmbedding, limit);
-
-  // Filter by configurable threshold (the built-in function hardcodes 0.5)
-  const filtered = memories.filter(m => m.score >= similarityThreshold);
+  const memories = await retrieveMemories(
+    conversationId,
+    questionEmbedding,
+    limit,
+    similarityThreshold,
+  );
 
   return {
-    memories: filtered.slice(0, limit),
+    memories,
     queryTokens: 0,
   };
 }

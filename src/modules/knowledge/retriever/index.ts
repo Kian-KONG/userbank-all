@@ -1,9 +1,6 @@
-export { bm25Search, bm25AddDocuments, bm25RemoveDocument, bm25IndexCount, bm25Clear, bm25UpdateChunk } from './bm25.js';
 export {
+  bm25Search,
   cosineSearch,
-  cosineAddVectors,
-  cosineRemoveDocument,
-  cosineIndexCount,
-  cosineClear,
-  cosineUpdateVector,
-} from './vector-store.js';
+  countSearchIndexRows,
+  isHybridSearchReady,
+} from './pg-search.js';

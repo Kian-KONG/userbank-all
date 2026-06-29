@@ -14,10 +14,10 @@ import {
   listIndexedChunkPages,
   countIndexedChunkPagesInRange,
 } from '../document.service.js';
-import {
-  bm25RemoveDocument,
-  cosineRemoveDocument,
-} from '../retriever/index.js';
+import { bumpKnowledgeGroupVersion } from '../knowledge-cache.js';
+import { db } from '../../../plugins/db.js';
+import { knowledgeChunks } from '../db/schema.js';
+import { eq } from 'drizzle-orm';
 import { unlink, access } from 'node:fs/promises';
 import { env } from '../../../config/env.js';
 
@@ -55,6 +55,11 @@ async function markCompleted(documentId: string): Promise<void> {
 
 async function markFailed(documentId: string, message: string): Promise<void> {
   await updateDocumentStatus(documentId, 'failed', message);
+}
+
+async function rollbackPartialChunks(documentId: string, groupId: string): Promise<void> {
+  await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, documentId));
+  await bumpKnowledgeGroupVersion(groupId);
 }
 
 function isFinalJobAttempt(job: Job<JobData>): boolean {
@@ -171,8 +176,7 @@ async function processJob(job: Job<JobData>) {
       await setPageCount(documentId, chunks.length);
       await insertChunks(documentId, tData.groupId, chunks);
       if (!(await isIndexingStillActive(documentId))) {
-        await bm25RemoveDocument(documentId);
-        await cosineRemoveDocument(documentId);
+        await rollbackPartialChunks(documentId, tData.groupId);
         await unlink(filePath).catch(() => {});
         return;
       }
@@ -180,8 +184,7 @@ async function processJob(job: Job<JobData>) {
       await unlink(filePath).catch(() => {});
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      bm25RemoveDocument(documentId);
-      await cosineRemoveDocument(documentId);
+      await rollbackPartialChunks(documentId, tData.groupId);
       if (isFinalJobAttempt(job) && (await isIndexingStillActive(documentId))) {
         await markFailed(documentId, message);
         await unlink(filePath).catch(() => {});
