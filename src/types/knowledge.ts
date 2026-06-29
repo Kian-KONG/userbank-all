@@ -14,6 +14,7 @@ export interface KnowledgeDocument {
   size: number;
   groupId: string;
   userId?: string | null;
+  contentHash?: string | null;
   errorMsg?: string;
   createdAt: string;
 }
@@ -32,6 +33,8 @@ export interface KnowledgeDocumentDetail extends KnowledgeDocument {
 export interface KnowledgeDocumentUploadResponse {
   taskId: string;
   message: string;
+  skipped?: boolean;
+  reason?: 'completed' | 'in_progress';
 }
 
 export interface KnowledgeDocumentBatchUploadTask {
@@ -45,9 +48,17 @@ export interface KnowledgeDocumentBatchUploadRejected {
   error: string;
 }
 
+export interface KnowledgeDocumentBatchUploadSkipped {
+  filename: string;
+  taskId: string;
+  reason: 'completed' | 'in_progress';
+  message: string;
+}
+
 export interface KnowledgeDocumentBatchUploadResponse {
   tasks: KnowledgeDocumentBatchUploadTask[];
   rejected: KnowledgeDocumentBatchUploadRejected[];
+  skipped: KnowledgeDocumentBatchUploadSkipped[];
 }
 
 export interface KnowledgeDocumentStatusResponse {

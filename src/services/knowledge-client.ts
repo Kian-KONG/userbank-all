@@ -10,6 +10,11 @@ import type {
 } from '../types/knowledge';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
+const DEFAULT_POLL_MAX_WAIT_MS = 30 * 60 * 1000;
+const POLL_INTERVAL_MS = 1000;
+const UPLOAD_RETRIES = 2;
+const UPLOAD_RETRY_DELAY_MS = 500;
+const RETRYABLE_UPLOAD_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 
 function url(path: string): string {
   return `${BASE_URL}${path}`;
@@ -25,6 +30,54 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new DOMException('Upload cancelled', 'AbortError');
   }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function uploadWithAuthRetry(
+  path: string,
+  formData: FormData,
+  signal?: AbortSignal,
+): Promise<Response> {
+  let lastResponse: Response | null = null;
+
+  for (let attempt = 0; attempt <= UPLOAD_RETRIES; attempt++) {
+    throwIfAborted(signal);
+    try {
+      const response = await fetchWithAuth(url(path), {
+        method: 'POST',
+        body: formData,
+        signal,
+      });
+      if (response.ok || attempt >= UPLOAD_RETRIES || !RETRYABLE_UPLOAD_STATUS.has(response.status)) {
+        return response;
+      }
+      lastResponse = response;
+    } catch (err) {
+      if (attempt >= UPLOAD_RETRIES) {
+        throw err;
+      }
+    }
+    await sleep(UPLOAD_RETRY_DELAY_MS * (attempt + 1));
+  }
+
+  if (lastResponse) {
+    return lastResponse;
+  }
+  throw new Error('Upload request failed after retries.');
+}
+
+function indexingProgress(
+  status: KnowledgeDocumentStatusResponse,
+  elapsedMs: number,
+  maxWaitMs: number,
+): number {
+  if (status.pageCount && status.indexedChunkPages != null && status.pageCount > 0) {
+    return Math.min(95, (status.indexedChunkPages / status.pageCount) * 100);
+  }
+  return Math.min(90, (elapsedMs / maxWaitMs) * 90);
 }
 
 export const knowledgeClient = {
@@ -106,11 +159,7 @@ export const knowledgeClient = {
     onProgress?.(10);
     throwIfAborted(signal);
 
-    const res = await fetchWithAuth(url('/documents/upload/text'), {
-      method: 'POST',
-      body: formData,
-      signal,
-    });
+    const res = await uploadWithAuthRetry('/documents/upload/text', formData, signal);
     onProgress?.(90);
     throwIfAborted(signal);
 
@@ -131,11 +180,7 @@ export const knowledgeClient = {
     onProgress?.(10);
     throwIfAborted(signal);
 
-    const res = await fetchWithAuth(url('/documents/upload/document'), {
-      method: 'POST',
-      body: formData,
-      signal,
-    });
+    const res = await uploadWithAuthRetry('/documents/upload/document', formData, signal);
     onProgress?.(90);
     throwIfAborted(signal);
 
@@ -144,75 +189,40 @@ export const knowledgeClient = {
     return res.json();
   },
 
-  async uploadImagePages(
-    pages: { pageNumber: number; file: File }[],
-    filename: string,
-    onProgress?: (pct: number) => void,
-    signal?: AbortSignal,
-  ): Promise<KnowledgeDocumentUploadResponse> {
-    const formData = new FormData();
-    formData.append('filename', filename);
-    formData.append('pageCount', String(pages.length));
-
-    for (const page of pages) {
-      const key = `page_${String(page.pageNumber).padStart(3, '0')}`;
-      formData.append(key, page.file);
-    }
-    onProgress?.(10);
-    throwIfAborted(signal);
-
-    const res = await fetchWithAuth(url('/documents/upload/image'), {
-      method: 'POST',
-      body: formData,
-      signal,
-    });
-    onProgress?.(90);
-    throwIfAborted(signal);
-
-    await ensureOk(res, 'Failed to upload the image pages.');
-    onProgress?.(100);
-    return res.json();
-  },
-
   async pollStatus(
     taskId: string,
     onProgress?: (pct: number) => void,
     signal?: AbortSignal,
+    options?: { maxWaitMs?: number },
   ): Promise<KnowledgeDocumentStatusResponse> {
-    const maxAttempts = 60;
-    let attempts = 0;
+    const maxWaitMs = options?.maxWaitMs ?? DEFAULT_POLL_MAX_WAIT_MS;
+    const started = Date.now();
 
-    while (attempts < maxAttempts) {
+    while (Date.now() - started < maxWaitMs) {
       throwIfAborted(signal);
-      await new Promise((r) => setTimeout(r, 1000));
+      await sleep(POLL_INTERVAL_MS);
       throwIfAborted(signal);
 
       const res = await fetchWithAuth(url(`/documents/status/${taskId}`), { signal });
-
       if (!res.ok) {
         throw await createHttpError(res, 'Failed to read document indexing status.');
       }
 
       const status: KnowledgeDocumentStatusResponse = await res.json();
-      onProgress?.(Math.min((attempts / maxAttempts) * 100, 100));
+      onProgress?.(indexingProgress(status, Date.now() - started, maxWaitMs));
 
       if (
         status.status === 'completed'
         || status.status === 'failed'
         || status.status === 'cancelled'
+        || status.status === 'partial'
       ) {
         onProgress?.(100);
         return status;
       }
-
-      attempts++;
     }
 
-    throwIfAborted(signal);
-    const res = await fetchWithAuth(url(`/documents/status/${taskId}`), { signal });
-    await ensureOk(res, 'Failed to read document indexing status.');
-    onProgress?.(100);
-    return res.json();
+    throw new Error('Timed out waiting for document indexing.');
   },
 
 };

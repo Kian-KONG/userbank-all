@@ -12,6 +12,8 @@ import { useCanUploadFiles } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 import { knowledgeClient } from '@/services/knowledge-client';
 import { getErrorMessage } from '@/lib/errors';
+import { sha256HexFromFile } from '@/lib/file-content-hash';
+import { duplicateSkipMessage, findDuplicateDocumentInList } from '@/lib/knowledge-upload-dedup';
 import { isPdfFile, isPptxFile } from '@/lib/document-upload-utils';
 import { ROUTES } from '@/constants';
 import { CircleStop, FileText, Loader2, Lock, Upload } from 'lucide-react';
@@ -33,6 +35,7 @@ export function KnowledgeTextEntryPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
   const textInputRef = useRef<HTMLInputElement>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
@@ -55,11 +58,25 @@ export function KnowledgeTextEntryPage() {
       uploadCancelledRef.current = false;
       uploadAbortRef.current = new AbortController();
       const signal = uploadAbortRef.current.signal;
+      setUploadNotice(null);
 
-      const { taskId } = await knowledgeClient.uploadText(file, setUploadProgress, signal);
-      activeTaskIdRef.current = taskId;
+      const contentHash = await sha256HexFromFile(file);
+      const localDuplicate = findDuplicateDocumentInList(contentHash, documents);
+      if (localDuplicate) {
+        const reason = localDuplicate.status === 'completed' ? 'completed' : 'in_progress';
+        return {
+          skipped: true as const,
+          message: duplicateSkipMessage(reason),
+        };
+      }
 
-      const status = await knowledgeClient.pollStatus(taskId, setUploadProgress, signal);
+      const upload = await knowledgeClient.uploadText(file, setUploadProgress, signal);
+      if (upload.skipped) {
+        return { skipped: true as const, message: upload.message };
+      }
+
+      activeTaskIdRef.current = upload.taskId;
+      const status = await knowledgeClient.pollStatus(upload.taskId, setUploadProgress, signal);
       activeTaskIdRef.current = null;
 
       if (status.status === 'cancelled') {
@@ -70,10 +87,13 @@ export function KnowledgeTextEntryPage() {
       }
       return status;
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setSelectedFile(null);
       resetUploadState();
       if (textInputRef.current) textInputRef.current.value = '';
+      if ('skipped' in result && result.skipped) {
+        setUploadNotice(result.message);
+      }
       invalidate();
     },
     onError: (error) => {
@@ -110,6 +130,7 @@ export function KnowledgeTextEntryPage() {
 
     const file = files[0];
     setUploadError(null);
+    setUploadNotice(null);
 
     if (isPdfFile(file) || isPptxFile(file)) {
       setSelectedFile(null);
@@ -131,6 +152,7 @@ export function KnowledgeTextEntryPage() {
   const handleTextUpload = () => {
     if (!selectedFile) return;
     setUploadError(null);
+    setUploadNotice(null);
     textUploadMutation.mutate(selectedFile);
   };
 
@@ -236,6 +258,10 @@ export function KnowledgeTextEntryPage() {
               </Button>
             </div>
           </div>
+        )}
+
+        {uploadNotice && (
+          <p className="mt-3 text-sm text-muted-foreground">{uploadNotice}</p>
         )}
       </Card>
 

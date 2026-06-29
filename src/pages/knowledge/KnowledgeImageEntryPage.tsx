@@ -12,15 +12,25 @@ import { useCanUploadFiles } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 import { knowledgeClient } from '@/services/knowledge-client';
 import { getErrorMessage } from '@/lib/errors';
+import { sha256HexFromFile } from '@/lib/file-content-hash';
+import { duplicateSkipMessage, findDuplicateDocumentInList } from '@/lib/knowledge-upload-dedup';
 import {
   isLegacyPptFile,
   isSupportedImageDocument,
 } from '@/lib/document-upload-utils';
-import { ROUTES } from '@/constants';
-import { CheckCircle2, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
+import type { KnowledgeDocumentStatusResponse } from '@/types/knowledge';
+import { CheckCircle2, CircleStop, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
 
 const IMAGE_DOCUMENT_ACCEPT = '.pdf,.pptx';
 const MAX_BATCH_FILES = 20;
+
+interface ImageUploadResult {
+  tasks: Awaited<ReturnType<typeof knowledgeClient.uploadDocuments>>['tasks'];
+  rejected: Awaited<ReturnType<typeof knowledgeClient.uploadDocuments>>['rejected'];
+  skipped: Awaited<ReturnType<typeof knowledgeClient.uploadDocuments>>['skipped'];
+  clientSkipped: string[];
+  polledStatus?: KnowledgeDocumentStatusResponse;
+}
 
 export function KnowledgeImageEntryPage() {
   const { t } = useTranslation();
@@ -31,47 +41,139 @@ export function KnowledgeImageEntryPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const activeTaskIdRef = useRef<string | null>(null);
+  const uploadCancelledRef = useRef(false);
 
   const docsQuery = useKnowledgeDocuments('image');
   const documents = docsQuery.data ?? [];
   const { deleteMutation, cancelMutation, retryMutation, invalidate } = useKnowledgeDocumentMutations('image');
 
+  const resetUploadState = useCallback(() => {
+    setUploadProgress(null);
+    uploadAbortRef.current = null;
+    activeTaskIdRef.current = null;
+  }, []);
+
   const documentUploadMutation = useMutation({
-    mutationFn: (files: File[]) => knowledgeClient.uploadDocuments(files),
+    mutationFn: async (files: File[]): Promise<ImageUploadResult> => {
+      uploadCancelledRef.current = false;
+      uploadAbortRef.current = new AbortController();
+      const signal = uploadAbortRef.current.signal;
+
+      const hashes = await Promise.all(files.map((file) => sha256HexFromFile(file)));
+      const toUpload: File[] = [];
+      const clientSkipped: string[] = [];
+
+      files.forEach((file, index) => {
+        const duplicate = findDuplicateDocumentInList(hashes[index], documents);
+        if (duplicate) {
+          const reason = duplicate.status === 'completed' ? 'completed' : 'in_progress';
+          clientSkipped.push(`${file.name}: ${duplicateSkipMessage(reason)}`);
+          return;
+        }
+        toUpload.push(file);
+      });
+
+      if (toUpload.length === 0) {
+        return { tasks: [], rejected: [], skipped: [], clientSkipped };
+      }
+
+      const result = await knowledgeClient.uploadDocuments(toUpload, setUploadProgress, signal);
+
+      let polledStatus: KnowledgeDocumentStatusResponse | undefined;
+      if (
+        result.tasks.length === 1
+        && result.rejected.length === 0
+        && result.skipped.length === 0
+      ) {
+        activeTaskIdRef.current = result.tasks[0].taskId;
+        polledStatus = await knowledgeClient.pollStatus(
+          result.tasks[0].taskId,
+          setUploadProgress,
+          signal,
+        );
+        activeTaskIdRef.current = null;
+
+        if (polledStatus.status === 'cancelled') {
+          throw new DOMException('Upload cancelled', 'AbortError');
+        }
+        if (polledStatus.status === 'failed') {
+          throw new Error(polledStatus.errorMessage ?? 'Document processing failed.');
+        }
+      }
+
+      return { ...result, clientSkipped, polledStatus };
+    },
     onSuccess: (result) => {
       const queued = result.tasks.length;
       const rejected = result.rejected.length;
+      const skipped = result.skipped.length + result.clientSkipped.length;
       setSelectedFiles([]);
       setValidationError(null);
       setUploadError(null);
+      resetUploadState();
       if (imageInputRef.current) imageInputRef.current.value = '';
 
-      if (queued > 0 && rejected === 0) {
-        setUploadSuccess(
+      const messages: string[] = [];
+      if (result.polledStatus?.status === 'completed') {
+        messages.push(t('knowledge.documentIndexed', 'Document indexed successfully.'));
+      } else if (result.polledStatus?.status === 'partial') {
+        messages.push(t('knowledge.documentPartial', 'Indexing paused partway through. Use Continue in the list to resume.'));
+      } else if (queued > 0) {
+        messages.push(
           queued === 1
             ? t('knowledge.documentQueuedSingle', 'Document queued for processing. You can leave this page.')
             : t('knowledge.documentQueuedBatch', '{{count}} documents queued for processing. You can leave this page.', { count: queued }),
         );
-      } else if (queued > 0) {
-        setUploadSuccess(
-          t('knowledge.documentQueuedPartial', '{{queued}} queued, {{rejected}} failed.', { queued, rejected }),
-        );
       }
-      if (rejected > 0 && queued === 0) {
+      if (skipped > 0) {
+        const serverSkipped = result.skipped.map((item) => `${item.filename}: ${item.message}`);
+        messages.push([...result.clientSkipped, ...serverSkipped].join('\n'));
+      }
+      if (rejected > 0) {
         setUploadError(result.rejected.map((r) => `${r.filename}: ${r.error}`).join('\n'));
-      } else if (rejected > 0) {
-        setUploadError(result.rejected.map((r) => `${r.filename}: ${r.error}`).join('\n'));
+      }
+
+      if (messages.length > 0) {
+        setUploadSuccess(messages.join('\n'));
+      } else if (rejected === 0) {
+        setUploadSuccess(t('knowledge.documentUploadComplete', 'Upload complete.'));
       }
 
       invalidate();
     },
     onError: (error) => {
+      if (uploadCancelledRef.current || (error instanceof DOMException && error.name === 'AbortError')) {
+        resetUploadState();
+        return;
+      }
       setUploadSuccess(null);
       setUploadError(getErrorMessage(error, t('errors.knowledgeUpload')));
+      resetUploadState();
     },
   });
+
+  const handleCancelActiveUpload = useCallback(async () => {
+    uploadCancelledRef.current = true;
+    uploadAbortRef.current?.abort();
+
+    const taskId = activeTaskIdRef.current;
+    if (taskId) {
+      try {
+        await knowledgeClient.cancelDocument(taskId);
+        invalidate();
+      } catch (err) {
+        setUploadError(getErrorMessage(err, 'Failed to cancel upload.'));
+      }
+    }
+
+    documentUploadMutation.reset();
+    resetUploadState();
+  }, [documentUploadMutation, invalidate, resetUploadState]);
 
   const validateAndSetFiles = useCallback((files: FileList | File[]) => {
     const list = Array.from(files);
@@ -219,7 +321,7 @@ export function KnowledgeImageEntryPage() {
           {uploadSuccess && (
             <div className="flex items-start gap-2 rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2 text-sm text-green-800 dark:text-green-200">
               <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
-              <span>{uploadSuccess}</span>
+              <span className="whitespace-pre-line">{uploadSuccess}</span>
             </div>
           )}
 
@@ -253,6 +355,30 @@ export function KnowledgeImageEntryPage() {
             </Button>
           </div>
         </div>
+
+        {isUploading && uploadProgress !== null && (
+          <div className="mt-3 space-y-2">
+            <div className="h-2 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all duration-300 rounded-full"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+            {selectedFiles.length === 1 && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCancelActiveUpload()}
+                >
+                  <CircleStop className="h-4 w-4 mr-1.5" />
+                  Cancel upload
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {displayError && (
