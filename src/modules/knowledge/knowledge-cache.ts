@@ -9,9 +9,10 @@ const CONV_RAG_TTL = 3600; // 1 hour
 export function buildConversationRagCacheKey(
   conversationId: string,
   groupId: string,
+  version: number,
   personaId?: string,
 ): string {
-  return `${CONV_RAG_PREFIX}${conversationId}:${groupId}:${personaId || 'global'}`;
+  return `${CONV_RAG_PREFIX}${conversationId}:${groupId}:${personaId || 'global'}:v${version}`;
 }
 
 export async function getKnowledgeGroupVersion(groupId: string): Promise<number> {
@@ -28,9 +29,10 @@ export async function bumpKnowledgeGroupVersion(groupId: string): Promise<number
 export async function getCachedConversationRAG(
   conversationId: string,
   groupId: string,
+  version: number,
   personaId?: string,
 ): Promise<CachedRAG | null> {
-  const key = buildConversationRagCacheKey(conversationId, groupId, personaId);
+  const key = buildConversationRagCacheKey(conversationId, groupId, version, personaId);
   const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
@@ -43,10 +45,11 @@ export async function getCachedConversationRAG(
 export async function setCachedConversationRAG(
   conversationId: string,
   groupId: string,
+  version: number,
   personaId: string | undefined,
   payload: CachedRAG,
 ): Promise<void> {
-  const key = buildConversationRagCacheKey(conversationId, groupId, personaId);
+  const key = buildConversationRagCacheKey(conversationId, groupId, version, personaId);
   await getRedis().set(key, JSON.stringify(payload), 'EX', CONV_RAG_TTL);
 }
 

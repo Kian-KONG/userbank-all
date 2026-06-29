@@ -364,11 +364,14 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     const progress = await getImageDocumentIndexProgress(doc);
 
+    const expectedPageCount = progress?.expectedPageCount ?? doc.expectedPageCount ?? doc.pageCount;
+
     return reply.send({
       taskId: doc.id,
       status: doc.status,
       filename: doc.filename,
-      pageCount: doc.pageCount,
+      pageCount: expectedPageCount ?? doc.pageCount,
+      expectedPageCount: expectedPageCount ?? undefined,
       indexedDescPages: progress?.indexedDescPages,
       indexedChunkPages: progress?.indexedChunkPages,
       errorMessage: doc.errorMsg,

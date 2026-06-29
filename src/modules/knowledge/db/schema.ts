@@ -6,6 +6,8 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
   sourceType: text('source_type').$type<'text' | 'image'>().notNull(),
   status: text('status').$type<'pending' | 'processing' | 'completed' | 'partial' | 'failed' | 'cancelled'>().notNull().default('pending'),
   pageCount: integer('page_count'),
+  /** Total pages in source PDF/PPTX; may exceed pageCount when render is partial. */
+  expectedPageCount: integer('expected_page_count'),
   size: integer('size').default(0),
   groupId: text('group_id').notNull(),
   userId: text('user_id'),

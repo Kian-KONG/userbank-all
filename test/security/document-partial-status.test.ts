@@ -3,9 +3,32 @@ import assert from 'node:assert/strict';
 import {
   canUserRetryDocument,
   isDocumentIndexingActive,
+  isImageRenderIncomplete,
+  isVisionIndexIncomplete,
+  resolveExpectedPageCount,
 } from '../../src/modules/knowledge/document.service.js';
 
 const owner = 'user-1';
+
+test('resolveExpectedPageCount prefers expectedPageCount then pageCount then imageCount', () => {
+  assert.equal(resolveExpectedPageCount({ expectedPageCount: 10, pageCount: 5 }, 3), 10);
+  assert.equal(resolveExpectedPageCount({ expectedPageCount: null, pageCount: 5 }, 3), 5);
+  assert.equal(resolveExpectedPageCount({ expectedPageCount: null, pageCount: null }, 3), 3);
+});
+
+test('isImageRenderIncomplete detects truncated page images', () => {
+  const doc = { expectedPageCount: 10, pageCount: 3 };
+  assert.equal(isImageRenderIncomplete(doc, 3, 10), true);
+  assert.equal(isImageRenderIncomplete(doc, 10, 10), false);
+  assert.equal(isImageRenderIncomplete(doc, 0, 0), false);
+});
+
+test('isVisionIndexIncomplete detects incomplete desc or chunk indexing', () => {
+  assert.equal(isVisionIndexIncomplete(10, 10, 10), false);
+  assert.equal(isVisionIndexIncomplete(5, 10, 10), true);
+  assert.equal(isVisionIndexIncomplete(10, 5, 10), true);
+  assert.equal(isVisionIndexIncomplete(0, 0, 0), false);
+});
 
 test('isDocumentIndexingActive treats partial as not active', () => {
   assert.equal(isDocumentIndexingActive('partial'), false);

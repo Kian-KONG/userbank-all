@@ -312,6 +312,7 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
 /** SHA-256 content hash for upload deduplication within a group + user. */
 async function ensureKnowledgeContentHash(pool: Pool): Promise<void> {
   await pool.query(`ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS content_hash TEXT`);
+  await pool.query(`ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS expected_page_count INTEGER`);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS knowledge_documents_dedup_idx
     ON knowledge_documents (group_id, user_id, content_hash, source_type)

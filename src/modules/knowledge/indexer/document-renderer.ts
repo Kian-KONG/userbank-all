@@ -136,6 +136,43 @@ export async function renderDocumentBufferIncremental(
   return renderPptxBufferIncremental(buffer, startPage, onPage);
 }
 
+export async function getDocumentBufferPageCount(
+  buffer: Buffer,
+  format: DocumentSourceFormat,
+): Promise<number> {
+  if (format === 'pdf') {
+    try {
+      const pdf = await pdfjsLib.getDocument({
+        data: new Uint8Array(buffer),
+        useWorkerFetch: false,
+      } as Parameters<typeof pdfjsLib.getDocument>[0]).promise;
+      if (pdf.numPages > MAX_IMAGE_DOCUMENT_PAGES) {
+        throw new Error(
+          `Maximum ${MAX_IMAGE_DOCUMENT_PAGES} pages allowed. This PDF has ${pdf.numPages} pages.`,
+        );
+      }
+      return pdf.numPages;
+    } catch (err) {
+      throw wrapRenderError('Failed to read PDF page count', err);
+    }
+  }
+
+  const renderer = new PptxRenderer();
+  try {
+    await renderer.load(new Uint8Array(buffer));
+    if (renderer.slideCount > MAX_IMAGE_DOCUMENT_PAGES) {
+      throw new Error(
+        `Maximum ${MAX_IMAGE_DOCUMENT_PAGES} pages allowed. This presentation has ${renderer.slideCount} slides.`,
+      );
+    }
+    return renderer.slideCount;
+  } catch (err) {
+    throw wrapRenderError('Failed to read PowerPoint slide count', err);
+  } finally {
+    renderer.destroy();
+  }
+}
+
 export async function renderDocumentFileToPageImages(
   filePath: string,
   format: DocumentSourceFormat,

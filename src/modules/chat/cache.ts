@@ -43,12 +43,17 @@ function ragScope(groupId: string, personaId?: string): string {
   return `${groupId}:${personaId || 'global'}`;
 }
 
-export function buildRAGCacheKey(questionHash: string, groupId: string, personaId?: string): string {
-  return `${RAG_PREFIX}${ragScope(groupId, personaId)}:${questionHash}`;
+export function buildRAGCacheKey(questionHash: string, groupId: string, version: number, personaId?: string): string {
+  return `${RAG_PREFIX}${ragScope(groupId, personaId)}:v${version}:${questionHash}`;
 }
 
-export async function getCachedRAGResults(questionHash: string, groupId: string, personaId?: string): Promise<CachedRAG | null> {
-  const key = buildRAGCacheKey(questionHash, groupId, personaId);
+export async function getCachedRAGResults(
+  questionHash: string,
+  groupId: string,
+  version: number,
+  personaId?: string,
+): Promise<CachedRAG | null> {
+  const key = buildRAGCacheKey(questionHash, groupId, version, personaId);
   const raw = await getRedis().get(key);
   if (!raw) return null;
   try {
@@ -64,11 +69,12 @@ export async function getCachedRAGResults(questionHash: string, groupId: string,
 export async function setCachedRAGResults(
   questionHash: string,
   groupId: string,
+  version: number,
   personaId: string | undefined,
   texts: string[],
   citations: { id: string; title: string; snippet: string }[],
 ): Promise<void> {
-  const key = buildRAGCacheKey(questionHash, groupId, personaId);
+  const key = buildRAGCacheKey(questionHash, groupId, version, personaId);
   const payload: CachedRAG = { texts, citations };
   await getRedis().set(key, JSON.stringify(payload), 'EX', RAG_CACHE_TTL);
 }
@@ -120,30 +126,4 @@ export async function setCachedNativeDocChunks(
     'EX',
     DOC_CHUNKS_TTL,
   );
-}
-
-/** @deprecated Use buildNativeDocChunksCacheKey with userSub and version. */
-export function buildNativeDocChunksCacheKeyLegacy(groupId: string): string {
-  return `${DOC_CHUNKS_PREFIX}${groupId}`;
-}
-
-/** @deprecated Use getCachedNativeDocChunks with userSub and version. */
-export async function getCachedDocChunks(groupId: string): Promise<NativeDocChunkCacheEntry[] | null> {
-  const raw = await getRedis().get(buildNativeDocChunksCacheKeyLegacy(groupId));
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as NativeDocChunkCacheEntry[];
-  } catch {
-    return null;
-  }
-}
-
-/** @deprecated Use setCachedNativeDocChunks with userSub and version. */
-export async function setCachedDocChunks(groupId: string, chunks: NativeDocChunkCacheEntry[]): Promise<void> {
-  await getRedis().set(buildNativeDocChunksCacheKeyLegacy(groupId), JSON.stringify(chunks), 'EX', DOC_CHUNKS_TTL);
-}
-
-export interface CachedDocChunks extends NativeDocChunkCacheEntry {
-  /** @deprecated Use chunkIndex */
-  index: number;
 }

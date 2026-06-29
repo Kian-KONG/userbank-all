@@ -3,7 +3,11 @@ import { complete } from './llm.client.js';
 import { retrieve } from '../knowledge/retriever/hybrid.js';
 import { saveMessage, type ChatCitation } from './context.js';
 import { getCachedEmbedding, setCachedEmbedding, getCachedRAGResults, setCachedRAGResults } from './cache.js';
-import { getCachedConversationRAG, setCachedConversationRAG } from '../knowledge/knowledge-cache.js';
+import {
+  getCachedConversationRAG,
+  getKnowledgeGroupVersion,
+  setCachedConversationRAG,
+} from '../knowledge/knowledge-cache.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
@@ -131,7 +135,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     }
   } else {
     const qHash = hashQuestion(question);
-    const cachedRAG = await getCachedRAGResults(qHash, groupId, personaId);
+    const groupVersion = await getKnowledgeGroupVersion(groupId);
+    const cachedRAG = await getCachedRAGResults(qHash, groupId, groupVersion, personaId);
 
     if (cachedRAG) {
       ragChunks = cachedRAG.texts;
@@ -140,7 +145,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
       }
     } else {
       const convCached = conversationId
-        ? await getCachedConversationRAG(conversationId, groupId, personaId)
+        ? await getCachedConversationRAG(conversationId, groupId, groupVersion, personaId)
         : null;
 
       const trigger = await runSkill('rag-trigger', {
@@ -169,9 +174,9 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
             texts: ragChunks,
             citations: citations.map(c => ({ id: c.id, title: c.title, snippet: c.snippet })),
           };
-          await setCachedRAGResults(qHash, groupId, personaId, cachedPayload.texts, cachedPayload.citations);
+          await setCachedRAGResults(qHash, groupId, groupVersion, personaId, cachedPayload.texts, cachedPayload.citations);
           if (conversationId) {
-            await setCachedConversationRAG(conversationId, groupId, personaId, cachedPayload);
+            await setCachedConversationRAG(conversationId, groupId, groupVersion, personaId, cachedPayload);
           }
         }
       }

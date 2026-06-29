@@ -2,13 +2,14 @@ import { Job, Worker } from 'bullmq';
 import { getRedis } from '../../../plugins/queue.js';
 import { indexText } from '../indexer/text-indexer.js';
 import { indexImage, INDEXING_CANCELLED_ERROR } from '../indexer/image-indexer.js';
-import { renderDocumentBufferIncremental } from '../indexer/document-renderer.js';
-import { uploadPageImage, listPageImageNumbers } from '../indexer/oss-storage.js';
+import { renderDocumentBufferIncremental, getDocumentBufferPageCount } from '../indexer/document-renderer.js';
+import { uploadPageImage, listPageImageNumbers, countPageImages } from '../indexer/oss-storage.js';
 import { readDocumentSource } from '../indexer/document-source-storage.js';
 import {
   updateDocumentStatus,
   markPartialIndexingProgress,
   setPageCount,
+  setExpectedPageCount,
   insertChunks,
   getDocument,
   isDocumentIndexingActive,
@@ -106,7 +107,25 @@ async function finishImageIndexJob(
   if (!(await isIndexingStillActive(documentId))) {
     return;
   }
-  await markCompleted(documentId);
+
+  const doc = await getDocument(documentId);
+  if (!doc) return;
+
+  const expected = doc.expectedPageCount ?? doc.pageCount ?? pageCount;
+  const imageCount = await countPageImages(groupId, documentId);
+  const indexedChunkPages = expected > 0
+    ? await countIndexedChunkPagesInRange(documentId, expected)
+    : (await listIndexedChunkPages(documentId)).length;
+
+  if (imageCount >= expected && indexedChunkPages >= expected) {
+    await markCompleted(documentId);
+    return;
+  }
+
+  await markPartialIndexingProgress(
+    documentId,
+    `Indexing incomplete (${indexedChunkPages}/${expected} pages searchable, ${imageCount}/${expected} page images; use Continue to resume)`,
+  );
 }
 
 async function markImageJobFailedIfNeeded(
@@ -125,13 +144,15 @@ async function markImageJobFailedIfNeeded(
   const doc = await getDocument(documentId);
   if (!doc) throw err;
 
-  const indexedChunkPages = doc.pageCount
-    ? await countIndexedChunkPagesInRange(documentId, doc.pageCount)
+  const expected = doc.expectedPageCount ?? doc.pageCount;
+  const pageLimit = expected && expected > 0 ? expected : doc.pageCount;
+  const indexedChunkPages = pageLimit
+    ? await countIndexedChunkPagesInRange(documentId, pageLimit)
     : (await listIndexedChunkPages(documentId)).length;
-  if (indexedChunkPages > 0 && doc.pageCount && indexedChunkPages < doc.pageCount) {
+  if (indexedChunkPages > 0 && pageLimit && indexedChunkPages < pageLimit) {
     await markPartialIndexingProgress(
       documentId,
-      `${message} (${indexedChunkPages}/${doc.pageCount} pages indexed; use Continue to resume)`,
+      `${message} (${indexedChunkPages}/${pageLimit} pages indexed; use Continue to resume)`,
     );
     return;
   }
@@ -232,6 +253,9 @@ async function processJob(job: Job<JobData>) {
       buffer = await readFile(filePath);
     }
 
+    const expectedPageCount = await getDocumentBufferPageCount(buffer, dData.format);
+    await setExpectedPageCount(documentId, expectedPageCount);
+
     const existingPages = await listPageImageNumbers(dData.groupId, documentId);
     const startPage = existingPages.length > 0 ? Math.max(...existingPages) + 1 : 1;
 
@@ -261,7 +285,7 @@ async function processJob(job: Job<JobData>) {
         await setPageCount(documentId, uploadedCount);
         await markPartialIndexingProgress(
           documentId,
-          `${message} (${uploadedCount} page images saved; use Continue to resume)`,
+          `${message} (${uploadedCount}/${expectedPageCount} page images saved; use Continue to resume)`,
         );
         await enqueueImageIndexJob(documentId, dData.groupId, uploadedCount);
         if (filePath && isFinalJobAttempt(job)) {

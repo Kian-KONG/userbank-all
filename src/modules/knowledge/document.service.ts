@@ -33,6 +33,7 @@ export interface DocumentRow {
   sourceType: 'text' | 'image';
   status: 'pending' | 'processing' | 'completed' | 'partial' | 'failed' | 'cancelled';
   pageCount: number | null;
+  expectedPageCount: number | null;
   size: number;
   groupId: string;
   userId: string | null;
@@ -91,6 +92,29 @@ export function canUserRetryDocument(
   return doc.userId === userSub;
 }
 
+export function resolveExpectedPageCount(
+  doc: Pick<DocumentRow, 'expectedPageCount' | 'pageCount'>,
+  imageCount: number,
+): number {
+  return doc.expectedPageCount ?? doc.pageCount ?? imageCount;
+}
+
+export function isImageRenderIncomplete(
+  _doc: Pick<DocumentRow, 'expectedPageCount' | 'pageCount'>,
+  imageCount: number,
+  expected: number,
+): boolean {
+  return expected > 0 && imageCount < expected;
+}
+
+export function isVisionIndexIncomplete(
+  indexedDescPages: number,
+  indexedChunkPages: number,
+  expected: number,
+): boolean {
+  return expected > 0 && (indexedDescPages < expected || indexedChunkPages < expected);
+}
+
 
 export async function countDescIndexedPagesInRange(
   groupId: string,
@@ -102,16 +126,20 @@ export async function countDescIndexedPagesInRange(
 }
 
 export async function getImageDocumentIndexProgress(
-  doc: Pick<DocumentRow, 'sourceType' | 'groupId' | 'id' | 'pageCount'>,
-): Promise<{ indexedDescPages: number; indexedChunkPages: number } | undefined> {
-  if (doc.sourceType !== 'image' || !doc.pageCount || doc.pageCount <= 0) {
+  doc: Pick<DocumentRow, 'sourceType' | 'groupId' | 'id' | 'pageCount' | 'expectedPageCount'>,
+): Promise<{ indexedDescPages: number; indexedChunkPages: number; expectedPageCount: number } | undefined> {
+  if (doc.sourceType !== 'image') {
+    return undefined;
+  }
+  const expectedPageCount = doc.expectedPageCount ?? doc.pageCount;
+  if (!expectedPageCount || expectedPageCount <= 0) {
     return undefined;
   }
   const [indexedDescPages, indexedChunkPages] = await Promise.all([
-    countDescIndexedPagesInRange(doc.groupId, doc.id, doc.pageCount),
-    countIndexedChunkPagesInRange(doc.id, doc.pageCount),
+    countDescIndexedPagesInRange(doc.groupId, doc.id, expectedPageCount),
+    countIndexedChunkPagesInRange(doc.id, expectedPageCount),
   ]);
-  return { indexedDescPages, indexedChunkPages };
+  return { indexedDescPages, indexedChunkPages, expectedPageCount };
 }
 
 export function isDocumentIndexingActive(status: string): boolean {
@@ -134,18 +162,23 @@ export async function listDocuments(groupId: string, userSub: string): Promise<D
     ))
     .orderBy(desc(knowledgeDocuments.createdAt));
 
-  const imageDocs = rows.filter(
-    (r): r is typeof r & { pageCount: number } =>
-      r.sourceType === 'image' && r.pageCount != null && r.pageCount > 0,
-  );
-  const docProgressKeys = imageDocs.map(doc => ({ id: doc.id, pageCount: doc.pageCount }));
+  const imageDocs = rows.filter((r) => {
+    if (r.sourceType !== 'image') return false;
+    const total = r.expectedPageCount ?? r.pageCount;
+    return total != null && total > 0;
+  });
+  const docProgressKeys = imageDocs.map(doc => ({
+    id: doc.id,
+    pageCount: doc.expectedPageCount ?? doc.pageCount ?? 0,
+  }));
   const [chunkCounts, descCounts] = await Promise.all([
     batchCountIndexedChunkPagesInRange(docProgressKeys),
     batchCountDescIndexedPagesInRange(groupId, docProgressKeys),
   ]);
 
   return rows.map((row) => {
-    if (row.sourceType !== 'image' || !row.pageCount || row.pageCount <= 0) {
+    const total = row.expectedPageCount ?? row.pageCount;
+    if (row.sourceType !== 'image' || !total || total <= 0) {
       return row as DocumentListRow;
     }
     return {
@@ -208,6 +241,12 @@ export async function setPageCount(id: string, pageCount: number): Promise<void>
     .where(eq(knowledgeDocuments.id, id));
 }
 
+export async function setExpectedPageCount(id: string, expectedPageCount: number): Promise<void> {
+  await db.update(knowledgeDocuments)
+    .set({ expectedPageCount })
+    .where(eq(knowledgeDocuments.id, id));
+}
+
 export async function cancelDocumentIndexing(id: string): Promise<boolean> {
   const doc = await getDocument(id);
   if (!doc) return false;
@@ -232,10 +271,8 @@ export async function retryDocumentIndexing(id: string): Promise<
     return { ok: false, reason: 'not_retryable' };
   }
 
-  const pageCount = doc.pageCount && doc.pageCount > 0
-    ? doc.pageCount
-    : await countPageImages(doc.groupId, id);
   const imageCount = await countPageImages(doc.groupId, id);
+  const expected = resolveExpectedPageCount(doc, imageCount);
 
   if (imageCount <= 0) {
     const format = detectDocumentFormat(doc.filename);
@@ -255,25 +292,47 @@ export async function retryDocumentIndexing(id: string): Promise<
     return {
       ok: true,
       taskId: id,
-      pageCount: 0,
+      pageCount: expected,
       indexedDescPages: 0,
       indexedChunkPages: 0,
     };
   }
 
-  if (pageCount <= 0) {
+  if (expected <= 0) {
     return { ok: false, reason: 'no_page_images' };
   }
 
-  const indexedDescPages = await countDescIndexedPagesInRange(doc.groupId, id, pageCount);
-  const indexedChunkPages = await countIndexedChunkPagesInRange(id, pageCount);
+  const indexedDescPages = await countDescIndexedPagesInRange(doc.groupId, id, expected);
+  const indexedChunkPages = await countIndexedChunkPagesInRange(id, expected);
 
   await cancelKnowledgeJobs(id);
   await updateDocumentStatus(id, 'pending');
-  await setPageCount(id, pageCount);
-  await enqueueImageIndexJob(id, doc.groupId, pageCount);
 
-  return { ok: true, taskId: id, pageCount, indexedDescPages, indexedChunkPages };
+  if (isImageRenderIncomplete(doc, imageCount, expected)) {
+    const format = detectDocumentFormat(doc.filename);
+    if (!format) {
+      return { ok: false, reason: 'no_page_images' };
+    }
+
+    await enqueueImageDocumentJob({
+      documentId: id,
+      groupId: doc.groupId,
+      format,
+      useStoredSource: true,
+    });
+
+    return { ok: true, taskId: id, pageCount: expected, indexedDescPages, indexedChunkPages };
+  }
+
+  if (isVisionIndexIncomplete(indexedDescPages, indexedChunkPages, expected)) {
+    await setPageCount(id, expected);
+    await enqueueImageIndexJob(id, doc.groupId, expected);
+    return { ok: true, taskId: id, pageCount: expected, indexedDescPages, indexedChunkPages };
+  }
+
+  await setPageCount(id, expected);
+  await enqueueImageIndexJob(id, doc.groupId, expected);
+  return { ok: true, taskId: id, pageCount: expected, indexedDescPages, indexedChunkPages };
 }
 
 export async function deleteDocument(id: string): Promise<boolean> {

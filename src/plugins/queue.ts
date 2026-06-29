@@ -1,11 +1,9 @@
-import { Queue, Worker, QueueEvents } from 'bullmq';
-import type { Job } from 'bullmq';
+import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { env } from '../config/env.js';
 
 let _connection: Redis | null = null;
 const _queues = new Map<string, Queue>();
-let _events: QueueEvents | null = null;
 
 function getConnection(): Redis {
   if (!_connection) {
@@ -46,22 +44,6 @@ export function getQueue(name = 'indexing'): Queue {
   return queue;
 }
 
-export function getQueueEvents(): QueueEvents {
-  if (!_events) {
-    _events = new QueueEvents('indexing', { connection: getConnection() });
-  }
-  return _events;
-}
-
-export function createWorker<T = unknown>(processor: (job: Job<T>) => Promise<void>, queueName = 'indexing') {
-  return new Worker<T>(queueName, processor, {
-    connection: getConnection(),
-    concurrency: env.INDEXING_CONCURRENCY,
-    removeOnComplete: { count: 100 },
-    removeOnFail: { count: 50 },
-  });
-}
-
 export async function disconnectRedis(): Promise<void> {
   for (const queue of _queues.values()) {
     try { await queue.close(); } catch { /* */ }
@@ -69,5 +51,4 @@ export async function disconnectRedis(): Promise<void> {
   _queues.clear();
   try { await _connection?.quit(); } catch { /* */ }
   _connection = null;
-  _events = null;
 }
