@@ -74,8 +74,9 @@ function indexingProgress(
   elapsedMs: number,
   maxWaitMs: number,
 ): number {
-  if (status.pageCount && status.indexedChunkPages != null && status.pageCount > 0) {
-    return Math.min(95, (status.indexedChunkPages / status.pageCount) * 100);
+  const total = status.expectedPageCount ?? status.pageCount;
+  if (total && status.indexedChunkPages != null && total > 0) {
+    return Math.min(95, (status.indexedChunkPages / total) * 100);
   }
   return Math.min(90, (elapsedMs / maxWaitMs) * 90);
 }

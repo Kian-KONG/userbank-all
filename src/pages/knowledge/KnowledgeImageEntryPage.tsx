@@ -18,6 +18,7 @@ import {
   isLegacyPptFile,
   isSupportedImageDocument,
 } from '@/lib/document-upload-utils';
+import { ROUTES } from '@/constants';
 import type { KnowledgeDocumentStatusResponse } from '@/types/knowledge';
 import { CheckCircle2, CircleStop, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
 

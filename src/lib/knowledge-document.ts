@@ -23,14 +23,21 @@ export function isRetryableImageDocument(
   return doc.sourceType === 'image' && (doc.status === 'failed' || doc.status === 'partial');
 }
 
+export function resolveDocumentPageTotal(
+  doc: Pick<KnowledgeDocument, 'expectedPageCount' | 'pageCount'>,
+): number | undefined {
+  const total = doc.expectedPageCount ?? doc.pageCount;
+  return total != null && total > 0 ? total : undefined;
+}
+
 export function showImageIndexProgress(
-  doc: Pick<KnowledgeDocument, 'sourceType' | 'status' | 'pageCount'>,
+  doc: Pick<KnowledgeDocument, 'sourceType' | 'status' | 'pageCount' | 'expectedPageCount'>,
 ): boolean {
+  const total = resolveDocumentPageTotal(doc);
   return (
     doc.sourceType === 'image'
     && (doc.status === 'processing' || doc.status === 'partial' || doc.status === 'failed')
-    && doc.pageCount != null
-    && doc.pageCount > 0
+    && total != null
   );
 }
 

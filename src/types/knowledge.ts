@@ -9,6 +9,7 @@ export interface KnowledgeDocument {
   sourceType: KnowledgeSourceType;
   status: KnowledgeDocumentStatus;
   pageCount?: number;
+  expectedPageCount?: number;
   indexedDescPages?: number;
   indexedChunkPages?: number;
   size: number;
@@ -66,6 +67,7 @@ export interface KnowledgeDocumentStatusResponse {
   status: KnowledgeDocumentStatus;
   filename: string;
   pageCount?: number;
+  expectedPageCount?: number;
   indexedDescPages?: number;
   indexedChunkPages?: number;
   errorMessage?: string;
