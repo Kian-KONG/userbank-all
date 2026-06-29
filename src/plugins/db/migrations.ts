@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { env } from '../../config/env.js';
+import { toPgVector } from '../../modules/knowledge/pg-vector.js';
 
 function getMigrationStatements(): string[] {
   return [
@@ -255,15 +256,7 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
   await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS search_text TEXT NOT NULL DEFAULT ''`);
   await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS source_page_number INTEGER`);
 
-  const { rows: vectorCol } = await pool.query<{ exists: boolean }>(
-    `SELECT EXISTS (
-       SELECT 1 FROM information_schema.columns
-       WHERE table_name = 'knowledge_chunks' AND column_name = 'embedding_vector'
-     ) AS exists`,
-  );
-  if (!vectorCol[0]?.exists) {
-    await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN embedding_vector vector(${dim})`);
-  }
+  await ensureKnowledgeEmbeddingVectorColumn(pool, dim);
 
   await pool.query(`
     UPDATE knowledge_chunks
@@ -271,30 +264,24 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
     WHERE search_text = '' AND content <> ''
   `);
 
-  await pool.query(`
-    UPDATE knowledge_chunks
-    SET embedding_vector = (
-      '[' || (
-        SELECT string_agg(elem::text, ',')
-        FROM json_array_elements_text(embedding::json) AS elem
-      ) || ']'
-    )::vector
-    WHERE embedding IS NOT NULL
-      AND embedding <> ''
-      AND embedding_vector IS NULL
-  `);
+  await backfillKnowledgeEmbeddingVectors(pool, dim);
 
   await pool.query(`
     CREATE INDEX IF NOT EXISTS knowledge_chunks_doc_group_idx
     ON knowledge_chunks (document_id)
   `);
 
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS knowledge_chunks_embedding_hnsw_idx
-    ON knowledge_chunks USING hnsw (embedding_vector vector_cosine_ops)
-    WITH (m = 16, ef_construction = 64)
-    WHERE embedding_vector IS NOT NULL
-  `);
+  try {
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS knowledge_chunks_embedding_hnsw_idx
+      ON knowledge_chunks USING hnsw (embedding_vector vector_cosine_ops)
+      WITH (m = 16, ef_construction = 64)
+      WHERE embedding_vector IS NOT NULL
+    `);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[migration] HNSW vector index skipped: ${message}`);
+  }
 
   try {
     await pool.query(`
@@ -306,6 +293,69 @@ async function ensureKnowledgeHybridSearch(pool: Pool): Promise<void> {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(`[migration] BM25 index skipped: ${message}`);
+  }
+}
+
+async function ensureKnowledgeEmbeddingVectorColumn(pool: Pool, dim: number): Promise<void> {
+  const { rows } = await pool.query<{ udt_name: string | null }>(
+    `SELECT udt_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'knowledge_chunks'
+       AND column_name = 'embedding_vector'`,
+  );
+  const udt = rows[0]?.udt_name ?? null;
+
+  if (udt === 'vector') {
+    return;
+  }
+
+  if (udt) {
+    console.warn(`[migration] replacing embedding_vector type "${udt}" with vector(${dim})`);
+    await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
+    await pool.query(`ALTER TABLE knowledge_chunks DROP COLUMN embedding_vector`);
+  }
+
+  await pool.query(`ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding_vector vector(${dim})`);
+}
+
+async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promise<void> {
+  const { rows } = await pool.query<{ id: string; embedding: string }>(
+    `SELECT id, embedding
+     FROM knowledge_chunks
+     WHERE embedding IS NOT NULL
+       AND embedding <> ''
+       AND embedding_vector IS NULL`,
+  );
+
+  let updated = 0;
+  let skipped = 0;
+
+  for (const row of rows) {
+    try {
+      const parsed: unknown = JSON.parse(row.embedding);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        skipped++;
+        continue;
+      }
+      if (parsed.length !== dim) {
+        skipped++;
+        continue;
+      }
+      if (!parsed.every((value) => typeof value === 'number' && Number.isFinite(value))) {
+        skipped++;
+        continue;
+      }
+      await pool.query(
+        `UPDATE knowledge_chunks SET embedding_vector = $1::vector WHERE id = $2`,
+        [toPgVector(parsed as number[]), row.id],
+      );
+      updated++;
+    } catch {
+      skipped++;
+    }
+  }
+
+  if (updated > 0 || skipped > 0) {
+    console.info(`[migration] embedding_vector backfill: ${updated} updated, ${skipped} skipped`);
   }
 }
 

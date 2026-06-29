@@ -26,6 +26,9 @@ BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
 DEPLOY_CLEAN="${DEPLOY_CLEAN:-1}"
 FORCE_RECREATE="${FORCE_RECREATE:-1}"
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
+# When shared prod postgres lacks pgvector/pg_textsearch, rebuild the prod postgres service in-place.
+REBUILD_POSTGRES="${REBUILD_POSTGRES:-1}"
+PROD_ENV_FILE="${PROD_ENV_FILE:-.env.prod}"
 
 load_env_file() {
   local env_file="$1" line key value
@@ -73,11 +76,43 @@ verify_shared_prod_postgres_extensions() {
 
   if [[ -n "${missing// /}" ]]; then
     echo "Shared prod PostgreSQL is missing extensions: ${missing}" >&2
-    echo "Upgrade prod first: ./scripts/deploy-single-host.sh (REBUILD_POSTGRES=1)" >&2
     return 1
   fi
 
   echo "  shared prod postgres extensions OK (vector, pg_textsearch)"
+  return 0
+}
+
+ensure_shared_prod_postgres_ready() {
+  if verify_shared_prod_postgres_extensions; then
+    return 0
+  fi
+
+  if [[ "$REBUILD_POSTGRES" != "1" ]]; then
+    echo "Set REBUILD_POSTGRES=1 to upgrade shared prod postgres in-place (preserves volume), or run:" >&2
+    echo "  bash scripts/upgrade-rag-postgres.sh ${PROD_ENV_FILE}" >&2
+    return 1
+  fi
+
+  local env_file="$PROD_ENV_FILE"
+  if [[ ! -f "$env_file" ]]; then
+    if [[ -f .env.staging ]]; then
+      echo "Warning: ${PROD_ENV_FILE} not found; using .env.staging for postgres upgrade (DB_PASSWORD must match prod)." >&2
+      env_file=".env.staging"
+    else
+      echo "${PROD_ENV_FILE} is required to upgrade shared prod postgres." >&2
+      return 1
+    fi
+  fi
+
+  echo "Upgrading shared prod PostgreSQL (custom image, volume preserved)..."
+  bash scripts/upgrade-rag-postgres.sh "$env_file"
+
+  if ! verify_shared_prod_postgres_extensions; then
+    echo "PostgreSQL upgrade finished but extensions are still missing." >&2
+    return 1
+  fi
+
   return 0
 }
 
@@ -110,9 +145,9 @@ if [[ "$BUILD_FROM_SOURCE" == "1" && ! -d "$WEB_SOURCE_DIR" ]]; then
 fi
 
 echo "Deploy: staging"
-echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE"
+echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE REBUILD_POSTGRES=$REBUILD_POSTGRES"
 
-if ! verify_shared_prod_postgres_extensions; then
+if ! ensure_shared_prod_postgres_ready; then
   exit 1
 fi
 
