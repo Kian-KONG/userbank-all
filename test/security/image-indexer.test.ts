@@ -89,19 +89,19 @@ test('parseBatchVisionResponse throws when legacy JSON page is missing', () => {
 test('formatVisionDescription and stripVisionDescMarker round-trip', () => {
   const body = 'STEP 1 - Chart/Table Identification:\nDetailed extraction text here.';
   const formatted = formatVisionDescription(body);
-  assert.match(formatted, /^<!-- vision-format:v1 -->\n/);
+  assert.match(formatted, /^<!-- vision-format:v2 -->\n/);
   assert.equal(stripVisionDescMarker(formatted), body);
   assert.equal(stripVisionDescMarker(body), body);
 });
 
 test('isValidCheckpointedDescription requires current format marker and body length', () => {
-  assert.equal(VISION_DESC_FORMAT_VERSION, 1);
+  assert.equal(VISION_DESC_FORMAT_VERSION, 2);
   const validBody = 'x'.repeat(20);
   assert.equal(isValidCheckpointedDescription(formatVisionDescription(validBody)), true);
   assert.equal(isValidCheckpointedDescription(validBody), false);
   assert.equal(isValidCheckpointedDescription(formatVisionDescription('too short')), false);
   assert.equal(
-    isValidCheckpointedDescription(`<!-- vision-format:v0 -->\n${validBody}`),
+    isValidCheckpointedDescription(`<!-- vision-format:v1 -->\n${validBody}`),
     false,
   );
 });

@@ -1,4 +1,4 @@
-export const VISION_DESC_FORMAT_VERSION = 1;
+export const VISION_DESC_FORMAT_VERSION = 2;
 
 const VISION_DESC_FORMAT_MARKER = `<!-- vision-format:v${VISION_DESC_FORMAT_VERSION} -->`;
 const VISION_DESC_FORMAT_MARKER_RE = /^<!-- vision-format:v(\d+) -->$/;

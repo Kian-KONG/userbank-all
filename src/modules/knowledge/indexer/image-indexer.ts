@@ -13,6 +13,7 @@ import {
   isValidCheckpointedDescription,
   stripVisionDescMarker,
 } from './vision-desc-format.js';
+import { buildVisionPrompt } from './vision-prompt.js';
 
 export {
   VISION_DESC_FORMAT_VERSION,
@@ -32,43 +33,6 @@ const IMAGE_DESC_SUFFIX = 'desc.txt';
 export interface ImageIndexProgress {
   pageCount: number;
   indexedChunkPages: number;
-}
-
-const VISION_PROMPT = `You are a data extraction expert analyzing a page from a PDF document.
-        Your task is to extract ALL text and data from the charts/tables/images on this page with maximum precision.
- 
-        CRITICAL INSTRUCTIONS:
-        1. Identify ALL charts, tables, or figures on the page.
-        2. Extract EVERY single data point with its EXACT value - do NOT skip any.
-        3. Use EXACT numerical values as shown (e.g., "5.2 million", "37.5%").
-        4. Preserve original units, axes labels, and legends.
-        5. If there is regular text on the page, summarize it briefly.
- 
-        STEP 1 - Chart/Table Identification:
-        For each visual element found:
-        - Type: (bar chart, line chart, table, etc.)
-        - Title/Caption:
-        - Axes and Legends:
- 
-        STEP 2 - Complete Data Extraction:
-        List ALL data points in this format:
-        [Chart Title] Series/Category: Exact Value (Unit)
- 
-        STEP 3 - Comprehensive Description:
-        Provide a detailed summary that mentions ALL specific numbers, trends, and key findings from the visuals.
- 
-        IMPORTANT: You MUST extract and list EVERY single data point visible. Do not summarize or approximate.`;
-
-function buildVisionPrompt(pageCount: number): string {
-  if (pageCount <= 1) {
-    return VISION_PROMPT;
-  }
-
-  return `${VISION_PROMPT}
-
-The message includes ${pageCount} page images. Apply the instructions above independently to EACH page image.
-Start each page's output with a line exactly in the form: --- Page <pageNumber> ---
-Use the page number from the label before that image.`;
 }
 
 export function chunkPageNumbers(
@@ -190,7 +154,7 @@ async function describeImageBatch(
     body: JSON.stringify({
       model: env.QWEN_VISION_MODEL,
       messages: [{ role: 'user', content }],
-      max_tokens: Math.min(20_000, 4096 * pages.length),
+      max_tokens: Math.min(20_000, Math.max(8192, 8192 * pages.length)),
     }),
     retriesPerUrl: 1,
     timeout: visionRequestTimeoutMs(pages.length),
