@@ -5,7 +5,7 @@ import PptxRenderer from 'pptx-browser';
 
 export const MAX_IMAGE_DOCUMENT_PAGES = 100;
 /** Render page images with the long edge scaled to this many pixels. */
-export const RENDER_TARGET_LONG_EDGE = 1024;
+export const RENDER_TARGET_LONG_EDGE = 1536;
 
 export function scaleToLongEdge(
   width: number,

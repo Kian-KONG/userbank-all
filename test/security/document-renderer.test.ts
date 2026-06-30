@@ -14,9 +14,9 @@ const MINIMAL_PDF = Buffer.from(
 );
 
 test('dimensionsToLongEdge scales the longer side to the target', () => {
-  assert.deepEqual(dimensionsToLongEdge(16, 9), { width: 1024, height: 576 });
-  assert.deepEqual(dimensionsToLongEdge(4, 3), { width: 1024, height: 768 });
-  assert.deepEqual(dimensionsToLongEdge(9, 16), { width: 576, height: 1024 });
+  assert.deepEqual(dimensionsToLongEdge(16, 9), { width: 1536, height: 864 });
+  assert.deepEqual(dimensionsToLongEdge(4, 3), { width: 1536, height: 1152 });
+  assert.deepEqual(dimensionsToLongEdge(9, 16), { width: 864, height: 1536 });
   assert.equal(scaleToLongEdge(612, 792), RENDER_TARGET_LONG_EDGE / 792);
 });
 
