@@ -5,6 +5,8 @@ import { constants } from 'node:fs';
 import type { DocumentSourceFormat } from './document-renderer.js';
 
 const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge');
+const TEXT_SOURCE_EXTENSIONS = ['txt', 'md', 'html', 'htm', 'csv', 'json'] as const;
+export type TextSourceExtension = typeof TEXT_SOURCE_EXTENSIONS[number];
 
 function sourceKey(groupId: string, documentId: string, format: DocumentSourceFormat): string {
   return `knowledge/${groupId}/${documentId}/source/original.${format}`;
@@ -51,20 +53,67 @@ export async function readDocumentSource(
   }
 }
 
+function textSourceKey(groupId: string, documentId: string, ext: TextSourceExtension): string {
+  return `knowledge/${groupId}/${documentId}/source/original.${ext}`;
+}
+
+export async function storeTextSource(
+  groupId: string,
+  documentId: string,
+  buffer: Buffer,
+  ext: TextSourceExtension,
+): Promise<string> {
+  const key = textSourceKey(groupId, documentId, ext);
+  if (!isOssEnabled()) {
+    const path = localPath(key);
+    await mkdir(join(path, '..'), { recursive: true });
+    await writeFile(path, buffer);
+    return `local://${key}`;
+  }
+  const client = getOssClient();
+  await client.put(key, buffer);
+  return key;
+}
+
+export async function readTextSource(
+  groupId: string,
+  documentId: string,
+  ext: TextSourceExtension,
+): Promise<Buffer | null> {
+  const key = textSourceKey(groupId, documentId, ext);
+  try {
+    if (!isOssEnabled()) {
+      await access(localPath(key), constants.F_OK);
+      return readFile(localPath(key));
+    }
+    const client = getOssClient();
+    const result = await client.get(key);
+    return result.content as Buffer;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteSourceKey(key: string): Promise<void> {
+  try {
+    if (!isOssEnabled()) {
+      await unlink(localPath(key));
+    } else {
+      await getOssClient().delete(key);
+    }
+  } catch {
+    // ignore missing source blobs
+  }
+}
+
 export async function deleteDocumentSource(
   groupId: string,
   documentId: string,
 ): Promise<void> {
   for (const ext of ['pdf', 'pptx'] as const) {
-    const key = sourceKey(groupId, documentId, ext);
-    try {
-      if (!isOssEnabled()) {
-        await unlink(localPath(key));
-      } else {
-        await getOssClient().delete(key);
-      }
-    } catch {
-      // ignore missing source blobs
-    }
+    await deleteSourceKey(sourceKey(groupId, documentId, ext));
+  }
+  for (const ext of TEXT_SOURCE_EXTENSIONS) {
+    await deleteSourceKey(textSourceKey(groupId, documentId, ext));
   }
 }

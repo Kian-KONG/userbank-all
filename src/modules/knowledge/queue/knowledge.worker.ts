@@ -4,7 +4,7 @@ import { indexText } from '../indexer/text-indexer.js';
 import { indexImage, INDEXING_CANCELLED_ERROR } from '../indexer/image-indexer.js';
 import { renderDocumentBufferIncremental, getDocumentBufferPageCount } from '../indexer/document-renderer.js';
 import { uploadPageImage, listPageImageNumbers, countPageImages } from '../indexer/oss-storage.js';
-import { readDocumentSource } from '../indexer/document-source-storage.js';
+import { readDocumentSource, readTextSource, type TextSourceExtension } from '../indexer/document-source-storage.js';
 import {
   updateDocumentStatus,
   markPartialIndexingProgress,
@@ -20,10 +20,19 @@ import { bumpKnowledgeGroupVersion } from '../knowledge-cache.js';
 import { db } from '../../../plugins/db.js';
 import { knowledgeChunks } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
-import { unlink, access, readFile } from 'node:fs/promises';
+import { unlink, access, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import os from 'node:os';
 import { env } from '../../../config/env.js';
 
-interface TextJobData { documentId: string; filePath: string; groupId: string; }
+interface TextJobData {
+  documentId: string;
+  groupId: string;
+  filePath?: string;
+  useStoredSource?: boolean;
+  fileExt?: TextSourceExtension;
+}
 interface ImageJobData { documentId: string; groupId: string; pageCount: number; }
 interface DocumentImageJobData {
   documentId: string;
@@ -33,6 +42,29 @@ interface DocumentImageJobData {
   useStoredSource?: boolean;
 }
 type JobData = TextJobData | ImageJobData | DocumentImageJobData;
+
+async function resolveTextJobFilePath(
+  tData: TextJobData,
+  documentId: string,
+): Promise<string | null> {
+  if (tData.useStoredSource) {
+    const ext = tData.fileExt ?? 'txt';
+    const stored = await readTextSource(tData.groupId, documentId, ext);
+    if (!stored) return null;
+    const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
+    await writeFile(tmpFile, stored);
+    return tmpFile;
+  }
+
+  const filePath = tData.filePath;
+  if (!filePath) return null;
+  try {
+    await access(filePath);
+    return filePath;
+  } catch {
+    return null;
+  }
+}
 
 function jobFilePath(job: Job<JobData>): string | undefined {
   if (job.name === 'knowledge-index-text') {
@@ -186,9 +218,12 @@ async function processJob(job: Job<JobData>) {
 
   if (jobName === 'knowledge-index-text') {
     const tData = job.data as TextJobData;
-    const filePath = tData.filePath;
-    try { await access(filePath); } catch {
-      await markFailed(documentId, `Temp file not found: ${filePath}`);
+    const filePath = await resolveTextJobFilePath(tData, documentId);
+    if (!filePath) {
+      const detail = tData.useStoredSource
+        ? 'Original text source file not found'
+        : `Temp file not found: ${tData.filePath ?? '(none)'}`;
+      await markFailed(documentId, detail);
       return;
     }
 
@@ -231,7 +266,7 @@ async function processJob(job: Job<JobData>) {
     let uploadedCount = 0;
 
     let buffer: Buffer;
-    if (dData.useStoredSource) {
+    if (dData.useStoredSource || !filePath) {
       const stored = await readDocumentSource(dData.groupId, documentId, dData.format);
       if (!stored) {
         await markFailed(documentId, 'Original document source file not found');
@@ -239,17 +274,17 @@ async function processJob(job: Job<JobData>) {
       }
       buffer = stored;
     } else {
-      if (!filePath) {
-        await markFailed(documentId, 'No source file path provided');
-        return;
-      }
       try {
         await access(filePath);
+        buffer = await readFile(filePath);
       } catch {
-        await markFailed(documentId, `Temp file not found: ${filePath}`);
-        return;
+        const stored = await readDocumentSource(dData.groupId, documentId, dData.format);
+        if (!stored) {
+          await markFailed(documentId, `Temp file not found: ${filePath}`);
+          return;
+        }
+        buffer = stored;
       }
-      buffer = await readFile(filePath);
     }
 
     const expectedPageCount = await getDocumentBufferPageCount(buffer, dData.format);

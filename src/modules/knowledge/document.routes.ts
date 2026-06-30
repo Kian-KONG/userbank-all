@@ -23,7 +23,11 @@ import {
   hasPageImage,
   deleteDocumentFiles,
 } from './indexer/oss-storage.js';
-import { storeDocumentSource } from './indexer/document-source-storage.js';
+import {
+  storeDocumentSource,
+  storeTextSource,
+  type TextSourceExtension,
+} from './indexer/document-source-storage.js';
 import { hashFileContent } from './content-hash.js';
 import { findDuplicateUpload } from './document-dedup.js';
 import {
@@ -36,10 +40,6 @@ import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
 import { getQueue } from '../../plugins/queue.js';
 import { KNOWLEDGE_INDEX_JOB_OPTIONS, enqueueImageDocumentJob } from './queue/knowledge-jobs.js';
-import { randomUUID } from 'node:crypto';
-import { writeFile, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import os from 'node:os';
 import { db } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 import { knowledgeDocuments } from './db/schema.js';
@@ -166,15 +166,13 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: 'Unsupported file type for text upload' });
     }
 
-    const ext = data.filename.split('.').pop() || 'bin';
-    const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
+    const ext = (data.filename.split('.').pop() || 'bin').toLowerCase();
     const buffer = await data.toBuffer();
     if (buffer.length > MAX_TEXT_UPLOAD_BYTES) {
       return reply.status(413).send({
         error: `File too large. Maximum size is ${MAX_TEXT_UPLOAD_BYTES / (1024 * 1024)} MB.`,
       });
     }
-    await writeFile(tmpFile, buffer);
 
     const contentHash = hashFileContent(buffer);
     const duplicate = await findDuplicateUpload({
@@ -184,7 +182,6 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       sourceType: 'text',
     });
     if (duplicate) {
-      await unlink(tmpFile).catch(() => {});
       return reply.send({
         taskId: duplicate.document.id,
         skipped: true,
@@ -196,17 +193,19 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     let docId: string | null = null;
     try {
       docId = await createDocument(data.filename, 'text', orgId, user.sub, buffer.length, contentHash);
+      await storeTextSource(orgId, docId, buffer, ext as TextSourceExtension);
       await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
-        filePath: tmpFile,
         groupId: orgId,
+        useStoredSource: true,
+        fileExt: ext,
       }, KNOWLEDGE_INDEX_JOB_OPTIONS);
       return reply.send({ taskId: docId, message: 'Document queued for text indexing' });
     } catch (err) {
       if (docId) {
+        await deleteDocumentFiles(orgId, docId).catch(() => {});
         await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
       }
-      await unlink(tmpFile).catch(() => {});
       throw err;
     }
   });
@@ -304,12 +303,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         continue;
       }
 
-      const ext = upload.format === 'pdf' ? 'pdf' : 'pptx';
-      const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
       let docId: string | null = null;
 
       try {
-        await writeFile(tmpFile, upload.buffer);
         docId = await createDocument(
           upload.filename,
           'image',
@@ -321,9 +317,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         await storeDocumentSource(orgId, docId, upload.buffer, upload.format);
         await enqueueImageDocumentJob({
           documentId: docId,
-          filePath: tmpFile,
           groupId: orgId,
           format: upload.format,
+          useStoredSource: true,
         });
         tasks.push({
           taskId: docId,
@@ -335,7 +331,6 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           await deleteDocumentFiles(orgId, docId).catch(() => {});
           await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId)).catch(() => {});
         }
-        await unlink(tmpFile).catch(() => {});
         rejected.push({
           filename: upload.filename,
           error: err instanceof Error ? err.message : String(err),
