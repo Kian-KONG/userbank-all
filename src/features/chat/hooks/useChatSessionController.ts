@@ -85,6 +85,8 @@ export function useChatSessionController() {
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [defaultRouteResolved, setDefaultRouteResolved] = useState(false);
   const loadedConversationIdRef = useRef<string | null>(null);
+  const loadRequestSeqRef = useRef(0);
+  const loadAbortControllerRef = useRef<AbortController | null>(null);
   const syncedPersonaQueryRef = useRef<string | null>(null);
   const shouldAutoLoadLatestRef = useRef(false);
   const chatMessages = useChatStore((state) => state.messages);
@@ -122,6 +124,15 @@ export function useChatSessionController() {
   const styleForPersonaIds = (personaIds: string[]): InterviewStyle | null =>
     resolveStyleFromPersonaSegments(personaIds, getPersonaSegment);
 
+  const cancelInFlightConversationLoad = () => {
+    loadRequestSeqRef.current += 1;
+    if (loadAbortControllerRef.current) {
+      loadAbortControllerRef.current.abort();
+      loadAbortControllerRef.current = null;
+    }
+    setLoadingConversation(false);
+  };
+
   useEffect(() => {
     if (personas.length === 0 || selectedPersonaIds.length === 0) return;
     const validIds = selectedPersonaIds.filter((id) => personas.some((p) => p.id === id));
@@ -153,6 +164,7 @@ export function useChatSessionController() {
   useEffect(() => {
     if (!chatConversationId || convId === chatConversationId || selectedPersonaIds.length === 0) return;
 
+    loadedConversationIdRef.current = chatConversationId;
     navigate(`${ROUTES.PERSONA_CHAT}/${chatConversationId}${buildPersonaQuery(selectedPersonaIds)}`, {
       replace: true,
     });
@@ -167,12 +179,19 @@ export function useChatSessionController() {
     if (urlIds.length > 0 && isValidPersonaIds(urlIds)) {
       if (personaQuery !== syncedPersonaQueryRef.current) {
         syncedPersonaQueryRef.current = personaQuery;
-        shouldAutoLoadLatestRef.current = true;
-        setSelectedPersonaIds(urlIds);
+        const activeDraft = useChatStore.getState().draftConversation;
+        if (activeDraft) {
+          shouldAutoLoadLatestRef.current = false;
+          setSelectedPersonaIdsSilent(urlIds);
+          setInterviewStyle(activeDraft.style);
+        } else {
+          shouldAutoLoadLatestRef.current = true;
+          setSelectedPersonaIds(urlIds);
+          const style = styleForPersonaIds(urlIds);
+          if (style) setInterviewStyle(style);
+        }
         setActiveConversationId(null);
         loadedConversationIdRef.current = null;
-        const style = styleForPersonaIds(urlIds);
-        if (style) setInterviewStyle(style);
       }
       return;
     }
@@ -225,6 +244,14 @@ export function useChatSessionController() {
   ]);
 
   const loadConversationSession = async (conversationId: string) => {
+    const requestId = ++loadRequestSeqRef.current;
+
+    if (loadAbortControllerRef.current) {
+      loadAbortControllerRef.current.abort();
+    }
+    const loadAbortController = new AbortController();
+    loadAbortControllerRef.current = loadAbortController;
+
     const conversation = conversations.find((item) => item.id === conversationId);
     setLoadingConversation(true);
     setConversationError(null);
@@ -238,10 +265,21 @@ export function useChatSessionController() {
         syncedPersonaQueryRef.current = personaIds.length === 1
           ? personaIds[0]
           : personaIds.join(',');
-        setSelectedPersonaIds(personaIds);
+        setSelectedPersonaIdsSilent(personaIds);
       }
 
-      const messages = await fetchConversationMessages(queryClient, conversationId);
+      navigate(`${ROUTES.PERSONA_CHAT}/${conversationId}${buildPersonaQuery(personaIds)}`, {
+        replace: true,
+      });
+
+      const messages = await fetchConversationMessages(
+        queryClient,
+        conversationId,
+        loadAbortController.signal,
+      );
+
+      if (requestId !== loadRequestSeqRef.current) return;
+
       const loadedMessages = toChatMessages(messages);
       loadChatMessages(loadedMessages, conversationId, conversation?.title, personaIds);
       setActiveConversationId(conversationId);
@@ -249,16 +287,20 @@ export function useChatSessionController() {
       if (conversation) {
         setInterviewStyle(resolveConversationStyleForTrack(conversation, getPersonaSegment));
       }
-
-      navigate(`${ROUTES.PERSONA_CHAT}/${conversationId}${buildPersonaQuery(personaIds)}`, {
-        replace: true,
-      });
     } catch (e) {
+      if (requestId !== loadRequestSeqRef.current) return;
+      if (loadAbortController.signal.aborted) return;
+
       loadedConversationIdRef.current = null;
       setConversationError(getErrorMessage(e, 'Failed to load the conversation.'));
       throw e;
     } finally {
-      setLoadingConversation(false);
+      if (loadAbortControllerRef.current === loadAbortController) {
+        loadAbortControllerRef.current = null;
+      }
+      if (requestId === loadRequestSeqRef.current) {
+        setLoadingConversation(false);
+      }
     }
   };
 
@@ -296,10 +338,17 @@ export function useChatSessionController() {
   ]);
 
   useEffect(() => {
-    if (isInitializing || !convId || loadedConversationIdRef.current === convId) return;
+    if (isInitializing || loadingConversation || !convId || loadedConversationIdRef.current === convId) return;
+
+    const store = useChatStore.getState();
+    if (store.conversationId === convId && store.messages.length > 0) {
+      loadedConversationIdRef.current = convId;
+      setActiveConversationId(convId);
+      return;
+    }
 
     void loadConversationSession(convId).catch(() => undefined);
-  }, [convId, isInitializing]);
+  }, [convId, isInitializing, loadingConversation]);
 
   const handleSelectPersona = (id: string, options?: { clearMessages?: boolean }) => {
     if (!personas.some((p) => p.id === id)) return;
@@ -323,6 +372,9 @@ export function useChatSessionController() {
 
   const handleSelectConversation = async (id: string) => {
     if (loadingConversation || activeConversationId === id) return;
+
+    cancelInFlightConversationLoad();
+    loadedConversationIdRef.current = id;
 
     try {
       await loadConversationSession(id);
@@ -361,12 +413,14 @@ export function useChatSessionController() {
   const handleTrackSelect = (personaIds: string[], style: InterviewStyle) => {
     if (!isValidPersonaIds(personaIds)) return;
 
+    cancelInFlightConversationLoad();
     setConversationError(null);
     setInterviewStyle(style);
     setSelectedPersonaIds(personaIds);
     clearMessages();
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;
+    shouldAutoLoadLatestRef.current = true;
     syncedPersonaQueryRef.current = personaIds.length === 1
       ? personaIds[0]
       : personaIds.join(',');
@@ -376,7 +430,9 @@ export function useChatSessionController() {
   const handleNewConversation = (style: InterviewStyle, personaIds: string[]) => {
     if (!isValidPersonaIds(personaIds)) return;
 
+    cancelInFlightConversationLoad();
     setConversationError(null);
+    shouldAutoLoadLatestRef.current = false;
     startDraftConversation(personaIds, style);
     setActiveConversationId(null);
     loadedConversationIdRef.current = null;

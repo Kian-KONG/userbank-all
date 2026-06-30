@@ -169,8 +169,8 @@ class ApiClient {
     return list.map((item) => mapConversation(item as Record<string, unknown>));
   }
 
-  async getConversationMessages(id: string): Promise<ConversationMessage[]> {
-    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/messages')));
+  async getConversationMessages(id: string, signal?: AbortSignal): Promise<ConversationMessage[]> {
+    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/messages')), { signal });
     await this.ensureOk(res, 'Failed to load the conversation.');
     return res.json();
   }

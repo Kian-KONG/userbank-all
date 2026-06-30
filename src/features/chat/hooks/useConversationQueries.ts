@@ -32,12 +32,14 @@ export function useConversationMessagesQuery(id: string | undefined, enabled = t
 export async function fetchConversationMessages(
   queryClient: ReturnType<typeof useQueryClient>,
   id: string,
+  signal?: AbortSignal,
 ): Promise<ConversationMessage[]> {
   const queryKeys = getOrgQueryKeys();
 
   return queryClient.fetchQuery({
     queryKey: queryKeys.conversationMessages(id),
-    queryFn: () => apiClient.getConversationMessages(id),
+    queryFn: () => apiClient.getConversationMessages(id, signal),
+    ...(signal ? { signal } : {}),
   });
 }
 
