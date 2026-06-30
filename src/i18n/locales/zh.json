@@ -425,6 +425,10 @@
   "knowledge": {
     "pageTitle": "知识库",
     "subtitle": "上传文档，管理知识库。",
+    "layoutSubtitle": "上传纯文本文件或 PDF/PowerPoint 文档。PDF 和演示文稿的每一页会在服务器端渲染后再索引。",
+    "textEntryTab": "文本上传",
+    "documentEntryTab": "PDF 与演示文稿",
+    "documentFileTooLarge": "每个文件不得超过 100 MB。",
     "emptyTitle": "暂无文件",
     "emptyTextTitle": "暂无文本文档，请在上方上传文件。",
     "emptyImageTitle": "暂无 PDF 或演示文稿，请在上方上传文件。",

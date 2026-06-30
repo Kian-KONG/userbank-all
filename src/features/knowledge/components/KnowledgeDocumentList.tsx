@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { canManageKnowledgeDocument, isLegacyOrphanDocument, isRetryableImageDocument, resolveDocumentPageTotal, showImageIndexProgress, imageIndexErrorMessageClass } from '@/lib/knowledge-document';
+import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, resolveDocumentPageTotal, showImageIndexProgress, imageIndexErrorMessageClass } from '@/lib/knowledge-document';
 import type { KnowledgeDocument } from '@/types/knowledge';
 import {
   AlertCircle,
@@ -193,7 +193,7 @@ function DocumentRow({
               {showImageIndexProgress(doc) && (
                 <Badge variant="outline" className="text-[10px] h-5">
                   {t('knowledge.indexProgress', {
-                    indexed: doc.indexedChunkPages ?? 0,
+                    indexed: effectiveIndexedPages(doc),
                     total: resolveDocumentPageTotal(doc),
                     defaultValue: '{{indexed}}/{{total}} pages indexed',
                   })}

@@ -30,6 +30,13 @@ export function resolveDocumentPageTotal(
   return total != null && total > 0 ? total : undefined;
 }
 
+/** Vision and embed phases report different counters; show whichever is further along. */
+export function effectiveIndexedPages(
+  doc: Pick<KnowledgeDocument, 'indexedDescPages' | 'indexedChunkPages'>,
+): number {
+  return Math.max(doc.indexedDescPages ?? 0, doc.indexedChunkPages ?? 0);
+}
+
 export function showImageIndexProgress(
   doc: Pick<KnowledgeDocument, 'sourceType' | 'status' | 'pageCount' | 'expectedPageCount'>,
 ): boolean {

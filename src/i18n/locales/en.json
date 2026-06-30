@@ -425,6 +425,10 @@
   "knowledge": {
     "pageTitle": "Knowledge Base",
     "subtitle": "Upload documents and manage your knowledge base.",
+    "layoutSubtitle": "Upload plain-text files or PDF/PowerPoint documents. PDF and presentation pages are rendered on the server after upload.",
+    "textEntryTab": "Text Entry",
+    "documentEntryTab": "PDF & Presentations",
+    "documentFileTooLarge": "Each file must be 100 MB or smaller.",
     "emptyTitle": "No files yet",
     "emptyTextTitle": "No text documents yet. Upload a file above.",
     "emptyImageTitle": "No PDF or presentation documents yet. Upload a file above.",

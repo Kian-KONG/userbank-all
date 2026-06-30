@@ -17,6 +17,7 @@ import { duplicateSkipMessage, findDuplicateDocumentInList } from '@/lib/knowled
 import {
   isLegacyPptFile,
   isSupportedImageDocument,
+  MAX_DOCUMENT_UPLOAD_BYTES,
 } from '@/lib/document-upload-utils';
 import { ROUTES } from '@/constants';
 import type { KnowledgeDocumentStatusResponse } from '@/types/knowledge';
@@ -209,6 +210,15 @@ export function KnowledgeImageEntryPage() {
       setSelectedFiles([]);
       setValidationError(
         t('knowledge.unsupportedDocumentType', 'Please select PDF or PowerPoint (.pptx) files only.'),
+      );
+      return;
+    }
+
+    const tooLarge = list.filter((file) => file.size > MAX_DOCUMENT_UPLOAD_BYTES);
+    if (tooLarge.length > 0) {
+      setSelectedFiles([]);
+      setValidationError(
+        t('knowledge.documentFileTooLarge', 'Each file must be 100 MB or smaller.'),
       );
       return;
     }

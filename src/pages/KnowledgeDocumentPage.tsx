@@ -7,7 +7,7 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
-import { canManageKnowledgeDocument, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
+import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
 import { Markdown } from '@/components/Markdown';
 import { knowledgeEntryPath } from '@/lib/knowledge-routes';
 import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
@@ -357,12 +357,39 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
       )}
 
       {(!lazyLoad || expanded) && (
-      <div className={lazyLoad ? 'space-y-4' : 'flex flex-col md:flex-row gap-4'}>
+      <div className="flex flex-col md:flex-row gap-4">
         {lazyLoad ? (
           <>
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
+            <div className="w-full md:w-1/2 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">{leftLabel}</p>
               {loadError && <ErrorMessage message={loadError} />}
+              {!imageUrl && !imageLoading && !imageRequested && (
+                <Button type="button" variant="outline" size="sm" onClick={handleLoadPreview}>
+                  <ImageIcon className="h-4 w-4 mr-1.5" />
+                  {t('knowledge.loadPagePreview')}
+                </Button>
+              )}
+              {imageLoading && (
+                <div className="flex items-center justify-center h-32 border rounded-sm bg-muted/30">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  <span className="ml-2 text-sm text-muted-foreground">{t('knowledge.loadingPreview')}</span>
+                </div>
+              )}
+              {imageUrl && (
+                <img
+                  src={imageUrl}
+                  alt={`Page ${page.pageNumber}`}
+                  className="w-full rounded-sm border bg-muted/20"
+                />
+              )}
+              {imageRequested && !imageLoading && !imageUrl && contentLoaded && (
+                <p className="text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30">
+                  Page image not available.
+                </p>
+              )}
+            </div>
+            <div className="w-full md:w-1/2 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">{rightLabel}</p>
               {contentLoaded ? (
                 <EditableChunkContent
                   content={content}
@@ -375,33 +402,6 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
                 <Skeleton className="h-48 w-full" />
               )}
             </div>
-            {!imageUrl && !imageLoading && !imageRequested && (
-              <Button type="button" variant="outline" size="sm" onClick={handleLoadPreview}>
-                <ImageIcon className="h-4 w-4 mr-1.5" />
-                {t('knowledge.loadPagePreview')}
-              </Button>
-            )}
-            {imageLoading && (
-              <div className="flex items-center justify-center h-32 border rounded-sm bg-muted/30">
-                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-sm text-muted-foreground">{t('knowledge.loadingPreview')}</span>
-              </div>
-            )}
-            {imageUrl && (
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">{leftLabel}</p>
-                <img
-                  src={imageUrl}
-                  alt={`Page ${page.pageNumber}`}
-                  className="w-full rounded-sm border bg-muted/20"
-                />
-              </div>
-            )}
-            {imageRequested && !imageLoading && !imageUrl && contentLoaded && (
-              <p className="text-sm text-muted-foreground border rounded-sm p-3 bg-muted/30">
-                Page image not available.
-              </p>
-            )}
           </>
         ) : (
         <>
@@ -609,7 +609,7 @@ export function KnowledgeDocumentPage() {
                 {showImageIndexProgress(doc) && (
                   <span className="text-xs text-muted-foreground">
                     {t('knowledge.indexProgress', {
-                      indexed: doc.indexedChunkPages ?? 0,
+                      indexed: effectiveIndexedPages(doc),
                       total: doc.pageCount,
                       defaultValue: '{{indexed}}/{{total}} pages indexed',
                     })}

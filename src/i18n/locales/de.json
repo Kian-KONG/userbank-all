@@ -425,6 +425,10 @@
   "knowledge": {
     "pageTitle": "Wissensbasis",
     "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
+    "layoutSubtitle": "Lade Textdateien oder PDF-/PowerPoint-Dokumente hoch. PDF- und Präsentationsseiten werden nach dem Upload serverseitig gerendert.",
+    "textEntryTab": "Text",
+    "documentEntryTab": "PDF & Präsentationen",
+    "documentFileTooLarge": "Jede Datei darf höchstens 100 MB groß sein.",
     "emptyTitle": "Noch keine Dateien",
     "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
     "uploadButton": "Dateien hochladen",

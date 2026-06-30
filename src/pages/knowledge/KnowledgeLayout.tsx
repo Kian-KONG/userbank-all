@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { FileText, Image as ImageIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { FileText, FileStack } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { cn } from '@/lib/utils';
 
@@ -13,12 +14,14 @@ function tabClassName(isActive: boolean): string {
 }
 
 export function KnowledgeLayout() {
+  const { t } = useTranslation();
+
   return (
     <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto">
       <div className="mb-6">
-        <h1 className="text-[1.25rem] font-bold">Knowledge Base</h1>
+        <h1 className="text-[1.25rem] font-bold">{t('knowledge.pageTitle')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Upload text or image-based documents to your knowledge base.
+          {t('knowledge.layoutSubtitle')}
         </p>
       </div>
 
@@ -28,14 +31,14 @@ export function KnowledgeLayout() {
           className={({ isActive }) => tabClassName(isActive)}
         >
           <FileText className="h-4 w-4 inline mr-1.5" />
-          Text Entry
+          {t('knowledge.textEntryTab')}
         </NavLink>
         <NavLink
           to={ROUTES.KNOWLEDGE_IMAGE}
           className={({ isActive }) => tabClassName(isActive)}
         >
-          <ImageIcon className="h-4 w-4 inline mr-1.5" />
-          Image Entry
+          <FileStack className="h-4 w-4 inline mr-1.5" />
+          {t('knowledge.documentEntryTab')}
         </NavLink>
       </div>
 

@@ -1,5 +1,6 @@
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import { createHttpError } from '@/lib/errors';
+import { effectiveIndexedPages } from '@/lib/knowledge-document';
 import type {
   KnowledgeDocument,
   KnowledgeDocumentDetail,
@@ -75,8 +76,9 @@ function indexingProgress(
   maxWaitMs: number,
 ): number {
   const total = status.expectedPageCount ?? status.pageCount;
-  if (total && status.indexedChunkPages != null && total > 0) {
-    return Math.min(95, (status.indexedChunkPages / total) * 100);
+  const indexed = effectiveIndexedPages(status);
+  if (total && indexed > 0 && total > 0) {
+    return Math.min(95, (indexed / total) * 100);
   }
   return Math.min(90, (elapsedMs / maxWaitMs) * 90);
 }

@@ -16,7 +16,7 @@ export const API_ENDPOINTS = {
   SKILLS: '/skills',
   // Documents (Knowledge Base)
   DOCUMENTS: '/documents',
-  DOCUMENTS_UPLOAD: '/documents/upload',
+  // Upload endpoints: /documents/upload/text, /documents/upload/document (see knowledge-client.ts)
   DOCUMENTS_STATUS: '/documents/status',
   DOCUMENTS_DIAGNOSTICS: '/documents/diagnostics',
   // Product projects (idea testing)
