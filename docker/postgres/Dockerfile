@@ -28,4 +28,5 @@ RUN set -eux; \
   && rm -rf /tmp/pg_textsearch \
   && apt-get purge -y build-essential git postgresql-server-dev-17 \
   && apt-get autoremove -y \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/* \
+  && echo "shared_preload_libraries = 'pg_textsearch'" >> /usr/share/postgresql/postgresql.conf.sample

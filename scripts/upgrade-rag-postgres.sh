@@ -46,6 +46,25 @@ fi
 
 echo "Ensuring extensions in rag_backend..."
 docker compose "${compose_args[@]}" exec -T postgres \
+  psql -U postgres -d rag_backend -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_textsearch';"
+docker compose "${compose_args[@]}" restart postgres
+
+ready=false
+for _ in $(seq 1 30); do
+  if docker compose "${compose_args[@]}" exec -T postgres pg_isready -U postgres -d rag_backend >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 2
+done
+
+if [[ "$ready" != true ]]; then
+  echo "postgres did not become ready after preload restart" >&2
+  docker compose "${compose_args[@]}" logs --tail=80 postgres
+  exit 1
+fi
+
+docker compose "${compose_args[@]}" exec -T postgres \
   psql -U postgres -d rag_backend -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
 docker compose "${compose_args[@]}" exec -T postgres \
   psql -U postgres -d rag_backend -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_textsearch;"

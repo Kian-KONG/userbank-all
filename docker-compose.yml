@@ -10,6 +10,7 @@ services:
         APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
     image: ${POSTGRES_IMAGE_REF:-userbank-postgres:17-pgvector-pgtextsearch}
     restart: unless-stopped
+    command: ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]
     ports:
       - "5432:5432"
     environment:
