@@ -6,12 +6,13 @@
 
 | 源 | 配置方式 | 文件 |
 |---|---|---|
-| npm | `.npmrc` | `userbank-api/.npmrc`、`userbank-web/.npmrc` |
-| Docker 基础镜像 | `ARG BASE_REGISTRY` | `Dockerfile` |
-| Docker Compose | `DOCKER_MIRROR` env | `.env` |
-| Docker 镜像推送 | `DOCKER_REGISTRY` env | `scripts/build-images.sh` 默认 `userbank` |
+| npm | `.npmrc`（Docker build 会 COPY 进镜像） | `userbank-api/.npmrc`、`userbank-web/.npmrc` |
+| Debian apt | `APT_MIRROR` build-arg | `Dockerfile`、`docker/postgres/Dockerfile` |
+| Docker Hub 拉取/基础镜像 | `DOCKER_MIRROR` + `*_IMAGE_REF` | `.env.prod`、`.env.staging`、`.env` |
+| Web 构建基础镜像 | `WEB_BASE_REGISTRY` | compose build args → `userbank-web/Dockerfile` |
+| API 构建 Node 基础镜像 | `NODE_IMAGE_REF` | compose build args → `Dockerfile` |
+| RAG Postgres 基础镜像 | `PGVECTOR_BASE_IMAGE` | compose build args → `docker/postgres/Dockerfile` |
 | K8s 镜像拉取 | `kustomization.yaml` images | `k8s/base/kustomization.yaml` |
-| kubectl/minikube | `curl` 直接下载 | — |
 
 ## 三套配置对照
 
@@ -21,9 +22,10 @@
 
 | 源 | 默认值 | 如何启用 |
 |---|---|---|
-| npm | `https://registry.npmmirror.com/` | `.npmrc` 已配好 |
-| Docker 基础镜像 | `docker.m.daocloud.io` | `.env` → `DOCKER_MIRROR=docker.m.daocloud.io` |
-| kubectl | 阿里云 OSS 镜像 | 见下方下载命令 |
+| npm | `https://registry.npmmirror.com/` | `.npmrc` 已配好；Docker build 会 COPY |
+| Debian apt | `mirrors.aliyun.com` | `APT_MIRROR`（compose 默认已设） |
+| Docker Hub 镜像 | `docker.m.daocloud.io` | `.env.prod` / `.env.staging` / `.env` 已配 `DOCKER_MIRROR` |
+| GHCR（Logto） | DaoCloud 代理路径 | `LOGTO_IMAGE_REF=docker.m.daocloud.io/ghcr.io/logto-io/logto:…` |
 
 ### aliyun（阿里云 ACK / ACR）
 
@@ -61,41 +63,56 @@ registry=https://registry.npmmirror.com/
 
 `userbank-web/.npmrc` 同上。
 
-### 2. Docker 基础镜像
+Docker 构建时会 `COPY .npmrc`，容器内 `npm ci` 同样走 npmmirror。
 
-Dockerfile 第一行声明了 `ARG BASE_REGISTRY=docker.io`，FROM 引用 `${BASE_REGISTRY}/library/node:...`。
+### 2. Debian apt
 
-```bash
-# cn / aliyun
-docker build --build-arg BASE_REGISTRY=docker.m.daocloud.io -t xxx .
+API 与 RAG Postgres 自定义镜像在 `apt-get` 前将 Debian 源替换为 `APT_MIRROR`（默认 `mirrors.aliyun.com`）：
 
-# global（默认）
-docker build .
+```env
+APT_MIRROR=mirrors.aliyun.com
 ```
 
-`scripts/build-images.sh` 自动传入 `BASE_REGISTRY`：
+### 3. Docker 基础镜像
+
+`userbank-web/Dockerfile` 使用 `BASE_REGISTRY`（compose 传入 `WEB_BASE_REGISTRY` 或 `DOCKER_MIRROR`）。
+
+API `Dockerfile` 使用 `NODE_IMAGE_REF`（compose 传入，默认可带 `DOCKER_MIRROR` 前缀）。
+
 ```bash
-BASE_REGISTRY=docker.m.daocloud.io ./scripts/build-images.sh
-# 或 export 为环境变量
+# cn / aliyun — 已在 .env.prod.example 写好
+DOCKER_MIRROR=docker.m.daocloud.io
+NODE_IMAGE_REF=docker.m.daocloud.io/library/node:24.11.1-bookworm-slim
+WEB_BASE_REGISTRY=docker.m.daocloud.io
+PGVECTOR_BASE_IMAGE=docker.m.daocloud.io/pgvector/pgvector:pg17-bookworm
+LOGTO_IMAGE_REF=docker.m.daocloud.io/ghcr.io/logto-io/logto:1.29.0
+
+# global — 清空 DOCKER_MIRROR，改回 docker.io / ghcr.io 直链
 ```
 
-### 3. docker-compose
+### 4. docker-compose
 
-`.env` 中的 `DOCKER_MIRROR` 被 `docker-compose.yml` 引用：
+`.env` / `.env.prod` / `.env.staging` 中的 `DOCKER_MIRROR` 被各 compose 文件引用：
 
 ```yaml
-image: ${DOCKER_MIRROR:-docker.io}/postgres:17.5-alpine
-image: ${DOCKER_MIRROR:-docker.io}/redis:7-alpine
+image: ${REDIS_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/redis:7.4.1-alpine}
 ```
 
 ```env
-# .env — cn / aliyun
+# cn / aliyun — .env.prod.example / .env.staging.example 已默认
 DOCKER_MIRROR=docker.m.daocloud.io
 
-# global: 不设置，默认 docker.io
+# global: DOCKER_MIRROR= 或不设置，并使用 docker.io/* 完整 refs
 ```
 
-### 4. K8s 镜像拉取
+**single-host / staging deploy** 读取 `.env.prod` / `.env.staging`，无需在脚本里单独传参：
+
+```bash
+bash scripts/deploy-single-host.sh
+bash scripts/deploy-staging.sh
+```
+
+### 5. K8s 镜像拉取
 
 `k8s/base/kustomization.yaml`：
 ```yaml
@@ -111,7 +128,7 @@ images:
 DOCKER_REGISTRY=registry.cn-hangzhou.aliyuncs.com/usebank ./scripts/build-images.sh
 ```
 
-### 5. kubectl / minikube 下载
+### 6. kubectl / minikube 下载
 
 ```bash
 # cn / aliyun — 阿里云 OSS 镜像
@@ -147,7 +164,18 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 
 ## 快速配置
 
-### cn 开发环境
+### cn single-host / staging 部署
+
+```bash
+# 1. 从 example 复制 env（已含 DOCKER_MIRROR / APT_MIRROR / 各 *_IMAGE_REF）
+cp .env.prod.example .env.prod      # 或 .env.staging.example → .env.staging
+
+# 2. 部署（compose 自动用 env 里的镜像源）
+bash scripts/deploy-single-host.sh
+bash scripts/deploy-staging.sh
+```
+
+### cn 本地开发
 
 ```bash
 # 1. npm 源（.npmrc 已配好）
@@ -178,9 +206,6 @@ kubectl apply -k k8s/overlays/ack
 ### global 部署
 
 ```bash
-# .npmrc 改为 registry.npmjs.org（或删除该文件）
-# .env 中 DOCKER_MIRROR 留空或设 docker.io
-# BASE_REGISTRY 不传，默认 docker.io
-
-DOCKER_REGISTRY=docker.io/myorg ./scripts/build-images.sh
+# .npmrc 改为 registry.npmjs.org
+# .env.prod 中 DOCKER_MIRROR= 且 *_IMAGE_REF 改回 docker.io / ghcr.io 直链
 ```

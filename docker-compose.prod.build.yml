@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        NODE_IMAGE_REF: ${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
+        NODE_IMAGE_REF: ${NODE_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/node:24.11.1-bookworm-slim}
         APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
     image: ${APP_IMAGE_REF:-userbank/api:local}
 
@@ -21,4 +21,5 @@ services:
         VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-https://www.userbank.tech}
         VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
         VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-https://www.userbank.tech/api}
+        BASE_REGISTRY: ${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}
     image: ${WEB_IMAGE_REF:-userbank/web:local}

@@ -18,6 +18,9 @@ services:
     build:
       context: ./docker/postgres
       dockerfile: Dockerfile
+      args:
+        PGVECTOR_IMAGE: ${PGVECTOR_BASE_IMAGE:-docker.io/pgvector/pgvector:pg17-bookworm}
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
     image: ${POSTGRES_IMAGE_REF:-userbank-postgres:17-pgvector-pgtextsearch}
     restart: unless-stopped
     environment:
@@ -35,7 +38,7 @@ services:
 
   postgres-logto:
     profiles: ["full"]
-    image: ${POSTGRES_LOGTO_IMAGE_REF:-postgres:17.5-alpine}
+    image: ${POSTGRES_LOGTO_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_DB: logto
@@ -51,7 +54,7 @@ services:
 
   redis:
     profiles: ["full"]
-    image: ${REDIS_IMAGE_REF:-redis:7.4.1-alpine}
+    image: ${REDIS_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/redis:7.4.1-alpine}
     restart: unless-stopped
     volumes:
       - redis_data:/data
@@ -157,7 +160,7 @@ services:
 
   nginx:
     profiles: ["full", "cloud"]
-    image: ${NGINX_IMAGE_REF:-nginx:1.27.5-alpine}
+    image: ${NGINX_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/nginx:1.27.5-alpine}
     restart: unless-stopped
     ports:
       - "${NGINX_HTTP_PORT:-80}:80"
@@ -185,7 +188,7 @@ services:
 
   tunnel:
     profiles: ["tunnel"]
-    image: ${CLOUDFLARED_IMAGE_REF:-cloudflare/cloudflared:2026.5.0}
+    image: ${CLOUDFLARED_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/cloudflare/cloudflared:2026.5.0}
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
     command: tunnel run

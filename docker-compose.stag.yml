@@ -21,7 +21,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        - NODE_IMAGE_REF=${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
+        - NODE_IMAGE_REF=${NODE_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/node:24.11.1-bookworm-slim}
         - APT_MIRROR=${APT_MIRROR:-mirrors.aliyun.com}
         - GIT_SHA=${GIT_SHA:-unknown}
         - BUILD_TIME=${BUILD_TIME:-unknown}
@@ -82,6 +82,7 @@ services:
         VITE_LOGTO_REDIRECT: ${STAGING_REDIRECT:-https://test.userbank.tech/callback}
         VITE_LOGTO_POST_LOGOUT_REDIRECT: ${STAGING_POST_LOGOUT:-https://test.userbank.tech}
         VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-https://www.userbank.tech/api}
+        BASE_REGISTRY: ${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
@@ -96,7 +97,7 @@ services:
         condition: service_healthy
 
   nginx-stag:
-    image: ${NGINX_IMAGE_REF:-nginx:1.27.5-alpine}
+    image: ${NGINX_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/nginx:1.27.5-alpine}
     restart: unless-stopped
     ports:
       - "${STAGING_NGINX_PORT:-8081}:80"

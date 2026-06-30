@@ -1,7 +1,22 @@
 # PostgreSQL 17 with pgvector and pg_textsearch (BM25) for hybrid RAG.
-FROM pgvector/pgvector:pg17-bookworm
+ARG PGVECTOR_IMAGE=docker.io/pgvector/pgvector:pg17-bookworm
+FROM ${PGVECTOR_IMAGE}
 
-RUN apt-get update \
+ARG APT_MIRROR=mirrors.aliyun.com
+
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i \
+        -e "s|deb.debian.org|${APT_MIRROR}|g" \
+        -e "s|security.debian.org|${APT_MIRROR}|g" \
+        /etc/apt/sources.list.d/debian.sources; \
+    elif [ -f /etc/apt/sources.list ]; then \
+      sed -i \
+        -e "s|deb.debian.org|${APT_MIRROR}|g" \
+        -e "s|security.debian.org|${APT_MIRROR}|g" \
+        /etc/apt/sources.list; \
+    fi; \
+    apt-get update \
   && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
