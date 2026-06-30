@@ -17,7 +17,6 @@ import {
   countIndexedChunkPagesInRange,
 } from '../document.service.js';
 import { bumpKnowledgeGroupVersion } from '../knowledge-cache.js';
-import { enqueueImageIndexJob } from './knowledge-jobs.js';
 import { db } from '../../../plugins/db.js';
 import { knowledgeChunks } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -287,7 +286,6 @@ async function processJob(job: Job<JobData>) {
           documentId,
           `${message} (${uploadedCount}/${expectedPageCount} page images saved; use Continue to resume)`,
         );
-        await enqueueImageIndexJob(documentId, dData.groupId, uploadedCount);
         if (filePath && isFinalJobAttempt(job)) {
           await unlink(filePath).catch(() => {});
         }

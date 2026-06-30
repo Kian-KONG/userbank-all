@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import {
   chunkPageNumbers,
   describeImageBatchWithDowngrade,
+  formatVisionDescription,
   isValidCheckpointedDescription,
   parseBatchVisionResponse,
   pendingPagesInBatch,
+  stripVisionDescMarker,
+  VISION_DESC_FORMAT_VERSION,
   VISION_PAGES_PER_REQUEST,
 } from '../../src/modules/knowledge/indexer/image-indexer.js';
 import { resolveVisionPagesPerRequest, clampVisionPagesPerRequest } from '../../src/modules/knowledge/indexer/vision-config.js';
@@ -26,7 +29,26 @@ test('pendingPagesInBatch skips pages with saved vision output', () => {
   assert.deepEqual(pendingPagesInBatch([6, 7, 8], completed), [6, 7, 8]);
 });
 
-test('parseBatchVisionResponse maps pages by pageNumber', () => {
+test('parseBatchVisionResponse returns prose for a single page', () => {
+  const raw = 'STEP 1 - Chart/Table Identification:\n- Type: bar chart\n\nSTEP 2 - Complete Data Extraction:\nRevenue Q1: 5.2 million (USD)';
+  const texts = parseBatchVisionResponse(raw, [1]);
+  assert.equal(texts.length, 1);
+  assert.equal(texts[0], raw);
+});
+
+test('parseBatchVisionResponse splits multi-page prose by page markers', () => {
+  const raw = [
+    '--- Page 1 ---',
+    'page one extraction',
+    '--- Page 2 ---',
+    'page two extraction',
+  ].join('\n');
+  const texts = parseBatchVisionResponse(raw, [1, 2]);
+  assert.equal(texts[0], 'page one extraction');
+  assert.equal(texts[1], 'page two extraction');
+});
+
+test('parseBatchVisionResponse maps legacy JSON pages by pageNumber', () => {
   const raw = JSON.stringify({
     pages: [
       { pageNumber: 2, summary: 'page two', visuals: [] },
@@ -46,7 +68,15 @@ test('parseBatchVisionResponse accepts fenced JSON', () => {
   assert.match(texts[0], /"pageNumber":3/);
 });
 
-test('parseBatchVisionResponse throws when a page is missing', () => {
+test('parseBatchVisionResponse throws when a multi-page section is missing', () => {
+  const raw = '--- Page 1 ---\nonly page one';
+  assert.throws(
+    () => parseBatchVisionResponse(raw, [1, 2]),
+    /missing description for page 2/,
+  );
+});
+
+test('parseBatchVisionResponse throws when legacy JSON page is missing', () => {
   const raw = JSON.stringify({
     pages: [{ pageNumber: 1, summary: 'only one', visuals: [] }],
   });
@@ -56,19 +86,35 @@ test('parseBatchVisionResponse throws when a page is missing', () => {
   );
 });
 
-test('isValidCheckpointedDescription accepts long plain text', () => {
-  assert.equal(isValidCheckpointedDescription('x'.repeat(20)), true);
-  assert.equal(isValidCheckpointedDescription('too short'), false);
+test('formatVisionDescription and stripVisionDescMarker round-trip', () => {
+  const body = 'STEP 1 - Chart/Table Identification:\nDetailed extraction text here.';
+  const formatted = formatVisionDescription(body);
+  assert.match(formatted, /^<!-- vision-format:v1 -->\n/);
+  assert.equal(stripVisionDescMarker(formatted), body);
+  assert.equal(stripVisionDescMarker(body), body);
 });
 
-test('isValidCheckpointedDescription accepts structured JSON fields', () => {
+test('isValidCheckpointedDescription requires current format marker and body length', () => {
+  assert.equal(VISION_DESC_FORMAT_VERSION, 1);
+  const validBody = 'x'.repeat(20);
+  assert.equal(isValidCheckpointedDescription(formatVisionDescription(validBody)), true);
+  assert.equal(isValidCheckpointedDescription(validBody), false);
+  assert.equal(isValidCheckpointedDescription(formatVisionDescription('too short')), false);
+  assert.equal(
+    isValidCheckpointedDescription(`<!-- vision-format:v0 -->\n${validBody}`),
+    false,
+  );
+});
+
+test('isValidCheckpointedDescription rejects legacy plain text and JSON checkpoints', () => {
+  assert.equal(isValidCheckpointedDescription('x'.repeat(20)), false);
   assert.equal(
     isValidCheckpointedDescription(JSON.stringify({ summary: 'ok', visuals: [] })),
-    true,
+    false,
   );
   assert.equal(
     isValidCheckpointedDescription(JSON.stringify({ pages: [{ pageNumber: 1 }] })),
-    true,
+    false,
   );
   assert.equal(isValidCheckpointedDescription(JSON.stringify({ foo: 'bar' })), false);
 });

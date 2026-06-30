@@ -1,4 +1,5 @@
 import { isOssEnabled, getOssClient, checkOssConnectivity } from '../../../plugins/oss.js';
+import { stripVisionDescMarker } from './vision-desc-format.js';
 import { writeFile, mkdir, readFile, unlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -258,7 +259,11 @@ export async function getDocumentPageFullText(
   documentId: string,
   pageNumber: number,
 ): Promise<string> {
-  return getChunkText(doc.groupId, documentId, pageNumber, pageTextSuffix(doc.sourceType));
+  const raw = await getChunkText(doc.groupId, documentId, pageNumber, pageTextSuffix(doc.sourceType));
+  if (doc.sourceType === 'image') {
+    return stripVisionDescMarker(raw);
+  }
+  return raw;
 }
 
 export async function uploadPageImage(

@@ -8,6 +8,18 @@ import {
   resolveVisionPagesPerRequest,
   visionRequestTimeoutMs,
 } from './vision-config.js';
+import {
+  formatVisionDescription,
+  isValidCheckpointedDescription,
+  stripVisionDescMarker,
+} from './vision-desc-format.js';
+
+export {
+  VISION_DESC_FORMAT_VERSION,
+  formatVisionDescription,
+  isValidCheckpointedDescription,
+  stripVisionDescMarker,
+} from './vision-desc-format.js';
 
 /** Default pages per Qwen vision API request (tests and chunkPageNumbers default). */
 export const VISION_PAGES_PER_REQUEST = DEFAULT_VISION_PAGES_PER_REQUEST;
@@ -22,52 +34,42 @@ export interface ImageIndexProgress {
   indexedChunkPages: number;
 }
 
-const PAGE_VISUAL_SCHEMA = `\`\`\`json
-{
-  "visuals": [
-    {
-      "type": "...",
-      "title": "...",
-      "axes": {"x": "...", "y": "...", "unit": "..."},
-      "legend": ["..."],
-      "data": [
-        {"series": "...", "category": "...", "value": "exact numeric with unit"}
-      ]
-    }
-  ],
-  "summary": "A concise paragraph that highlights key trends and mentions ALL specific numbers from the visuals."
+const VISION_PROMPT = `You are a data extraction expert analyzing a page from a PDF document.
+        Your task is to extract ALL text and data from the charts/tables/images on this page with maximum precision.
+ 
+        CRITICAL INSTRUCTIONS:
+        1. Identify ALL charts, tables, or figures on the page.
+        2. Extract EVERY single data point with its EXACT value - do NOT skip any.
+        3. Use EXACT numerical values as shown (e.g., "5.2 million", "37.5%").
+        4. Preserve original units, axes labels, and legends.
+        5. If there is regular text on the page, summarize it briefly.
+ 
+        STEP 1 - Chart/Table Identification:
+        For each visual element found:
+        - Type: (bar chart, line chart, table, etc.)
+        - Title/Caption:
+        - Axes and Legends:
+ 
+        STEP 2 - Complete Data Extraction:
+        List ALL data points in this format:
+        [Chart Title] Series/Category: Exact Value (Unit)
+ 
+        STEP 3 - Comprehensive Description:
+        Provide a detailed summary that mentions ALL specific numbers, trends, and key findings from the visuals.
+ 
+        IMPORTANT: You MUST extract and list EVERY single data point visible. Do not summarize or approximate.`;
+
+function buildVisionPrompt(pageCount: number): string {
+  if (pageCount <= 1) {
+    return VISION_PROMPT;
+  }
+
+  return `${VISION_PROMPT}
+
+The message includes ${pageCount} page images. Apply the instructions above independently to EACH page image.
+Start each page's output with a line exactly in the form: --- Page <pageNumber> ---
+Use the page number from the label before that image.`;
 }
-\`\`\``;
-
-const BATCH_VISION_PROMPT = `You are an expert at extracting structured data from images of PDF pages containing charts, tables, and figures.
-
-**Task:**
-For EACH labeled page image below, extract every visible data point from all charts, tables, and figures on that page.
-Ignore non-data text (e.g., headers, footers, narrative paragraphs) unless it directly labels the visuals.
-
-**Instructions (repeat for every page):**
-1. For each visual element, provide:
-   - **Type** (bar chart, line chart, pie chart, table, scatter plot, etc.)
-   - **Title** (if present)
-   - **Axis labels & units** (for charts) or **column headers** (for tables)
-   - **Legend categories** (if any)
-
-2. Return ONE JSON object with a "pages" array. Each item must include "pageNumber" matching the label before the image, plus the per-page schema:
-
-\`\`\`json
-{
-  "pages": [
-    {
-      "pageNumber": 1,
-      "visuals": [ ... ],
-      "summary": "..."
-    }
-  ]
-}
-\`\`\`
-
-Per-page content must follow this schema:
-${PAGE_VISUAL_SCHEMA}`;
 
 export function chunkPageNumbers(
   pageCount: number,
@@ -105,12 +107,37 @@ export function extractJsonFromModelText(raw: string): unknown {
 }
 
 export function parseBatchVisionResponse(raw: string, expectedPageNumbers: number[]): string[] {
-  const parsed = extractJsonFromModelText(raw) as {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new Error('Vision response empty');
+  }
+
+  if (expectedPageNumbers.length === 1) {
+    return [trimmed];
+  }
+
+  const bySection = new Map<number, string>();
+  const sectionPattern = /--- Page (\d+) ---\s*([\s\S]*?)(?=--- Page \d+ ---|$)/g;
+  for (const match of trimmed.matchAll(sectionPattern)) {
+    bySection.set(Number(match[1]), match[2].trim());
+  }
+
+  if (bySection.size > 0) {
+    return expectedPageNumbers.map((pageNumber) => {
+      const text = bySection.get(pageNumber);
+      if (!text) {
+        throw new Error(`Vision response missing description for page ${pageNumber}`);
+      }
+      return text;
+    });
+  }
+
+  const parsed = extractJsonFromModelText(trimmed) as {
     pages?: Array<Record<string, unknown> & { pageNumber?: unknown }>;
   };
 
   if (!parsed?.pages || !Array.isArray(parsed.pages)) {
-    throw new Error('Vision response missing pages array');
+    throw new Error('Vision response missing page sections');
   }
 
   const byPage = new Map<number, string>();
@@ -129,24 +156,6 @@ export function parseBatchVisionResponse(raw: string, expectedPageNumbers: numbe
   });
 }
 
-export function isValidCheckpointedDescription(content: string): boolean {
-  const trimmed = content.trim();
-  if (trimmed.length >= 20) {
-    return true;
-  }
-
-  try {
-    const parsed = extractJsonFromModelText(trimmed) as Record<string, unknown>;
-    return (
-      typeof parsed === 'object'
-      && parsed !== null
-      && ('pages' in parsed || 'summary' in parsed || 'visuals' in parsed)
-    );
-  } catch {
-    return false;
-  }
-}
-
 async function assertShouldContinue(shouldContinue?: () => Promise<boolean>): Promise<void> {
   if (!shouldContinue || await shouldContinue()) {
     return;
@@ -160,7 +169,7 @@ async function describeImageBatch(
   const content: Array<
     | { type: 'text'; text: string }
     | { type: 'image_url'; image_url: { url: string } }
-  > = [{ type: 'text', text: BATCH_VISION_PROMPT }];
+  > = [{ type: 'text', text: buildVisionPrompt(pages.length) }];
 
   for (const page of pages) {
     content.push({ type: 'text', text: `--- Page ${page.pageNumber} ---` });
@@ -256,9 +265,10 @@ async function persistIndexedPage(
   text: string,
   precomputedVector?: number[],
 ): Promise<void> {
+  const bodyText = stripVisionDescMarker(text);
   let vector = precomputedVector;
   if (!vector) {
-    const vectors = await embed([text]);
+    const vectors = await embed([bodyText]);
     if (!vectors?.[0]) {
       throw new Error(`Embedding failed for page ${pageNumber}`);
     }
@@ -275,7 +285,7 @@ async function persistIndexedPage(
   await upsertChunk(documentId, groupId, {
     pageNumber,
     sourcePageNumber: pageNumber,
-    content: text,
+    content: bodyText,
     embedding: vector,
     textOssKey,
     imageOssKey: resolveImageOssKey(groupId, documentId, pageNumber),
@@ -309,8 +319,9 @@ export async function indexImage(
       const descriptions = await describeImageBatchWithDowngrade(batchPages);
       for (let i = 0; i < pendingVision.length; i++) {
         const pageNumber = pendingVision[i];
-        texts[pageNumber - 1] = descriptions[i];
-        await uploadChunkText(groupId, documentId, pageNumber, descriptions[i], IMAGE_DESC_SUFFIX);
+        const formatted = formatVisionDescription(descriptions[i]);
+        texts[pageNumber - 1] = formatted;
+        await uploadChunkText(groupId, documentId, pageNumber, formatted, IMAGE_DESC_SUFFIX);
         visionCompleted.add(pageNumber);
       }
     }
@@ -330,7 +341,7 @@ export async function indexImage(
       return { pageNumber, text };
     });
 
-    const vectors = await embed(embedInputs.map(input => input.text));
+    const vectors = await embed(embedInputs.map(input => stripVisionDescMarker(input.text)));
     if (!vectors || vectors.length !== embedInputs.length) {
       throw new Error(`Embedding failed for pages ${pendingEmbed.join(', ')}`);
     }
