@@ -1,5 +1,4 @@
 import { FastifyInstance } from 'fastify';
-import { logtoMiddleware } from './logto.js';
 import { signout, SignoutError } from './signout.service.js';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -13,7 +12,8 @@ function extractBearerToken(header: string | undefined): string | null {
 }
 
 export async function signoutRoutes(app: FastifyInstance) {
-  app.post('/auth/signout', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+  // No JWT verification — logout should revoke even expired access tokens.
+  app.post('/auth/signout', async (request, reply) => {
     const token = extractBearerToken(request.headers.authorization);
     if (!token) {
       return reply.status(401).send({ error: 'Missing authorization token' });

@@ -12,25 +12,30 @@ export class SignoutError extends Error {
 }
 
 async function revokeLogtoToken(token: string): Promise<void> {
-  const clientId = env.LOGTO_APP_ID;
-  const clientSecret = env.LOGTO_APP_SECRET;
-  if (!clientId || !clientSecret) {
-    throw new SignoutError(
-      'LOGTO_APP_ID and LOGTO_APP_SECRET are required for token revocation',
-      500,
-    );
+  const clientId = env.LOGTO_APP_ID.trim();
+  const clientSecret = env.LOGTO_APP_SECRET.trim();
+  if (!clientId) {
+    throw new SignoutError('LOGTO_APP_ID is required for token revocation', 500);
   }
 
   const url = `${env.LOGTO_ENDPOINT}/oidc/revocation`;
-  const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  };
+  const bodyParams = new URLSearchParams({ token });
+
+  if (clientSecret) {
+    const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+    headers.Authorization = `Basic ${credentials}`;
+  } else {
+    // Public clients (SPA) have no secret — RFC 7009 allows client_id in the body.
+    bodyParams.set('client_id', clientId);
+  }
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${credentials}`,
-    },
-    body: `token=${encodeURIComponent(token)}`,
+    headers,
+    body: bodyParams.toString(),
     signal: AbortSignal.timeout(env.LOGTO_JWKS_TIMEOUT_MS),
   });
 
