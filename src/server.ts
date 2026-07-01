@@ -33,6 +33,7 @@ function logStartupBanner(): void {
   console.info(`[startup] database=${redactConnectionUrl(env.DATABASE_URL)}`);
   console.info(`[startup] redis=${redactConnectionUrl(env.REDIS_URL)}`);
   console.info(`[startup] vector_dim=${env.VECTOR_STORE_DIMENSION}`);
+  console.info(`[startup] max_image_document_pages=${env.MAX_IMAGE_DOCUMENT_PAGES}`);
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {

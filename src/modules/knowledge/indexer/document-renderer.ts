@@ -2,8 +2,9 @@ import { readFile } from 'node:fs/promises';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createCanvas } from '@napi-rs/canvas';
 import PptxRenderer from 'pptx-browser';
+import { env } from '../../../config/env.js';
 
-export const MAX_IMAGE_DOCUMENT_PAGES = 255;
+export const MAX_IMAGE_DOCUMENT_PAGES = env.MAX_IMAGE_DOCUMENT_PAGES;
 /** Render page images with the long edge scaled to this many pixels. */
 export const RENDER_TARGET_LONG_EDGE = 1536;
 

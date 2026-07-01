@@ -28,7 +28,7 @@
     "hc-emea": {
       "pack": "hc-emea",
       "chatModelLab": true,
-      "fileUpload": true,
+      "fileUpload": false,
       "label": "HC EMEA"
     }
   },

@@ -80,6 +80,8 @@ const envSchema = z.object({
 
   // Knowledge V2
   VISION_PAGES_PER_REQUEST: z.coerce.number().default(1),
+  /** Max PDF/PPTX pages accepted for server-side render + vision indexing. */
+  MAX_IMAGE_DOCUMENT_PAGES: z.coerce.number().int().min(1).max(500).default(255),
   /** Base HTTP timeout (ms) for one Qwen vision batch request. */
   VISION_REQUEST_TIMEOUT_MS: z.coerce.number().default(300_000),
   QWEN_VISION_MODEL: z.string().default('qwen3.7-plus'),
