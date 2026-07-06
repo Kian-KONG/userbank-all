@@ -1,0 +1,38 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
+    embedding_api_key: str = ""
+    embedding_model: str = "text-embedding-v3"
+
+    reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
+    reranker_api_key: str = ""
+    reranker_model: str = "qwen3-rerank"
+
+    llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
+    llm_api_key: str = ""
+    llm_model: str = "deepseek-v4-pro"
+
+    deepread_enabled: bool = True
+    deepread_retrieval: str = "bm25"
+
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_collection_prefix: str = "knowledge"
+    vector_dimension: int = 1024
+
+    search_top_k: int = 10
+    search_rerank_enabled: bool = True
+    search_rerank_top_k: int = 5
+    search_score_threshold: float = 0.3
+
+    host: str = "0.0.0.0"
+    port: int = 8760
+
+    mineru_model_config: str = "~/mineru.json"
+    mineru_python: str = "python3"
+
+    model_config = {"env_file": ".env", "env_prefix": ""}
+
+
+settings = Settings()
