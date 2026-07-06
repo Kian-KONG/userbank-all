@@ -8,6 +8,9 @@ from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
 from src.services.mineru import MineruService
 from src.services.deepread import DeepReadService
+from src.services.bm25 import Bm25Service
+
+_bm25_service: Bm25Service | None = None
 
 
 def get_settings() -> Settings:
@@ -32,3 +35,10 @@ def get_mineru(settings: Settings = Depends(get_settings)) -> MineruService:
 
 def get_deepread(settings: Settings = Depends(get_settings)) -> DeepReadService:
     return DeepReadService(settings)
+
+
+def get_bm25(qdrant: QdrantService = Depends(get_qdrant)) -> Bm25Service:
+    global _bm25_service
+    if _bm25_service is None:
+        _bm25_service = Bm25Service(_settings, qdrant)
+    return _bm25_service

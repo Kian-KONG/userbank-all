@@ -7,6 +7,7 @@ class SearchRequest(BaseModel):
     filters: dict | None = None
     top_k: int | None = None
     rerank_enabled: bool | None = None
+    hybrid_enabled: bool | None = True
 
 
 class SearchHit(BaseModel):
