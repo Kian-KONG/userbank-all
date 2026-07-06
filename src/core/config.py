@@ -5,10 +5,12 @@ class Settings(BaseSettings):
     embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
     embedding_api_key: str = ""
     embedding_model: str = "text-embedding-v3"
+    embedding_timeout: int = 120
 
     reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
     reranker_api_key: str = ""
     reranker_model: str = "qwen3-rerank"
+    reranker_timeout: int = 120
 
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""
@@ -19,6 +21,7 @@ class Settings(BaseSettings):
 
     qdrant_url: str = "http://localhost:6333"
     qdrant_collection_prefix: str = "knowledge"
+    qdrant_timeout: int = 30
     vector_dimension: int = 1024
 
     search_top_k: int = 10
@@ -31,6 +34,7 @@ class Settings(BaseSettings):
 
     mineru_model_config: str = "~/mineru.json"
     mineru_python: str = "python3"
+    mineru_timeout: int = 600
 
     model_config = {"env_file": ".env", "env_prefix": ""}
 

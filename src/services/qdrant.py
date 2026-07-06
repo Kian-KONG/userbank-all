@@ -2,15 +2,19 @@ import uuid
 
 from qdrant_client import QdrantClient, models
 
-from src.config import settings
+from src.core.config import Settings
 
 
 class QdrantService:
-    def __init__(self) -> None:
-        self.client = QdrantClient(settings.qdrant_url)
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self.client = QdrantClient(
+            url=settings.qdrant_url,
+            timeout=settings.qdrant_timeout,
+        )
 
     def _collection_name(self, group_id: str) -> str:
-        return f"{settings.qdrant_collection_prefix}_{group_id}"
+        return f"{self._settings.qdrant_collection_prefix}_{group_id}"
 
     def ensure_collection(self, group_id: str) -> None:
         name = self._collection_name(group_id)
@@ -19,7 +23,7 @@ class QdrantService:
             self.client.create_collection(
                 collection_name=name,
                 vectors_config=models.VectorParams(
-                    size=settings.vector_dimension,
+                    size=self._settings.vector_dimension,
                     distance=models.Distance.COSINE,
                 ),
             )
@@ -74,22 +78,22 @@ class QdrantService:
                     )
                 ]
             )
-        hits = self.client.search(
+        result = self.client.query_points(
             collection_name=name,
-            query_vector=vector,
-            limit=top_k or settings.search_top_k,
+            query=vector,
+            limit=top_k or self._settings.search_top_k,
             query_filter=filter_,
         )
         return [
             {
-                "chunk_id": h.payload.get("chunk_id", h.id),
-                "document_id": h.payload.get("document_id"),
-                "page_number": h.payload.get("page_number"),
-                "text": h.payload.get("text", ""),
-                "score": h.score,
+                "chunk_id": p.payload.get("chunk_id", p.id),
+                "document_id": p.payload.get("document_id"),
+                "page_number": p.payload.get("page_number"),
+                "text": p.payload.get("text", ""),
+                "score": p.score,
                 "metadata": {
                     k: v
-                    for k, v in h.payload.items()
+                    for k, v in p.payload.items()
                     if k
                     not in (
                         "chunk_id",
@@ -99,7 +103,7 @@ class QdrantService:
                     )
                 },
             }
-            for h in hits
+            for p in result.points
         ]
 
     def delete_document(self, group_id: str, document_id: str) -> int:
@@ -117,7 +121,4 @@ class QdrantService:
                 )
             ),
         )
-        return result.status.count if hasattr(result, "status") else 0
-
-
-qdrant = QdrantService()
+        return 1 if result.status in ("completed", "acknowledged") else 0

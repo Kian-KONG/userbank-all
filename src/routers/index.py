@@ -1,29 +1,34 @@
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 
-from src.services.qdrant_service import qdrant
-from src.services.mineru_service import parse_pdf
-from src.services.embedding_service import embed_texts
+from src.core.dependencies import get_qdrant, get_mineru, get_embedding
+from src.core.exceptions import BadRequestError, ExternalServiceError
+from src.schemas.index import IndexDocumentResponse, DeleteResponse
+from src.services.qdrant import QdrantService
+from src.services.mineru import MineruService
+from src.services.embedding import EmbeddingService
 
 router = APIRouter(prefix="/index", tags=["index"])
 
 
-@router.post("/document")
+@router.post("/document", response_model=IndexDocumentResponse)
 async def index_document(
     file: UploadFile = File(...),
     document_id: str = Form(...),
     group_id: str = Form(...),
+    qdrant: QdrantService = Depends(get_qdrant),
+    mineru: MineruService = Depends(get_mineru),
+    embedding: EmbeddingService = Depends(get_embedding),
 ):
     pdf_bytes = await file.read()
     if not pdf_bytes:
-        raise HTTPException(400, "Empty file")
+        raise BadRequestError("Empty file")
     if not document_id or not group_id:
-        raise HTTPException(400, "document_id and group_id are required")
+        raise BadRequestError("document_id and group_id are required")
 
     try:
-        result = await parse_pdf(pdf_bytes)
+        result = await mineru.parse(pdf_bytes)
     except RuntimeError as e:
-        raise HTTPException(502, str(e))
+        raise ExternalServiceError(str(e))
 
     pages = result["pages"]
     chunk_count = 0
@@ -33,28 +38,32 @@ async def index_document(
         if not text:
             continue
         try:
-            vectors = await embed_texts([text])
+            vectors = await embedding.embed([text])
             if vectors:
-                qdrant.upsert(group_id, document_id, page["page_number"], text, vectors[0])
+                qdrant.upsert(
+                    group_id, document_id, page["page_number"], text, vectors[0]
+                )
                 chunk_count += 1
         except Exception:
             continue
 
-    return JSONResponse(
-        {
-            "document_id": document_id,
-            "page_count": len(pages),
-            "chunk_count": chunk_count,
-        }
+    return IndexDocumentResponse(
+        document_id=document_id,
+        page_count=len(pages),
+        chunk_count=chunk_count,
     )
 
 
-@router.delete("/{collection}/{document_id}")
-async def delete_document(collection: str, document_id: str):
+@router.delete("/{collection}/{document_id}", response_model=DeleteResponse)
+async def delete_document(
+    collection: str,
+    document_id: str,
+    qdrant: QdrantService = Depends(get_qdrant),
+):
     if not document_id:
-        raise HTTPException(400, "document_id is required")
+        raise BadRequestError("document_id is required")
     try:
         deleted = qdrant.delete_document(collection, document_id)
-        return JSONResponse({"deleted_count": deleted})
+        return DeleteResponse(deleted_count=deleted)
     except Exception as e:
-        raise HTTPException(502, str(e))
+        raise ExternalServiceError(str(e))

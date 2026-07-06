@@ -1,26 +1,26 @@
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends
 
-from src.services.reranker_service import rerank
+from src.core.dependencies import get_reranker
+from src.core.exceptions import BadRequestError, ExternalServiceError
+from src.schemas.rerank import RerankRequest, RerankResponse, RerankResult
+from src.services.reranker import RerankerService
 
 router = APIRouter(prefix="/rerank", tags=["rerank"])
 
 
-class RerankRequest(BaseModel):
-    query: str
-    documents: list[dict]
-    model: str | None = None
-
-
-@router.post("")
-async def rerank_endpoint(body: RerankRequest):
+@router.post("", response_model=RerankResponse)
+async def rerank(
+    body: RerankRequest,
+    reranker: RerankerService = Depends(get_reranker),
+):
     if not body.query.strip():
-        raise HTTPException(400, "Empty query")
+        raise BadRequestError("Empty query")
     if not body.documents:
-        raise HTTPException(400, "Empty documents")
+        raise BadRequestError("Empty documents")
     try:
-        results = await rerank(body.query, body.documents, body.model)
-        return JSONResponse({"results": results})
+        results = await reranker.rerank(body.query, body.documents, body.model)
+        return RerankResponse(
+            results=[RerankResult(**r) for r in results]
+        )
     except Exception as e:
-        raise HTTPException(502, str(e))
+        raise ExternalServiceError(str(e))
