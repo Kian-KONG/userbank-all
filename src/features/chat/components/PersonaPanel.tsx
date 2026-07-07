@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
-import { usePersonaDocumentsQuery } from '@/features/persona/hooks/usePersonaDocumentQueries';
+import { useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
@@ -28,8 +28,8 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   const interviewStyle = useChatStore((s) => s.interviewStyle);
   const personaAudience = audienceStyleForPersona(persona, interviewStyle);
   const traits = persona.traits;
-  const documentsQuery = usePersonaDocumentsQuery(persona.id);
-  const documents = documentsQuery.data ?? [];
+  const knowledgeQuery = useAllKnowledgeDocuments();
+  const knowledgeDocuments = knowledgeQuery.data ?? [];
   const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
   const news = newsQuery.data ?? [];
   const newsLoading = newsQuery.isPending;
@@ -63,11 +63,14 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   }, [traits, persona]);
 
   const theyKnowItems = useMemo(() => {
-    if (documents.length === 0) {
+    const indexed = knowledgeDocuments.filter(
+      (doc) => doc.status === 'completed' || doc.status === 'partial',
+    );
+    if (indexed.length === 0) {
       return [];
     }
 
-    const sorted = [...documents].sort(
+    const sorted = [...indexed].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
     return sorted.map((doc) => ({
@@ -75,7 +78,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
       text: doc.filename,
       date: formatNewsDate(doc.createdAt),
     }));
-  }, [documents]);
+  }, [knowledgeDocuments]);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">
@@ -136,10 +139,10 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
 
         <section className="mt-6">
           <h3 className="text-sm font-bold mb-3">{t('chat.theyKnow.title')}</h3>
-          {documentsQuery.isPending && (
+          {knowledgeQuery.isPending && (
             <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
           )}
-          {!documentsQuery.isPending && theyKnowItems.length === 0 && (
+          {!knowledgeQuery.isPending && theyKnowItems.length === 0 && (
             <p className="text-xs text-muted-foreground">{t('chat.theyKnow.empty')}</p>
           )}
           <ul className="space-y-2">

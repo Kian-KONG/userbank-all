@@ -168,7 +168,7 @@
     },
     "theyKnow": {
       "title": "Sie wissen",
-      "empty": "Noch keine Einträge. Ergänzen Sie Präferenzen oder Ziele im Persona-Profil.",
+      "empty": "Noch keine indexierten Wissensdokumente. Laden Sie Dateien in der Wissensbibliothek hoch.",
       "mock1": "Branchentrends und Wettbewerbslandschaft",
       "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"
     },

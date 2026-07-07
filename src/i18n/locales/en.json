@@ -168,7 +168,7 @@
     },
     "theyKnow": {
       "title": "They Know",
-      "empty": "No entries yet. Add preferences or goals in the persona profile.",
+      "empty": "No knowledge documents indexed yet. Upload files in the Knowledge Library.",
       "mock1": "Industry trends and competitive landscape",
       "mock2": "Customer pain points in enterprise mobility"
     },

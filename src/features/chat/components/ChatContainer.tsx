@@ -273,7 +273,7 @@ export function ChatContainer({
         </div>
       </header>
 
-      <div ref={scrollRef} className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
+      <div ref={scrollRef} className="relative flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
         {loadingConversation && (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner />

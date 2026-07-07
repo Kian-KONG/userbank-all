@@ -163,8 +163,8 @@ export function ConversationList({
   }, [activeTrackKey]);
 
   useEffect(() => {
-    activeTrackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [activeTrackKey, expandedTrackKey]);
+    activeTrackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }, [activeTrackKey]);
 
   useConversationPreviewPrefetch(
     recordedConversations,
@@ -188,7 +188,7 @@ export function ConversationList({
   };
 
   const handleSelect = async (id: string) => {
-    if (loadingConversation || activeConversationId === id) return;
+    if (activeConversationId === id) return;
     await onSelect(id);
   };
 
@@ -317,6 +317,7 @@ export function ConversationList({
             )}
             {trackConversations.map((conv) => {
               const isActive = activeConversationId === conv.id;
+              const isLoadingActive = loadingConversation && isActive;
               const conversationTitle = resolveConversationTitle(conv.title, t('chat.newConversation'));
               const answerPreview = getAnswerPreview(
                 conv,
@@ -335,10 +336,10 @@ export function ConversationList({
                   <button
                     type="button"
                     onClick={() => handleSelect(conv.id)}
-                    disabled={loadingConversation}
+                    disabled={isLoadingActive}
                     className={cn(
                       'flex min-w-0 flex-1 items-center gap-2 text-left transition-colors',
-                      loadingConversation && 'opacity-60 cursor-not-allowed',
+                      isLoadingActive && 'opacity-60 cursor-wait',
                     )}
                   >
                     <span className="w-11 shrink-0 self-center text-center text-[10px] text-foreground">
@@ -353,7 +354,7 @@ export function ConversationList({
                       </p>
                     </div>
                   </button>
-                  {loadingConversation && isActive ? (
+                  {isLoadingActive ? (
                     <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin mt-1" />
                   ) : (
                     <button

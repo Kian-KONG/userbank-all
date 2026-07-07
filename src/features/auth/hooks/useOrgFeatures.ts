@@ -29,6 +29,11 @@ export function useOrgFileUploadEnabled(): boolean {
   return data?.orgFileUploadEnabled ?? false;
 }
 
+export function useCanAccessKnowledgeLibrary(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canAccessKnowledgeLibrary ?? data?.features?.knowledgeLibrary ?? true;
+}
+
 export function useCanEditSystemPrompt(): boolean {
   const { data } = useOrgFeatures();
   return data?.canEditSystemPrompt ?? false;
