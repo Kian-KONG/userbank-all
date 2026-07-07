@@ -41,12 +41,16 @@ class Bm25Service:
         chunks = self._qdrant.scroll_chunks(group_id)
         for chunk in chunks:
             chunk_id = chunk["chunk_id"]
-            if not chunk_id or not chunk.get("text"):
+            text = chunk.get("text") or chunk.get("content", "")
+            if not chunk_id or not text:
                 continue
             index.entries[chunk_id] = {
-                "text": chunk["text"],
+                "text": text,
                 "document_id": chunk.get("document_id"),
                 "page_number": chunk.get("page_number"),
+                "section_id": chunk.get("section_id"),
+                "paragraph_index": chunk.get("paragraph_index"),
+                "section_title": chunk.get("section_title"),
             }
         self._rebuild(index)
         index.loaded = True
@@ -58,12 +62,18 @@ class Bm25Service:
         text: str,
         document_id: str | None = None,
         page_number: int | None = None,
+        section_id: str | None = None,
+        paragraph_index: int | None = None,
+        section_title: str | None = None,
     ) -> None:
         index = self._get_index(group_id)
         index.entries[chunk_id] = {
             "text": text,
             "document_id": document_id,
             "page_number": page_number,
+            "section_id": section_id,
+            "paragraph_index": paragraph_index,
+            "section_title": section_title,
         }
         self._rebuild(index)
         index.loaded = True
@@ -115,6 +125,9 @@ class Bm25Service:
                     "chunk_id": chunk_id,
                     "document_id": entry.get("document_id"),
                     "page_number": entry.get("page_number"),
+                    "section_id": entry.get("section_id"),
+                    "paragraph_index": entry.get("paragraph_index"),
+                    "section_title": entry.get("section_title"),
                     "text": entry["text"],
                     "score": score,
                 }

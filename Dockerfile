@@ -1,3 +1,5 @@
+# Build context must be the workspace parent (contains userbank-rag/ and DeepRead/).
+# Example: docker build -f userbank-rag/Dockerfile -t userbank/rag:local ..
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -9,10 +11,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml .
-COPY src/ src/
+COPY DeepRead /deps/DeepRead
+RUN pip install --no-cache-dir -e /deps/DeepRead
 
-# MinerU + DeepRead from PyPI (same as production); userbank-rag installed editable.
+COPY userbank-rag/pyproject.toml .
+COPY userbank-rag/src/ src/
+
 RUN pip install --no-cache-dir -e .
 
 EXPOSE 8760

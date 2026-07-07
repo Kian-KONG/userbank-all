@@ -1,8 +1,19 @@
 import uuid
+from dataclasses import dataclass
 
 from qdrant_client import QdrantClient, models
 
 from src.core.config import Settings
+
+
+@dataclass
+class ParagraphPoint:
+    chunk_id: str
+    document_id: str
+    section_id: str
+    paragraph_index: int
+    section_title: str
+    content: str
 
 
 class QdrantService:
@@ -28,6 +39,11 @@ class QdrantService:
                 ),
             )
 
+    def _point_id(self, document_id: str, page_number: int, chunk_id: str | None) -> str:
+        if chunk_id:
+            return str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk_id))
+        return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{document_id}:{page_number}"))
+
     def upsert(
         self,
         group_id: str,
@@ -40,27 +56,72 @@ class QdrantService:
     ) -> str:
         name = self._collection_name(group_id)
         self.ensure_collection(group_id)
-        point_id = str(
-            uuid.uuid5(uuid.NAMESPACE_DNS, f"{document_id}:{page_number}")
-        )
-        resolved_chunk_id = chunk_id or point_id
+        point_id = self._point_id(document_id, page_number, chunk_id)
+        resolved_chunk_id = chunk_id or f"{document_id}:{page_number}"
+        payload: dict = {
+            "chunk_id": resolved_chunk_id,
+            "document_id": document_id,
+            "page_number": page_number,
+            "text": text,
+            **(metadata or {}),
+        }
         self.client.upsert(
             collection_name=name,
             points=[
                 models.PointStruct(
                     id=point_id,
                     vector=vector,
-                    payload={
-                        "chunk_id": resolved_chunk_id,
-                        "document_id": document_id,
-                        "page_number": page_number,
-                        "text": text,
-                        **(metadata or {}),
-                    },
+                    payload=payload,
                 )
             ],
         )
         return resolved_chunk_id
+
+    def upsert_paragraph(
+        self,
+        group_id: str,
+        point: ParagraphPoint,
+        vector: list[float],
+    ) -> str:
+        name = self._collection_name(group_id)
+        self.ensure_collection(group_id)
+        point_id = self._point_id(point.document_id, point.paragraph_index, point.chunk_id)
+        payload = {
+            "chunk_id": point.chunk_id,
+            "document_id": point.document_id,
+            "section_id": point.section_id,
+            "paragraph_index": point.paragraph_index,
+            "section_title": point.section_title,
+            "content": point.content,
+            "text": point.content,
+            "chunk_type": "corpus_paragraph",
+        }
+        self.client.upsert(
+            collection_name=name,
+            points=[
+                models.PointStruct(
+                    id=point_id,
+                    vector=vector,
+                    payload=payload,
+                )
+            ],
+        )
+        return point.chunk_id
+
+    def _payload_to_chunk(self, point) -> dict:
+        payload = point.payload or {}
+        text = payload.get("text") or payload.get("content", "")
+        return {
+            "chunk_id": payload.get("chunk_id", str(point.id)),
+            "document_id": payload.get("document_id"),
+            "page_number": payload.get("page_number"),
+            "section_id": payload.get("section_id"),
+            "paragraph_index": payload.get("paragraph_index"),
+            "section_title": payload.get("section_title"),
+            "content": payload.get("content", text),
+            "text": text,
+            "chunk_type": payload.get("chunk_type"),
+        }
 
     def scroll_chunks(
         self,
@@ -95,17 +156,54 @@ class QdrantService:
                 with_vectors=False,
             )
             for point in points:
-                payload = point.payload or {}
-                chunks.append(
-                    {
-                        "chunk_id": payload.get("chunk_id", str(point.id)),
-                        "document_id": payload.get("document_id"),
-                        "page_number": payload.get("page_number"),
-                        "text": payload.get("text", ""),
-                    }
-                )
+                chunks.append(self._payload_to_chunk(point))
             if offset is None:
                 break
+        return chunks
+
+    def scroll_section(
+        self,
+        group_id: str,
+        document_id: str,
+        section_id: str,
+    ) -> list[dict]:
+        name = self._collection_name(group_id)
+        collections = self.client.get_collections().collections
+        if not any(c.name == name for c in collections):
+            return []
+
+        filter_ = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="document_id",
+                    match=models.MatchValue(value=document_id),
+                ),
+                models.FieldCondition(
+                    key="section_id",
+                    match=models.MatchValue(value=section_id),
+                ),
+            ]
+        )
+
+        chunks: list[dict] = []
+        offset = None
+        while True:
+            points, offset = self.client.scroll(
+                collection_name=name,
+                scroll_filter=filter_,
+                limit=100,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False,
+            )
+            for point in points:
+                chunks.append(self._payload_to_chunk(point))
+            if offset is None:
+                break
+
+        chunks.sort(
+            key=lambda c: c.get("paragraph_index") if c.get("paragraph_index") is not None else 0
+        )
         return chunks
 
     def search(
@@ -137,7 +235,10 @@ class QdrantService:
                 "chunk_id": p.payload.get("chunk_id", p.id),
                 "document_id": p.payload.get("document_id"),
                 "page_number": p.payload.get("page_number"),
-                "text": p.payload.get("text", ""),
+                "section_id": p.payload.get("section_id"),
+                "paragraph_index": p.payload.get("paragraph_index"),
+                "section_title": p.payload.get("section_title"),
+                "text": p.payload.get("text") or p.payload.get("content", ""),
                 "score": p.score,
                 "metadata": {
                     k: v
@@ -147,7 +248,11 @@ class QdrantService:
                         "chunk_id",
                         "document_id",
                         "page_number",
+                        "section_id",
+                        "paragraph_index",
+                        "section_title",
                         "text",
+                        "content",
                     )
                 },
             }

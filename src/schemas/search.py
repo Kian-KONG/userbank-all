@@ -14,6 +14,9 @@ class SearchHit(BaseModel):
     chunk_id: str
     document_id: str | None = None
     page_number: int | None = None
+    section_id: str | None = None
+    paragraph_index: int | None = None
+    section_title: str | None = None
     text: str = ""
     score: float = 0.0
     metadata: dict = {}

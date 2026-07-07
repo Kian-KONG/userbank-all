@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""
-    llm_model: str = "deepseek-v4-pro"
+    llm_model: str = "gemini-3.5-flash"
 
     deepread_enabled: bool = True
     deepread_retrieval: str = "bm25"

@@ -7,6 +7,7 @@ from src.core.dependencies import (
     get_embedding,
     get_bm25,
     get_settings,
+    get_corpus_indexer,
 )
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.index import (
@@ -15,10 +16,12 @@ from src.schemas.index import (
     IndexChunkResponse,
     DeleteResponse,
 )
+from src.schemas.corpus import IndexCorpusRequest, IndexCorpusResponse, IndexedChunkInfo
 from src.services.qdrant import QdrantService
 from src.services.mineru import MineruService
 from src.services.embedding import EmbeddingService
 from src.services.bm25 import Bm25Service
+from src.services.corpus_indexer import CorpusIndexerService
 
 router = APIRouter(prefix="/index", tags=["index"])
 
@@ -126,6 +129,36 @@ async def index_chunk(
     except BadRequestError:
         raise
     except ExternalServiceError:
+        raise
+    except Exception as e:
+        raise ExternalServiceError(str(e))
+
+
+@router.post("/corpus", response_model=IndexCorpusResponse)
+async def index_corpus(
+    body: IndexCorpusRequest,
+    settings: Settings = Depends(get_settings),
+    indexer: CorpusIndexerService = Depends(get_corpus_indexer),
+):
+    if "nodes" not in body.corpus:
+        raise BadRequestError("Invalid corpus: missing 'nodes'")
+    if not body.document_id or not body.group_id:
+        raise BadRequestError("document_id and group_id are required")
+    if not settings.deepread_enabled:
+        raise ExternalServiceError("DeepRead is disabled")
+    try:
+        result = await indexer.index_corpus(
+            corpus=body.corpus,
+            document_id=body.document_id,
+            group_id=body.group_id,
+        )
+        return IndexCorpusResponse(
+            document_id=result["document_id"],
+            chunk_count=result["chunk_count"],
+            node_count=result["node_count"],
+            chunks=[IndexedChunkInfo(**c) for c in result.get("chunks", [])],
+        )
+    except BadRequestError:
         raise
     except Exception as e:
         raise ExternalServiceError(str(e))
