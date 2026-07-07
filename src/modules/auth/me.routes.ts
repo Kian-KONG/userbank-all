@@ -26,11 +26,20 @@ export async function meRoutes(app: FastifyInstance) {
 
     const canManageOrgKnowledge = isKnowledgeWriter(profile, user.sub, manifest);
 
+    // Knowledge library browsing is independent of upload permission.
+    // `features.knowledgeLibrary` is kept for older web clients that gate
+    // route access separately from upload controls.
+    const canAccessKnowledgeLibrary = true;
+
     return reply.send({
       orgId: user.orgId,
       canUploadFiles: await canWriteKnowledge(user.orgId, user.sub),
       orgFileUploadEnabled: profile.fileUpload,
       canManageOrgKnowledge,
+      canAccessKnowledgeLibrary,
+      features: {
+        knowledgeLibrary: canAccessKnowledgeLibrary,
+      },
       canEditSystemPrompt: user.accessMode === 'all',
       canAccessChatModelLab,
       canSwitchChatModel: canAccessChatModelLab,
