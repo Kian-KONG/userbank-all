@@ -2,10 +2,11 @@ from dataclasses import dataclass
 
 from src.core.config import Settings
 from src.services.bm25 import Bm25Service
+from src.services.embed_text import EMBED_MAX_BATCH_SIZE
 from src.services.embedding import EmbeddingService
 from src.services.qdrant import ParagraphPoint, QdrantService
 
-EMBED_BATCH_SIZE = 32
+EMBED_BATCH_SIZE = EMBED_MAX_BATCH_SIZE
 
 
 @dataclass

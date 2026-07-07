@@ -2,8 +2,10 @@ import uuid
 from dataclasses import dataclass
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.http.exceptions import UnexpectedResponse
 
 from src.core.config import Settings
+from src.services.qdrant_url import normalize_qdrant_url
 
 
 @dataclass
@@ -19,10 +21,21 @@ class ParagraphPoint:
 class QdrantService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
+        self._url = normalize_qdrant_url(settings.qdrant_url)
         self.client = QdrantClient(
-            url=settings.qdrant_url,
+            url=self._url,
             timeout=settings.qdrant_timeout,
+            prefer_grpc=False,
+            check_compatibility=False,
         )
+
+    def ping(self) -> None:
+        try:
+            self.client.get_collections()
+        except UnexpectedResponse as exc:
+            raise RuntimeError(
+                f"Qdrant unreachable at {self._url} (configured: {self._settings.qdrant_url}): {exc}"
+            ) from exc
 
     def _collection_name(self, group_id: str) -> str:
         return f"{self._settings.qdrant_collection_prefix}_{group_id}"

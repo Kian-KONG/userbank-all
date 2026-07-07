@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from src.core.config import settings
 from src.core.exceptions import AppError, app_error_handler, http_error_handler
+from src.core.dependencies import get_qdrant
 from src.routers import documents, corpus, embed, rerank, index, search
 
 
@@ -38,6 +39,26 @@ async def health() -> JSONResponse:
     return JSONResponse({"status": "ok", "version": "1.0.0"})
 
 
+@app.get("/health/ready")
+async def health_ready() -> JSONResponse:
+    checks: dict[str, str] = {"api": "ok"}
+    try:
+        get_qdrant(settings).ping()
+        checks["qdrant"] = "ok"
+    except Exception as exc:
+        checks["qdrant"] = str(exc)
+        return JSONResponse(
+            status_code=503,
+            content={"status": "degraded", "version": "1.0.0", "checks": checks},
+        )
+    return JSONResponse({"status": "ok", "version": "1.0.0", "checks": checks})
+
+
 @app.get("/api/v1/health")
 async def health_v1() -> JSONResponse:
     return await health()
+
+
+@app.get("/api/v1/health/ready")
+async def health_ready_v1() -> JSONResponse:
+    return await health_ready()

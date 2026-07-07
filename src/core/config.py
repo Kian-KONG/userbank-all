@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     deepread_enabled: bool = True
     deepread_retrieval: str = "bm25"
 
-    qdrant_url: str = "http://localhost:6333"
+    qdrant_url: str = "http://127.0.0.1:6333"
     qdrant_collection_prefix: str = "knowledge"
     qdrant_timeout: int = 30
     vector_dimension: int = 1024
