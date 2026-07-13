@@ -9,12 +9,21 @@ export function isLegacyOrphanDocument(doc: Pick<KnowledgeDocument, 'id' | 'user
   return doc.userId == null && !isSeedKnowledgeDocument(doc.id);
 }
 
+export interface KnowledgeManageOptions {
+  canManageOrgKnowledge?: boolean;
+  orgFileUploadEnabled?: boolean;
+}
+
 export function canManageKnowledgeDocument(
   doc: Pick<KnowledgeDocument, 'id' | 'userId'>,
   currentUserSub: string | null | undefined,
+  options?: KnowledgeManageOptions,
 ): boolean {
-  if (isLegacyOrphanDocument(doc)) return true;
-  return Boolean(currentUserSub && doc.userId === currentUserSub);
+  if (isSeedKnowledgeDocument(doc.id)) return false;
+  if (options?.canManageOrgKnowledge) return true;
+  if (currentUserSub && doc.userId === currentUserSub) return true;
+  if (isLegacyOrphanDocument(doc) && (options?.orgFileUploadEnabled ?? true)) return true;
+  return false;
 }
 
 export function isRetryableImageDocument(

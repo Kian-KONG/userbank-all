@@ -18,6 +18,17 @@ export function useCanUploadFiles(): boolean {
   return data?.canUploadFiles ?? true;
 }
 
+export function useCanManageOrgKnowledge(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canManageOrgKnowledge ?? false;
+}
+
+/** Open member uploads (`fileUpload: true`); legacy orphans deletable by any member. */
+export function useOrgFileUploadEnabled(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.orgFileUploadEnabled ?? data?.canUploadFiles ?? true;
+}
+
 export function useCanEditSystemPrompt(): boolean {
   const { data } = useOrgFeatures();
   return data?.canEditSystemPrompt ?? false;
