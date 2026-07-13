@@ -51,6 +51,9 @@
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   },
+  "overrides": {
+    "@kreuzberg/tree-sitter-language-pack": "1.9.0-rc.32"
+  },
   "allowScripts": {
     "esbuild@0.18.20": true,
     "esbuild@0.19.12": true,
