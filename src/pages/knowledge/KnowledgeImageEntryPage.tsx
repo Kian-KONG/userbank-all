@@ -15,7 +15,6 @@ import { getErrorMessage } from '@/lib/errors';
 import { sha256HexFromFile } from '@/lib/file-content-hash';
 import { duplicateSkipMessage, findDuplicateDocumentInList } from '@/lib/knowledge-upload-dedup';
 import {
-  isLegacyPptFile,
   isSupportedImageDocument,
   MAX_DOCUMENT_UPLOAD_BYTES,
 } from '@/lib/document-upload-utils';
@@ -23,7 +22,7 @@ import { ROUTES } from '@/constants';
 import type { KnowledgeDocumentStatusResponse } from '@/types/knowledge';
 import { CheckCircle2, CircleStop, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
 
-const IMAGE_DOCUMENT_ACCEPT = '.pdf,.pptx';
+const IMAGE_DOCUMENT_ACCEPT = '.pdf';
 const MAX_BATCH_FILES = 20;
 
 interface ImageUploadResult {
@@ -196,20 +195,11 @@ export function KnowledgeImageEntryPage() {
       return;
     }
 
-    const legacy = list.filter(isLegacyPptFile);
-    if (legacy.length > 0) {
-      setSelectedFiles([]);
-      setValidationError(
-        t('knowledge.legacyPptUnsupported', 'Legacy .ppt format is not supported. Save as .pptx and try again.'),
-      );
-      return;
-    }
-
     const unsupported = list.filter((file) => !isSupportedImageDocument(file));
     if (unsupported.length > 0) {
       setSelectedFiles([]);
       setValidationError(
-        t('knowledge.unsupportedDocumentType', 'Please select PDF or PowerPoint (.pptx) files only.'),
+        t('knowledge.unsupportedDocumentType', 'Please select PDF files only.'),
       );
       return;
     }
@@ -295,7 +285,7 @@ export function KnowledgeImageEntryPage() {
                 <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
                   {canUploadFiles
-                    ? t('knowledge.documentSelectPrompt', 'Click to select PDF or PowerPoint (.pptx) files')
+                    ? t('knowledge.documentSelectPrompt', 'Click to select PDF files')
                     : t('knowledge.uploadDisabled')}
                 </p>
               </div>
@@ -338,7 +328,7 @@ export function KnowledgeImageEntryPage() {
 
           <div className="flex items-center justify-between">
             <span className="text-xs text-muted-foreground">
-              {t('knowledge.documentFormats', 'PDF and PowerPoint (.pptx), up to {{count}} files', { count: MAX_BATCH_FILES })}
+              {t('knowledge.documentFormats', 'PDF only, up to {{count}} files', { count: MAX_BATCH_FILES })}
             </span>
             <Button
               size="sm"
@@ -399,10 +389,10 @@ export function KnowledgeImageEntryPage() {
       )}
 
       <KnowledgeDocumentList
-        title="PDF & presentation documents"
+        title="PDF documents"
         documents={documents}
         isLoading={docsQuery.isPending}
-        emptyTitle={t('knowledge.emptyImageTitle', 'No PDF or presentation documents yet. Upload a file above.')}
+        emptyTitle={t('knowledge.emptyImageTitle', 'No PDF documents yet. Upload a file above.')}
         currentUserSub={currentUserSub}
         onCancel={(id) => cancelMutation.mutate(id)}
         onRetry={(id) => retryMutation.mutate(id)}

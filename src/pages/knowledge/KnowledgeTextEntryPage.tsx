@@ -14,7 +14,7 @@ import { knowledgeClient } from '@/services/knowledge-client';
 import { getErrorMessage } from '@/lib/errors';
 import { sha256HexFromFile } from '@/lib/file-content-hash';
 import { duplicateSkipMessage, findDuplicateDocumentInList } from '@/lib/knowledge-upload-dedup';
-import { isPdfFile, isPptxFile } from '@/lib/document-upload-utils';
+import { isPdfFile } from '@/lib/document-upload-utils';
 import { ROUTES } from '@/constants';
 import { CircleStop, FileText, Loader2, Lock, Upload } from 'lucide-react';
 
@@ -22,7 +22,7 @@ const TEXT_UPLOAD_ACCEPT = '.txt,.md,.html,.htm,.csv,.json';
 const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
 
 function isAllowedTextFile(file: File): boolean {
-  if (isPdfFile(file) || isPptxFile(file)) return false;
+  if (isPdfFile(file)) return false;
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
   return TEXT_UPLOAD_EXTENSIONS.has(ext);
 }
@@ -132,9 +132,9 @@ export function KnowledgeTextEntryPage() {
     setUploadError(null);
     setUploadNotice(null);
 
-    if (isPdfFile(file) || isPptxFile(file)) {
+    if (isPdfFile(file)) {
       setSelectedFile(null);
-      setUploadError('PDF and PowerPoint files must be uploaded via Image Entry.');
+      setUploadError('PDF files must be uploaded via Document Entry.');
       if (textInputRef.current) textInputRef.current.value = '';
       return;
     }
@@ -284,9 +284,9 @@ export function KnowledgeTextEntryPage() {
       />
 
       <p className="mt-6 text-xs text-muted-foreground">
-        Upload PDF or PowerPoint files in{' '}
+        Upload PDF files in{' '}
         <Link to={ROUTES.KNOWLEDGE_IMAGE} className="text-primary underline-offset-2 hover:underline">
-          Image Entry
+          Document Entry
         </Link>
         .
       </p>

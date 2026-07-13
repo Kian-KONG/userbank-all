@@ -45,6 +45,7 @@ export const ROUTES = {
   KNOWLEDGE: '/knowledge',
   KNOWLEDGE_TEXT: '/knowledge/text',
   KNOWLEDGE_IMAGE: '/knowledge/image',
+  KNOWLEDGE_ACTIVITY: '/knowledge/activity',
   KNOWLEDGE_DOCUMENT: '/knowledge/documents/:id',
   IDEA: '/idea',
   IDEA_NEW: '/idea/new',

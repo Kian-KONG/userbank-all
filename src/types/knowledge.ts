@@ -81,3 +81,27 @@ export interface KnowledgeDocumentRetryResponse {
   indexedChunkPages: number;
   message: string;
 }
+
+export type KnowledgeAuditAction =
+  | 'upload'
+  | 'upload_skipped'
+  | 'delete'
+  | 'cancel'
+  | 'retry'
+  | 'page_update';
+
+export interface KnowledgeAuditEvent {
+  id: string;
+  groupId: string;
+  actorUserId: string;
+  documentId: string | null;
+  action: KnowledgeAuditAction;
+  filename: string | null;
+  sourceType: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface KnowledgeAuditEventsResponse {
+  events: KnowledgeAuditEvent[];
+}

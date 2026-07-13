@@ -18,6 +18,7 @@ const ProductTestPage = lazy(async () => ({ default: (await import('./pages/Prod
 const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLayout')).KnowledgeLayout }));
 const KnowledgeTextEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeTextEntryPage')).KnowledgeTextEntryPage }));
 const KnowledgeImageEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeImageEntryPage')).KnowledgeImageEntryPage }));
+const KnowledgeActivityPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeActivityPage')).KnowledgeActivityPage }));
 const KnowledgeDocumentPage = lazy(async () => ({ default: (await import('./pages/KnowledgeDocumentPage')).KnowledgeDocumentPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
@@ -25,6 +26,7 @@ const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage'))
 const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
 const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
 const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
+const KnowledgeActivityRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeActivityRouteGuard')).KnowledgeActivityRouteGuard }));
 
 function RouteFallback() {
   const { t } = useTranslation();
@@ -72,6 +74,14 @@ export default function App() {
                 <Route index element={<Navigate to="text" replace />} />
                 <Route path="text" element={<KnowledgeTextEntryPage />} />
                 <Route path="image" element={<KnowledgeImageEntryPage />} />
+                <Route
+                  path="activity"
+                  element={(
+                    <KnowledgeActivityRouteGuard>
+                      <KnowledgeActivityPage />
+                    </KnowledgeActivityRouteGuard>
+                  )}
+                />
               </Route>
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />

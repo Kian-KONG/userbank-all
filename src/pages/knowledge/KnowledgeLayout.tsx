@@ -1,8 +1,9 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FileText, FileStack } from 'lucide-react';
+import { FileText, FileStack, History } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { cn } from '@/lib/utils';
+import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
 
 function tabClassName(isActive: boolean): string {
   return cn(
@@ -15,6 +16,7 @@ function tabClassName(isActive: boolean): string {
 
 export function KnowledgeLayout() {
   const { t } = useTranslation();
+  const canManageOrgKnowledge = useCanManageOrgKnowledge();
 
   return (
     <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto">
@@ -40,6 +42,15 @@ export function KnowledgeLayout() {
           <FileStack className="h-4 w-4 inline mr-1.5" />
           {t('knowledge.documentEntryTab')}
         </NavLink>
+        {canManageOrgKnowledge && (
+          <NavLink
+            to={ROUTES.KNOWLEDGE_ACTIVITY}
+            className={({ isActive }) => tabClassName(isActive)}
+          >
+            <History className="h-4 w-4 inline mr-1.5" />
+            {t('knowledge.activityTab')}
+          </NavLink>
+        )}
       </div>
 
       <Outlet />

@@ -8,6 +8,7 @@ import type {
   KnowledgeDocumentBatchUploadResponse,
   KnowledgeDocumentStatusResponse,
   KnowledgeDocumentRetryResponse,
+  KnowledgeAuditEventsResponse,
 } from '../types/knowledge';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -150,6 +151,19 @@ export const knowledgeClient = {
       method: 'DELETE',
     });
     await ensureOk(res, 'Failed to delete the document.');
+  },
+
+  async listAuditEvents(params?: {
+    limit?: number;
+    cursor?: string | null;
+  }): Promise<KnowledgeAuditEventsResponse> {
+    const search = new URLSearchParams();
+    if (params?.limit != null) search.set('limit', String(params.limit));
+    if (params?.cursor) search.set('cursor', params.cursor);
+    const qs = search.toString();
+    const res = await fetchWithAuth(url(`/documents/audit-events${qs ? `?${qs}` : ''}`));
+    await ensureOk(res, 'Failed to load knowledge audit history.');
+    return res.json();
   },
 
   async uploadText(

@@ -425,9 +425,28 @@
   "knowledge": {
     "pageTitle": "Wissensbasis",
     "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
-    "layoutSubtitle": "Lade Textdateien oder PDF-/PowerPoint-Dokumente hoch. PDF- und Präsentationsseiten werden nach dem Upload serverseitig gerendert.",
+    "layoutSubtitle": "Lade Textdateien oder PDF-Dokumente hoch. PDF-Seiten werden nach dem Upload serverseitig gerendert.",
     "textEntryTab": "Text",
-    "documentEntryTab": "PDF & Präsentationen",
+    "documentEntryTab": "PDF",
+    "activityTab": "Aktivität",
+    "activity": {
+      "listTitle": "Letzte Aktivitäten",
+      "count": "{{count}} Ereignisse",
+      "empty": "Noch keine Wissensaktivitäten erfasst.",
+      "loadError": "Aktivitätshistorie konnte nicht geladen werden.",
+      "unknownFile": "Unbekannte Datei",
+      "deletedBadge": "Gelöscht",
+      "actor": "Von {{id}}",
+      "actions": {
+        "upload": "Upload",
+        "uploadSkipped": "Upload übersprungen",
+        "delete": "Löschen",
+        "cancel": "Indexierung abbrechen",
+        "retry": "Indexierung erneut",
+        "pageUpdate": "Seite bearbeiten",
+        "unknown": "Aktion"
+      }
+    },
     "documentFileTooLarge": "Jede Datei darf höchstens 100 MB groß sein.",
     "emptyTitle": "Noch keine Dateien",
     "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
