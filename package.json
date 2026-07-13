@@ -32,7 +32,7 @@
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.39.1",
     "fastify": "^5.2.1",
-    "ioredis": "^5.5.0",
+    "ioredis": "5.10.1",
     "jose": "^6.2.3",
     "marked": "^15.0.7",
     "minio": "^8.0.7",
@@ -52,7 +52,8 @@
     "typescript": "^5.8.2"
   },
   "overrides": {
-    "@kreuzberg/tree-sitter-language-pack": "1.9.0-rc.32"
+    "@kreuzberg/tree-sitter-language-pack": "1.9.0-rc.32",
+    "ioredis": "5.10.1"
   },
   "allowScripts": {
     "esbuild@0.18.20": true,
