@@ -4,17 +4,22 @@ export function isSeedKnowledgeDocument(docId: string): boolean {
   return docId.includes('::seed-knowledge::');
 }
 
-/** Pre–user-isolation uploads: org-visible rows with no uploader id. */
+/** @deprecated All uploads are org-owned. */
 export function isLegacyOrphanDocument(doc: Pick<KnowledgeDocument, 'id' | 'userId'>): boolean {
   return doc.userId == null && !isSeedKnowledgeDocument(doc.id);
 }
 
+export interface KnowledgeManageOptions {
+  canManageOrgKnowledge?: boolean;
+}
+
 export function canManageKnowledgeDocument(
   doc: Pick<KnowledgeDocument, 'id' | 'userId'>,
-  currentUserSub: string | null | undefined,
+  _currentUserSub: string | null | undefined,
+  options?: KnowledgeManageOptions,
 ): boolean {
-  if (isLegacyOrphanDocument(doc)) return true;
-  return Boolean(currentUserSub && doc.userId === currentUserSub);
+  if (isSeedKnowledgeDocument(doc.id)) return false;
+  return options?.canManageOrgKnowledge === true;
 }
 
 export function isRetryableImageDocument(

@@ -78,12 +78,20 @@ export interface Persona {
   context?: PersonaContext;
   newsEnabled?: boolean;
   source?: string;
+  userId?: string | null;
   createdAt: number;
   updatedAt: number;
 }
 
 export function isOrgPersona(persona: Pick<Persona, 'source'>): boolean {
   return persona.source === 'seed';
+}
+
+export function isUserOwnedPersona(
+  persona: Pick<Persona, 'source' | 'userId'>,
+  currentUserSub: string | null | undefined,
+): boolean {
+  return persona.source !== 'seed' && Boolean(currentUserSub && persona.userId === currentUserSub);
 }
 
 // === API request types ===

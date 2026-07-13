@@ -15,7 +15,18 @@ export function useOrgFeatures() {
 
 export function useCanUploadFiles(): boolean {
   const { data } = useOrgFeatures();
-  return data?.canUploadFiles ?? true;
+  return data?.canUploadFiles ?? false;
+}
+
+export function useCanManageOrgKnowledge(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canManageOrgKnowledge ?? false;
+}
+
+/** Org profile `fileUpload` flag (informational; writes require knowledge writer role). */
+export function useOrgFileUploadEnabled(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.orgFileUploadEnabled ?? false;
 }
 
 export function useCanEditSystemPrompt(): boolean {
