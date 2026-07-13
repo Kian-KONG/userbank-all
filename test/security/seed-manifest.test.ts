@@ -92,39 +92,25 @@ test('hasExplicitOrgPackMapping detects manifest and env overrides', () => {
   assert.equal(hasExplicitOrgPackMapping('unknown', { orgPacks: {} }), false);
 });
 
-test('hasChatModelLabAccess follows chatModelTestOrgs configuration', () => {
+test('hasChatModelLabAccess follows chatModelLabUsers configuration', () => {
+  process.env.LOGTO_CHAT_MODEL_LAB_USER_IDS = '';
   process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
   process.env.LOGTO_SEED_ORG_PACKS = '';
   assert.equal(
-    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    hasChatModelLabAccess('lab-user', 'fixed', { chatModelLabUsers: ['lab-user'] }),
     true,
   );
   assert.equal(
-    hasChatModelLabAccess('local-dev-eb', 'fixed', {
-      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
-    }),
-    true,
-  );
-  assert.equal(
-    hasChatModelLabAccess('local-dev', 'fixed', {
-      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
-    }),
-    true,
-  );
-  assert.equal(
-    hasChatModelLabAccess('pqwpdg7esb4c', 'fixed', {
-      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
-    }),
+    hasChatModelLabAccess('other-user', 'fixed', { chatModelLabUsers: ['lab-user'] }),
     false,
   );
+  assert.equal(hasChatModelLabAccess('anyone', 'fixed', { chatModelLabUsers: [] }), false);
+  assert.equal(hasChatModelLabAccess('anyone', 'all', { chatModelLabUsers: [] }), true);
+  // Org lists no longer grant access.
   assert.equal(
-    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', {
-      chatModelTestOrgs: ['h1qqr3lc7om7', 'local-dev', 'local-dev-eb'],
-    }),
-    true,
+    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    false,
   );
-  assert.equal(hasChatModelLabAccess('random-org', 'fixed', { chatModelTestOrgs: [] }), false);
-  assert.equal(hasChatModelLabAccess('random-org', 'all', { chatModelTestOrgs: [] }), true);
 });
 
 test('buildSeedAvatarUrl namespaces avatars by seed pack', () => {
@@ -157,7 +143,7 @@ test('resolveOrgProfileForOrg uses orgProfiles with template reference', () => {
     defaultPack: 'empty',
     orgProfileTemplates: {
       'eb-trial': { pack: 'eb', chatModelLab: false, fileUpload: false, label: 'EB Trial' },
-      'eb-test': { pack: 'eb', chatModelLab: true, fileUpload: true, label: 'EB Test' },
+      'eb-test': { pack: 'eb', chatModelLab: false, fileUpload: true, label: 'EB Test' },
     },
     orgProfiles: {
       'pqwpdg7esb4c': { profile: 'eb-trial' },
@@ -170,12 +156,59 @@ test('resolveOrgProfileForOrg uses orgProfiles with template reference', () => {
   assert.equal(trial.chatModelLab, false);
   assert.equal(trial.fileUpload, false);
   assert.equal(trial.label, 'EB Trial');
+  assert.deepEqual(trial.knowledgeWriters, []);
 
   const testOrg = resolveOrgProfileForOrg('h1qqr3lc7om7', manifest);
   assert.equal(testOrg.pack, 'eb');
-  assert.equal(testOrg.chatModelLab, true);
+  assert.equal(testOrg.chatModelLab, false);
   assert.equal(testOrg.fileUpload, true);
   assert.equal(testOrg.label, 'EB Test');
+});
+
+test('resolveOrgProfileForOrg merges knowledgeWriters from templates', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfileTemplates: {
+      'hc-emea': {
+        pack: 'hc-emea',
+        fileUpload: false,
+        knowledgeWriters: ['writer-a', ' writer-b ', 'writer-a'],
+        label: 'HC EMEA',
+      },
+    },
+    orgProfiles: {
+      'hc-org': { profile: 'hc-emea' },
+    },
+  };
+
+  const profile = resolveOrgProfileForOrg('hc-org', manifest);
+  assert.equal(profile.fileUpload, false);
+  assert.deepEqual(profile.knowledgeWriters, ['writer-a', 'writer-b']);
+});
+
+test('resolveOrgProfileForOrg entry knowledgeWriters replace template list', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
+
+  const manifest = {
+    defaultPack: 'empty',
+    orgProfileTemplates: {
+      'hc-emea': {
+        pack: 'hc-emea',
+        fileUpload: false,
+        knowledgeWriters: ['template-writer'],
+      },
+    },
+    orgProfiles: {
+      'hc-org': { profile: 'hc-emea', knowledgeWriters: ['entry-writer'] },
+    },
+  };
+
+  const profile = resolveOrgProfileForOrg('hc-org', manifest);
+  assert.deepEqual(profile.knowledgeWriters, ['entry-writer']);
 });
 
 test('resolveOrgProfileForOrg supports inline overrides without template', () => {
@@ -207,6 +240,7 @@ test('resolveOrgProfileForOrg falls back to legacy orgPacks and chatModelTestOrg
 
   const profile = resolveOrgProfileForOrg('legacy-org', manifest);
   assert.equal(profile.pack, 'default');
+  // Legacy org list still populates the deprecated profile.chatModelLab flag.
   assert.equal(profile.chatModelLab, true);
   // fileUpload defaults to true when not declared in orgProfiles
   assert.equal(profile.fileUpload, true);

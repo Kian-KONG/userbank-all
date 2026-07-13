@@ -60,21 +60,43 @@ export function isLegacyOrphanDocument(
   return doc.userId == null && !isSeedKnowledgeDocument(doc.id);
 }
 
+export interface KnowledgeManageOptions {
+  /** User is on the org knowledgeWriters allowlist. */
+  canManageOrgKnowledge?: boolean;
+  /**
+   * Org allows open member uploads (`fileUpload: true`).
+   * Legacy orphans remain deletable by any member only in open-upload orgs.
+   */
+  orgFileUploadEnabled?: boolean;
+}
+
+function canManageNonSeedDocument(
+  doc: Pick<DocumentRow, 'id' | 'userId'>,
+  userSub: string,
+  options?: KnowledgeManageOptions,
+): boolean {
+  if (isSeedKnowledgeDocument(doc.id)) return false;
+  if (options?.canManageOrgKnowledge) return true;
+  if (doc.userId === userSub) return true;
+  if (isLegacyOrphanDocument(doc) && (options?.orgFileUploadEnabled ?? true)) return true;
+  return false;
+}
+
 export function canUserDeleteDocument(
   doc: Pick<DocumentRow, 'id' | 'userId'>,
   userSub: string,
+  options?: KnowledgeManageOptions,
 ): boolean {
-  if (isLegacyOrphanDocument(doc)) return true;
-  return doc.userId === userSub;
+  return canManageNonSeedDocument(doc, userSub, options);
 }
 
 export function canUserCancelDocument(
   doc: Pick<DocumentRow, 'id' | 'userId' | 'status'>,
   userSub: string,
+  options?: KnowledgeManageOptions,
 ): boolean {
   if (!isDocumentIndexingActive(doc.status)) return false;
-  if (isLegacyOrphanDocument(doc)) return true;
-  return doc.userId === userSub;
+  return canManageNonSeedDocument(doc, userSub, options);
 }
 
 export function isRetryableImageDocument(
@@ -86,10 +108,10 @@ export function isRetryableImageDocument(
 export function canUserRetryDocument(
   doc: Pick<DocumentRow, 'id' | 'userId' | 'status' | 'sourceType'>,
   userSub: string,
+  options?: KnowledgeManageOptions,
 ): boolean {
   if (!isRetryableImageDocument(doc)) return false;
-  if (isLegacyOrphanDocument(doc)) return true;
-  return doc.userId === userSub;
+  return canManageNonSeedDocument(doc, userSub, options);
 }
 
 export function resolveExpectedPageCount(
@@ -199,7 +221,7 @@ export async function createDocument(
   filename: string,
   sourceType: 'text' | 'image',
   groupId: string,
-  userId: string,
+  userId: string | null,
   size = 0,
   contentHash?: string | null,
 ): Promise<string> {

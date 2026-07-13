@@ -1,5 +1,5 @@
 import type { FastifyReply } from 'fastify';
-import { isFileUploadDisabled } from '../../config/restricted-orgs.js';
+import { canWriteKnowledge } from '../../plugins/db/seed-manifest.js';
 import {
   canAccessGroup,
   canAccessSeedOrGroup,
@@ -75,9 +75,8 @@ export function hasSeedOrGroupAccessForUser(
 
 /**
  * Guard for file upload routes. Returns the orgId on success, or null after
- * sending 403. Org ids listed in data/restricted-orgs.json (uploadDisabled)
- * are blocked. The JSON file is reloaded automatically when its mtime
- * changes — no process restart needed.
+ * sending 403. Allows upload when the org has open fileUpload, or when the
+ * user is listed in knowledgeWriters.
  */
 export async function requireFileUpload(
   user: LogtoUser,
@@ -87,7 +86,7 @@ export async function requireFileUpload(
   if (!orgId) {
     return null;
   }
-  if (await isFileUploadDisabled(orgId)) {
+  if (!(await canWriteKnowledge(orgId, user.sub))) {
     reply.status(403).send({ error: 'FILE_UPLOAD_DISABLED' });
     return null;
   }

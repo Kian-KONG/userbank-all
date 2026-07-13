@@ -9,26 +9,27 @@
     },
     "eb-test": {
       "pack": "eb",
-      "chatModelLab": true,
+      "chatModelLab": false,
       "fileUpload": true,
       "label": "EB Test"
     },
     "local-dev-default": {
       "pack": "default",
-      "chatModelLab": true,
+      "chatModelLab": false,
       "fileUpload": true,
       "label": "Local Dev (default pack)"
     },
     "local-dev-eb": {
       "pack": "eb",
-      "chatModelLab": true,
+      "chatModelLab": false,
       "fileUpload": true,
       "label": "Local Dev (eb pack)"
     },
     "hc-emea": {
       "pack": "hc-emea",
-      "chatModelLab": true,
+      "chatModelLab": false,
       "fileUpload": false,
+      "knowledgeWriters": [],
       "label": "HC EMEA"
     }
   },
@@ -48,10 +49,6 @@
     "h1qqr3lc7om7": "eb",
     "mxe62zlw1chn": "hc-emea"
   },
-  "chatModelTestOrgs": [
-    "h1qqr3lc7om7",
-    "local-dev",
-    "local-dev-eb",
-    "mxe62zlw1chn"
-  ]
+  "chatModelTestOrgs": [],
+  "chatModelLabUsers": []
 }

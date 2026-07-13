@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { env } from '../../config/env.js';
 import type { OrganizationAccessMode } from '../../modules/auth/organization-scope.js';
 
@@ -16,6 +16,11 @@ export interface OrgProfile {
   chatModelLab: boolean;
   /** Whether the org can upload knowledge files. */
   fileUpload: boolean;
+  /**
+   * Logto user `sub` ids allowed to write knowledge when `fileUpload` is false
+   * (or in addition to open upload). Empty = no writer allowlist.
+   */
+  knowledgeWriters: string[];
   /** Optional human-readable label for logs / admin UI. */
   label?: string;
   /** Pages per Qwen vision API request for image indexing (1–10). */
@@ -26,6 +31,7 @@ export interface OrgProfileTemplate {
   pack?: string;
   chatModelLab?: boolean;
   fileUpload?: boolean;
+  knowledgeWriters?: string[];
   label?: string;
   visionPagesPerRequest?: number;
 }
@@ -34,6 +40,7 @@ export interface OrgProfileEntry {
   pack?: string;
   chatModelLab?: boolean;
   fileUpload?: boolean;
+  knowledgeWriters?: string[];
   label?: string;
   visionPagesPerRequest?: number;
   /** Reference to a named template in `orgProfileTemplates`. */
@@ -43,7 +50,13 @@ export interface OrgProfileEntry {
 type SeedManifestFile = {
   defaultPack?: string;
   orgPacks?: Record<string, string>;
+  /**
+   * @deprecated Org-level Model Lab allowlist. Ignored for access checks;
+   * use `chatModelLabUsers` instead. Kept for older manifests.
+   */
   chatModelTestOrgs?: string[];
+  /** Logto user `sub` ids allowed to use Model Lab (any org). Empty = nobody. */
+  chatModelLabUsers?: string[];
   /** Unified org capability profiles (new). */
   orgProfileTemplates?: Record<string, OrgProfileTemplate>;
   orgProfiles?: Record<string, OrgProfileEntry>;
@@ -74,6 +87,30 @@ function getOrgPackOverrides(): Record<string, string> {
   return parseOrgPackOverrides(raw);
 }
 
+function getChatModelLabUserOverrides(): Set<string> {
+  const raw = process.env.LOGTO_CHAT_MODEL_LAB_USER_IDS
+    ?? env.LOGTO_CHAT_MODEL_LAB_USER_IDS
+    ?? '';
+  return new Set(
+    raw.split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+}
+
+function getChatModelLabUserIds(manifest?: SeedManifestFile | null): Set<string> {
+  const ids = new Set(
+    (manifest?.chatModelLabUsers ?? [])
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  for (const id of getChatModelLabUserOverrides()) {
+    ids.add(id);
+  }
+  return ids;
+}
+
+/** @deprecated Org-level overrides; Model Lab is user-scoped now. */
 function getChatModelTestOrgOverrides(): Set<string> {
   const raw = process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS
     ?? env.LOGTO_CHAT_MODEL_TEST_ORG_IDS
@@ -86,6 +123,7 @@ function getChatModelTestOrgOverrides(): Set<string> {
   );
 }
 
+/** @deprecated Kept only for OrgProfile.chatModelLab resolution (display/legacy). */
 function getChatModelTestOrgIds(manifest?: SeedManifestFile | null): Set<string> {
   const ids = new Set(
     (manifest?.chatModelTestOrgs ?? [])
@@ -132,25 +170,27 @@ export function resolveSeedPackForOrg(orgId: string, manifest?: SeedManifestFile
 }
 
 /**
- * Orgs allowed to use the chat model lab (custom model / endpoint / API key).
- * Configured in seed/manifest.json chatModelTestOrgs or LOGTO_CHAT_MODEL_TEST_ORG_IDS.
+ * Users allowed to use the chat model lab (custom model / endpoint / API key).
+ * Configured in seed/manifest.json `chatModelLabUsers` or LOGTO_CHAT_MODEL_LAB_USER_IDS.
+ * Super-org accessMode `all` always allowed. Orgs are not granted access by default.
  */
 export function hasChatModelLabAccess(
-  orgId: string,
+  userSub: string,
   accessMode: OrganizationAccessMode = 'fixed',
   manifest?: SeedManifestFile | null,
 ): boolean {
   if (accessMode === 'all') return true;
-  if (!orgId?.trim()) return false;
-  return getChatModelTestOrgIds(manifest).has(orgId.trim());
+  const id = userSub?.trim();
+  if (!id) return false;
+  return getChatModelLabUserIds(manifest).has(id);
 }
 
 export async function isChatModelLabEnabled(
-  orgId: string,
+  userSub: string,
   accessMode: OrganizationAccessMode = 'fixed',
 ): Promise<boolean> {
   const manifest = await loadSeedManifest();
-  return hasChatModelLabAccess(orgId, accessMode, manifest);
+  return hasChatModelLabAccess(userSub, accessMode, manifest);
 }
 
 /** @deprecated Use hasChatModelLabAccess */
@@ -256,7 +296,7 @@ function resolveManifestPath(): string {
   if (!configured) {
     return join(process.cwd(), 'seed', 'manifest.json');
   }
-  return join(process.cwd(), configured);
+  return isAbsolute(configured) ? configured : join(process.cwd(), configured);
 }
 
 /* ────────────────────────────────────────────────────────────────────────── *
@@ -274,7 +314,21 @@ const DEFAULT_PROFILE: OrgProfile = {
   pack: 'empty',
   chatModelLab: false,
   fileUpload: true,
+  knowledgeWriters: [],
 };
+
+function normalizeKnowledgeWriters(raw: string[] | undefined): string[] {
+  if (!raw?.length) return [];
+  const seen = new Set<string>();
+  const writers: string[] = [];
+  for (const entry of raw) {
+    const id = entry?.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    writers.push(id);
+  }
+  return writers;
+}
 
 /**
  * Resolve the org profile synchronously from the manifest + env.
@@ -301,8 +355,9 @@ export function resolveOrgProfileForOrg(
     ?? manifest?.orgPacks?.[id]
     ?? getConfiguredDefaultPack(manifest);
 
-  // --- chatModelLab: env > orgProfiles > template > chatModelTestOrgs ---
-  const envLabOrgs = getChatModelTestOrgOverrides();
+  // --- chatModelLab (legacy org flag; access is user-scoped via chatModelLabUsers) ---
+  // Still resolved for profile completeness, but GET /me ignores it for gating.
+  const envLabOrgs = getChatModelTestOrgIds(manifest);
   const chatModelLab = envLabOrgs.has(id)
     || Boolean(entry?.chatModelLab ?? template?.chatModelLab)
     || (manifest?.chatModelTestOrgs?.includes(id) ?? false);
@@ -315,14 +370,46 @@ export function resolveOrgProfileForOrg(
 
   const label = entry?.label ?? template?.label;
   const visionPagesPerRequest = entry?.visionPagesPerRequest ?? template?.visionPagesPerRequest;
+  // Entry writers replace template writers when the entry declares the field.
+  const knowledgeWriters = normalizeKnowledgeWriters(
+    entry?.knowledgeWriters !== undefined
+      ? entry.knowledgeWriters
+      : template?.knowledgeWriters,
+  );
 
   return {
     pack,
     chatModelLab: Boolean(chatModelLab),
     fileUpload,
+    knowledgeWriters,
     label,
     ...(visionPagesPerRequest !== undefined ? { visionPagesPerRequest } : {}),
   };
+}
+
+/** Whether `userSub` is listed in the org's knowledgeWriters allowlist. */
+export function isKnowledgeWriter(profile: Pick<OrgProfile, 'knowledgeWriters'>, userSub: string): boolean {
+  const id = userSub?.trim();
+  if (!id) return false;
+  return profile.knowledgeWriters.includes(id);
+}
+
+/**
+ * Whether the user may upload / write knowledge for this org.
+ * Open upload (`fileUpload`) or explicit writer allowlist.
+ */
+export async function canWriteKnowledge(orgId: string, userSub: string): Promise<boolean> {
+  const id = orgId?.trim();
+  if (!id) return false;
+  const manifest = await loadSeedManifest();
+  const profile = await resolveOrgProfileForOrgAsync(id, manifest);
+  if (profile.fileUpload) return true;
+  return isKnowledgeWriter(profile, userSub);
+}
+
+/** True when the org uses writer allowlist uploads as org-owned (`user_id` null). */
+export function shouldUploadKnowledgeAsOrgOwned(profile: Pick<OrgProfile, 'knowledgeWriters'>): boolean {
+  return profile.knowledgeWriters.length > 0;
 }
 
 /**

@@ -136,7 +136,7 @@ async function handleChat(
   const styleId = typeof body.styleId === 'string' ? body.styleId : undefined;
   const requestedPersonaIds = parseRequestedPersonaIds(body);
 
-  const canAccessLab = await isChatModelLabEnabled(orgId, user.accessMode);
+  const canAccessLab = await isChatModelLabEnabled(user.sub, user.accessMode);
   const llmResolution = resolveChatLlmRequest(body, canAccessLab);
   if (!llmResolution.ok) {
     return reply.status(llmResolution.status).send({ error: llmResolution.error });
