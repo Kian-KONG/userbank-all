@@ -16,7 +16,7 @@ import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
-import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { requireOrgId, hasGroupAccess, canAccessConversation, canReadPersonaResource } from '../auth/guards.js';
 import {
   aggregateEvaluations,
   finalizeEvaluation,
@@ -114,7 +114,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!conversation) {
         return reply.status(404).send({ error: 'Conversation not found' });
       }
-      if (!hasGroupAccess(conversation.groupId, orgId)) {
+      if (!canAccessConversation(conversation, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
     }
@@ -126,7 +126,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!persona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasGroupAccess(persona.groupId, orgId)) {
+      if (!canReadPersonaResource(persona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       personaSystemPrompt = persona.systemPrompt || undefined;
@@ -135,7 +135,7 @@ export async function productRoutes(app: FastifyInstance) {
     if (!conversationId) {
       const firstMsg = newMessages.find(m => m.role === 'user');
       const title = typeof firstMsg?.content === 'string' ? firstMsg.content.slice(0, 80) : 'Product chat';
-      const conv = await createConversation(title, requestedPersonaId ?? undefined, orgId);
+      const conv = await createConversation(title, requestedPersonaId ?? undefined, orgId, 'single', user.sub);
       conversationId = conv.id;
       conversation = conv;
     }
@@ -149,7 +149,7 @@ export async function productRoutes(app: FastifyInstance) {
       if (!conversationPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!hasGroupAccess(conversationPersona.groupId, orgId)) {
+      if (!canReadPersonaResource(conversationPersona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       personaSystemPrompt = conversationPersona.systemPrompt || undefined;

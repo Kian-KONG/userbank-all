@@ -43,17 +43,18 @@ export interface DocumentRow {
 }
 
 export function isDocumentVisibleToUser(
-  doc: Pick<DocumentRow, 'userId'>,
-  userSub: string,
+  _doc: Pick<DocumentRow, 'userId'>,
+  _userSub: string,
 ): boolean {
-  return doc.userId == null || doc.userId === userSub;
+  // Org members can read all knowledge documents in their tenant.
+  return true;
 }
 
 export function isSeedKnowledgeDocument(docId: string): boolean {
   return docId.includes('::seed-knowledge::');
 }
 
-/** Pre–user-isolation uploads: visible to the org but with no owner on the row. */
+/** @deprecated All uploads are org-owned; kept for UI compatibility. */
 export function isLegacyOrphanDocument(
   doc: Pick<DocumentRow, 'id' | 'userId'>,
 ): boolean {
@@ -61,25 +62,17 @@ export function isLegacyOrphanDocument(
 }
 
 export interface KnowledgeManageOptions {
-  /** User is on the org knowledgeWriters allowlist. */
+  /** User is on the knowledge writer allowlist (org or global env). */
   canManageOrgKnowledge?: boolean;
-  /**
-   * Org allows open member uploads (`fileUpload: true`).
-   * Legacy orphans remain deletable by any member only in open-upload orgs.
-   */
-  orgFileUploadEnabled?: boolean;
 }
 
 function canManageNonSeedDocument(
   doc: Pick<DocumentRow, 'id' | 'userId'>,
-  userSub: string,
+  _userSub: string,
   options?: KnowledgeManageOptions,
 ): boolean {
   if (isSeedKnowledgeDocument(doc.id)) return false;
-  if (options?.canManageOrgKnowledge) return true;
-  if (doc.userId === userSub) return true;
-  if (isLegacyOrphanDocument(doc) && (options?.orgFileUploadEnabled ?? true)) return true;
-  return false;
+  return options?.canManageOrgKnowledge === true;
 }
 
 export function canUserDeleteDocument(
@@ -173,15 +166,9 @@ export interface DocumentListRow extends DocumentRow {
   indexedChunkPages?: number;
 }
 
-export async function listDocuments(groupId: string, userSub: string): Promise<DocumentListRow[]> {
+export async function listDocuments(groupId: string): Promise<DocumentListRow[]> {
   const rows = await db.select().from(knowledgeDocuments)
-    .where(and(
-      eq(knowledgeDocuments.groupId, groupId),
-      or(
-        isNull(knowledgeDocuments.userId),
-        eq(knowledgeDocuments.userId, userSub),
-      ),
-    ))
+    .where(eq(knowledgeDocuments.groupId, groupId))
     .orderBy(desc(knowledgeDocuments.createdAt));
 
   const imageDocs = rows.filter((r) => {
@@ -503,7 +490,6 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
 
 export async function getAllChunksForNativeRag(
   groupId: string,
-  userSub: string,
 ): Promise<Array<{
   documentId: string;
   filename: string;
@@ -514,7 +500,7 @@ export async function getAllChunksForNativeRag(
   pageNumber: number;
 }>> {
   const version = await getKnowledgeGroupVersion(groupId);
-  const cached = await getCachedNativeDocChunks(groupId, userSub, version);
+  const cached = await getCachedNativeDocChunks(groupId, version);
   if (cached) {
     return cached.map(entry => ({
       ...entry,
@@ -525,7 +511,6 @@ export async function getAllChunksForNativeRag(
   const rows = await db.select({
     documentId: knowledgeDocuments.id,
     filename: knowledgeDocuments.filename,
-    userId: knowledgeDocuments.userId,
     sourceType: knowledgeDocuments.sourceType,
     searchText: knowledgeChunks.searchText,
     preview: knowledgeChunks.content,
@@ -536,17 +521,13 @@ export async function getAllChunksForNativeRag(
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
       inArray(knowledgeDocuments.status, ['completed', 'partial']),
-      or(
-        isNull(knowledgeDocuments.userId),
-        eq(knowledgeDocuments.userId, userSub),
-      ),
     ))
     .orderBy(knowledgeDocuments.id, knowledgeChunks.pageNumber);
 
   const limit = pLimit(12);
   const chunks = await Promise.all(
     rows.map(row => limit(async () => {
-      const { userId: _userId, preview, searchText, sourceType, documentId, filename, pageNumber, sourcePageNumber } = row;
+      const { preview, searchText, sourceType, documentId, filename, pageNumber, sourcePageNumber } = row;
       let content = searchText || preview;
       if (!searchText || searchText.length <= preview.length) {
         try {
@@ -569,7 +550,6 @@ export async function getAllChunksForNativeRag(
   const filtered = chunks.filter(chunk => chunk.content.trim().length > 0);
   await setCachedNativeDocChunks(
     groupId,
-    userSub,
     version,
     filtered.map(({ documentId, filename, content, chunkIndex, sourcePageNumber }) => ({
       documentId,
@@ -586,25 +566,19 @@ export async function getAllChunksForNativeRag(
 export async function filterAccessibleChunkIds(
   chunkIds: string[],
   groupId: string,
-  userSub: string,
+  _userSub: string,
 ): Promise<string[]> {
   if (chunkIds.length === 0) return [];
 
   const docIds = [...new Set(chunkIds.map((id) => id.split(':')[0]))];
   const rows = await db.select({
     id: knowledgeDocuments.id,
-    userId: knowledgeDocuments.userId,
   }).from(knowledgeDocuments)
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
       inArray(knowledgeDocuments.id, docIds),
     ));
 
-  const allowedDocIds = new Set(
-    rows
-      .filter((row) => isDocumentVisibleToUser(row, userSub))
-      .map((row) => row.id),
-  );
-
+  const allowedDocIds = new Set(rows.map((row) => row.id));
   return chunkIds.filter((id) => allowedDocIds.has(id.split(':')[0]));
 }

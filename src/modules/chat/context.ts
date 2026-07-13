@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, conversations, conversationPersonas, messages, memories, personas } from '../../plugins/db.js';
-import { eq, asc, desc, and, inArray } from 'drizzle-orm';
+import { eq, asc, desc, and, inArray, or } from 'drizzle-orm';
 
 export interface ChatCitation {
   id: string;
@@ -19,6 +19,7 @@ export interface ConversationRow {
   mode: ConversationMode;
   styleId?: string | null;
   groupId: string | null;
+  userId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +45,7 @@ export async function createConversation(
   personaId?: string,
   groupId?: string | null,
   mode: ConversationMode = 'single',
+  userId?: string | null,
 ): Promise<ConversationRow> {
   const now = new Date().toISOString();
   const id = randomUUID();
@@ -53,6 +55,7 @@ export async function createConversation(
     personaId: personaId || null,
     mode,
     groupId: groupId ?? null,
+    userId: userId ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -64,10 +67,11 @@ export async function createConversationWithPersonas(
   title: string,
   personaIds: string[],
   groupId: string | null,
+  userId: string,
 ): Promise<ConversationWithPersonas> {
   const mode: ConversationMode = personaIds.length > 1 ? 'group' : 'single';
   const primaryPersonaId = mode === 'single' ? personaIds[0] : null;
-  const conv = await createConversation(title, primaryPersonaId ?? undefined, groupId, mode);
+  const conv = await createConversation(title, primaryPersonaId ?? undefined, groupId, mode, userId);
   await setConversationPersonas(conv.id, personaIds);
   return { ...conv, personaIds };
 }
@@ -115,12 +119,18 @@ export async function updateConversationPersona(conversationId: string, personaI
   await setConversationPersonas(conversationId, [personaId]);
 }
 
-export async function listConversations(groupId?: string | null): Promise<ConversationWithPersonas[]> {
-  if (!groupId) return [];
+export async function listConversations(
+  groupId?: string | null,
+  userId?: string | null,
+): Promise<ConversationWithPersonas[]> {
+  if (!groupId || !userId) return [];
 
   const convRows = await db.select()
     .from(conversations)
-    .where(eq(conversations.groupId, groupId))
+    .where(and(
+      eq(conversations.groupId, groupId),
+      eq(conversations.userId, userId),
+    ))
     .orderBy(desc(conversations.updatedAt)) as ConversationRow[];
 
   if (convRows.length === 0) return [];
@@ -140,7 +150,13 @@ export async function listConversations(groupId?: string | null): Promise<Conver
 
   const orgPersonas = await db.select({ id: personas.id })
     .from(personas)
-    .where(eq(personas.groupId, groupId));
+    .where(and(
+      eq(personas.groupId, groupId),
+      or(
+        eq(personas.source, 'seed'),
+        eq(personas.userId, userId),
+      ),
+    ));
   const validPersonaIds = new Set(orgPersonas.map((p) => p.id));
 
   return convRows

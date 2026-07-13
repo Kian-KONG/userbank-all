@@ -118,6 +118,8 @@ const envSchema = z.object({
   LOGTO_SEED_ORG_PACKS: z.string().default(''),
   // Comma-separated Logto user `sub` ids allowed to use the chat model lab UI.
   LOGTO_CHAT_MODEL_LAB_USER_IDS: z.string().default(''),
+  // Comma-separated Logto user `sub` ids allowed to upload/manage org knowledge (global override).
+  LOGTO_KNOWLEDGE_WRITER_USER_IDS: z.string().default('prian6in9pnr,8kwovp00wuwu'),
   // Deprecated: org-level Model Lab allowlist (ignored for access; use LOGTO_CHAT_MODEL_LAB_USER_IDS).
   LOGTO_CHAT_MODEL_TEST_ORG_IDS: z.string().default(''),
   // Deprecated alias for LOGTO_CHAT_MODEL_TEST_ORG_IDS.

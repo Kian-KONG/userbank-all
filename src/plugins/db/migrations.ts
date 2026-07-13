@@ -182,6 +182,8 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS last_news_fetch_at TEXT`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS group_id TEXT`,
+    `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS user_id TEXT`,
+    `ALTER TABLE personas ADD COLUMN IF NOT EXISTS user_id TEXT`,
     `ALTER TABLE documents ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS group_id TEXT`,
     `ALTER TABLE product_projects ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'user'`,
@@ -254,8 +256,23 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   await runMigrationStep('seed persona documents', () => cleanupSeedPersonaDocuments(pool));
   await runMigrationStep('seed knowledge documents', () => cleanupSeedKnowledgeDocuments(pool));
   await runMigrationStep('seed persona news', () => cleanupSeedPersonaNews(pool));
+  await runMigrationStep('resource ownership isolation', () => applyResourceOwnershipIsolation(pool));
 
   console.info(`[migration] complete schema=${MIGRATION_SCHEMA_VERSION}`);
+}
+
+/** Normalize knowledge to org-owned; chat/persona user columns added via DDL above. */
+async function applyResourceOwnershipIsolation(pool: Pool): Promise<void> {
+  await pool.query(`UPDATE knowledge_documents SET user_id = NULL WHERE user_id IS NOT NULL`);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS conversations_group_user_idx
+    ON conversations (group_id, user_id)
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS personas_group_user_idx
+    ON personas (group_id, user_id)
+    WHERE source <> 'seed'
+  `);
 }
 
 /** Keep knowledge chunk embeddings in PostgreSQL for pgvector search. */

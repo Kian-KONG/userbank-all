@@ -243,6 +243,7 @@ async function seedPersonasForOrg(pool: Pool, orgId: string): Promise<void> {
         newsEnabled: persona.newsEnabled ?? false,
         source: 'seed',
         groupId: orgId,
+        userId: null,
         createdAt: now,
         updatedAt: now,
       };

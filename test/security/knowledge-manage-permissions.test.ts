@@ -32,30 +32,24 @@ test('seed knowledge documents cannot be deleted', () => {
   assert.equal(canUserDeleteDocument(seed, 'anyone', { canManageOrgKnowledge: true }), false);
 });
 
-test('org knowledge writers can delete org-owned non-seed docs', () => {
+test('only knowledge writers can delete org-owned non-seed docs', () => {
   const owned = doc({ id: 'uuid-1', userId: null });
   assert.equal(canUserDeleteDocument(owned, 'member', {
     canManageOrgKnowledge: false,
-    orgFileUploadEnabled: false,
   }), false);
   assert.equal(canUserDeleteDocument(owned, 'writer', {
     canManageOrgKnowledge: true,
-    orgFileUploadEnabled: false,
   }), true);
 });
 
-test('open-upload orgs still allow any member to delete legacy orphans', () => {
+test('regular members cannot delete legacy orphans without writer role', () => {
   const orphan = doc({ id: 'uuid-2', userId: null });
   assert.equal(canUserDeleteDocument(orphan, 'member', {
     canManageOrgKnowledge: false,
-    orgFileUploadEnabled: true,
+  }), false);
+  assert.equal(canUserDeleteDocument(orphan, 'writer', {
+    canManageOrgKnowledge: true,
   }), true);
-});
-
-test('uploaders can delete their own documents', () => {
-  const personal = doc({ id: 'uuid-3', userId: 'user-1' });
-  assert.equal(canUserDeleteDocument(personal, 'user-1'), true);
-  assert.equal(canUserDeleteDocument(personal, 'user-2'), false);
 });
 
 test('writers can retry and cancel org-owned image docs', () => {
@@ -67,11 +61,9 @@ test('writers can retry and cancel org-owned image docs', () => {
   });
   assert.equal(canUserRetryDocument(failed, 'member', {
     canManageOrgKnowledge: false,
-    orgFileUploadEnabled: false,
   }), false);
   assert.equal(canUserRetryDocument(failed, 'writer', {
     canManageOrgKnowledge: true,
-    orgFileUploadEnabled: false,
   }), true);
 
   const processing = doc({
@@ -82,10 +74,8 @@ test('writers can retry and cancel org-owned image docs', () => {
   });
   assert.equal(canUserCancelDocument(processing, 'member', {
     canManageOrgKnowledge: false,
-    orgFileUploadEnabled: false,
   }), false);
   assert.equal(canUserCancelDocument(processing, 'writer', {
     canManageOrgKnowledge: true,
-    orgFileUploadEnabled: false,
   }), true);
 });

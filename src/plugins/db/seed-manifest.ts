@@ -57,6 +57,8 @@ type SeedManifestFile = {
   chatModelTestOrgs?: string[];
   /** Logto user `sub` ids allowed to use Model Lab (any org). Empty = nobody. */
   chatModelLabUsers?: string[];
+  /** Logto user `sub` ids allowed to upload/manage knowledge (any org). */
+  knowledgeWriterUsers?: string[];
   /** Unified org capability profiles (new). */
   orgProfileTemplates?: Record<string, OrgProfileTemplate>;
   orgProfiles?: Record<string, OrgProfileEntry>;
@@ -106,6 +108,19 @@ function getChatModelLabUserIds(manifest?: SeedManifestFile | null): Set<string>
   );
   for (const id of getChatModelLabUserOverrides()) {
     ids.add(id);
+  }
+  return ids;
+}
+
+function getGlobalKnowledgeWriterUserIds(manifest?: SeedManifestFile | null): Set<string> {
+  const ids = new Set(
+    (manifest?.knowledgeWriterUsers ?? ['prian6in9pnr', '8kwovp00wuwu'])
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  for (const id of env.LOGTO_KNOWLEDGE_WRITER_USER_IDS.split(',')) {
+    const trimmed = id.trim();
+    if (trimmed) ids.add(trimmed);
   }
   return ids;
 }
@@ -387,29 +402,25 @@ export function resolveOrgProfileForOrg(
   };
 }
 
-/** Whether `userSub` is listed in the org's knowledgeWriters allowlist. */
-export function isKnowledgeWriter(profile: Pick<OrgProfile, 'knowledgeWriters'>, userSub: string): boolean {
+/** Whether `userSub` may upload or manage org knowledge (org allowlist or global env). */
+export function isKnowledgeWriter(
+  profile: Pick<OrgProfile, 'knowledgeWriters'>,
+  userSub: string,
+  manifest?: SeedManifestFile | null,
+): boolean {
   const id = userSub?.trim();
   if (!id) return false;
+  if (getGlobalKnowledgeWriterUserIds(manifest).has(id)) return true;
   return profile.knowledgeWriters.includes(id);
 }
 
-/**
- * Whether the user may upload / write knowledge for this org.
- * Open upload (`fileUpload`) or explicit writer allowlist.
- */
+/** Whether the user may upload / write knowledge. Writers only (not open org upload). */
 export async function canWriteKnowledge(orgId: string, userSub: string): Promise<boolean> {
   const id = orgId?.trim();
   if (!id) return false;
   const manifest = await loadSeedManifest();
   const profile = await resolveOrgProfileForOrgAsync(id, manifest);
-  if (profile.fileUpload) return true;
-  return isKnowledgeWriter(profile, userSub);
-}
-
-/** True when the org uses writer allowlist uploads as org-owned (`user_id` null). */
-export function shouldUploadKnowledgeAsOrgOwned(profile: Pick<OrgProfile, 'knowledgeWriters'>): boolean {
-  return profile.knowledgeWriters.length > 0;
+  return isKnowledgeWriter(profile, userSub, manifest);
 }
 
 /**

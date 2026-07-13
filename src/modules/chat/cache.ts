@@ -94,18 +94,16 @@ export interface NativeDocChunkCacheEntry {
 
 export function buildNativeDocChunksCacheKey(
   groupId: string,
-  userSub: string,
   version: number,
 ): string {
-  return `${DOC_CHUNKS_PREFIX}${groupId}:${userSub}:${version}`;
+  return `${DOC_CHUNKS_PREFIX}${groupId}:${version}`;
 }
 
 export async function getCachedNativeDocChunks(
   groupId: string,
-  userSub: string,
   version: number,
 ): Promise<NativeDocChunkCacheEntry[] | null> {
-  const raw = await getRedis().get(buildNativeDocChunksCacheKey(groupId, userSub, version));
+  const raw = await getRedis().get(buildNativeDocChunksCacheKey(groupId, version));
   if (!raw) return null;
   try {
     return JSON.parse(raw) as NativeDocChunkCacheEntry[];
@@ -116,12 +114,11 @@ export async function getCachedNativeDocChunks(
 
 export async function setCachedNativeDocChunks(
   groupId: string,
-  userSub: string,
   version: number,
   chunks: NativeDocChunkCacheEntry[],
 ): Promise<void> {
   await getRedis().set(
-    buildNativeDocChunksCacheKey(groupId, userSub, version),
+    buildNativeDocChunksCacheKey(groupId, version),
     JSON.stringify(chunks),
     'EX',
     DOC_CHUNKS_TTL,

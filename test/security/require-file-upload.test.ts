@@ -86,13 +86,41 @@ test('isFileUploadDisabled is tolerant of whitespace and missing fields', async 
   assert.equal(await isFileUploadDisabled('any-org'), false);
 });
 
-test('requireFileUpload returns the orgId for non-restricted orgs', async () => {
+test('requireFileUpload returns 403 FILE_UPLOAD_DISABLED when user is not a writer', async () => {
   await writeFile(restrictedFile, JSON.stringify({ uploadDisabled: [] }), 'utf-8');
-  await writeFile(manifestFile, JSON.stringify({ defaultPack: 'empty' }), 'utf-8');
+  await writeFile(manifestFile, JSON.stringify({
+    defaultPack: 'empty',
+    orgProfileTemplates: {
+      'open-org': { pack: 'empty', fileUpload: true },
+    },
+    orgProfiles: {
+      'regular-org': { profile: 'open-org' },
+    },
+  }), 'utf-8');
   resetRestrictedOrgsCache();
   resetSeedManifestCache();
   const reply = makeReply();
   const orgId = await requireFileUpload(makeUser('regular-org'), reply);
+  assert.equal(orgId, null);
+  assert.equal(reply.statusCode, 403);
+  assert.deepEqual((reply as unknown as { body: unknown }).body, { error: 'FILE_UPLOAD_DISABLED' });
+});
+
+test('requireFileUpload returns the orgId for knowledge writers', async () => {
+  await writeFile(restrictedFile, JSON.stringify({ uploadDisabled: [] }), 'utf-8');
+  await writeFile(manifestFile, JSON.stringify({
+    defaultPack: 'empty',
+    orgProfileTemplates: {
+      'writer-org': { pack: 'empty', fileUpload: true, knowledgeWriters: ['writer-sub'] },
+    },
+    orgProfiles: {
+      'regular-org': { profile: 'writer-org' },
+    },
+  }), 'utf-8');
+  resetRestrictedOrgsCache();
+  resetSeedManifestCache();
+  const reply = makeReply();
+  const orgId = await requireFileUpload(makeUser('regular-org', 'writer-sub'), reply);
   assert.equal(orgId, 'regular-org');
   assert.equal(reply.statusCode, 200);
 });

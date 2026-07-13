@@ -43,7 +43,6 @@ import {
   isKnowledgeWriter,
   loadSeedManifest,
   resolveOrgProfileForOrgAsync,
-  shouldUploadKnowledgeAsOrgOwned,
 } from '../../plugins/db/seed-manifest.js';
 import { getQueue } from '../../plugins/queue.js';
 import { KNOWLEDGE_INDEX_JOB_OPTIONS, enqueueImageDocumentJob } from './queue/knowledge-jobs.js';
@@ -119,20 +118,11 @@ function isStorageUploadError(message: string): boolean {
     || lower.includes('enospc');
 }
 
-async function resolveKnowledgeWriteContext(orgId: string, userSub: string): Promise<{
-  ownerUserId: string | null;
-  manage: KnowledgeManageOptions;
-}> {
+async function resolveKnowledgeManageContext(orgId: string, userSub: string): Promise<KnowledgeManageOptions> {
   const manifest = await loadSeedManifest();
   const profile = await resolveOrgProfileForOrgAsync(orgId, manifest);
-  const canManageOrgKnowledge = isKnowledgeWriter(profile, userSub);
-  const orgOwned = shouldUploadKnowledgeAsOrgOwned(profile);
   return {
-    ownerUserId: orgOwned ? null : userSub,
-    manage: {
-      canManageOrgKnowledge,
-      orgFileUploadEnabled: profile.fileUpload,
-    },
+    canManageOrgKnowledge: isKnowledgeWriter(profile, userSub, manifest),
   };
 }
 
@@ -179,8 +169,6 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
-    const { ownerUserId } = await resolveKnowledgeWriteContext(orgId, user.sub);
-
     const data = await request.file();
     if (!data) return reply.status(400).send({ error: 'No file uploaded' });
 
@@ -202,7 +190,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const contentHash = hashFileContent(buffer);
     const duplicate = await findDuplicateUpload({
       groupId: orgId,
-      userId: ownerUserId,
+      userId: null,
       contentHash,
       sourceType: 'text',
     });
@@ -217,7 +205,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     let docId: string | null = null;
     try {
-      docId = await createDocument(data.filename, 'text', orgId, ownerUserId, buffer.length, contentHash);
+      docId = await createDocument(data.filename, 'text', orgId, null, buffer.length, contentHash);
       await storeTextSource(orgId, docId, buffer, ext as TextSourceExtension);
       await getQueue('knowledge').add('knowledge-index-text', {
         documentId: docId,
@@ -240,8 +228,6 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = await requireFileUpload(user, reply);
     if (!orgId) return;
-    const { ownerUserId } = await resolveKnowledgeWriteContext(orgId, user.sub);
-
     const parts = request.parts();
     const pendingUploads: Array<{
       filename: string;
@@ -316,7 +302,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       const contentHash = hashFileContent(upload.buffer);
       const duplicate = await findDuplicateUpload({
         groupId: orgId,
-        userId: ownerUserId,
+        userId: null,
         contentHash,
         sourceType: 'image',
       });
@@ -336,7 +322,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           upload.filename,
           'image',
           orgId,
-          ownerUserId,
+          null,
           upload.buffer.length,
           contentHash,
         );
@@ -413,7 +399,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!isRetryableImageDocument(doc)) {
       return reply.status(409).send({ error: 'Document is not retryable (must be a failed or partial image document)' });
     }
-    const { manage } = await resolveKnowledgeWriteContext(orgId, user.sub);
+    const manage = await resolveKnowledgeManageContext(orgId, user.sub);
     if (!canUserRetryDocument(doc, user.sub, manage)) {
       return reply.status(403).send({ error: 'Only a knowledge writer or the uploader can retry this document' });
     }
@@ -451,7 +437,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
 
-    const docs = await listDocuments(orgId, user.sub);
+    const docs = await listDocuments(orgId);
     return reply.send(docs);
   });
 
@@ -549,9 +535,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     const doc = await getDocument(id);
     if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
-    const { manage } = await resolveKnowledgeWriteContext(orgId, user.sub);
+    const manage = await resolveKnowledgeManageContext(orgId, user.sub);
     if (!canUserDeleteDocument(doc, user.sub, manage)) {
-      return reply.status(403).send({ error: 'Only a knowledge writer or the uploader can modify this document' });
+      return reply.status(403).send({ error: 'Only knowledge writers can modify this document' });
     }
 
     const body = request.body as { content?: string };
@@ -576,7 +562,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!doc) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
-    const { manage: cancelManage } = await resolveKnowledgeWriteContext(orgId, user.sub);
+    const cancelManage = await resolveKnowledgeManageContext(orgId, user.sub);
     if (!canUserCancelDocument(doc, user.sub, cancelManage)) {
       return reply.status(409).send({ error: 'Document is not being indexed or cannot be cancelled' });
     }
@@ -606,16 +592,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     const doc = await getDocument(id);
     if (!assertDocumentAccess(doc, orgId, user.sub, reply)) return;
-    const { manage: deleteManage } = await resolveKnowledgeWriteContext(orgId, user.sub);
+    const deleteManage = await resolveKnowledgeManageContext(orgId, user.sub);
     if (!canUserDeleteDocument(doc, user.sub, deleteManage)) {
-      return reply.status(403).send({ error: 'Only a knowledge writer or the uploader can delete this document' });
-    }
-    if (doc.status === 'pending' || doc.status === 'processing') {
-      if (!isLegacyOrphanDocument(doc) && !deleteManage.canManageOrgKnowledge) {
-        return reply.status(409).send({
-          error: 'Document is still being indexed. Cancel indexing first, then delete.',
-        });
-      }
+      return reply.status(403).send({ error: 'Only knowledge writers can delete this document' });
     }
 
     const deleted = await deleteDocument(id);

@@ -73,10 +73,48 @@ export function hasSeedOrGroupAccessForUser(
   return canAccessSeedOrGroup(scope, source, resourceGroupId);
 }
 
+export function canAccessConversation(
+  conversation: { groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!hasGroupAccess(conversation.groupId, orgId)) {
+    return false;
+  }
+  return conversation.userId === userSub;
+}
+
+export function canReadPersonaResource(
+  persona: { source?: string | null; groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!hasGroupAccess(persona.groupId, orgId)) {
+    return false;
+  }
+  if (persona.source === 'seed') {
+    return true;
+  }
+  return persona.userId === userSub;
+}
+
+export function canWritePersonaResource(
+  persona: { source?: string | null; groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!canReadPersonaResource(persona, orgId, userSub)) {
+    return false;
+  }
+  if (persona.source === 'seed') {
+    return false;
+  }
+  return persona.userId === userSub;
+}
+
 /**
  * Guard for file upload routes. Returns the orgId on success, or null after
- * sending 403. Allows upload when the org has open fileUpload, or when the
- * user is listed in knowledgeWriters.
+ * sending 403. Allows upload only for knowledge writers (org allowlist or env).
  */
 export async function requireFileUpload(
   user: LogtoUser,
