@@ -118,7 +118,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   if (ragMode === 'native') {
     const { getAllChunksForNativeRag } = await import('../knowledge/document.service.js');
-    const chunks = await getAllChunksForNativeRag(groupId, userSub);
+    const chunks = await getAllChunksForNativeRag(groupId);
     nativeRAGChunks = chunks;
     ragChunks = undefined;
     const seen = new Set<string>();

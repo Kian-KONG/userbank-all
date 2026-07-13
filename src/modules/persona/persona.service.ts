@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { db, personas, personaDocuments, conversations } from '../../plugins/db.js';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
 
 export interface PersonaTraits {
   // ── Classification ──────────────────────────────────────────────────
@@ -83,6 +83,7 @@ export interface Persona {
   newsEnabled: boolean;
   source: string;
   groupId: string | null;
+  userId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -98,6 +99,7 @@ export interface CreatePersonaInput {
   context?: PersonaContext;
   newsEnabled?: boolean;
   groupId?: string | null;
+  userId?: string | null;
 }
 
 export interface UpdatePersonaInput {
@@ -112,9 +114,15 @@ export interface UpdatePersonaInput {
   newsEnabled?: boolean;
 }
 
-export async function listPersonas(groupId: string): Promise<Persona[]> {
+export async function listPersonas(groupId: string, userSub: string): Promise<Persona[]> {
   const list = await db.select().from(personas)
-    .where(eq(personas.groupId, groupId))
+    .where(and(
+      eq(personas.groupId, groupId),
+      or(
+        eq(personas.source, 'seed'),
+        eq(personas.userId, userSub),
+      ),
+    ))
     .orderBy(personas.createdAt) as Persona[];
 
   const conversationStats = await db
@@ -126,6 +134,7 @@ export async function listPersonas(groupId: string): Promise<Persona[]> {
     .from(conversations)
     .where(and(
       eq(conversations.groupId, groupId),
+      eq(conversations.userId, userSub),
       eq(conversations.mode, 'single'),
       isNotNull(conversations.personaId),
     ))
@@ -184,6 +193,7 @@ export async function createPersona(input: CreatePersonaInput): Promise<Persona>
     newsEnabled: input.newsEnabled ?? false,
     source: 'user',
     groupId: input.groupId ?? null,
+    userId: input.userId ?? null,
     createdAt: now,
     updatedAt: now,
   };

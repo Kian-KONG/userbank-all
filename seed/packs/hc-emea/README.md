@@ -15,6 +15,31 @@ hc-emea/
 
 Avatars live under `seed/assets/persona-avatars/packs/hc-emea/`.
 
+## Knowledge writers
+
+`hc-emea` keeps `fileUpload: false`. Put Logto user `sub` ids in
+`orgProfileTemplates.hc-emea.knowledgeWriters` (or the org entry override) so those
+users can upload/manage **org-owned** knowledge docs (`user_id` null). Other org
+members can read them but cannot delete.
+
+Example:
+
+```json
+"knowledgeWriters": ["usr_xxx", "usr_yyy"]
+```
+
+### Promote existing HC uploads to org-owned
+
+After deploying writer allowlist support, clear owners so all members can see the
+docs and only writers can manage them:
+
+```sql
+UPDATE knowledge_documents
+SET user_id = NULL
+WHERE group_id = 'mxe62zlw1chn'
+  AND id NOT LIKE '%::seed-knowledge::%';
+```
+
 ## Update workflow
 
 1. Edit `persona-docs/<id>/profile.md` and/or fields in `personas.meta.json`.

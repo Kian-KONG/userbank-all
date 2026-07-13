@@ -58,25 +58,28 @@ test('resolveChatLlmRequest accepts lab overrides', () => {
   }
 });
 
+const originalLabUserIds = process.env.LOGTO_CHAT_MODEL_LAB_USER_IDS;
 const originalSwitchOrgIds = process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS;
 
 test.after(() => {
+  process.env.LOGTO_CHAT_MODEL_LAB_USER_IDS = originalLabUserIds;
   process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = originalSwitchOrgIds;
   resetSeedManifestCache();
 });
 
-test('hasChatModelLabAccess uses chatModelTestOrgs from manifest', () => {
+test('hasChatModelLabAccess uses chatModelLabUsers from manifest', () => {
+  process.env.LOGTO_CHAT_MODEL_LAB_USER_IDS = '';
   process.env.LOGTO_CHAT_MODEL_TEST_ORG_IDS = '';
   assert.equal(
-    hasChatModelLabAccess('h1qqr3lc7om7', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    hasChatModelLabAccess('lab-user', 'fixed', { chatModelLabUsers: ['lab-user'] }),
     true,
   );
   assert.equal(
-    hasChatModelLabAccess('other-org', 'fixed', { chatModelTestOrgs: ['h1qqr3lc7om7'] }),
+    hasChatModelLabAccess('other-user', 'fixed', { chatModelLabUsers: ['lab-user'] }),
     false,
   );
 });
 
 test('hasChatModelLabAccess returns true for super-org access mode', () => {
-  assert.equal(hasChatModelLabAccess('any-org', 'all', { chatModelTestOrgs: [] }), true);
+  assert.equal(hasChatModelLabAccess('any-user', 'all', { chatModelLabUsers: [] }), true);
 });

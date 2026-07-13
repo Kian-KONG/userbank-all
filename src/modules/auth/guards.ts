@@ -1,5 +1,5 @@
 import type { FastifyReply } from 'fastify';
-import { isFileUploadDisabled } from '../../config/restricted-orgs.js';
+import { canWriteKnowledge } from '../../plugins/db/seed-manifest.js';
 import {
   canAccessGroup,
   canAccessSeedOrGroup,
@@ -73,11 +73,48 @@ export function hasSeedOrGroupAccessForUser(
   return canAccessSeedOrGroup(scope, source, resourceGroupId);
 }
 
+export function canAccessConversation(
+  conversation: { groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!hasGroupAccess(conversation.groupId, orgId)) {
+    return false;
+  }
+  return conversation.userId === userSub;
+}
+
+export function canReadPersonaResource(
+  persona: { source?: string | null; groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!hasGroupAccess(persona.groupId, orgId)) {
+    return false;
+  }
+  if (persona.source === 'seed') {
+    return true;
+  }
+  return persona.userId === userSub;
+}
+
+export function canWritePersonaResource(
+  persona: { source?: string | null; groupId: string | null | undefined; userId?: string | null },
+  orgId: string,
+  userSub: string,
+): boolean {
+  if (!canReadPersonaResource(persona, orgId, userSub)) {
+    return false;
+  }
+  if (persona.source === 'seed') {
+    return false;
+  }
+  return persona.userId === userSub;
+}
+
 /**
  * Guard for file upload routes. Returns the orgId on success, or null after
- * sending 403. Org ids listed in data/restricted-orgs.json (uploadDisabled)
- * are blocked. The JSON file is reloaded automatically when its mtime
- * changes — no process restart needed.
+ * sending 403. Allows upload only for knowledge writers (org allowlist or env).
  */
 export async function requireFileUpload(
   user: LogtoUser,
@@ -87,7 +124,7 @@ export async function requireFileUpload(
   if (!orgId) {
     return null;
   }
-  if (await isFileUploadDisabled(orgId)) {
+  if (!(await canWriteKnowledge(orgId, user.sub))) {
     reply.status(403).send({ error: 'FILE_UPLOAD_DISABLED' });
     return null;
   }

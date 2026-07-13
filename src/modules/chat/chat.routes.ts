@@ -18,7 +18,7 @@ import { sendChatDependencyError } from './chat-errors.js';
 import { renderConversationPdf } from './chat-pdf.service.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { requireOrgId, canAccessConversation, canReadPersonaResource } from '../auth/guards.js';
 import { resolveChatLlmRequest } from '../../config/chat-model-lab.js';
 import { isChatModelLabEnabled } from '../../plugins/db/seed-manifest.js';
 
@@ -42,7 +42,7 @@ export async function chatRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
-    const list = await listConversations(orgId);
+    const list = await listConversations(orgId, user.sub);
     return reply.send(list);
   });
 
@@ -53,7 +53,7 @@ export async function chatRoutes(app: FastifyInstance) {
     if (!orgId) return;
     const conv = await getConversation(id);
     if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!hasGroupAccess(conv.groupId, orgId)) {
+    if (!canAccessConversation(conv, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deleteConversation(id);
@@ -68,7 +68,7 @@ export async function chatRoutes(app: FastifyInstance) {
     if (!orgId) return;
     const conv = await getConversation(id);
     if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!hasGroupAccess(conv.groupId, orgId)) {
+    if (!canAccessConversation(conv, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const msgs = await getMessages(id);
@@ -83,7 +83,7 @@ export async function chatRoutes(app: FastifyInstance) {
 
     const conv = await getConversation(id);
     if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!hasGroupAccess(conv.groupId, orgId)) {
+    if (!canAccessConversation(conv, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -136,7 +136,7 @@ async function handleChat(
   const styleId = typeof body.styleId === 'string' ? body.styleId : undefined;
   const requestedPersonaIds = parseRequestedPersonaIds(body);
 
-  const canAccessLab = await isChatModelLabEnabled(orgId, user.accessMode);
+  const canAccessLab = await isChatModelLabEnabled(user.sub, user.accessMode);
   const llmResolution = resolveChatLlmRequest(body, canAccessLab);
   if (!llmResolution.ok) {
     return reply.status(llmResolution.status).send({ error: llmResolution.error });
@@ -161,7 +161,7 @@ async function handleChat(
       if (!conversation) {
         return reply.status(404).send({ error: 'Conversation not found' });
       }
-      if (!hasGroupAccess(conversation.groupId, orgId)) {
+      if (!canAccessConversation(conversation, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
       conversationPersonaIds = await getConversationPersonaIds(conversationId);
@@ -176,7 +176,7 @@ async function handleChat(
       if (!persona) {
         return reply.status(404).send({ error: `Persona not found: ${conversationPersonaIds[i]}` });
       }
-      if (!hasGroupAccess(persona.groupId, orgId)) {
+      if (!canReadPersonaResource(persona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
     }
@@ -247,7 +247,7 @@ async function handleChat(
           }
 
           const title = await generateConversationTitle(userContent, lastResult.fullText);
-          const conv = await createConversationWithPersonas(title, conversationPersonaIds, orgId);
+          const conv = await createConversationWithPersonas(title, conversationPersonaIds, orgId, user.sub);
           conversationId = conv.id;
 
           await saveMessage(conv.id, 'user', userContent);

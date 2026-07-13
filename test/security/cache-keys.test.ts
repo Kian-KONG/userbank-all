@@ -31,10 +31,12 @@ test('RAG cache key is partitioned by group persona and version', () => {
   assert.equal(k5, 'rag:org-a:persona-1:v2:abc123');
 });
 
-test('native doc chunk cache key is partitioned by group user and version', () => {
-  const a = buildNativeDocChunksCacheKey('org-a', 'user-1', 1);
-  const b = buildNativeDocChunksCacheKey('org-b', 'user-1', 1);
+test('native doc chunk cache key is partitioned by group and version', () => {
+  const a = buildNativeDocChunksCacheKey('org-a', 1);
+  const b = buildNativeDocChunksCacheKey('org-b', 1);
+  const c = buildNativeDocChunksCacheKey('org-a', 2);
 
   assert.notEqual(a, b);
-  assert.equal(a, 'native:doc-chunks:org-a:user-1:1');
+  assert.notEqual(a, c);
+  assert.equal(a, 'native:doc-chunks:org-a:1');
 });

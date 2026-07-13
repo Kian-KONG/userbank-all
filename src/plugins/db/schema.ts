@@ -13,6 +13,7 @@ export const personas = pgTable('personas', {
   newsEnabled: boolean('news_enabled').notNull().default(false),
   source: text('source').default('user'),
   groupId: text('group_id'),
+  userId: text('user_id'),
   lastNewsFetchAt: text('last_news_fetch_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
@@ -67,6 +68,7 @@ export const conversations = pgTable('conversations', {
   mode: text('mode').$type<'single' | 'group'>().notNull().default('single'),
   styleId: text('style_id'),
   groupId: text('group_id'),
+  userId: text('user_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });

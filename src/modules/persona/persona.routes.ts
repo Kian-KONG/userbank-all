@@ -17,7 +17,7 @@ import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { getConversation } from '../chat/context.js';
-import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { requireOrgId, canReadPersonaResource, canWritePersonaResource, canAccessConversation } from '../auth/guards.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -104,15 +104,22 @@ const distillBodySchema = {
   },
 } as const;
 
-function canReadPersona(persona: Awaited<ReturnType<typeof getPersona>>, orgId: string): boolean {
+function canReadPersona(
+  persona: Awaited<ReturnType<typeof getPersona>>,
+  orgId: string,
+  userSub: string,
+): boolean {
   if (!persona) return false;
-  return hasGroupAccess(persona.groupId, orgId);
+  return canReadPersonaResource(persona, orgId, userSub);
 }
 
-function canWritePersona(persona: Awaited<ReturnType<typeof getPersona>>, orgId: string): boolean {
+function canWritePersona(
+  persona: Awaited<ReturnType<typeof getPersona>>,
+  orgId: string,
+  userSub: string,
+): boolean {
   if (!persona) return false;
-  if (persona.source === 'seed') return false;
-  return hasGroupAccess(persona.groupId, orgId);
+  return canWritePersonaResource(persona, orgId, userSub);
 }
 
 export async function personaRoutes(app: FastifyInstance) {
@@ -121,7 +128,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
     await ensureOrgSeeded(pool, orgId);
-    const list = await listPersonas(orgId);
+    const list = await listPersonas(orgId, user.sub);
     return reply.send(list);
   });
 
@@ -133,7 +140,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canReadPersona(persona, orgId)) {
+    if (!canReadPersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -158,7 +165,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const { user } = request as { user: LogtoUser };
     const orgId = requireOrgId(user, reply);
     if (!orgId) return;
-    const persona = await createPersona({ ...body, groupId: orgId });
+    const persona = await createPersona({ ...body, groupId: orgId, userId: user.sub });
     return reply.status(201).send(persona);
   });
 
@@ -172,7 +179,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const existing = await getPersona(id);
     if (!existing) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canWritePersona(existing, orgId)) {
+    if (!canWritePersona(existing, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -189,7 +196,7 @@ export async function personaRoutes(app: FastifyInstance) {
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
     if (persona.source === 'seed') return reply.status(403).send({ error: 'Built-in personas cannot be deleted' });
-    if (!canWritePersona(persona, orgId)) {
+    if (!canWritePersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
     const deleted = await deletePersona(id);
@@ -207,7 +214,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canReadPersona(persona, orgId)) {
+    if (!canReadPersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -223,7 +230,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canWritePersona(persona, orgId)) {
+    if (!canWritePersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -253,7 +260,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canReadPersona(persona, orgId)) {
+    if (!canReadPersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -273,7 +280,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canWritePersona(persona, orgId)) {
+    if (!canWritePersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -301,7 +308,7 @@ export async function personaRoutes(app: FastifyInstance) {
 
     const persona = await getPersona(id);
     if (!persona) return reply.status(404).send({ error: 'Persona not found' });
-    if (!canWritePersona(persona, orgId)) {
+    if (!canWritePersona(persona, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -356,7 +363,7 @@ export async function personaRoutes(app: FastifyInstance) {
     if (!conversation) {
       return reply.status(404).send({ error: 'Conversation not found' });
     }
-    if (!hasGroupAccess(conversation.groupId, orgId)) {
+    if (!canAccessConversation(conversation, orgId, user.sub)) {
       return reply.status(403).send({ error: 'Not authorized' });
     }
 
@@ -365,7 +372,7 @@ export async function personaRoutes(app: FastifyInstance) {
       if (!targetPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
-      if (!canWritePersona(targetPersona, orgId)) {
+      if (!canWritePersona(targetPersona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
     }

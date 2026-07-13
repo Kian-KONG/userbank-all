@@ -15,16 +15,14 @@ test('toPgVector formats embedding arrays for PostgreSQL', () => {
   assert.equal(toPgVector([1, 2.5, 3]), '[1,2.5,3]');
 });
 
-test('native doc chunk cache key is partitioned by group user and version', () => {
-  const a = buildNativeDocChunksCacheKey('org-a', 'user-1', 3);
-  const b = buildNativeDocChunksCacheKey('org-b', 'user-1', 3);
-  const c = buildNativeDocChunksCacheKey('org-a', 'user-2', 3);
-  const d = buildNativeDocChunksCacheKey('org-a', 'user-1', 4);
+test('native doc chunk cache key is partitioned by group and version', () => {
+  const a = buildNativeDocChunksCacheKey('org-a', 3);
+  const b = buildNativeDocChunksCacheKey('org-b', 3);
+  const c = buildNativeDocChunksCacheKey('org-a', 4);
 
   assert.notEqual(a, b);
   assert.notEqual(a, c);
-  assert.notEqual(a, d);
-  assert.equal(a, 'native:doc-chunks:org-a:user-1:3');
+  assert.equal(a, 'native:doc-chunks:org-a:3');
 });
 
 test('conversation RAG cache key is scoped per conversation group persona and version', () => {
