@@ -8,7 +8,7 @@ import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
 import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
-import { useCanManageOrgKnowledge, useOrgFileUploadEnabled } from '@/features/auth/hooks/useOrgFeatures';
+import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
 import { Markdown } from '@/components/Markdown';
 import { knowledgeEntryPath } from '@/lib/knowledge-routes';
 import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
@@ -471,31 +471,25 @@ export function KnowledgeDocumentPage() {
   });
 
   const doc = docQuery.data;
+  const organizationId = useAuthStore((s) => s.organizationId);
   const currentUserSub = useAuthStore((s) => s.profile?.sub);
   const canManageOrgKnowledge = useCanManageOrgKnowledge();
-  const orgFileUploadEnabled = useOrgFileUploadEnabled();
   const isIndexing = doc?.status === 'pending' || doc?.status === 'processing';
   const isOrphan = doc ? isLegacyOrphanDocument(doc) : false;
   const canManage = doc
-    ? canManageKnowledgeDocument(doc, currentUserSub, { canManageOrgKnowledge, orgFileUploadEnabled })
+    ? canManageKnowledgeDocument(doc, currentUserSub, { canManageOrgKnowledge })
     : false;
   const canCancel = canManage && isIndexing;
   const canRetry = canManage && doc ? isRetryableImageDocument(doc) : false;
-  const canDelete = canManage && (!isIndexing || isOrphan || canManageOrgKnowledge);
-  const canEditDoc = Boolean(
-    doc?.status === 'completed'
-    && (
-      canManageOrgKnowledge
-      || (currentUserSub && doc.userId === currentUserSub)
-    ),
-  );
+  const canDelete = canManage && !isIndexing;
+  const canEditDoc = Boolean(doc?.status === 'completed' && canManageOrgKnowledge);
 
   const cancelMutation = useMutation({
     mutationFn: () => knowledgeClient.cancelDocument(id!),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
       if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
       }
     },
   });
@@ -505,7 +499,7 @@ export function KnowledgeDocumentPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
       if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
       }
     },
   });
@@ -515,7 +509,7 @@ export function KnowledgeDocumentPage() {
     onSuccess: () => {
       const backPath = doc ? knowledgeEntryPath(doc.sourceType) : ROUTES.KNOWLEDGE_TEXT;
       if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(doc.sourceType) });
+        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
       }
       navigate(backPath);
     },

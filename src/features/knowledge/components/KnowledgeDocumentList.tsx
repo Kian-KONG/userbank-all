@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, resolveDocumentPageTotal, showImageIndexProgress, imageIndexErrorMessageClass } from '@/lib/knowledge-document';
-import { useCanManageOrgKnowledge, useOrgFileUploadEnabled } from '@/features/auth/hooks/useOrgFeatures';
+import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
 import type { KnowledgeDocument } from '@/types/knowledge';
 import {
   AlertCircle,
@@ -131,16 +131,14 @@ function DocumentRow({
   const { t } = useTranslation();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const canManageOrgKnowledge = useCanManageOrgKnowledge();
-  const orgFileUploadEnabled = useOrgFileUploadEnabled();
   const canManage = canManageKnowledgeDocument(doc, currentUserSub, {
     canManageOrgKnowledge,
-    orgFileUploadEnabled,
   });
   const isIndexing = doc.status === 'pending' || doc.status === 'processing';
   const isOrphan = isLegacyOrphanDocument(doc);
   const canCancel = canManage && isIndexing;
   const canRetry = canManage && isRetryableImageDocument(doc);
-  const canDelete = canManage && (!isIndexing || isOrphan || canManageOrgKnowledge);
+  const canDelete = canManage && !isIndexing;
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
