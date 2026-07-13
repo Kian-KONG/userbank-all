@@ -18,6 +18,7 @@ export function useAllKnowledgeDocuments() {
     queryKey: allKnowledgeDocumentsQueryKey(organizationId),
     queryFn: () => knowledgeClient.listDocuments(),
     enabled: Boolean(organizationId),
+    staleTime: 30 * 1000,
   });
 }
 

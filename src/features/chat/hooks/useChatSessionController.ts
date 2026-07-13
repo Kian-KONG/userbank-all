@@ -86,6 +86,7 @@ export function useChatSessionController() {
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [defaultRouteResolved, setDefaultRouteResolved] = useState(false);
   const loadedConversationIdRef = useRef<string | null>(null);
+  const pendingConversationIdRef = useRef<string | null>(null);
   const loadRequestSeqRef = useRef(0);
   const loadAbortControllerRef = useRef<AbortController | null>(null);
   const syncedPersonaQueryRef = useRef<string | null>(null);
@@ -273,6 +274,7 @@ export function useChatSessionController() {
 
     const conversation = conversations.find((item) => item.id === conversationId);
     setConversationError(null);
+    pendingConversationIdRef.current = conversationId;
     setActiveConversationId(conversationId);
     loadedConversationIdRef.current = conversationId;
 
@@ -309,6 +311,7 @@ export function useChatSessionController() {
       if (loadAbortController.signal.aborted) return;
 
       loadedConversationIdRef.current = null;
+      pendingConversationIdRef.current = null;
       setActiveConversationId(null);
       setConversationError(getErrorMessage(e, 'Failed to load the conversation.'));
       throw e;
@@ -356,9 +359,17 @@ export function useChatSessionController() {
   ]);
 
   useEffect(() => {
+    if (pendingConversationIdRef.current && convId === pendingConversationIdRef.current) {
+      pendingConversationIdRef.current = null;
+    }
+  }, [convId]);
+
+  useEffect(() => {
     if (isInitializing || loadingConversation || !convId) return;
     if (loadedConversationIdRef.current === convId) return;
-    if (loadedConversationIdRef.current && loadedConversationIdRef.current !== convId) return;
+    if (pendingConversationIdRef.current && pendingConversationIdRef.current !== convId) {
+      return;
+    }
 
     const store = useChatStore.getState();
     if (store.conversationId === convId && store.messages.length > 0) {
