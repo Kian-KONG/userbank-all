@@ -3,17 +3,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  canWriteKnowledge,
+  isKnowledgeWriter,
   loadSeedManifest,
   resolveOrgProfileForOrgAsync,
 } from '../../src/plugins/db/seed-manifest.js';
 
-function buildMeCapabilities(
-  orgId: string,
-  profile: Awaited<ReturnType<typeof resolveOrgProfileForOrgAsync>>,
-) {
+async function buildMeCapabilities(orgId: string, userSub: string) {
+  const manifest = await loadSeedManifest();
+  const profile = await resolveOrgProfileForOrgAsync(orgId, manifest);
+
   return {
     orgId,
-    canUploadFiles: profile.fileUpload,
+    canUploadFiles: await canWriteKnowledge(orgId, userSub),
+    orgFileUploadEnabled: profile.fileUpload,
+    canManageOrgKnowledge: isKnowledgeWriter(profile, userSub, manifest),
     canAccessKnowledgeLibrary: true,
     features: {
       knowledgeLibrary: true,
@@ -21,16 +25,24 @@ function buildMeCapabilities(
   };
 }
 
-test('hc-emea org disables upload but keeps knowledge library access', async () => {
+test('hc-emea org disables open upload for non-writers but keeps knowledge library access', async () => {
   const manifest = await loadSeedManifest();
   const profile = await resolveOrgProfileForOrgAsync('mxe62zlw1chn', manifest);
 
   assert.equal(profile.fileUpload, false);
 
-  const me = buildMeCapabilities('mxe62zlw1chn', profile);
+  const me = await buildMeCapabilities('mxe62zlw1chn', 'random-user-sub');
   assert.equal(me.canUploadFiles, false);
+  assert.equal(me.canManageOrgKnowledge, false);
   assert.equal(me.canAccessKnowledgeLibrary, true);
   assert.equal(me.features.knowledgeLibrary, true);
+});
+
+test('default knowledge writers can upload on hc-emea despite fileUpload false', async () => {
+  const me = await buildMeCapabilities('mxe62zlw1chn', 'prian6in9pnr');
+  assert.equal(me.canUploadFiles, true);
+  assert.equal(me.canManageOrgKnowledge, true);
+  assert.equal(me.canAccessKnowledgeLibrary, true);
 });
 
 test('manifest hc-emea template has fileUpload disabled', () => {
