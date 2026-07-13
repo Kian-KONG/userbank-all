@@ -2,7 +2,7 @@ import { isOssEnabled, getOssClient } from '../../../plugins/oss.js';
 import { mkdir, readFile, writeFile, unlink, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { constants } from 'node:fs';
-import type { DocumentSourceFormat } from './document-renderer.js';
+import type { DocumentSourceFormat } from './document-format.js';
 
 const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge');
 const TEXT_SOURCE_EXTENSIONS = ['txt', 'md', 'html', 'htm', 'csv', 'json'] as const;
@@ -110,8 +110,9 @@ export async function deleteDocumentSource(
   groupId: string,
   documentId: string,
 ): Promise<void> {
+  // pdf is the only supported format; still delete legacy pptx blobs if present.
   for (const ext of ['pdf', 'pptx'] as const) {
-    await deleteSourceKey(sourceKey(groupId, documentId, ext));
+    await deleteSourceKey(`knowledge/${groupId}/${documentId}/source/original.${ext}`);
   }
   for (const ext of TEXT_SOURCE_EXTENSIONS) {
     await deleteSourceKey(textSourceKey(groupId, documentId, ext));

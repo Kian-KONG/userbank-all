@@ -27,6 +27,7 @@ export async function findDuplicateUpload(params: {
       eq(knowledgeDocuments.contentHash, params.contentHash),
       eq(knowledgeDocuments.sourceType, params.sourceType),
       inArray(knowledgeDocuments.status, [...DEDUP_STATUSES]),
+      isNull(knowledgeDocuments.deletedAt),
       ownerFilter,
     ))
     .limit(1);

@@ -16,6 +16,7 @@ import {
   listIndexedChunkPages,
   countIndexedChunkPagesInRange,
 } from '../document.service.js';
+import { isDocumentDeleted } from '../document-access.js';
 import { bumpKnowledgeGroupVersion } from '../knowledge-cache.js';
 import { db } from '../../../plugins/db.js';
 import { knowledgeChunks } from '../db/schema.js';
@@ -38,7 +39,7 @@ interface DocumentImageJobData {
   documentId: string;
   filePath?: string;
   groupId: string;
-  format: 'pdf' | 'pptx';
+  format: 'pdf';
   useStoredSource?: boolean;
 }
 type JobData = TextJobData | ImageJobData | DocumentImageJobData;
@@ -107,7 +108,7 @@ function isFinalJobAttempt(job: Job<JobData>): boolean {
 
 async function isIndexingStillActive(documentId: string): Promise<boolean> {
   const doc = await getDocument(documentId);
-  if (!doc) return false;
+  if (!doc || isDocumentDeleted(doc)) return false;
   return isDocumentIndexingActive(doc.status);
 }
 
@@ -203,6 +204,12 @@ async function processJob(job: Job<JobData>) {
   if (!doc) {
     await unlinkJobTempFile(job);
     console.warn(`Skipping stale job: Knowledge document ${documentId} no longer exists`);
+    return;
+  }
+
+  if (isDocumentDeleted(doc)) {
+    await unlinkJobTempFile(job);
+    console.warn(`Skipping job: Knowledge document ${documentId} is soft-deleted`);
     return;
   }
 

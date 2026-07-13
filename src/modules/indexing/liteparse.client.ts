@@ -5,10 +5,10 @@
  * parser's OCR API spec is finalized. The native binary is bundled in the npm
  * package, so there is no separate Docker / external service to run.
  *
- * Public surface (unchanged from the previous MinerU client so the rest of the
- * indexing pipeline does not need to know which engine produced the result):
+ * Public surface:
  *
  *   parseDocument(filePath: string) -> Promise<{ markdown: string; text: string }>
+ *   countDocumentPages(input) / screenshotDocumentPages(input, pages?)
  *
  * Plain-text / markdown inputs short-circuit to a fast path so we don't pay
  * the native-binary startup cost for trivial content.
@@ -16,9 +16,16 @@
 
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { LiteParse, type ParsedPage, type TextItem } from '@llamaindex/liteparse';
+import {
+  LiteParse,
+  type LiteParseInput,
+  type ParsedPage,
+  type ScreenshotResult,
+  type TextItem,
+} from '@llamaindex/liteparse';
+import { env } from '../../config/env.js';
 
-export type { ParsedPage, TextItem };
+export type { ParsedPage, TextItem, ScreenshotResult };
 
 export interface ParsedDocument {
   markdown: string;
@@ -40,6 +47,9 @@ function getParser(): LiteParse {
       // OCR deliberately off until the OCR server is wired in.
       ocrEnabled: false,
       quiet: true,
+      maxPages: env.MAX_IMAGE_DOCUMENT_PAGES,
+      // ~letter page long-edge ~1536px at this DPI (matches prior pdfjs target).
+      dpi: 150,
     });
   }
   return cachedParser;
@@ -68,6 +78,20 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const result = await getParser().parse(filePath);
   const markdown = buildMarkdownFromPages(result.pages);
   return { markdown, text: result.text || stripMarkdown(markdown) };
+}
+
+/** Page count via liteparse parse (no rasterization). */
+export async function countDocumentPages(input: LiteParseInput): Promise<number> {
+  const result = await getParser().parse(input);
+  return result.pages.length;
+}
+
+/** Rasterize PDF pages to PNG via liteparse.screenshot. */
+export async function screenshotDocumentPages(
+  input: LiteParseInput,
+  pageNumbers?: number[],
+): Promise<ScreenshotResult[]> {
+  return getParser().screenshot(input, pageNumbers);
 }
 
 /**

@@ -1,4 +1,4 @@
-import { pgTable, text, integer } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, jsonb } from 'drizzle-orm/pg-core';
 
 export const knowledgeDocuments = pgTable('knowledge_documents', {
   id: text('id').primaryKey(),
@@ -13,6 +13,8 @@ export const knowledgeDocuments = pgTable('knowledge_documents', {
   userId: text('user_id'),
   contentHash: text('content_hash'),
   errorMsg: text('error_msg'),
+  deletedAt: text('deleted_at'),
+  deletedBy: text('deleted_by'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -33,3 +35,23 @@ export const knowledgeChunks = pgTable('knowledge_chunks', {
 }, (table) => ({
   uniqueDocPage: { unique: [table.documentId, table.pageNumber] },
 }));
+
+export type KnowledgeAuditAction =
+  | 'upload'
+  | 'upload_skipped'
+  | 'delete'
+  | 'cancel'
+  | 'retry'
+  | 'page_update';
+
+export const knowledgeAuditEvents = pgTable('knowledge_audit_events', {
+  id: text('id').primaryKey(),
+  groupId: text('group_id').notNull(),
+  actorUserId: text('actor_user_id').notNull(),
+  documentId: text('document_id'),
+  action: text('action').$type<KnowledgeAuditAction>().notNull(),
+  filename: text('filename'),
+  sourceType: text('source_type'),
+  metadata: jsonb('metadata').$type<Record<string, unknown>>().default({}),
+  createdAt: text('created_at').notNull(),
+});

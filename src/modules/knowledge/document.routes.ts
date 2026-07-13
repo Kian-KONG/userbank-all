@@ -1,5 +1,9 @@
 import type { FastifyInstance, FastifyBaseLogger, FastifyReply } from 'fastify';
 import {
+  isDocumentDeleted,
+  canViewKnowledgeAuditEvents,
+} from './document-access.js';
+import {
   listDocuments,
   getDocument,
   getDocumentPages,
@@ -11,7 +15,6 @@ import {
   canUserRetryDocument,
   canUserCancelDocument,
   cancelDocumentIndexing,
-  isLegacyOrphanDocument,
   retryDocumentIndexing,
   isRetryableImageDocument,
   getImageDocumentIndexProgress,
@@ -33,9 +36,8 @@ import { hashFileContent } from './content-hash.js';
 import { findDuplicateUpload } from './document-dedup.js';
 import {
   detectDocumentFormat,
-  isLegacyPptFilename,
   type DocumentSourceFormat,
-} from './indexer/document-renderer.js';
+} from './indexer/document-format.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, requireFileUpload, hasGroupAccess } from '../auth/guards.js';
@@ -49,6 +51,10 @@ import { KNOWLEDGE_INDEX_JOB_OPTIONS, enqueueImageDocumentJob } from './queue/kn
 import { db } from '../../plugins/db.js';
 import { eq } from 'drizzle-orm';
 import { knowledgeDocuments } from './db/schema.js';
+import {
+  listKnowledgeAuditEvents,
+  recordKnowledgeAuditEvent,
+} from './audit.service.js';
 
 const TEXT_UPLOAD_EXTENSIONS = new Set(['txt', 'md', 'html', 'htm', 'csv', 'json']);
 const MAX_TEXT_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -93,7 +99,7 @@ function assertDocumentAccess(
   userSub: string,
   reply: { status: (code: number) => { send: (body: unknown) => unknown } },
 ): doc is NonNullable<typeof doc> {
-  if (!doc) {
+  if (!doc || isDocumentDeleted(doc)) {
     reply.status(404).send({ error: 'Document not found' });
     return false;
   }
@@ -195,6 +201,15 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       sourceType: 'text',
     });
     if (duplicate) {
+      await recordKnowledgeAuditEvent({
+        groupId: orgId,
+        actorUserId: user.sub,
+        documentId: duplicate.document.id,
+        action: 'upload_skipped',
+        filename: data.filename,
+        sourceType: 'text',
+        metadata: { reason: duplicate.reason },
+      });
       return reply.send({
         taskId: duplicate.document.id,
         skipped: true,
@@ -213,6 +228,14 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         useStoredSource: true,
         fileExt: ext,
       }, KNOWLEDGE_INDEX_JOB_OPTIONS);
+      await recordKnowledgeAuditEvent({
+        groupId: orgId,
+        actorUserId: user.sub,
+        documentId: docId,
+        action: 'upload',
+        filename: data.filename,
+        sourceType: 'text',
+      });
       return reply.send({ taskId: docId, message: 'Document queued for text indexing' });
     } catch (err) {
       if (docId) {
@@ -223,7 +246,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     }
   });
 
-  // ─── Document Upload (PDF/PPTX → server-side render + index) ──
+  // ─── Document Upload (PDF → server-side render + index) ──
   app.post('/documents/upload/document', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const orgId = await requireFileUpload(user, reply);
@@ -246,19 +269,11 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         continue;
       }
 
-      if (isLegacyPptFilename(filename, part.mimetype)) {
-        rejected.push({
-          filename,
-          error: 'Legacy .ppt format is not supported. Save as .pptx and try again.',
-        });
-        continue;
-      }
-
       const format = detectDocumentFormat(filename, part.mimetype);
       if (!format) {
         rejected.push({
           filename,
-          error: 'Unsupported file type. Upload PDF or PowerPoint (.pptx) only.',
+          error: 'Unsupported file type. Upload PDF only.',
         });
         continue;
       }
@@ -312,6 +327,15 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           duplicate.document.id,
           duplicate.reason,
         ));
+        await recordKnowledgeAuditEvent({
+          groupId: orgId,
+          actorUserId: user.sub,
+          documentId: duplicate.document.id,
+          action: 'upload_skipped',
+          filename: upload.filename,
+          sourceType: 'image',
+          metadata: { reason: duplicate.reason },
+        });
         continue;
       }
 
@@ -337,6 +361,14 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           taskId: docId,
           filename: upload.filename,
           message: 'Document queued for rendering and indexing',
+        });
+        await recordKnowledgeAuditEvent({
+          groupId: orgId,
+          actorUserId: user.sub,
+          documentId: docId,
+          action: 'upload',
+          filename: upload.filename,
+          sourceType: 'image',
         });
       } catch (err) {
         if (docId) {
@@ -365,7 +397,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(taskId);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!doc || isDocumentDeleted(doc)) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
 
@@ -393,7 +425,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!doc || isDocumentDeleted(doc)) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isRetryableImageDocument(doc)) {
@@ -417,6 +449,15 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       });
     }
 
+    await recordKnowledgeAuditEvent({
+      groupId: orgId,
+      actorUserId: user.sub,
+      documentId: id,
+      action: 'retry',
+      filename: doc.filename,
+      sourceType: doc.sourceType,
+    });
+
     return reply.send({
       taskId: result.taskId,
       status: 'pending',
@@ -429,6 +470,27 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
           ? `Resuming indexing (${result.indexedDescPages}/${result.pageCount} vision steps saved)`
           : 'Document queued for image indexing',
     });
+  });
+
+  // ─── Audit events (writers only) ──────────────────────────────
+  app.get('/documents/audit-events', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const orgId = requireOrgId(user, reply);
+    if (!orgId) return;
+
+    const manage = await resolveKnowledgeManageContext(orgId, user.sub);
+    if (!canViewKnowledgeAuditEvents(manage)) {
+      return reply.status(403).send({ error: 'Only knowledge writers can view audit history' });
+    }
+
+    const query = request.query as { limit?: string; cursor?: string };
+    const limit = query.limit ? Number.parseInt(query.limit, 10) : 50;
+    const events = await listKnowledgeAuditEvents({
+      groupId: orgId,
+      limit: Number.isFinite(limit) ? limit : 50,
+      cursor: query.cursor ?? null,
+    });
+    return reply.send({ events });
   });
 
   // ─── List ─────────────────────────────────────────────────────
@@ -548,6 +610,16 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     const result = await updatePageContent(id, pageNum, content, doc.groupId);
     if (!result) return reply.status(404).send({ error: 'Page not found' });
 
+    await recordKnowledgeAuditEvent({
+      groupId: orgId,
+      actorUserId: user.sub,
+      documentId: id,
+      action: 'page_update',
+      filename: doc.filename,
+      sourceType: doc.sourceType,
+      metadata: { pageNumber: pageNum },
+    });
+
     return reply.send(result);
   });
 
@@ -559,7 +631,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
     if (!orgId) return;
 
     const doc = await getDocument(id);
-    if (!doc) return reply.status(404).send({ error: 'Document not found' });
+    if (!doc || isDocumentDeleted(doc)) return reply.status(404).send({ error: 'Document not found' });
     if (!hasGroupAccess(doc.groupId, orgId)) return reply.status(403).send({ error: 'Not authorized' });
     if (!isDocumentVisibleToUser(doc, user.sub)) return reply.status(403).send({ error: 'Not authorized' });
     const cancelManage = await resolveKnowledgeManageContext(orgId, user.sub);
@@ -569,6 +641,15 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     const cancelled = await cancelDocumentIndexing(id);
     if (!cancelled) return reply.status(409).send({ error: 'Document is not being indexed or cannot be cancelled' });
+
+    await recordKnowledgeAuditEvent({
+      groupId: orgId,
+      actorUserId: user.sub,
+      documentId: id,
+      action: 'cancel',
+      filename: doc.filename,
+      sourceType: doc.sourceType,
+    });
 
     return reply.send({ taskId: id, status: 'cancelled', message: 'Indexing cancelled' });
   });
@@ -597,8 +678,18 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       return reply.status(403).send({ error: 'Only knowledge writers can delete this document' });
     }
 
-    const deleted = await deleteDocument(id);
+    const deleted = await deleteDocument(id, user.sub);
     if (!deleted) return reply.status(404).send({ error: 'Document not found' });
+
+    await recordKnowledgeAuditEvent({
+      groupId: orgId,
+      actorUserId: user.sub,
+      documentId: id,
+      action: 'delete',
+      filename: doc.filename,
+      sourceType: doc.sourceType,
+    });
+
     return reply.status(204).send();
   });
 }

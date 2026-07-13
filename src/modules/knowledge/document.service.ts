@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../plugins/db.js';
 import { eq, desc, and, or, isNull, inArray } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
-import { deleteDocumentFiles, uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange, getDocumentPageFullText } from './indexer/oss-storage.js';
-import { deleteDocumentSource } from './indexer/document-source-storage.js';
-import { detectDocumentFormat } from './indexer/document-renderer.js';
+import { uploadChunkText, pageTextSuffix, countPageImages, listDescIndexedPages, batchCountDescIndexedPagesInRange, getDocumentPageFullText } from './indexer/oss-storage.js';
+import { detectDocumentFormat } from './indexer/document-format.js';
 import { chunkContentPreview } from './chunk-content.js';
 import { bumpKnowledgeGroupVersion, getKnowledgeGroupVersion } from './knowledge-cache.js';
 import { toPgVector } from './pg-vector.js';
@@ -18,6 +17,25 @@ import {
   countIndexedChunkPagesInRange,
   batchCountIndexedChunkPagesInRange,
 } from './document-chunks.js';
+import {
+  isDocumentDeleted,
+  isDocumentIndexingActive,
+  isRetryableImageDocument,
+} from './document-access.js';
+
+export {
+  isDocumentDeleted,
+  isDocumentVisibleToUser,
+  isSeedKnowledgeDocument,
+  isLegacyOrphanDocument,
+  canUserDeleteDocument,
+  canUserCancelDocument,
+  canUserRetryDocument,
+  isRetryableImageDocument,
+  isDocumentIndexingActive,
+  canViewKnowledgeAuditEvents,
+  type KnowledgeManageOptions,
+} from './document-access.js';
 
 export {
   countPagesInRange,
@@ -39,72 +57,9 @@ export interface DocumentRow {
   userId: string | null;
   contentHash: string | null;
   errorMsg: string | null;
+  deletedAt: string | null;
+  deletedBy: string | null;
   createdAt: string;
-}
-
-export function isDocumentVisibleToUser(
-  _doc: Pick<DocumentRow, 'userId'>,
-  _userSub: string,
-): boolean {
-  // Org members can read all knowledge documents in their tenant.
-  return true;
-}
-
-export function isSeedKnowledgeDocument(docId: string): boolean {
-  return docId.includes('::seed-knowledge::');
-}
-
-/** @deprecated All uploads are org-owned; kept for UI compatibility. */
-export function isLegacyOrphanDocument(
-  doc: Pick<DocumentRow, 'id' | 'userId'>,
-): boolean {
-  return doc.userId == null && !isSeedKnowledgeDocument(doc.id);
-}
-
-export interface KnowledgeManageOptions {
-  /** User is on the knowledge writer allowlist (org or global env). */
-  canManageOrgKnowledge?: boolean;
-}
-
-function canManageNonSeedDocument(
-  doc: Pick<DocumentRow, 'id' | 'userId'>,
-  _userSub: string,
-  options?: KnowledgeManageOptions,
-): boolean {
-  if (isSeedKnowledgeDocument(doc.id)) return false;
-  return options?.canManageOrgKnowledge === true;
-}
-
-export function canUserDeleteDocument(
-  doc: Pick<DocumentRow, 'id' | 'userId'>,
-  userSub: string,
-  options?: KnowledgeManageOptions,
-): boolean {
-  return canManageNonSeedDocument(doc, userSub, options);
-}
-
-export function canUserCancelDocument(
-  doc: Pick<DocumentRow, 'id' | 'userId' | 'status'>,
-  userSub: string,
-  options?: KnowledgeManageOptions,
-): boolean {
-  if (!isDocumentIndexingActive(doc.status)) return false;
-  return canManageNonSeedDocument(doc, userSub, options);
-}
-
-export function isRetryableImageDocument(
-  doc: Pick<DocumentRow, 'sourceType' | 'status'>,
-): boolean {
-  return doc.sourceType === 'image' && (doc.status === 'failed' || doc.status === 'partial');
-}
-
-export function canUserRetryDocument(
-  doc: Pick<DocumentRow, 'id' | 'userId' | 'status' | 'sourceType'>,
-  userSub: string,
-  options?: KnowledgeManageOptions,
-): boolean {
-  if (!isRetryableImageDocument(doc)) return false;
-  return canManageNonSeedDocument(doc, userSub, options);
 }
 
 export function resolveExpectedPageCount(
@@ -157,10 +112,6 @@ export async function getImageDocumentIndexProgress(
   return { indexedDescPages, indexedChunkPages, expectedPageCount };
 }
 
-export function isDocumentIndexingActive(status: string): boolean {
-  return status === 'pending' || status === 'processing';
-}
-
 export interface DocumentListRow extends DocumentRow {
   indexedDescPages?: number;
   indexedChunkPages?: number;
@@ -168,7 +119,10 @@ export interface DocumentListRow extends DocumentRow {
 
 export async function listDocuments(groupId: string): Promise<DocumentListRow[]> {
   const rows = await db.select().from(knowledgeDocuments)
-    .where(eq(knowledgeDocuments.groupId, groupId))
+    .where(and(
+      eq(knowledgeDocuments.groupId, groupId),
+      isNull(knowledgeDocuments.deletedAt),
+    ))
     .orderBy(desc(knowledgeDocuments.createdAt));
 
   const imageDocs = rows.filter((r) => {
@@ -344,17 +298,17 @@ export async function retryDocumentIndexing(id: string): Promise<
   return { ok: true, taskId: id, pageCount: expected, indexedDescPages, indexedChunkPages };
 }
 
-export async function deleteDocument(id: string): Promise<boolean> {
+export async function deleteDocument(id: string, actorUserId: string): Promise<boolean> {
   const doc = await getDocument(id);
   if (!doc) return false;
+  if (isDocumentDeleted(doc)) return false;
 
   await cancelKnowledgeJobs(id);
 
-  await deleteDocumentFiles(doc.groupId, id).catch(() => {});
-  await deleteDocumentSource(doc.groupId, id).catch(() => {});
-
-  await db.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, id));
-  await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
+  const now = new Date().toISOString();
+  await db.update(knowledgeDocuments)
+    .set({ deletedAt: now, deletedBy: actorUserId })
+    .where(eq(knowledgeDocuments.id, id));
 
   await bumpKnowledgeGroupVersion(doc.groupId);
 
@@ -473,6 +427,7 @@ export async function getAllChunksForIndex(groupId: string): Promise<Array<{
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
       inArray(knowledgeDocuments.status, ['completed', 'partial']),
+      isNull(knowledgeDocuments.deletedAt),
     ))
     .orderBy(knowledgeChunks.documentId, knowledgeChunks.pageNumber);
 
@@ -521,6 +476,7 @@ export async function getAllChunksForNativeRag(
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
       inArray(knowledgeDocuments.status, ['completed', 'partial']),
+      isNull(knowledgeDocuments.deletedAt),
     ))
     .orderBy(knowledgeDocuments.id, knowledgeChunks.pageNumber);
 
@@ -577,6 +533,7 @@ export async function filterAccessibleChunkIds(
     .where(and(
       eq(knowledgeDocuments.groupId, groupId),
       inArray(knowledgeDocuments.id, docIds),
+      isNull(knowledgeDocuments.deletedAt),
     ));
 
   const allowedDocIds = new Set(rows.map((row) => row.id));

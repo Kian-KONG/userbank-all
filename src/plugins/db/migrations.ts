@@ -227,6 +227,24 @@ function getMigrationStatements(): string[] {
     )`,
     `CREATE INDEX IF NOT EXISTS knowledge_chunks_doc_idx ON knowledge_chunks (document_id, page_number)`,
     `ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS user_id TEXT`,
+    `ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS deleted_at TEXT`,
+    `ALTER TABLE knowledge_documents ADD COLUMN IF NOT EXISTS deleted_by TEXT`,
+    `CREATE TABLE IF NOT EXISTS knowledge_audit_events (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL,
+      actor_user_id TEXT NOT NULL,
+      document_id TEXT,
+      action TEXT NOT NULL,
+      filename TEXT,
+      source_type TEXT,
+      metadata JSONB DEFAULT '{}',
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS knowledge_audit_events_group_created_idx
+      ON knowledge_audit_events (group_id, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS knowledge_documents_group_active_idx
+      ON knowledge_documents (group_id, created_at DESC)
+      WHERE deleted_at IS NULL`,
     `DROP TABLE IF EXISTS shared_conversations`,
     `DROP TABLE IF EXISTS orgs`,
   ];

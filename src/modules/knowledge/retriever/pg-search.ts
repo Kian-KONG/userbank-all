@@ -24,6 +24,7 @@ export async function bm25Search(
        INNER JOIN knowledge_documents kd ON kd.id = kc.document_id
        WHERE kd.group_id = $2
          AND kd.status IN ('completed', 'partial')
+         AND kd.deleted_at IS NULL
          AND kc.search_text <> ''
        ORDER BY score
        LIMIT $3`,
@@ -58,6 +59,7 @@ export async function cosineSearch(
      INNER JOIN knowledge_documents kd ON kd.id = kc.document_id
      WHERE kd.group_id = $2
        AND kd.status IN ('completed', 'partial')
+       AND kd.deleted_at IS NULL
        AND kc.embedding_vector IS NOT NULL
      ORDER BY kc.embedding_vector <=> $1::vector
      LIMIT $3`,
@@ -83,7 +85,8 @@ export async function countSearchIndexRows(groupId?: string): Promise<{
        FROM knowledge_chunks kc
        INNER JOIN knowledge_documents kd ON kd.id = kc.document_id
        WHERE kd.group_id = $1
-         AND kd.status IN ('completed', 'partial')`,
+         AND kd.status IN ('completed', 'partial')
+         AND kd.deleted_at IS NULL`,
       [groupId],
     );
     const row = rows[0];
@@ -100,7 +103,8 @@ export async function countSearchIndexRows(groupId?: string): Promise<{
             COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL)::text AS vectors
      FROM knowledge_chunks kc
      INNER JOIN knowledge_documents kd ON kd.id = kc.document_id
-     WHERE kd.status IN ('completed', 'partial')`,
+     WHERE kd.status IN ('completed', 'partial')
+       AND kd.deleted_at IS NULL`,
   );
   const row = rows[0];
   return {

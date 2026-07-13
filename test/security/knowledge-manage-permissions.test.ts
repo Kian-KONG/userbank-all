@@ -5,10 +5,26 @@ import {
   canUserDeleteDocument,
   canUserRetryDocument,
   isLegacyOrphanDocument,
-  type DocumentRow,
-} from '../../src/modules/knowledge/document.service.js';
+} from '../../src/modules/knowledge/document-access.js';
 
-function doc(partial: Partial<DocumentRow> & Pick<DocumentRow, 'id'>): DocumentRow {
+type DocFixture = {
+  id: string;
+  filename: string;
+  sourceType: 'text' | 'image';
+  status: 'pending' | 'processing' | 'completed' | 'partial' | 'failed' | 'cancelled';
+  pageCount: number | null;
+  expectedPageCount: number | null;
+  size: number;
+  groupId: string;
+  userId: string | null;
+  contentHash: string | null;
+  errorMsg: string | null;
+  deletedAt: string | null;
+  deletedBy: string | null;
+  createdAt: string;
+};
+
+function doc(partial: Partial<DocFixture> & Pick<DocFixture, 'id'>): DocFixture {
   return {
     filename: 'doc.pdf',
     sourceType: 'image',
@@ -20,6 +36,8 @@ function doc(partial: Partial<DocumentRow> & Pick<DocumentRow, 'id'>): DocumentR
     userId: null,
     contentHash: null,
     errorMsg: null,
+    deletedAt: null,
+    deletedBy: null,
     createdAt: new Date().toISOString(),
     ...partial,
   };

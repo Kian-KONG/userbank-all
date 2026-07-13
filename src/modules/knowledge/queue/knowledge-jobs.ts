@@ -42,7 +42,7 @@ export async function enqueueImageIndexJob(
 export async function enqueueImageDocumentJob(params: {
   documentId: string;
   groupId: string;
-  format: 'pdf' | 'pptx';
+  format: 'pdf';
   filePath?: string;
   useStoredSource?: boolean;
 }): Promise<void> {
