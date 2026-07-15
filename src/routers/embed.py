@@ -16,7 +16,11 @@ async def embed(
     if not body.texts:
         raise BadRequestError("Empty texts")
     try:
-        embeddings = await embedding.embed(body.texts, body.model)
+        embeddings = await embedding.embed(
+            body.texts,
+            body.model,
+            input_type=body.input_type,
+        )
         dim = len(embeddings[0]) if embeddings else 0
         return EmbedResponse(
             embeddings=embeddings,

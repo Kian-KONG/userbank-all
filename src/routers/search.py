@@ -58,7 +58,7 @@ async def search(
         raise BadRequestError("collection is required")
 
     try:
-        vectors = await embedding.embed([body.query])
+        vectors = await embedding.embed([body.query], input_type="query")
         if not vectors:
             raise ExternalServiceError("Embedding failed")
         vector = vectors[0]

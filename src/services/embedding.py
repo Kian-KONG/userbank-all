@@ -1,7 +1,12 @@
-import httpx
-
 from src.core.config import Settings
 from src.services.embed_text import EMBED_MAX_BATCH_SIZE, clip_to_token_budget
+from src.services.llama_cpp_embedder import LlamaCppEmbedderError, embed_texts_async
+from src.services.qwen3_embedding import (
+    InputType,
+    l2_normalize,
+    prepare_text,
+    truncate_dim,
+)
 
 
 class EmbeddingError(RuntimeError):
@@ -16,19 +21,25 @@ class EmbeddingService:
         self._settings = settings
 
     async def embed(
-        self, texts: list[str], model: str | None = None
+        self,
+        texts: list[str],
+        model: str | None = None,
+        input_type: InputType = "document",
     ) -> list[list[float]]:
+        del model  # logical name only; GGUF path comes from settings
         if not texts:
             return []
 
         vectors: list[list[float]] = []
         for batch_start in range(0, len(texts), EMBED_MAX_BATCH_SIZE):
             batch = texts[batch_start : batch_start + EMBED_MAX_BATCH_SIZE]
-            vectors.extend(await self._embed_batch(batch, model))
+            vectors.extend(await self._embed_batch(batch, input_type))
         return vectors
 
     async def _embed_batch(
-        self, texts: list[str], model: str | None = None
+        self,
+        texts: list[str],
+        input_type: InputType = "document",
     ) -> list[list[float]]:
         clipped: list[str] = []
         for i, text in enumerate(texts):
@@ -40,25 +51,29 @@ class EmbeddingService:
                 )
             clipped.append(clipped_text)
 
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                self._settings.embedding_api_url,
-                json={
-                    "input": clipped,
-                    "model": model or self._settings.embedding_model,
-                    "dimensions": self._settings.vector_dimension,
-                },
-                headers={
-                    "Authorization": f"Bearer {self._settings.embedding_api_key}",
-                    "Content-Type": "application/json",
-                },
-                timeout=self._settings.embedding_timeout,
+        prepared = [
+            prepare_text(
+                text,
+                input_type=input_type,
+                instruction=self._settings.qwen3_embed_instruction,
             )
-            if resp.is_error:
-                body = resp.text.strip()
-                raise EmbeddingError(
-                    resp.status_code,
-                    f"Embedding API HTTP {resp.status_code}: {body or resp.reason_phrase}",
-                )
-            data = resp.json()
-            return [item["embedding"] for item in data["data"]]
+            for text in clipped
+        ]
+
+        try:
+            raw_vectors = await embed_texts_async(self._settings, prepared)
+        except LlamaCppEmbedderError as exc:
+            raise EmbeddingError(502, str(exc)) from exc
+
+        vectors: list[list[float]] = []
+        for embedding in raw_vectors:
+            normalized = l2_normalize(embedding)
+            vectors.append(
+                truncate_dim(normalized, self._settings.vector_dimension),
+            )
+        return vectors
+
+    async def probe(self) -> None:
+        vectors = await self.embed(["health check probe"])
+        if not vectors or len(vectors[0]) != self._settings.vector_dimension:
+            raise RuntimeError("Embedding probe failed")

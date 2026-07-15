@@ -5,11 +5,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from src.core.config import settings
+from src.core.dependencies import get_embedding, get_qdrant, get_reranker
 from src.core.exceptions import AppError, app_error_handler, http_error_handler
-from src.core.dependencies import get_qdrant
-from src.routers import documents, corpus, embed, rerank, index, search
-
-
+from src.routers import documents, corpus, embed, rerank, index, search, vision
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
     print(f"userbank-rag v1.0.0 starting (port {settings.port})")
@@ -32,6 +30,7 @@ app.include_router(embed.router, prefix="/api/v1")
 app.include_router(rerank.router, prefix="/api/v1")
 app.include_router(index.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
+app.include_router(vision.router, prefix="/api/v1")
 
 
 @app.get("/health")
@@ -47,11 +46,29 @@ async def health_ready() -> JSONResponse:
         checks["qdrant"] = "ok"
     except Exception as exc:
         checks["qdrant"] = str(exc)
-        return JSONResponse(
-            status_code=503,
-            content={"status": "degraded", "version": "1.0.0", "checks": checks},
-        )
-    return JSONResponse({"status": "ok", "version": "1.0.0", "checks": checks})
+
+    try:
+        await get_embedding(settings).probe()
+        checks["embedding"] = "ok"
+    except Exception as exc:
+        checks["embedding"] = str(exc)
+
+    try:
+        await get_reranker(settings).probe()
+        checks["reranker"] = "ok"
+    except Exception as exc:
+        checks["reranker"] = str(exc)
+
+    degraded = any(value != "ok" for value in checks.values())
+    status_code = 503 if degraded else 200
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "status": "degraded" if degraded else "ok",
+            "version": "1.0.0",
+            "checks": checks,
+        },
+    )
 
 
 @app.get("/api/v1/health")

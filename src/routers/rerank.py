@@ -18,7 +18,12 @@ async def rerank(
     if not body.documents:
         raise BadRequestError("Empty documents")
     try:
-        results = await reranker.rerank(body.query, body.documents, body.model)
+        results = await reranker.rerank(
+            body.query,
+            body.documents,
+            body.model,
+            top_n=body.top_n,
+        )
         return RerankResponse(
             results=[RerankResult(**r) for r in results]
         )

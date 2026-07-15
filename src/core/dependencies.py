@@ -10,6 +10,7 @@ from src.services.mineru import MineruService
 from src.services.deepread import DeepReadService
 from src.services.bm25 import Bm25Service
 from src.services.corpus_indexer import CorpusIndexerService
+from src.services.vision import VisionService
 
 _bm25_service: Bm25Service | None = None
 
@@ -28,6 +29,10 @@ def get_embedding(settings: Settings = Depends(get_settings)) -> EmbeddingServic
 
 def get_reranker(settings: Settings = Depends(get_settings)) -> RerankerService:
     return RerankerService(settings)
+
+
+def get_vision(settings: Settings = Depends(get_settings)) -> VisionService:
+    return VisionService(settings)
 
 
 def get_mineru(settings: Settings = Depends(get_settings)) -> MineruService:

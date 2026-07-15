@@ -2,19 +2,27 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    embed_model_path: str = "~/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+    embed_n_threads: int = 8
+    embed_n_ctx: int = 8192
+    embedding_model: str = "qwen3-embedding:0.6b"
+    # DeepRead still uses OpenAI-compatible /v1/embeddings (Bosch API by default).
     embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
     embedding_api_key: str = ""
-    embedding_model: str = "text-embedding-v3"
-    embedding_timeout: int = 120
+    qwen3_embed_instruction: str = (
+        "Given a web search query, retrieve relevant passages that answer the query"
+    )
 
     reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
     reranker_api_key: str = ""
-    reranker_model: str = "qwen3-rerank"
+    reranker_model: str = "qwen3-reranker:0.6b"
     reranker_timeout: int = 120
 
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""
     llm_model: str = "gemini-3.5-flash"
+    qwen_vision_model: str = "qwen3.7-plus"
+    vision_request_timeout_ms: int = 300_000
 
     deepread_enabled: bool = True
     deepread_retrieval: str = "bm25"
@@ -36,7 +44,7 @@ class Settings(BaseSettings):
     mineru_python: str = "python3"
     mineru_timeout: int = 600
 
-    model_config = {"env_file": ".env", "env_prefix": ""}
+    model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore"}
 
 
 settings = Settings()
