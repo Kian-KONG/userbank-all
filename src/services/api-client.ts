@@ -182,15 +182,6 @@ class ApiClient {
     await this.ensureOk(res, 'Failed to delete the conversation.');
   }
 
-  async exportConversationPdf(id: string): Promise<{ blob: Blob; filename: string }> {
-    const res = await fetchWithAuth(this.url(conversationApiPath(id, '/export/pdf')));
-    await this.ensureOk(res, 'Failed to export the conversation as PDF.');
-    const disposition = res.headers.get('Content-Disposition') ?? '';
-    const match = disposition.match(/filename="([^"]+)"/);
-    const filename = match?.[1] ?? 'chat-export.pdf';
-    return { blob: await res.blob(), filename };
-  }
-
   // ─── Share ─────────────────────────────────────────────────────
 
   async shareConversation(id: string): Promise<{ shareId: string; url: string }> {
