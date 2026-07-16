@@ -1,10 +1,11 @@
-import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 function resolvePdfAssetPath(filename: string): string {
-  const candidate = path.join(process.cwd(), 'assets/pdf', filename);
-  if (existsSync(candidate)) return candidate;
-  return candidate;
+  return path.join(
+    fileURLToPath(new URL('../../../assets/pdf', import.meta.url)),
+    filename,
+  );
 }
 
 export const PDF_LOGO_SRC = resolvePdfAssetPath('favicon.svg');

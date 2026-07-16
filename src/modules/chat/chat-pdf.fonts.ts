@@ -1,55 +1,67 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Font } from '@react-pdf/renderer';
 
-const FONT_DIR = path.join(process.cwd(), 'assets/pdf/fonts');
-const CDN_BASE = 'https://fonts.gstatic.com/s/notosanssc/v36/';
+const FONT_DIR = path.join(
+  fileURLToPath(new URL('../../../assets/pdf/fonts', import.meta.url)),
+);
+const CHINESE_FONT_FAMILY = 'Noto Sans SC';
+const FALLBACK_FONT_FAMILY = 'Helvetica';
 
 interface FontVariant {
   weight: number;
   localFilename: string;
-  cdnFilename: string;
 }
 
 const VARIANTS: FontVariant[] = [
   {
     weight: 400,
     localFilename: 'NotoSansSC-Regular.ttf',
-    cdnFilename: 'k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_EnYxNbPzS5HE.ttf',
   },
   {
     weight: 700,
     localFilename: 'NotoSansSC-Bold.ttf',
-    cdnFilename: 'k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYxNbPzS5HE.ttf',
   },
 ];
 
-function resolveFontSrc(filename: string): string {
-  const localPath = path.join(FONT_DIR, filename);
-  if (existsSync(localPath)) return localPath;
-  return `${CDN_BASE}${filename}`;
+function hasLocalFonts(): boolean {
+  return VARIANTS.every((variant) => existsSync(path.join(FONT_DIR, variant.localFilename)));
 }
 
-let registered = false;
+let chineseFontRegistered = false;
+
+export function getPdfFontFamily(): string {
+  return chineseFontRegistered ? CHINESE_FONT_FAMILY : FALLBACK_FONT_FAMILY;
+}
 
 export function ensureChineseFont(): void {
-  if (registered) return;
+  if (chineseFontRegistered) return;
+
+  if (!hasLocalFonts()) {
+    console.warn(
+      `[chat-pdf] Local Noto Sans SC fonts not found in ${FONT_DIR}. ` +
+      `PDF exports will use ${FALLBACK_FONT_FAMILY} (no CJK support).`,
+    );
+    return;
+  }
 
   try {
     Font.register({
-      family: 'Noto Sans SC',
+      family: CHINESE_FONT_FAMILY,
       fonts: VARIANTS.map((variant) => ({
-        src: resolveFontSrc(variant.localFilename),
+        src: path.join(FONT_DIR, variant.localFilename),
         fontWeight: variant.weight,
       })),
     });
 
     Font.registerHyphenationCallback((word) => [word]);
-    registered = true;
-  } catch {
+    chineseFontRegistered = true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     console.warn(
-      '[chat-pdf] Failed to register Chinese font. PDF exports will use Helvetica (no CJK support). ' +
-      `Place Noto Sans SC .ttf files in ${FONT_DIR} or ensure the CDN is reachable: ${CDN_BASE}`,
+      `[chat-pdf] Failed to register Chinese font (${message}). ` +
+      `PDF exports will use ${FALLBACK_FONT_FAMILY} (no CJK support).`,
     );
   }
 }

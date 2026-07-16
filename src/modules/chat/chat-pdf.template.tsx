@@ -10,9 +10,11 @@ import {
 } from '@react-pdf/renderer';
 import { marked, type Token, type Tokens } from 'marked';
 import { PDF_LOGO_SRC, PDF_UX_MARK_SRC } from './chat-pdf.assets.js';
-import { ensureChineseFont } from './chat-pdf.fonts.js';
+import { ensureChineseFont, getPdfFontFamily } from './chat-pdf.fonts.js';
 
 ensureChineseFont();
+
+const PDF_FONT_FAMILY = getPdfFontFamily();
 
 export interface ChatPdfMessage {
   role: 'user' | 'assistant';
@@ -51,7 +53,7 @@ const styles = StyleSheet.create({
     paddingRight: '16mm',
     paddingBottom: '18mm',
     paddingLeft: '16mm',
-    fontFamily: 'Noto Sans SC',
+    fontFamily: PDF_FONT_FAMILY,
     fontSize: 12,
     lineHeight: 1.55,
     color: '#111827',
@@ -137,12 +139,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#0000000f',
   },
   codeBlockText: {
-    fontFamily: 'Noto Sans SC',
+    fontFamily: PDF_FONT_FAMILY,
     fontSize: 11,
     lineHeight: 1.45,
   },
   codespan: {
-    fontFamily: 'Noto Sans SC',
+    fontFamily: PDF_FONT_FAMILY,
     fontSize: 11,
   },
   bold: {
@@ -328,7 +330,7 @@ function MessageBlock({
     : (message.speakerName ?? doc.personaLabel ?? 'Assistant');
 
   return (
-    <View wrap={false} style={styles.message}>
+    <View style={styles.message}>
       <View style={styles.messageMeta}>
         <Text style={styles.messageLabel}>{label}</Text>
         <Text>{formatMessageTime(message.createdAt)}</Text>
