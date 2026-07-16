@@ -1,5 +1,6 @@
 # Build context must be the workspace parent (contains userbank-rag/ and DeepRead/).
 # Example: docker build -f userbank-rag/Dockerfile -t userbank/rag:local ..
+# Intel production (OpenVINO): docker build -f userbank-rag/Dockerfile.openvino -t userbank/rag:openvino ..
 FROM python:3.11-slim
 
 WORKDIR /app

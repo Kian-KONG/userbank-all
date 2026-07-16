@@ -6,10 +6,8 @@ from src.core.config import Settings, settings as _settings
 from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
-from src.services.mineru import MineruService
 from src.services.deepread import DeepReadService
 from src.services.bm25 import Bm25Service
-from src.services.corpus_indexer import CorpusIndexerService
 from src.services.vision import VisionService
 
 _bm25_service: Bm25Service | None = None
@@ -35,10 +33,6 @@ def get_vision(settings: Settings = Depends(get_settings)) -> VisionService:
     return VisionService(settings)
 
 
-def get_mineru(settings: Settings = Depends(get_settings)) -> MineruService:
-    return MineruService(settings)
-
-
 def get_deepread(settings: Settings = Depends(get_settings)) -> DeepReadService:
     return DeepReadService(settings)
 
@@ -48,12 +42,3 @@ def get_bm25(qdrant: QdrantService = Depends(get_qdrant)) -> Bm25Service:
     if _bm25_service is None:
         _bm25_service = Bm25Service(_settings, qdrant)
     return _bm25_service
-
-
-def get_corpus_indexer(
-    settings: Settings = Depends(get_settings),
-    embedding: EmbeddingService = Depends(get_embedding),
-    qdrant: QdrantService = Depends(get_qdrant),
-    bm25: Bm25Service = Depends(get_bm25),
-) -> CorpusIndexerService:
-    return CorpusIndexerService(settings, embedding, qdrant, bm25)

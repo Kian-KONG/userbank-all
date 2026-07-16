@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from src.core.config import settings
 from src.core.dependencies import get_embedding, get_qdrant, get_reranker
 from src.core.exceptions import AppError, app_error_handler, http_error_handler
-from src.routers import documents, corpus, embed, rerank, index, search, vision
+from src.routers import corpus, embed, rerank, index, search, vision
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
     print(f"userbank-rag v1.0.0 starting (port {settings.port})")
@@ -24,7 +24,7 @@ app = FastAPI(
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(HTTPException, http_error_handler)
 
-app.include_router(documents.router, prefix="/api/v1")
+
 app.include_router(corpus.router, prefix="/api/v1")
 app.include_router(embed.router, prefix="/api/v1")
 app.include_router(rerank.router, prefix="/api/v1")

@@ -3,8 +3,11 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     embed_model_path: str = "~/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
+    embed_backend: str = "llama_cpp"
     embed_n_threads: int = 8
     embed_n_ctx: int = 8192
+    embed_openvino_model: str = "OpenVINO/Qwen3-Embedding-0.6B-int8-ov"
+    embed_openvino_device: str = "CPU"
     embedding_model: str = "qwen3-embedding:0.6b"
     # DeepRead still uses OpenAI-compatible /v1/embeddings (Bosch API by default).
     embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
@@ -39,10 +42,6 @@ class Settings(BaseSettings):
 
     host: str = "0.0.0.0"
     port: int = 8760
-
-    mineru_model_config: str = "~/mineru.json"
-    mineru_python: str = "python3"
-    mineru_timeout: int = 600
 
     model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore"}
 
