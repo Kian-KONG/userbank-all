@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileText } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
-import { apiClient } from '@/services/api-client';
+import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
 import { resolveConversationStyle, type InterviewStyle } from '@/lib/interview-style';
 import { useInterviewTheme } from '@/hooks/useInterviewTheme';
+import type { ChatMessage } from '@/types/chat';
 import { OutputActionButton } from './OutputActionButton';
 
 interface Props {
@@ -19,21 +20,26 @@ function downloadBlob(blob: Blob, filename: string) {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 export function ChatOutputSection({ conversationId: conversationIdProp, audience }: Props) {
   const { t } = useTranslation();
   const storeConversationId = useChatStore((s) => s.conversationId);
+  const conversationTitle = useChatStore((s) => s.conversationTitle);
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const interviewStyle = useChatStore((s) => s.interviewStyle);
   const conversationsQuery = useConversationsQuery();
+  const personasQuery = usePersonasQuery();
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const conversationId = conversationIdProp ?? storeConversationId;
+  const conversationId = storeConversationId ?? conversationIdProp;
   const activeConversation = useMemo(
     () => conversationsQuery.data?.find((conversation) => conversation.id === conversationId),
     [conversationId, conversationsQuery.data],
@@ -41,18 +47,50 @@ export function ChatOutputSection({ conversationId: conversationIdProp, audience
   const outputStyle = audience
     ?? resolveConversationStyle(conversationId ?? undefined, activeConversation?.styleId, interviewStyle);
   const { bg: exportBg } = useInterviewTheme(outputStyle);
-  const canExport = Boolean(conversationId)
-    && messages.length > 0
+  const canExport = messages.length > 0
     && status !== 'streaming'
     && status !== 'sending';
 
+  const personaNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const persona of personasQuery.data ?? []) {
+      map.set(persona.id, persona.name);
+    }
+    return map;
+  }, [personasQuery.data]);
+
+  const personaLabel = useMemo(() => {
+    const personaIds = activeConversation?.personaIds
+      ?? (activeConversation?.personaId ? [activeConversation.personaId] : []);
+    const names = personaIds
+      .map((id) => personaNameById.get(id))
+      .filter((name): name is string => Boolean(name));
+    if (names.length > 0) return names.join(', ');
+    return personaIds.length > 1 ? t('chat.output.groupInterview') : undefined;
+  }, [activeConversation, personaNameById, t]);
+
+  const speakerNameForMessage = useCallback((message: ChatMessage) => (
+    message.personaId ? personaNameById.get(message.personaId) : undefined
+  ), [personaNameById]);
+
   const handleExportPdf = async () => {
-    if (!conversationId || !canExport || exporting) return;
+    if (!canExport || exporting) return;
 
     setExporting(true);
     setError(null);
     try {
-      const { blob, filename } = await apiClient.exportConversationPdf(conversationId);
+      const title = activeConversation?.title?.trim()
+        || conversationTitle?.trim()
+        || t('chat.output.defaultExportTitle');
+      const { exportChatPdf } = await import('@/features/chat/lib/export-chat-pdf');
+      const { blob, filename } = await exportChatPdf({
+        title,
+        style: outputStyle,
+        personaLabel,
+        sessionDate: activeConversation?.createdAt,
+        messages,
+        speakerNameForMessage,
+      });
       downloadBlob(blob, filename);
     } catch (err) {
       setError(getErrorMessage(err, t('chat.output.exportPdfError')));

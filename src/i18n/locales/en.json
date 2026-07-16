@@ -160,7 +160,9 @@
     "output": {
       "title": "Output",
       "exportPdf": "Export Chat as PDF",
-      "exportPdfError": "Failed to export chat as PDF."
+      "exportPdfError": "Failed to export chat as PDF.",
+      "defaultExportTitle": "Chat Export",
+      "groupInterview": "Group interview"
     },
     "personaPanel": {
       "personaDescription": "Persona Description",

@@ -160,7 +160,9 @@
     "output": {
       "title": "输出",
       "exportPdf": "导出对话为 PDF",
-      "exportPdfError": "导出 PDF 失败。"
+      "exportPdfError": "导出 PDF 失败。",
+      "defaultExportTitle": "对话导出",
+      "groupInterview": "群组访谈"
     },
     "personaPanel": {
       "personaDescription": "人物描述",

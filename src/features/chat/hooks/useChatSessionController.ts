@@ -157,6 +157,7 @@ export function useChatSessionController() {
     if (!chatConversationId || convId === chatConversationId || selectedPersonaIds.length === 0) return;
 
     loadedConversationIdRef.current = chatConversationId;
+    setActiveConversationId(chatConversationId);
     navigate(`${ROUTES.PERSONA_CHAT}/${chatConversationId}${buildPersonaQuery(selectedPersonaIds)}`, {
       replace: true,
     });

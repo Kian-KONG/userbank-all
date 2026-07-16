@@ -160,7 +160,9 @@
     "output": {
       "title": "Ausgabe",
       "exportPdf": "Chat als PDF exportieren",
-      "exportPdfError": "PDF-Export fehlgeschlagen."
+      "exportPdfError": "PDF-Export fehlgeschlagen.",
+      "defaultExportTitle": "Chat-Export",
+      "groupInterview": "Gruppeninterview"
     },
     "personaPanel": {
       "personaDescription": "Persona-Beschreibung",
