@@ -27,22 +27,6 @@ ARG BUILD_TIME=unknown
 
 WORKDIR /app
 ENV APP_GIT_SHA=${GIT_SHA} APP_BUILD_TIME=${BUILD_TIME}
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
-    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
-      sed -i \
-        -e "s|deb.debian.org|${APT_MIRROR}|g" \
-        -e "s|security.debian.org|${APT_MIRROR}|g" \
-        /etc/apt/sources.list.d/debian.sources; \
-    elif [ -f /etc/apt/sources.list ]; then \
-      sed -i \
-        -e "s|deb.debian.org|${APT_MIRROR}|g" \
-        -e "s|security.debian.org|${APT_MIRROR}|g" \
-        /etc/apt/sources.list; \
-    fi \
- && apt-get update \
- && apt-get install -y --no-install-recommends fontconfig \
- && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 RUN mkdir -p /app/data/knowledge /app/data/avatars && chown -R app:app /app/data
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
@@ -50,7 +34,6 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY package.json ./
-COPY assets/ ./assets/
 COPY seed/ ./seed/
 EXPOSE 3000
 ENTRYPOINT ["docker-entrypoint.sh"]

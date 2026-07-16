@@ -15,7 +15,6 @@ import { runSkill } from '../skills/registry.js';
 import { parseRequestedPersonaIds, requiredSegmentForStyle } from './chat-request.js';
 import { normalizeMessages, writeGroupSSE } from './helpers.js';
 import { sendChatDependencyError } from './chat-errors.js';
-import { renderConversationPdf } from './chat-pdf.service.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { requireOrgId, canAccessConversation, canReadPersonaResource } from '../auth/guards.js';
@@ -73,37 +72,6 @@ export async function chatRoutes(app: FastifyInstance) {
     }
     const msgs = await getMessages(id);
     return reply.send(msgs);
-  });
-
-  app.get('/conversations/:id/export/pdf', { preHandler: [logtoMiddleware] }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    const { user } = request as { user: LogtoUser };
-    const orgId = requireOrgId(user, reply);
-    if (!orgId) return;
-
-    const conv = await getConversation(id);
-    if (!conv) return reply.status(404).send({ error: 'Conversation not found' });
-    if (!canAccessConversation(conv, orgId, user.sub)) {
-      return reply.status(403).send({ error: 'Not authorized' });
-    }
-
-    try {
-      const { buffer, filename } = await renderConversationPdf(id);
-      return reply
-        .header('Content-Type', 'application/pdf')
-        .header('Content-Disposition', `attachment; filename="${filename}"`)
-        .send(buffer);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to export PDF';
-      if (message === 'Conversation not found') {
-        return reply.status(404).send({ error: message });
-      }
-      if (message === 'Conversation has no messages') {
-        return reply.status(400).send({ error: message });
-      }
-      request.log.error({ err }, 'Conversation PDF export failed');
-      return reply.status(500).send({ error: 'Failed to export PDF' });
-    }
   });
 
   // ─── Chat ───
