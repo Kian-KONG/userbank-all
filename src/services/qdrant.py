@@ -66,6 +66,7 @@ class QdrantService:
         vector: list[float],
         metadata: dict | None = None,
         chunk_id: str | None = None,
+        filename: str | None = None,
     ) -> str:
         name = self._collection_name(group_id)
         self.ensure_collection(group_id)
@@ -78,6 +79,8 @@ class QdrantService:
             "text": text,
             **(metadata or {}),
         }
+        if filename is not None:
+            payload["filename"] = filename
         self.client.upsert(
             collection_name=name,
             points=[
@@ -128,6 +131,7 @@ class QdrantService:
             "chunk_id": payload.get("chunk_id", str(point.id)),
             "document_id": payload.get("document_id"),
             "page_number": payload.get("page_number"),
+            "filename": payload.get("filename"),
             "section_id": payload.get("section_id"),
             "paragraph_index": payload.get("paragraph_index"),
             "section_title": payload.get("section_title"),
@@ -135,6 +139,31 @@ class QdrantService:
             "text": text,
             "chunk_type": payload.get("chunk_type"),
         }
+
+    @staticmethod
+    def _document_filter(
+        document_id: str | None = None,
+        document_ids: list[str] | None = None,
+    ) -> models.Filter | None:
+        if document_ids:
+            return models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="document_id",
+                        match=models.MatchAny(any=document_ids),
+                    )
+                ]
+            )
+        if document_id:
+            return models.Filter(
+                must=[
+                    models.FieldCondition(
+                        key="document_id",
+                        match=models.MatchValue(value=document_id),
+                    )
+                ]
+            )
+        return None
 
     def scroll_chunks(
         self,
@@ -225,18 +254,10 @@ class QdrantService:
         vector: list[float],
         top_k: int | None = None,
         document_id: str | None = None,
+        document_ids: list[str] | None = None,
     ) -> list[dict]:
         name = self._collection_name(group_id)
-        filter_ = None
-        if document_id:
-            filter_ = models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="document_id",
-                        match=models.MatchValue(value=document_id),
-                    )
-                ]
-            )
+        filter_ = self._document_filter(document_id, document_ids)
         result = self.client.query_points(
             collection_name=name,
             query=vector,
@@ -248,6 +269,7 @@ class QdrantService:
                 "chunk_id": p.payload.get("chunk_id", p.id),
                 "document_id": p.payload.get("document_id"),
                 "page_number": p.payload.get("page_number"),
+                "filename": p.payload.get("filename"),
                 "section_id": p.payload.get("section_id"),
                 "paragraph_index": p.payload.get("paragraph_index"),
                 "section_title": p.payload.get("section_title"),
@@ -261,6 +283,7 @@ class QdrantService:
                         "chunk_id",
                         "document_id",
                         "page_number",
+                        "filename",
                         "section_id",
                         "paragraph_index",
                         "section_title",

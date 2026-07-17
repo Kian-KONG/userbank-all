@@ -14,11 +14,31 @@ class IndexChunkRequest(BaseModel):
     text: str
     chunk_id: str | None = None
     vector: list[float] | None = None
+    filename: str | None = None
 
 
 class IndexChunkResponse(BaseModel):
     chunk_id: str
     page_number: int
+
+
+class BatchChunkItem(BaseModel):
+    chunk_id: str
+    page_number: int
+    text: str
+    vector: list[float] | None = None
+
+
+class BatchIndexRequest(BaseModel):
+    group_id: str
+    document_id: str
+    filename: str | None = None
+    chunks: list[BatchChunkItem]
+
+
+class BatchIndexResponse(BaseModel):
+    indexed: int
+    chunk_ids: list[str]
 
 
 class DeleteResponse(BaseModel):

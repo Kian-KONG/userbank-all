@@ -1,12 +1,9 @@
-from collections.abc import AsyncGenerator
-
 from fastapi import Depends
 
 from src.core.config import Settings, settings as _settings
 from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
-from src.services.deepread import DeepReadService
 from src.services.bm25 import Bm25Service
 from src.services.vision import VisionService
 
@@ -31,10 +28,6 @@ def get_reranker(settings: Settings = Depends(get_settings)) -> RerankerService:
 
 def get_vision(settings: Settings = Depends(get_settings)) -> VisionService:
     return VisionService(settings)
-
-
-def get_deepread(settings: Settings = Depends(get_settings)) -> DeepReadService:
-    return DeepReadService(settings)
 
 
 def get_bm25(qdrant: QdrantService = Depends(get_qdrant)) -> Bm25Service:

@@ -9,7 +9,6 @@ class Settings(BaseSettings):
     embed_openvino_model: str = "OpenVINO/Qwen3-Embedding-0.6B-int8-ov"
     embed_openvino_device: str = "CPU"
     embedding_model: str = "qwen3-embedding:0.6b"
-    # DeepRead still uses OpenAI-compatible /v1/embeddings (Bosch API by default).
     embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
     embedding_api_key: str = ""
     qwen3_embed_instruction: str = (
@@ -27,10 +26,8 @@ class Settings(BaseSettings):
     qwen_vision_model: str = "qwen3.7-plus"
     vision_request_timeout_ms: int = 300_000
 
-    deepread_enabled: bool = True
-    deepread_retrieval: str = "bm25"
-
     qdrant_url: str = "http://127.0.0.1:6333"
+    rag_internal_secret: str = ""
     qdrant_collection_prefix: str = "knowledge"
     qdrant_timeout: int = 30
     vector_dimension: int = 1024

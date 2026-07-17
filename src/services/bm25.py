@@ -48,6 +48,7 @@ class Bm25Service:
                 "text": text,
                 "document_id": chunk.get("document_id"),
                 "page_number": chunk.get("page_number"),
+                "filename": chunk.get("filename"),
                 "section_id": chunk.get("section_id"),
                 "paragraph_index": chunk.get("paragraph_index"),
                 "section_title": chunk.get("section_title"),
@@ -62,6 +63,7 @@ class Bm25Service:
         text: str,
         document_id: str | None = None,
         page_number: int | None = None,
+        filename: str | None = None,
         section_id: str | None = None,
         paragraph_index: int | None = None,
         section_title: str | None = None,
@@ -71,6 +73,7 @@ class Bm25Service:
             "text": text,
             "document_id": document_id,
             "page_number": page_number,
+            "filename": filename,
             "section_id": section_id,
             "paragraph_index": paragraph_index,
             "section_title": section_title,
@@ -94,7 +97,13 @@ class Bm25Service:
         self._rebuild(index)
         return len(to_remove)
 
-    def search(self, group_id: str, query: str, top_k: int = 20) -> list[dict]:
+    def search(
+        self,
+        group_id: str,
+        query: str,
+        top_k: int = 20,
+        document_ids: list[str] | None = None,
+    ) -> list[dict]:
         if not query.strip():
             return []
 
@@ -111,7 +120,7 @@ class Bm25Service:
             range(len(scores)),
             key=lambda i: scores[i],
             reverse=True,
-        )[:top_k]
+        )
 
         results: list[dict] = []
         for idx in ranked_indices:
@@ -120,11 +129,14 @@ class Bm25Service:
                 continue
             chunk_id = index.ordered_chunk_ids[idx]
             entry = index.entries[chunk_id]
+            if document_ids and entry.get("document_id") not in document_ids:
+                continue
             results.append(
                 {
                     "chunk_id": chunk_id,
                     "document_id": entry.get("document_id"),
                     "page_number": entry.get("page_number"),
+                    "filename": entry.get("filename"),
                     "section_id": entry.get("section_id"),
                     "paragraph_index": entry.get("paragraph_index"),
                     "section_title": entry.get("section_title"),
@@ -132,4 +144,6 @@ class Bm25Service:
                     "score": score,
                 }
             )
+            if len(results) >= top_k:
+                break
         return results
