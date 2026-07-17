@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 RRF_K = 60
 HYBRID_CANDIDATE_K = 20
 
@@ -103,8 +107,8 @@ async def hybrid_search(
                             results[idx]["score"] = score
                 results.sort(key=lambda r: r["score"], reverse=True)
                 results = results[: settings.search_rerank_top_k]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Rerank failed, returning RRF-ranked results: %s", exc)
 
     if not do_rerank:
         results = results[:final_top_k]

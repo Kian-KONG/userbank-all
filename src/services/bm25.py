@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from rank_bm25 import BM25Okapi
 
 from src.core.config import Settings
+from src.services.bm25_tokenizer import tokenize
 from src.services.qdrant import QdrantService
 
 
@@ -29,7 +30,7 @@ class Bm25Service:
         index.ordered_chunk_ids = list(index.entries.keys())
         texts = [index.entries[cid]["text"] for cid in index.ordered_chunk_ids]
         if texts:
-            tokenized = [text.split() for text in texts]
+            tokenized = [tokenize(text) for text in texts]
             index.bm25 = BM25Okapi(tokenized)
         else:
             index.bm25 = None
@@ -114,7 +115,7 @@ class Bm25Service:
         if not index.bm25 or not index.ordered_chunk_ids:
             return []
 
-        tokenized_query = query.split()
+        tokenized_query = tokenize(query)
         scores = index.bm25.get_scores(tokenized_query)
         ranked_indices = sorted(
             range(len(scores)),

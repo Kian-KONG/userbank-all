@@ -1,11 +1,16 @@
 from fastapi import APIRouter, Depends
 
+from src.core.auth import verify_rag_secret
 from src.core.dependencies import get_vision
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.vision import VisionDescribeRequest, VisionDescribeResponse
 from src.services.vision import VisionService
 
-router = APIRouter(prefix="/vision", tags=["vision"])
+router = APIRouter(
+    prefix="/vision",
+    tags=["vision"],
+    dependencies=[Depends(verify_rag_secret)],
+)
 
 
 @router.post("/describe-pages", response_model=VisionDescribeResponse)

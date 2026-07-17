@@ -1,11 +1,16 @@
 from fastapi import APIRouter, Depends
 
+from src.core.auth import verify_rag_secret
 from src.core.dependencies import get_reranker
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.rerank import RerankRequest, RerankResponse, RerankResult
 from src.services.reranker import RerankerService
 
-router = APIRouter(prefix="/rerank", tags=["rerank"])
+router = APIRouter(
+    prefix="/rerank",
+    tags=["rerank"],
+    dependencies=[Depends(verify_rag_secret)],
+)
 
 
 @router.post("", response_model=RerankResponse)

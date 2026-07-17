@@ -1,11 +1,16 @@
 from fastapi import APIRouter, Depends
 
+from src.core.auth import verify_rag_secret
 from src.core.dependencies import get_embedding
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.embed import EmbedRequest, EmbedResponse
 from src.services.embedding import EmbeddingService
 
-router = APIRouter(prefix="/embeddings", tags=["embeddings"])
+router = APIRouter(
+    prefix="/embeddings",
+    tags=["embeddings"],
+    dependencies=[Depends(verify_rag_secret)],
+)
 
 
 @router.post("", response_model=EmbedResponse)
