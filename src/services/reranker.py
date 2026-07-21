@@ -1,6 +1,5 @@
-import httpx
-
 from src.core.config import Settings
+from src.services.llama_cpp_reranker import LlamaCppRerankerError, rerank_async
 
 
 def _document_text(doc: str | dict) -> str:
@@ -14,6 +13,13 @@ def _document_text(doc: str | dict) -> str:
     raise ValueError("Unsupported document entry for rerank")
 
 
+class RerankerError(RuntimeError):
+    def __init__(self, status_code: int, detail: str):
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(detail)
+
+
 class RerankerService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -25,37 +31,24 @@ class RerankerService:
         model: str | None = None,
         top_n: int | None = None,
     ) -> list[dict]:
+        del model  # logical name only; GGUF path comes from settings
         texts = [_document_text(doc) for doc in documents]
         if not texts:
             return []
 
-        results = await self._rerank_api(query, texts, model)
+        try:
+            scores = await rerank_async(self._settings, query, texts)
+        except LlamaCppRerankerError as exc:
+            raise RerankerError(502, str(exc)) from exc
+
+        results = [
+            {"index": i, "relevance_score": score}
+            for i, score in enumerate(scores)
+        ]
+        results.sort(key=lambda item: item["relevance_score"], reverse=True)
         if top_n is not None and top_n > 0:
             return results[:top_n]
         return results
-
-    async def _rerank_api(
-        self,
-        query: str,
-        documents: list[str],
-        model: str | None = None,
-    ) -> list[dict]:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(
-                self._settings.reranker_api_url,
-                json={
-                    "query": query,
-                    "documents": documents,
-                    "model": model or self._settings.reranker_model,
-                },
-                headers={
-                    "Authorization": f"Bearer {self._settings.reranker_api_key}",
-                    "Content-Type": "application/json",
-                },
-                timeout=self._settings.reranker_timeout,
-            )
-            resp.raise_for_status()
-            return resp.json()["results"]
 
     async def probe(self) -> None:
         results = await self.rerank(

@@ -26,6 +26,19 @@ Do **not** delete this repo because “few feature changes remain.” Production
 
 Download (from api repo): `./scripts/download-embed-model.sh modelscope`
 
+## Reranker (production)
+
+**Backend:** `llama-cpp-python` + Voodisss GGUF (not Bosch API)  
+`Qwen3-Reranker-0.6B.Q8_0.gguf` (~639 MB).
+
+| Env | Default | Notes |
+|-----|---------|--------|
+| `RERANKER_MODEL_PATH` | `…/Qwen3-Reranker-0.6B.Q8_0.gguf` | Must be the Voodisss conversion (RANK + cls head). |
+| `RERANKER_N_THREADS` | `10` | Use 10–12 on a 12-core CPU. |
+
+Download (manual, not part of prep by default):  
+`./scripts/download-rerank-model.sh hf-mirror`
+
 ## Main endpoints
 
 - `POST /api/v1/embeddings`

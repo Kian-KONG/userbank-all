@@ -14,10 +14,14 @@ class Settings(BaseSettings):
         "Given a web search query, retrieve relevant passages that answer the query"
     )
 
-    reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
-    reranker_api_key: str = ""
+    # llama_cpp + Voodisss Qwen3-Reranker-0.6B.Q8_0.gguf (~639MB). Not Bosch API.
+    reranker_model_path: str = "~/models/Qwen3-Reranker-0.6B.Q8_0.gguf"
+    reranker_n_threads: int = 10
+    reranker_n_ctx: int = 8192
     reranker_model: str = "qwen3-reranker:0.6b"
-    reranker_timeout: int = 120
+    qwen3_rerank_instruction: str = (
+        "Given a web search query, retrieve relevant passages that answer the query"
+    )
 
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""

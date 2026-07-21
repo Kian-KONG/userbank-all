@@ -4,7 +4,7 @@ from src.core.auth import verify_rag_secret
 from src.core.dependencies import get_reranker
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.rerank import RerankRequest, RerankResponse, RerankResult
-from src.services.reranker import RerankerService
+from src.services.reranker import RerankerError, RerankerService
 
 router = APIRouter(
     prefix="/rerank",
@@ -32,5 +32,7 @@ async def rerank(
         return RerankResponse(
             results=[RerankResult(**r) for r in results]
         )
+    except RerankerError as e:
+        raise ExternalServiceError(e.detail) from e
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        raise ExternalServiceError(str(e)) from e
