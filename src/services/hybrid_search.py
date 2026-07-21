@@ -50,6 +50,8 @@ async def hybrid_search(
             document_id=document_id if not document_ids else None,
             document_ids=document_ids,
         )
+        # RRF fusion scores are rank-based (~0.01–0.5), not cosine similarity.
+        # Never apply search_score_threshold here — it is cosine-scaled.
     else:
         results = qdrant.search(
             group_id=group_id,
@@ -58,11 +60,10 @@ async def hybrid_search(
             document_id=document_id if not document_ids else None,
             document_ids=document_ids,
         )
-
-    if settings.search_score_threshold > 0:
-        results = [
-            r for r in results if r["score"] >= settings.search_score_threshold
-        ]
+        if settings.search_score_threshold > 0:
+            results = [
+                r for r in results if r["score"] >= settings.search_score_threshold
+            ]
 
     do_rerank = (
         rerank_enabled if rerank_enabled is not None else settings.search_rerank_enabled

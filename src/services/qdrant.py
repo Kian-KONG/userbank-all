@@ -64,12 +64,11 @@ class QdrantService:
         if self._collection_exists(name):
             if self._is_hybrid_collection(name):
                 return
-            logger.warning(
-                "Recreating Qdrant collection %s for named dense+bm25 vectors "
-                "(re-run backfill after this)",
-                name,
+            raise RuntimeError(
+                f"Qdrant collection {name} exists but is not dense+bm25 hybrid. "
+                "Refusing to delete it. Rename/drop the collection manually, then "
+                "re-run userbank-api backfill:rag-index."
             )
-            self.client.delete_collection(name)
 
         self.client.create_collection(
             collection_name=name,
