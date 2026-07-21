@@ -1,8 +1,6 @@
 from src.core.config import Settings
 from src.services.embed_text import clip_to_token_budget
-from src.services.embed_runtime import EmbedBackendError, embed_texts_async
-from src.services.llama_cpp_embedder import LlamaCppEmbedderError
-from src.services.openvino_embedder import OpenVINOEmbedderError
+from src.services.llama_cpp_embedder import LlamaCppEmbedderError, embed_texts_async
 from src.services.qwen3_embedding import (
     InputType,
     l2_normalize,
@@ -68,7 +66,7 @@ class EmbeddingService:
 
         try:
             raw_vectors = await embed_texts_async(self._settings, prepared)
-        except (LlamaCppEmbedderError, OpenVINOEmbedderError, EmbedBackendError) as exc:
+        except LlamaCppEmbedderError as exc:
             raise EmbeddingError(502, str(exc)) from exc
 
         vectors: list[list[float]] = []

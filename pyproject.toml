@@ -19,12 +19,6 @@ dependencies = [
 embed = [
     "llama-cpp-python>=0.3.9",
 ]
-embed-openvino = [
-    # Experimental only — production uses llama_cpp + Q8_0 GGUF.
-    "optimum-intel[openvino]>=1.27.0",
-    "transformers>=4.51.0",
-    "torch>=2.5.0",
-]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

@@ -15,12 +15,11 @@ Do **not** delete this repo because “few feature changes remain.” Production
 
 ## Embedding (production)
 
-**Official backend:** `llama_cpp` + official GGUF  
+**Backend:** `llama-cpp-python` + official GGUF  
 `Qwen3-Embedding-0.6B-Q8_0.gguf` (~639 MB). Dimension 1024.
 
 | Env | Default | Notes |
 |-----|---------|--------|
-| `EMBED_BACKEND` | `llama_cpp` | Recommended. OpenVINO is experimental only. |
 | `EMBED_MODEL_PATH` | `…/Qwen3-Embedding-0.6B-Q8_0.gguf` | Do not mix Q6_K / other quants across hosts. |
 | `EMBED_N_THREADS` | `10` | Use 10–12 on a 12-core CPU. |
 | `EMBED_MAX_BATCH_SIZE` | `16` | Raise after load testing if needed. |
