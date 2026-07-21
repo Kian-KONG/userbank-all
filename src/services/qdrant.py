@@ -1,3 +1,4 @@
+import logging
 import uuid
 from dataclasses import dataclass
 
@@ -5,7 +6,13 @@ from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import UnexpectedResponse
 
 from src.core.config import Settings
+from src.services.bm25_sparse import text_to_sparse_vector
 from src.services.qdrant_url import normalize_qdrant_url
+
+logger = logging.getLogger(__name__)
+
+DENSE_VECTOR_NAME = "dense"
+BM25_VECTOR_NAME = "bm25"
 
 
 @dataclass
@@ -40,22 +47,55 @@ class QdrantService:
     def _collection_name(self, group_id: str) -> str:
         return f"{self._settings.qdrant_collection_prefix}_{group_id}"
 
+    def _collection_exists(self, name: str) -> bool:
+        collections = self.client.get_collections().collections
+        return any(c.name == name for c in collections)
+
+    def _is_hybrid_collection(self, name: str) -> bool:
+        info = self.client.get_collection(name)
+        vectors = info.config.params.vectors
+        sparse = info.config.params.sparse_vectors or {}
+        has_dense = isinstance(vectors, dict) and DENSE_VECTOR_NAME in vectors
+        has_bm25 = BM25_VECTOR_NAME in sparse
+        return bool(has_dense and has_bm25)
+
     def ensure_collection(self, group_id: str) -> None:
         name = self._collection_name(group_id)
-        collections = self.client.get_collections().collections
-        if not any(c.name == name for c in collections):
-            self.client.create_collection(
-                collection_name=name,
-                vectors_config=models.VectorParams(
+        if self._collection_exists(name):
+            if self._is_hybrid_collection(name):
+                return
+            logger.warning(
+                "Recreating Qdrant collection %s for named dense+bm25 vectors "
+                "(re-run backfill after this)",
+                name,
+            )
+            self.client.delete_collection(name)
+
+        self.client.create_collection(
+            collection_name=name,
+            vectors_config={
+                DENSE_VECTOR_NAME: models.VectorParams(
                     size=self._settings.vector_dimension,
                     distance=models.Distance.COSINE,
                 ),
-            )
+            },
+            sparse_vectors_config={
+                BM25_VECTOR_NAME: models.SparseVectorParams(
+                    modifier=models.Modifier.IDF,
+                ),
+            },
+        )
 
     def _point_id(self, document_id: str, page_number: int, chunk_id: str | None) -> str:
         if chunk_id:
             return str(uuid.uuid5(uuid.NAMESPACE_DNS, chunk_id))
         return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"{document_id}:{page_number}"))
+
+    def _named_vectors(self, dense: list[float], text: str) -> dict:
+        return {
+            DENSE_VECTOR_NAME: dense,
+            BM25_VECTOR_NAME: text_to_sparse_vector(text),
+        }
 
     def upsert(
         self,
@@ -86,7 +126,7 @@ class QdrantService:
             points=[
                 models.PointStruct(
                     id=point_id,
-                    vector=vector,
+                    vector=self._named_vectors(vector, text),
                     payload=payload,
                 )
             ],
@@ -117,7 +157,7 @@ class QdrantService:
             points=[
                 models.PointStruct(
                     id=point_id,
-                    vector=vector,
+                    vector=self._named_vectors(vector, point.content),
                     payload=payload,
                 )
             ],
@@ -165,14 +205,45 @@ class QdrantService:
             )
         return None
 
+    def _points_to_results(self, points) -> list[dict]:
+        return [
+            {
+                "chunk_id": p.payload.get("chunk_id", p.id),
+                "document_id": p.payload.get("document_id"),
+                "page_number": p.payload.get("page_number"),
+                "filename": p.payload.get("filename"),
+                "section_id": p.payload.get("section_id"),
+                "paragraph_index": p.payload.get("paragraph_index"),
+                "section_title": p.payload.get("section_title"),
+                "text": p.payload.get("text") or p.payload.get("content", ""),
+                "score": p.score,
+                "metadata": {
+                    k: v
+                    for k, v in (p.payload or {}).items()
+                    if k
+                    not in (
+                        "chunk_id",
+                        "document_id",
+                        "page_number",
+                        "filename",
+                        "section_id",
+                        "paragraph_index",
+                        "section_title",
+                        "text",
+                        "content",
+                    )
+                },
+            }
+            for p in points
+        ]
+
     def scroll_chunks(
         self,
         group_id: str,
         document_id: str | None = None,
     ) -> list[dict]:
         name = self._collection_name(group_id)
-        collections = self.client.get_collections().collections
-        if not any(c.name == name for c in collections):
+        if not self._collection_exists(name):
             return []
 
         filter_ = None
@@ -210,8 +281,7 @@ class QdrantService:
         section_id: str,
     ) -> list[dict]:
         name = self._collection_name(group_id)
-        collections = self.client.get_collections().collections
-        if not any(c.name == name for c in collections):
+        if not self._collection_exists(name):
             return []
 
         filter_ = models.Filter(
@@ -257,46 +327,82 @@ class QdrantService:
         document_ids: list[str] | None = None,
     ) -> list[dict]:
         name = self._collection_name(group_id)
+        if not self._collection_exists(name):
+            return []
+        if not self._is_hybrid_collection(name):
+            logger.warning(
+                "Collection %s is not dense+bm25; recreate via ensure_collection/backfill",
+                name,
+            )
+            return []
+
         filter_ = self._document_filter(document_id, document_ids)
         result = self.client.query_points(
             collection_name=name,
             query=vector,
+            using=DENSE_VECTOR_NAME,
             limit=top_k or self._settings.search_top_k,
             query_filter=filter_,
         )
-        return [
-            {
-                "chunk_id": p.payload.get("chunk_id", p.id),
-                "document_id": p.payload.get("document_id"),
-                "page_number": p.payload.get("page_number"),
-                "filename": p.payload.get("filename"),
-                "section_id": p.payload.get("section_id"),
-                "paragraph_index": p.payload.get("paragraph_index"),
-                "section_title": p.payload.get("section_title"),
-                "text": p.payload.get("text") or p.payload.get("content", ""),
-                "score": p.score,
-                "metadata": {
-                    k: v
-                    for k, v in p.payload.items()
-                    if k
-                    not in (
-                        "chunk_id",
-                        "document_id",
-                        "page_number",
-                        "filename",
-                        "section_id",
-                        "paragraph_index",
-                        "section_title",
-                        "text",
-                        "content",
-                    )
-                },
-            }
-            for p in result.points
-        ]
+        return self._points_to_results(result.points)
+
+    def hybrid_search(
+        self,
+        group_id: str,
+        dense_vector: list[float],
+        query_text: str,
+        top_k: int | None = None,
+        document_id: str | None = None,
+        document_ids: list[str] | None = None,
+    ) -> list[dict]:
+        """Dense + BM25 sparse search with RRF fusion inside Qdrant."""
+        name = self._collection_name(group_id)
+        if not self._collection_exists(name):
+            return []
+        if not self._is_hybrid_collection(name):
+            logger.warning(
+                "Collection %s is not dense+bm25; recreate via ensure_collection/backfill",
+                name,
+            )
+            return []
+
+        limit = top_k or self._settings.search_top_k
+        filter_ = self._document_filter(document_id, document_ids)
+        sparse = text_to_sparse_vector(query_text)
+        if not sparse.indices:
+            return self.search(
+                group_id=group_id,
+                vector=dense_vector,
+                top_k=limit,
+                document_id=document_id,
+                document_ids=document_ids,
+            )
+
+        result = self.client.query_points(
+            collection_name=name,
+            prefetch=[
+                models.Prefetch(
+                    query=dense_vector,
+                    using=DENSE_VECTOR_NAME,
+                    limit=limit,
+                    filter=filter_,
+                ),
+                models.Prefetch(
+                    query=sparse,
+                    using=BM25_VECTOR_NAME,
+                    limit=limit,
+                    filter=filter_,
+                ),
+            ],
+            query=models.FusionQuery(fusion=models.Fusion.RRF),
+            limit=limit,
+        )
+        return self._points_to_results(result.points)
 
     def delete_document(self, group_id: str, document_id: str) -> int:
         name = self._collection_name(group_id)
+        if not self._collection_exists(name):
+            return 0
         result = self.client.delete(
             collection_name=name,
             points_selector=models.FilterSelector(

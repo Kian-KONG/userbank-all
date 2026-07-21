@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 
 from src.core.config import Settings
 from src.core.dependencies import (
-    get_bm25,
     get_embedding,
     get_qdrant,
     get_reranker,
@@ -26,21 +25,19 @@ def mock_services():
     embedding.embed = AsyncMock(return_value=[FAKE_VECTOR])
     reranker = MagicMock()
     reranker.rerank = AsyncMock(return_value=[{"index": 0, "relevance_score": 0.9}])
-    bm25 = MagicMock()
     vision = MagicMock()
     vision.describe_pages_with_downgrade = AsyncMock(return_value=["page description"])
-    return qdrant, embedding, reranker, bm25, vision
+    return qdrant, embedding, reranker, vision
 
 
 @pytest.fixture
 def secret_client(mock_services):
-    qdrant, embedding, reranker, bm25, vision = mock_services
+    qdrant, embedding, reranker, vision = mock_services
     secret_settings = Settings(rag_internal_secret=SECRET)
 
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_embedding] = lambda: embedding
     app.dependency_overrides[get_reranker] = lambda: reranker
-    app.dependency_overrides[get_bm25] = lambda: bm25
     app.dependency_overrides[get_vision] = lambda: vision
     app.dependency_overrides[get_settings] = lambda: secret_settings
 

@@ -23,7 +23,7 @@ def settings():
 @pytest.fixture
 def mock_deps():
     qdrant = MagicMock()
-    qdrant.search.return_value = [
+    qdrant.hybrid_search.return_value = [
         {
             "chunk_id": "c1",
             "document_id": "doc-1",
@@ -41,26 +41,14 @@ def mock_deps():
     reranker = MagicMock()
     reranker.rerank = AsyncMock(side_effect=RuntimeError("rerank service unavailable"))
 
-    bm25 = MagicMock()
-    bm25.search.return_value = [
-        {
-            "chunk_id": "c1",
-            "document_id": "doc-1",
-            "page_number": 1,
-            "filename": "report.pdf",
-            "text": "hello world",
-            "score": 1.5,
-        }
-    ]
-
-    return qdrant, embedding, reranker, bm25
+    return qdrant, embedding, reranker
 
 
 @pytest.mark.asyncio
 async def test_hybrid_search_returns_results_when_rerank_fails(
     settings, mock_deps, caplog
 ):
-    qdrant, embedding, reranker, bm25 = mock_deps
+    qdrant, embedding, reranker = mock_deps
 
     with caplog.at_level(logging.WARNING):
         results = await hybrid_search(
@@ -70,11 +58,11 @@ async def test_hybrid_search_returns_results_when_rerank_fails(
             qdrant,
             embedding,
             reranker,
-            bm25,
         )
 
     assert len(results) >= 1
     assert results[0]["chunk_id"] == "c1"
     assert results[0]["text"] == "hello world"
+    qdrant.hybrid_search.assert_called_once()
     reranker.rerank.assert_awaited_once()
     assert any("Rerank failed" in record.message for record in caplog.records)

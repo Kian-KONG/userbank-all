@@ -5,7 +5,6 @@ from src.core.config import Settings
 from src.core.dependencies import (
     get_qdrant,
     get_embedding,
-    get_bm25,
     get_settings,
 )
 from src.core.exceptions import BadRequestError, ExternalServiceError
@@ -18,7 +17,6 @@ from src.schemas.index import (
 )
 from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
-from src.services.bm25 import Bm25Service
 
 router = APIRouter(
     prefix="/index",
@@ -33,7 +31,6 @@ async def _index_single_chunk(
     settings: Settings,
     qdrant: QdrantService,
     embedding: EmbeddingService,
-    bm25: Bm25Service,
 ) -> str:
     text = body.text.strip()
     if not text:
@@ -52,7 +49,8 @@ async def _index_single_chunk(
             raise ExternalServiceError("Embedding failed")
         vector = vectors[0]
 
-    chunk_id = qdrant.upsert(
+    # Dense + BM25 sparse vectors are both written inside Qdrant upsert.
+    return qdrant.upsert(
         group_id=body.group_id,
         document_id=body.document_id,
         page_number=body.page_number,
@@ -61,15 +59,6 @@ async def _index_single_chunk(
         chunk_id=body.chunk_id,
         filename=body.filename,
     )
-    bm25.upsert(
-        group_id=body.group_id,
-        chunk_id=chunk_id,
-        text=text,
-        document_id=body.document_id,
-        page_number=body.page_number,
-        filename=body.filename,
-    )
-    return chunk_id
 
 
 @router.post("/chunk", response_model=IndexChunkResponse)
@@ -78,7 +67,6 @@ async def index_chunk(
     settings: Settings = Depends(get_settings),
     qdrant: QdrantService = Depends(get_qdrant),
     embedding: EmbeddingService = Depends(get_embedding),
-    bm25: Bm25Service = Depends(get_bm25),
 ):
     if not body.document_id or not body.group_id:
         raise BadRequestError("document_id and group_id are required")
@@ -89,7 +77,6 @@ async def index_chunk(
             settings=settings,
             qdrant=qdrant,
             embedding=embedding,
-            bm25=bm25,
         )
         return IndexChunkResponse(chunk_id=chunk_id, page_number=body.page_number)
     except BadRequestError:
@@ -106,7 +93,6 @@ async def index_batch(
     settings: Settings = Depends(get_settings),
     qdrant: QdrantService = Depends(get_qdrant),
     embedding: EmbeddingService = Depends(get_embedding),
-    bm25: Bm25Service = Depends(get_bm25),
 ):
     if not body.document_id or not body.group_id:
         raise BadRequestError("document_id and group_id are required")
@@ -129,7 +115,6 @@ async def index_batch(
                 settings=settings,
                 qdrant=qdrant,
                 embedding=embedding,
-                bm25=bm25,
             )
             chunk_ids.append(chunk_id)
         return BatchIndexResponse(indexed=len(chunk_ids), chunk_ids=chunk_ids)
@@ -146,13 +131,11 @@ async def delete_document(
     collection: str,
     document_id: str,
     qdrant: QdrantService = Depends(get_qdrant),
-    bm25: Bm25Service = Depends(get_bm25),
 ):
     if not document_id:
         raise BadRequestError("document_id is required")
     try:
-        qdrant_deleted = qdrant.delete_document(collection, document_id)
-        bm25_removed = bm25.delete_document(collection, document_id)
-        return DeleteResponse(deleted_count=max(qdrant_deleted, bm25_removed))
+        deleted = qdrant.delete_document(collection, document_id)
+        return DeleteResponse(deleted_count=deleted)
     except Exception as e:
         raise ExternalServiceError(str(e))

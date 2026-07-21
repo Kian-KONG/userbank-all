@@ -6,7 +6,6 @@ from src.core.dependencies import (
     get_qdrant,
     get_embedding,
     get_reranker,
-    get_bm25,
 )
 from src.core.config import Settings
 from src.core.exceptions import BadRequestError, ExternalServiceError
@@ -14,7 +13,6 @@ from src.schemas.retrieve import RetrieveRequest, RetrieveResponse, Citation
 from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
-from src.services.bm25 import Bm25Service
 from src.services.hybrid_search import hybrid_search
 
 router = APIRouter(
@@ -31,7 +29,6 @@ async def retrieve(
     qdrant: QdrantService = Depends(get_qdrant),
     embedding: EmbeddingService = Depends(get_embedding),
     reranker: RerankerService = Depends(get_reranker),
-    bm25: Bm25Service = Depends(get_bm25),
 ):
     if not body.query.strip():
         raise BadRequestError("Empty query")
@@ -52,7 +49,6 @@ async def retrieve(
             qdrant=qdrant,
             embedding=embedding,
             reranker=reranker,
-            bm25=bm25,
             document_id=document_id,
             document_ids=document_ids,
             top_k=body.top_k,

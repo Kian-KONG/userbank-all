@@ -1,6 +1,4 @@
-from unittest.mock import MagicMock
-
-from src.services.bm25 import Bm25Service
+from src.services.bm25_sparse import text_to_sparse_vector, token_to_index
 from src.services.bm25_tokenizer import tokenize
 
 
@@ -23,27 +21,21 @@ def test_tokenize_mixed_chinese_english():
     ]
 
 
-def test_bm25_chinese_query_matches_document():
-    svc = Bm25Service(MagicMock(), MagicMock())
-    svc.upsert("g1", "chunk-cn", "用户银行是一家提供金融服务的机构")
-    svc.upsert("g1", "chunk-a", "今天天气很好阳光明媚")
-    svc.upsert("g1", "chunk-b", "机器学习模型训练需要大量数据")
-
-    results = svc.search("g1", "用户银行")
-
-    assert results
-    assert results[0]["chunk_id"] == "chunk-cn"
-    assert results[0]["score"] > 0
+def test_token_to_index_stable():
+    assert token_to_index("银行") == token_to_index("银行")
+    assert token_to_index("银行") != token_to_index("用户")
 
 
-def test_bm25_english_query_still_works():
-    svc = Bm25Service(MagicMock(), MagicMock())
-    svc.upsert("g2", "chunk-en", "The quick brown fox jumps over the lazy dog")
-    svc.upsert("g2", "chunk-a", "Something else entirely")
-    svc.upsert("g2", "chunk-b", "Another unrelated paragraph here")
+def test_text_to_sparse_vector_has_sorted_indices():
+    sparse = text_to_sparse_vector("用户银行 UserBank 用户")
+    assert sparse.indices
+    assert sparse.indices == sorted(sparse.indices)
+    assert len(sparse.indices) == len(sparse.values)
+    # "用户" appears twice → TF for those tokens accumulates
+    assert all(v >= 1.0 for v in sparse.values)
 
-    results = svc.search("g2", "quick fox")
 
-    assert results
-    assert results[0]["chunk_id"] == "chunk-en"
-    assert results[0]["score"] > 0
+def test_text_to_sparse_vector_empty():
+    sparse = text_to_sparse_vector("   ")
+    assert sparse.indices == []
+    assert sparse.values == []

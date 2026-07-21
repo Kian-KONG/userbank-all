@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.config import Settings
-from src.core.dependencies import get_bm25, get_embedding, get_qdrant, get_reranker
+from src.core.dependencies import get_embedding, get_qdrant, get_reranker
 from src.main import app
 
 
@@ -16,7 +16,7 @@ FAKE_VECTOR = [0.1] * VECTOR_DIM
 def mock_services():
     qdrant = MagicMock()
     qdrant.upsert.side_effect = lambda **kwargs: kwargs.get("chunk_id") or "generated-chunk"
-    qdrant.search.return_value = [
+    qdrant.hybrid_search.return_value = [
         {
             "chunk_id": "c1",
             "document_id": "doc-1",
@@ -27,6 +27,7 @@ def mock_services():
             "metadata": {},
         }
     ]
+    qdrant.search.return_value = qdrant.hybrid_search.return_value
 
     embedding = MagicMock()
     embedding.embed = AsyncMock(return_value=[FAKE_VECTOR])
@@ -34,35 +35,21 @@ def mock_services():
     reranker = MagicMock()
     reranker.rerank = AsyncMock(return_value=[])
 
-    bm25 = MagicMock()
-    bm25.upsert.return_value = None
-    bm25.search.return_value = [
-        {
-            "chunk_id": "c1",
-            "document_id": "doc-1",
-            "page_number": 1,
-            "filename": "report.pdf",
-            "text": "hello world",
-            "score": 1.5,
-        }
-    ]
-
-    return qdrant, embedding, reranker, bm25
+    return qdrant, embedding, reranker
 
 
 @pytest.fixture
 def client(mock_services):
-    qdrant, embedding, reranker, bm25 = mock_services
+    qdrant, embedding, reranker = mock_services
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_embedding] = lambda: embedding
     app.dependency_overrides[get_reranker] = lambda: reranker
-    app.dependency_overrides[get_bm25] = lambda: bm25
     yield TestClient(app)
     app.dependency_overrides.clear()
 
 
 def test_batch_index_success(client, mock_services):
-    qdrant, embedding, _, bm25 = mock_services
+    qdrant, embedding, _ = mock_services
     payload = {
         "group_id": "g1",
         "document_id": "doc-1",
@@ -89,7 +76,6 @@ def test_batch_index_success(client, mock_services):
     assert data["indexed"] == 2
     assert data["chunk_ids"] == ["c1", "c2"]
     assert qdrant.upsert.call_count == 2
-    assert bm25.upsert.call_count == 2
     assert embedding.embed.await_count == 1
 
 
@@ -102,7 +88,7 @@ def test_batch_index_requires_chunks(client):
 
 
 def test_retrieve_success(client, mock_services):
-    qdrant, embedding, reranker, bm25 = mock_services
+    qdrant, embedding, reranker = mock_services
     payload = {
         "query": "hello",
         "group_id": "g1",
@@ -118,9 +104,8 @@ def test_retrieve_success(client, mock_services):
     assert data["citations"][0]["chunk_id"] == "c1"
     assert data["citations"][0]["filename"] == "report.pdf"
     embedding.embed.assert_awaited_once()
-    qdrant.search.assert_called_once()
-    bm25.search.assert_called_once()
-    search_kwargs = qdrant.search.call_args.kwargs
+    qdrant.hybrid_search.assert_called_once()
+    search_kwargs = qdrant.hybrid_search.call_args.kwargs
     assert search_kwargs["document_ids"] == ["doc-1", "doc-2"]
 
 
@@ -135,7 +120,7 @@ def test_retrieve_rejects_empty_query(client):
 def test_rag_secret_required_when_configured(mock_services, monkeypatch):
     from src.core.dependencies import get_settings
 
-    qdrant, embedding, reranker, bm25 = mock_services
+    qdrant, embedding, reranker = mock_services
     secret_settings = Settings(rag_internal_secret="test-secret")
 
     def override_settings():
@@ -144,7 +129,6 @@ def test_rag_secret_required_when_configured(mock_services, monkeypatch):
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_embedding] = lambda: embedding
     app.dependency_overrides[get_reranker] = lambda: reranker
-    app.dependency_overrides[get_bm25] = lambda: bm25
     app.dependency_overrides[get_settings] = override_settings
 
     with TestClient(app) as authed_client:
@@ -167,7 +151,7 @@ def test_rag_secret_required_when_configured(mock_services, monkeypatch):
 def test_health_does_not_require_secret(mock_services, monkeypatch):
     from src.core.dependencies import get_settings
 
-    qdrant, embedding, reranker, bm25 = mock_services
+    qdrant, embedding, reranker = mock_services
     secret_settings = Settings(rag_internal_secret="test-secret")
 
     def override_settings():
@@ -176,7 +160,6 @@ def test_health_does_not_require_secret(mock_services, monkeypatch):
     app.dependency_overrides[get_qdrant] = lambda: qdrant
     app.dependency_overrides[get_embedding] = lambda: embedding
     app.dependency_overrides[get_reranker] = lambda: reranker
-    app.dependency_overrides[get_bm25] = lambda: bm25
     app.dependency_overrides[get_settings] = override_settings
 
     with TestClient(app) as test_client:
