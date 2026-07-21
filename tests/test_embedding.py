@@ -12,6 +12,7 @@ async def test_embed_splits_requests_to_max_batch_size():
         embed_model_path="/tmp/model.gguf",
         embed_n_threads=4,
         embed_n_ctx=8192,
+        embed_max_batch_size=10,
         vector_dimension=1024,
         qwen3_embed_instruction="test instruction",
     )
@@ -44,6 +45,7 @@ async def test_embed_uses_query_instruction_format():
         embed_model_path="/tmp/model.gguf",
         embed_n_threads=4,
         embed_n_ctx=8192,
+        embed_max_batch_size=16,
         vector_dimension=1024,
         qwen3_embed_instruction="test instruction",
     )

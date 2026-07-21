@@ -1,5 +1,5 @@
 from src.core.config import Settings
-from src.services.embed_text import EMBED_MAX_BATCH_SIZE, clip_to_token_budget
+from src.services.embed_text import clip_to_token_budget
 from src.services.embed_runtime import EmbedBackendError, embed_texts_async
 from src.services.llama_cpp_embedder import LlamaCppEmbedderError
 from src.services.openvino_embedder import OpenVINOEmbedderError
@@ -22,6 +22,9 @@ class EmbeddingService:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
+    def _batch_size(self) -> int:
+        return max(1, int(self._settings.embed_max_batch_size))
+
     async def embed(
         self,
         texts: list[str],
@@ -32,9 +35,10 @@ class EmbeddingService:
         if not texts:
             return []
 
+        batch_size = self._batch_size()
         vectors: list[list[float]] = []
-        for batch_start in range(0, len(texts), EMBED_MAX_BATCH_SIZE):
-            batch = texts[batch_start : batch_start + EMBED_MAX_BATCH_SIZE]
+        for batch_start in range(0, len(texts), batch_size):
+            batch = texts[batch_start : batch_start + batch_size]
             vectors.extend(await self._embed_batch(batch, input_type))
         return vectors
 

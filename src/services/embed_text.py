@@ -1,13 +1,13 @@
-"""Prepare text for embedding APIs with per-input token limits."""
+"""Prepare text for embedding with per-input token limits."""
 
 EMBED_INPUT_TOKEN_LIMIT = 8192
-# Clip below the API hard limit — tokenizer estimates can undershoot.
+# Clip below the model context — tokenizer estimates can undershoot.
 EMBED_SAFE_TOKEN_LIMIT = 7680
 
-# text-embedding-v3/v4: max 10 strings per request when input is a list.
-EMBED_MAX_BATCH_SIZE = 10
+# Fallback when Settings is unavailable (prefer settings.embed_max_batch_size).
+EMBED_MAX_BATCH_SIZE = 16
 
-# Minimum non-empty length after clipping (API lower bound).
+# Minimum non-empty length after clipping.
 EMBED_MIN_INPUT_CHARS = 1
 
 

@@ -1,4 +1,7 @@
-"""Dispatch embedding inference to llama-cpp or OpenVINO backends."""
+"""Dispatch embedding inference.
+
+Supported backends: llama_cpp (recommended / production) and openvino (experimental).
+"""
 
 from __future__ import annotations
 

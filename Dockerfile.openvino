@@ -1,4 +1,5 @@
-# Intel CPU/NPU production image with OpenVINO embedding backend.
+# EXPERIMENTAL — OpenVINO embedding image (not the recommended production path).
+# Prefer the default Dockerfile + llama_cpp + Q8_0 GGUF.
 # Prefer CN mirrors; build from this directory (same args as Dockerfile).
 ARG PYTHON_IMAGE_REF=docker.io/library/python:3.11-slim
 FROM ${PYTHON_IMAGE_REF}

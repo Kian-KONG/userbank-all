@@ -1,4 +1,7 @@
-"""Qwen3 embeddings via OpenVINO (Optimum Intel) for production CPU/NPU inference."""
+"""Qwen3 embeddings via OpenVINO (Optimum Intel) — experimental, not the recommended production path.
+
+Prefer llama_cpp + official Q8_0 GGUF. See README.md.
+"""
 
 from __future__ import annotations
 

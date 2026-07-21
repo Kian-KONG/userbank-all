@@ -2,10 +2,13 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    # Official path: llama_cpp + Qwen3-Embedding-0.6B-Q8_0.gguf (~639MB).
+    # OpenVINO remains code-supported but is not the recommended production backend.
     embed_model_path: str = "~/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
     embed_backend: str = "llama_cpp"
-    embed_n_threads: int = 8
+    embed_n_threads: int = 10  # ~10–12 on a 12-core host
     embed_n_ctx: int = 8192
+    embed_max_batch_size: int = 16
     embed_openvino_model: str = "OpenVINO/Qwen3-Embedding-0.6B-int8-ov"
     embed_openvino_device: str = "CPU"
     embedding_model: str = "qwen3-embedding:0.6b"
