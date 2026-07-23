@@ -46,8 +46,10 @@ class EmbeddingService:
         input_type: InputType = "document",
     ) -> list[list[float]]:
         clipped: list[str] = []
+        # Leave room for instruction prefix; keep well under n_ctx for Metal stability.
+        clip_tokens = max(256, min(7680, int(self._settings.embed_n_ctx) - 256))
         for i, text in enumerate(texts):
-            clipped_text = clip_to_token_budget(text)
+            clipped_text = clip_to_token_budget(text, max_tokens=clip_tokens)
             if not clipped_text:
                 raise EmbeddingError(
                     400,

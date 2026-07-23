@@ -47,13 +47,16 @@ def get_llama(settings: Settings) -> Llama:
                 'Run: pip install -e ".[embed]" -i https://pypi.tuna.tsinghua.edu.cn/simple'
             ) from exc
 
+        n_batch = max(32, min(settings.embed_n_batch, settings.embed_n_ctx))
         _model = Llama(
             model_path=path,
             embedding=True,
             pooling_type=llama_cpp.LLAMA_POOLING_TYPE_LAST,
             n_ctx=settings.embed_n_ctx,
-            n_batch=settings.embed_n_ctx,
+            n_batch=n_batch,
+            n_ubatch=n_batch,
             n_threads=settings.embed_n_threads,
+            n_gpu_layers=settings.embed_n_gpu_layers,
             verbose=False,
         )
         _model_path = path

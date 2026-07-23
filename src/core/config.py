@@ -5,8 +5,11 @@ class Settings(BaseSettings):
     # llama_cpp + official Qwen3-Embedding-0.6B-Q8_0.gguf (~639MB).
     embed_model_path: str = "~/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
     embed_n_threads: int = 10  # ~10–12 on a 12-core host
-    embed_n_ctx: int = 8192
+    embed_n_ctx: int = 2048
+    embed_n_batch: int = 1024
     embed_max_batch_size: int = 16
+    # -1 = offload all layers to Metal/GPU when llama-cpp is built with GGML_METAL
+    embed_n_gpu_layers: int = -1
     embedding_model: str = "qwen3-embedding:0.6b"
     embedding_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v2/embeddings"
     embedding_api_key: str = ""
@@ -18,6 +21,7 @@ class Settings(BaseSettings):
     reranker_model_path: str = "~/models/Qwen3-Reranker-0.6B.Q8_0.gguf"
     reranker_n_threads: int = 10
     reranker_n_ctx: int = 8192
+    reranker_n_gpu_layers: int = -1
     reranker_model: str = "qwen3-reranker:0.6b"
     qwen3_rerank_instruction: str = (
         "Given a web search query, retrieve relevant passages that answer the query"

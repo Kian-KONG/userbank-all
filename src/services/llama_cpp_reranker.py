@@ -86,6 +86,7 @@ def get_rerank_llama(settings: Settings) -> Llama:
             n_ctx=settings.reranker_n_ctx,
             n_batch=settings.reranker_n_ctx,
             n_threads=settings.reranker_n_threads,
+            n_gpu_layers=settings.reranker_n_gpu_layers,
             verbose=False,
         )
         _model_path = path
