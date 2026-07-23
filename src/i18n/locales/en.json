@@ -428,6 +428,7 @@
     "pageTitle": "Knowledge Base",
     "subtitle": "Upload documents and manage your knowledge base.",
     "layoutSubtitle": "Upload plain-text files or PDF documents. PDF pages are rendered on the server after upload.",
+    "temporarilyDisabledBanner": "Knowledge upload is temporarily disabled. New documents are ingested via SSH to userbank-rag; this page will be re-enabled afterward.",
     "textEntryTab": "Text Entry",
     "documentEntryTab": "PDF",
     "activityTab": "Activity",

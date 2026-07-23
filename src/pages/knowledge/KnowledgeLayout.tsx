@@ -27,6 +27,13 @@ export function KnowledgeLayout() {
         </p>
       </div>
 
+      <div
+        role="status"
+        className="mb-6 rounded-[10px] border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+      >
+        {t('knowledge.temporarilyDisabledBanner')}
+      </div>
+
       <div className="mb-6 flex gap-1 border-b border-border">
         <NavLink
           to={ROUTES.KNOWLEDGE_TEXT}

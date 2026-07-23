@@ -428,6 +428,7 @@
     "pageTitle": "知识库",
     "subtitle": "上传文档，管理知识库。",
     "layoutSubtitle": "上传纯文本文件或 PDF 文档。PDF 每一页会在服务器端渲染后再索引。",
+    "temporarilyDisabledBanner": "知识库上传暂不可用。新文档通过 SSH 写入 userbank-rag；恢复后将重新开放本页上传。",
     "textEntryTab": "文本上传",
     "documentEntryTab": "PDF",
     "activityTab": "活动历史",

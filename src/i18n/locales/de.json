@@ -428,6 +428,7 @@
     "pageTitle": "Wissensbasis",
     "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
     "layoutSubtitle": "Lade Textdateien oder PDF-Dokumente hoch. PDF-Seiten werden nach dem Upload serverseitig gerendert.",
+    "temporarilyDisabledBanner": "Der Wissens-Upload ist vorübergehend deaktiviert. Neue Dokumente werden per SSH nach userbank-rag übernommen; danach wird diese Seite wieder freigeschaltet.",
     "textEntryTab": "Text",
     "documentEntryTab": "PDF",
     "activityTab": "Aktivität",
