@@ -6,6 +6,8 @@ cd "$PROJECT_DIR"
 
 COMPOSE_FILE="docker-compose.prod.yml"
 BUILD_FILE="docker-compose.prod.build.yml"
+# Production uses .env.prod; local prod simulation can use ENV_FILE=.env.local
+ENV_FILE="${ENV_FILE:-.env.prod}"
 DEPLOY_PROFILE="${DEPLOY_PROFILE:-full}"
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
 # Stop old containers before redeploy (keeps volumes).
@@ -14,8 +16,6 @@ DEPLOY_CLEAN="${DEPLOY_CLEAN:-1}"
 FORCE_RECREATE="${FORCE_RECREATE:-1}"
 # Remove local app/web images before build (forces fresh image layers).
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
-# Rebuild RAG PostgreSQL image (pgvector + pg_textsearch) on full-profile deploy.
-REBUILD_POSTGRES="${REBUILD_POSTGRES:-1}"
 # auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
 ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
 
@@ -118,40 +118,6 @@ wait_http() {
   done
 }
 
-verify_rag_postgres_extensions() {
-  local missing
-  missing="$(docker compose "${compose_args[@]}" --profile full exec -T postgres \
-    psql -U postgres -d rag_backend -t -A -c \
-    "SELECT string_agg(ext, ',') FROM (
-       SELECT unnest(ARRAY['vector','pg_textsearch']) AS ext
-       EXCEPT
-       SELECT extname FROM pg_extension
-     ) AS missing")"
-
-  if [[ -n "${missing// /}" ]]; then
-    echo "RAG PostgreSQL is missing extensions: ${missing}" >&2
-    echo "Ensure postgres uses userbank-postgres:17-pgvector-pgtextsearch and re-run deploy." >&2
-    return 1
-  fi
-
-  echo "  postgres extensions OK (vector, pg_textsearch)"
-  return 0
-}
-
-build_rag_postgres_if_needed() {
-  if [[ "$DEPLOY_PROFILE" != "full" ]]; then
-    return 0
-  fi
-
-  if [[ "$REBUILD_POSTGRES" != "1" ]]; then
-    echo "Skipping PostgreSQL image build (REBUILD_POSTGRES=$REBUILD_POSTGRES)"
-    return 0
-  fi
-
-  echo "Building RAG PostgreSQL image (pgvector + pg_textsearch)..."
-  docker compose "${compose_args[@]}" --profile full build postgres
-}
-
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -162,21 +128,23 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -f .env.prod ]]; then
-  if [[ -f .env.prod.example ]]; then
+if [[ ! -f "$ENV_FILE" ]]; then
+  if [[ "$ENV_FILE" == ".env.prod" && -f .env.prod.example ]]; then
     cp .env.prod.example .env.prod
     echo "Created .env.prod from .env.prod.example. Fill required values and re-run." >&2
   else
-    echo ".env.prod is missing" >&2
+    echo "$ENV_FILE is missing" >&2
   fi
   exit 1
 fi
 
-load_env_file .env.prod
+load_env_file "$ENV_FILE"
+# Ensure compose interpolates the same env file for app.env_file
+export ENV_FILE
 build_profile_args
 validate_logto_env
 
-compose_args=(--env-file .env.prod -f "$COMPOSE_FILE")
+compose_args=(--env-file "$ENV_FILE" -f "$COMPOSE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   if [[ -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
     if [[ -n "${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}" ]]; then
@@ -201,8 +169,9 @@ if should_enable_tunnel; then
   profiles_label="$profiles_label,tunnel"
 fi
 
+echo "Deploy env file: $ENV_FILE"
 echo "Deploy profiles: $profiles_label"
-echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES REBUILD_POSTGRES=$REBUILD_POSTGRES"
+echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous stack (volumes preserved)..."
@@ -214,10 +183,8 @@ if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_IMAGE_REF:-userbank/api:local}" "${WEB_IMAGE_REF:-userbank/web:local}" 2>/dev/null || true
 fi
 
-build_rag_postgres_if_needed
-
 up_args=(-d)
-if [[ "$BUILD_FROM_SOURCE" == "1" || ( "$DEPLOY_PROFILE" == "full" && "$REBUILD_POSTGRES" == "1" ) ]]; then
+if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   up_args+=(--build)
 fi
 if [[ "$FORCE_RECREATE" == "1" ]]; then
@@ -249,14 +216,6 @@ if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
   echo "api health gate failed (timeout 180s)" >&2
   docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app
   exit 1
-fi
-
-if [[ "$DEPLOY_PROFILE" == "full" ]]; then
-  echo "Verifying RAG PostgreSQL extensions..."
-  if ! verify_rag_postgres_extensions; then
-    docker compose "${compose_args[@]}" --profile full logs --tail=80 postgres app
-    exit 1
-  fi
 fi
 
 if should_enable_tunnel; then

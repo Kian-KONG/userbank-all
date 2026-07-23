@@ -2,11 +2,9 @@ import type { FastifyReply } from 'fastify';
 
 export type ChatDependency =
   | 'embedding'
-  | 'reranker'
   | 'llm'
   | 'database'
-  | 'vector_store'
-  | 'redis'
+  | 'rag'
   | 'unknown';
 
 export interface ChatDependencyErrorBody {
@@ -28,14 +26,6 @@ export function classifyChatDependencyError(err: unknown): ChatDependencyErrorBo
     return {
       dependency: 'embedding',
       error: 'Embedding service is unavailable. Check EMBEDDING_API_URL, API key, and network access.',
-      cause,
-    };
-  }
-
-  if (lower.includes('rerank')) {
-    return {
-      dependency: 'reranker',
-      error: 'Reranker service is unavailable. Check RERANKER_API_URL and API key.',
       cause,
     };
   }
@@ -62,18 +52,10 @@ export function classifyChatDependencyError(err: unknown): ChatDependencyErrorBo
     };
   }
 
-  if (lower.includes('redis') || lower.includes('bullmq')) {
+  if (lower.includes('rag') || lower.includes('retrieve')) {
     return {
-      dependency: 'redis',
-      error: 'Redis is unavailable. Check REDIS_URL and that Redis is running.',
-      cause,
-    };
-  }
-
-  if (lower.includes('vector') || lower.includes('search')) {
-    return {
-      dependency: 'vector_store',
-      error: 'Vector search is unavailable. Check the database and vector store configuration.',
+      dependency: 'rag',
+      error: 'RAG service is unavailable. Check RAG_SERVICE_URL and that userbank-rag is reachable.',
       cause,
     };
   }

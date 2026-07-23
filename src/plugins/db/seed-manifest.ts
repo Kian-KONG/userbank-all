@@ -416,6 +416,7 @@ export function isKnowledgeWriter(
 
 /** Whether the user may upload / write knowledge. Writers only (not open org upload). */
 export async function canWriteKnowledge(orgId: string, userSub: string): Promise<boolean> {
+  if (!env.KNOWLEDGE_UPLOAD_ENABLED) return false;
   const id = orgId?.trim();
   if (!id) return false;
   const manifest = await loadSeedManifest();

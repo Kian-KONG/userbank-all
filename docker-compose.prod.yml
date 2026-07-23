@@ -2,8 +2,8 @@
 # Production Docker Compose — User Bank
 # ====================================================================
 # Profiles:
-#   full  - single-host stack (postgres, redis, logto, app, web, nginx)
-#   cloud - app + web + nginx only, for managed DB/Redis/Logto
+#   full  - single-host stack (postgres, logto, app, web, nginx)
+#   cloud - app + web + nginx only, for managed DB/Logto
 #
 # Usage:
 #   Single host: docker compose -f docker-compose.prod.yml --profile full up -d
@@ -15,23 +15,14 @@ name: userbank-prod
 services:
   postgres:
     profiles: ["full"]
-    build:
-      context: ./docker/postgres
-      dockerfile: Dockerfile
-      args:
-        PGVECTOR_IMAGE: ${PGVECTOR_BASE_IMAGE:-docker.io/pgvector/pgvector:pg17-bookworm}
-        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
-    image: ${POSTGRES_IMAGE_REF:-userbank-postgres:17-pgvector-pgtextsearch}
+    image: ${POSTGRES_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
     restart: unless-stopped
-    # pg_textsearch BM25 requires preload before CREATE EXTENSION / queries work.
-    command: ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]
     environment:
       POSTGRES_DB: rag_backend
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
       interval: 5s
@@ -53,18 +44,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-
-  redis:
-    profiles: ["full"]
-    image: ${REDIS_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/redis:7.4.1-alpine}
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
 
   logto:
     profiles: ["full"]
@@ -88,7 +67,7 @@ services:
     image: ${APP_IMAGE_REF:-userbank/api:local}
     pull_policy: ${APP_PULL_POLICY:-missing}
     restart: unless-stopped
-    env_file: .env.prod
+    env_file: ${ENV_FILE:-.env.prod}
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -98,11 +77,6 @@ services:
       DATABASE_SSL: ${DATABASE_SSL:-false}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      REDIS_TLS: ${REDIS_TLS:-false}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      REDIS_PASSWORD_FILE: ${REDIS_PASSWORD_FILE:-}
-
       LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
       LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
@@ -111,13 +85,14 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
 
       AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
+      KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
+      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      RAG_INTERNAL_SECRET_FILE: ${RAG_INTERNAL_SECRET_FILE:-}
 
-      # Bosch AIGC: single unified key for embedding / reranker / LLM.
-      # Set BOSCH_AIGC_API_KEY_FILE to the secret path. Per-client *_FILE
-      # below are optional overrides.
+      # Bosch AIGC: unified key for embedding / LLM.
       BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
       EMBEDDING_API_KEY_FILE: ${EMBEDDING_API_KEY_FILE:-}
-      RERANKER_API_KEY_FILE: ${RERANKER_API_KEY_FILE:-}
       LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
       EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
       TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
@@ -142,9 +117,6 @@ services:
       postgres:
         condition: service_healthy
         required: false
-      redis:
-        condition: service_healthy
-        required: false
       logto:
         condition: service_started
         required: false
@@ -154,8 +126,6 @@ services:
     image: ${WEB_IMAGE_REF:-userbank/web:local}
     pull_policy: ${WEB_PULL_POLICY:-missing}
     restart: unless-stopped
-    # web's nginx resolves logto/api lazily (resolver 127.0.0.11), so it no
-    # longer needs logto to be up at start time. Only gate on app health.
     depends_on:
       app:
         condition: service_healthy
@@ -202,4 +172,3 @@ services:
 volumes:
   postgres_data:
   postgres_logto_data:
-  redis_data:

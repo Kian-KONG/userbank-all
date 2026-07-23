@@ -1,8 +1,12 @@
 import { isOssEnabled, getOssClient, checkOssConnectivity } from '../../../plugins/oss.js';
-import { stripVisionDescMarker } from './vision-desc-format.js';
 import { writeFile, mkdir, readFile, unlink, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
+
+/** Strip optional vision-desc format marker from stored page text (legacy blobs). */
+function stripVisionDescMarker(raw: string): string {
+  return raw.replace(/^<!--vision-desc-v\d+-->\r?\n?/, '');
+}
 
 const PAGE_IMAGE_FILE_RE = /^page_(\d+)\.png$/;
 const PAGE_DESC_FILE_RE = /^page_(\d+)\.desc\.txt$/;
@@ -54,8 +58,13 @@ async function localWrite(key: string, content: Buffer | string): Promise<void> 
 /** Verify knowledge blobs can be stored (OSS or writable local directory). */
 export async function checkKnowledgeStorage(): Promise<'oss' | 'local'> {
   if (isOssEnabled()) {
-    await checkOssConnectivity();
-    return 'oss';
+    try {
+      await checkOssConnectivity();
+      return 'oss';
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      console.warn(`[knowledge-storage] OSS unavailable (${detail}); falling back to local disk`);
+    }
   }
 
   await mkdir(LOCAL_BASE, { recursive: true });

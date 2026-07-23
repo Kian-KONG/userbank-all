@@ -1,4 +1,4 @@
-# Development Infrastructure — PostgreSQL, Redis, LogTo
+# Development Infrastructure — PostgreSQL + LogTo
 # Start: docker compose -f docker-compose.infra.yml up -d
 # Stop:  docker compose -f docker-compose.infra.yml down
 
@@ -6,15 +6,8 @@ name: userbank-infra
 
 services:
   postgres:
-    build:
-      context: ./docker/postgres
-      dockerfile: Dockerfile
-      args:
-        PGVECTOR_IMAGE: ${PGVECTOR_BASE_IMAGE:-docker.io/pgvector/pgvector:pg17-bookworm}
-        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
-    image: userbank-postgres:17-pgvector-pgtextsearch
+    image: ${POSTGRES_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
     restart: unless-stopped
-    command: ["postgres", "-c", "shared_preload_libraries=pg_textsearch"]
     ports:
       - "5432:5432"
     environment:
@@ -23,7 +16,6 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init-extensions.sql:/docker-entrypoint-initdb.d/01-extensions.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
       interval: 5s
@@ -45,19 +37,6 @@ services:
       timeout: 3s
       retries: 10
 
-  redis:
-    image: ${REDIS_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/redis:7.4.1-alpine}
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
   logto:
     image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
     restart: unless-stopped
@@ -76,4 +55,3 @@ services:
 volumes:
   postgres_data:
   postgres_logto_data:
-  redis_data:

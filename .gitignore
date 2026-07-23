@@ -4,6 +4,7 @@ data/
 data-staging/
 minio_data/
 .env
+.env.local
 .env.staging
 .env.prod
 k8s/base/secrets.yaml

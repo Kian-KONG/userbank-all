@@ -4,7 +4,12 @@ import OSS from 'ali-oss';
 let _ossClient: OSS | null = null;
 
 export function isOssEnabled(): boolean {
-  return !!env.OSS_BUCKET && !!env.OSS_ACCESS_KEY_ID;
+  const bucket = env.OSS_BUCKET?.trim() ?? '';
+  const accessKeyId = env.OSS_ACCESS_KEY_ID?.trim() ?? '';
+  if (!bucket || !accessKeyId) return false;
+  // Treat template placeholders as unset so local disk is used.
+  if (bucket.startsWith('<') || accessKeyId.startsWith('<')) return false;
+  return true;
 }
 
 function assertOssCredentials(): void {

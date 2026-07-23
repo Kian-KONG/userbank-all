@@ -24,7 +24,6 @@ function loadSecretFromFile(key: string): void {
 
 [
   'EMBEDDING_API_KEY',
-  'RERANKER_API_KEY',
   'LLM_API_KEY',
   'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
@@ -32,7 +31,7 @@ function loadSecretFromFile(key: string): void {
   'NEWS_REFRESH_SECRET',
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
-  'REDIS_PASSWORD',
+  'RAG_INTERNAL_SECRET',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
   'LOGTO_APP_SECRET',
@@ -47,13 +46,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default('0.0.0.0'),
 
-  REDIS_URL: z.string().default('redis://localhost:6379'),
-
   DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/rag_backend'),
   DATABASE_SSL: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : undefined),
   DATABASE_POOL_MAX: z.coerce.number().default(20),
-  REDIS_TLS: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : false),
-  REDIS_PASSWORD: z.string().default(''),
 
   // Bosch AIGC: a single key (BOSCH_AIGC_API_KEY) is shared by all three
   // clients by default. The three per-client vars below override the
@@ -63,29 +58,21 @@ const envSchema = z.object({
   EMBEDDING_API_KEY: z.string().default(boschAigcKeys.embedding ?? ''),
   EMBEDDING_MODEL: z.string().default('text-embedding-v3'),
 
-  RERANKER_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/rerank'),
-  RERANKER_API_KEY: z.string().default(boschAigcKeys.reranker ?? ''),
-  RERANKER_MODEL: z.string().default('qwen3-rerank'),
-
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('gemini-3.5-flash'),
 
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
-  RAG_SEARCH_THRESHOLD: z.coerce.number().default(0.4),
-  RAG_RERANK_THRESHOLD: z.coerce.number().default(0.3),
+  /** Empty = RAG disabled (chat is LLM-only). Set to userbank-rag base URL to enable retrieve. */
+  RAG_SERVICE_URL: z.string().default(''),
+  RAG_INTERNAL_SECRET: z.string().default(''),
+  /** When false (default), HTTP knowledge upload is disabled; SSH → userbank-rag instead. */
+  KNOWLEDGE_UPLOAD_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 
-  INDEXING_CONCURRENCY: z.coerce.number().default(5),
-
-  // Knowledge V2
-  VISION_PAGES_PER_REQUEST: z.coerce.number().default(1),
-  /** Max PDF/PPTX pages accepted for server-side render + vision indexing. */
+  /** Max pages for liteparse / persona document parsing. */
   MAX_IMAGE_DOCUMENT_PAGES: z.coerce.number().int().min(1).max(500).default(255),
-  /** Base HTTP timeout (ms) for one Qwen vision batch request. */
-  VISION_REQUEST_TIMEOUT_MS: z.coerce.number().default(300_000),
-  QWEN_VISION_MODEL: z.string().default('qwen3.7-plus'),
-  PADDLEOCR_API_URL: z.string().default(''),
+
   MULTIPART_MAX_MB: z.coerce.number().default(50),
 
   CORS_ORIGIN: z.string().default('*'),

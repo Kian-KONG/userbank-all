@@ -1,22 +1,19 @@
 # RAG Backend
 
-Production-grade Retrieval-Augmented Generation backend built with Node.js, Fastify, BullMQ, and Drizzle ORM.
+Fastify + PostgreSQL API for User Bank: auth, persona, and LLM chat streaming. Optional remote RAG via `RAG_SERVICE_URL` (userbank-rag). Data lives in local Postgres — no Redis/BullMQ required.
 
 ## Tech Stack
 
 - **Runtime:** Node.js 24, TypeScript, ESM
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
-- **Task Queue:** BullMQ + Redis
 - **Database:** PostgreSQL via Drizzle ORM
-- **Vector Search:** In-process cosine similarity over embeddings loaded from PostgreSQL
-- **AI:** External APIs for document parsing, embedding, reranking, and LLM
+- **AI:** Bosch AIGC for embedding + LLM; optional userbank-rag for retrieve
 
 ## Prerequisites
 
 - Node.js 24.x
 - PostgreSQL
-- Redis (for BullMQ)
-- API keys for: Embedding, Reranker, LLM (shared Bosch AIGC key)
+- Bosch AIGC API key (`BOSCH_AIGC_API_KEY`)
 
 ## Installation
 
@@ -37,6 +34,14 @@ Environment files are split by target:
 
 Copy the template for your environment and fill in API keys and endpoints.
 
+Key slim-mode knobs:
+
+```bash
+KNOWLEDGE_UPLOAD_ENABLED=false   # HTTP upload off; SSH → userbank-rag
+RAG_SERVICE_URL=                 # empty = LLM-only chat
+POSTGRES_IMAGE_REF=postgres:17.5-alpine
+```
+
 If you are upgrading from an older deployment with legacy rows missing `group_id`, you can set `LEGACY_DEFAULT_GROUP_ID` once to run a controlled startup backfill.
 
 For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
@@ -55,8 +60,6 @@ Server starts at `http://localhost:3000`.
 npm run test
 ```
 
-Includes security regression tests for tenant isolation policies and cache key scoping.
-
 ## Build & Production
 
 ```bash
@@ -66,7 +69,7 @@ npm start
 
 ## Single-Host Deployment (Docker Compose)
 
-For ECS-style deployment where all services run on one host (PostgreSQL, Redis, Logto, API, Web):
+For ECS-style deployment where all services run on one host (PostgreSQL, Logto, API, Web):
 
 ```bash
 npm run deploy:single-host
@@ -74,7 +77,7 @@ npm run deploy:single-host
 
 Notes:
 
-- This command uses profile `full` and starts `postgres`, `postgres-logto`, `redis`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml`.
+- Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
 - When `CF_TUNNEL_TOKEN` is set in `.env.prod`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
@@ -102,13 +105,13 @@ Use prebuilt images (recommended for stable production deploys):
 npm run deploy:single-host:image
 ```
 
-Cloud mode (managed DB/Redis/Logto):
+Cloud mode (managed DB/Logto):
 
 ```bash
 npm run deploy:cloud
 ```
 
-Image versions are centralized in `.env.prod` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `REDIS_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
+Image versions are centralized in `.env.prod` via `*_IMAGE_REF` keys (for example `LOGTO_IMAGE_REF`, `POSTGRES_IMAGE_REF`, `NGINX_IMAGE_REF`, `NODE_IMAGE_REF`) so deployments stay explicit and reproducible.
 
 For digest locking, replace image tags in `.env.prod` with `@sha256:<digest>` refs from your registry (see comments in `.env.prod.example`).
 
@@ -170,33 +173,21 @@ Example:
 
 ```bash
 LLM_API_KEY_FILE=/run/secrets/llm_api_key
-REDIS_PASSWORD_FILE=/run/secrets/redis_password
+BOSCH_AIGC_API_KEY_FILE=/run/secrets/bosch_aigc_api_key
 ```
 
 When `*_FILE` is present, the app reads and uses the file content at startup.
 
 ## API Endpoints
 
-### POST /documents/upload
-Upload a document for indexing. Returns a `taskId`.
-
-### GET /documents/status/:taskId
-Check indexing progress.
+### GET /health
+Health check. Database is required; storage and RAG are optional.
 
 ### POST /chat
-Send a question and receive a streaming SSE response.
+Send a question and receive a streaming SSE response (persona + optional remote RAG + LLM).
 
-```
-POST /chat
-Content-Type: application/json
-
-{"question": "What is this document about?"}
-```
-
-Response is a Server-Sent Events stream with `data: {"chunk": "..."}`.
-
-### GET /health
-Health check endpoint. Returns Redis, database, and vector store status.
+### Knowledge
+List/read/soft-delete remain available. HTTP upload/index is disabled by default (`KNOWLEDGE_UPLOAD_ENABLED=false`); use SSH → userbank-rag.
 
 ## Project Structure
 
@@ -205,13 +196,12 @@ src/
 ├── config/
 │   └── env.ts              # Zod-validated environment variables
 ├── plugins/
-│   ├── queue.ts             # BullMQ queue & Redis connection
 │   ├── db.ts                # Drizzle ORM setup & schema
 │   └── httpClient.ts        # Unified fetch wrapper with retry/timeout
 ├── modules/
-│   ├── documents/           # Upload & status routes
-│   ├── indexing/            # liteparse → split → embed → store pipeline
-│   ├── chat/                # RAG retrieval + LLM streaming
+│   ├── knowledge/           # Document list/read/soft-delete
+│   ├── chat/                # Persona context + LLM streaming
+│   ├── rag/                 # Optional userbank-rag client
 │   └── health/              # Health check
 ├── app.ts                   # Fastify app setup
 └── server.ts                # Entry point
@@ -219,6 +209,6 @@ src/
 
 ## Architecture
 
-1. **Upload:** POST a file → saved to temp dir → liteparse (native PDF parser) parses it → BullMQ job created
-2. **Indexing Worker:** liteparse text → recursive chunking → batch embedding → PostgreSQL metadata + embeddings
-3. **Chat:** Question embedding → cosine search + BM25 → reranker → LLM streaming via SSE
+1. **Chat:** Load persona/memory from Postgres → optional `ragRetrieve` if `RAG_SERVICE_URL` is set → LLM streaming via SSE
+2. **Knowledge:** Metadata in Postgres; HTTP upload disabled on this rollback branch
+3. **Deploy:** Plain `postgres:17.5-alpine` + Logto + app + web + nginx (no Redis)

@@ -262,7 +262,19 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
   });
 
   await runMigrationStep('knowledge chunk embedding column', () => ensureKnowledgeChunkEmbeddingColumn(pool));
-  await runMigrationStep('knowledge hybrid search', () => ensureKnowledgeHybridSearch(pool));
+  // Hybrid search (pgvector / BM25) is optional on rollback — plain Postgres must boot.
+  {
+    const label = 'knowledge hybrid search';
+    const startedAt = Date.now();
+    console.info(`[migration] >> ${label}`);
+    try {
+      await ensureKnowledgeHybridSearch(pool);
+      console.info(`[migration] << ${label} OK (${Date.now() - startedAt}ms)`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.warn(`[migration] << ${label} skipped (${Date.now() - startedAt}ms): ${reason}`);
+    }
+  }
   await runMigrationStep('knowledge content hash', () => ensureKnowledgeContentHash(pool));
   await runMigrationStep('legacy group ids', () => backfillLegacyGroupIds(pool));
   await runMigrationStep('conversation personas', () => backfillConversationPersonas(pool));

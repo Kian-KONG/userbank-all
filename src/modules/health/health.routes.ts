@@ -1,20 +1,11 @@
 import { FastifyInstance } from 'fastify';
-import { getRedis } from '../../plugins/queue.js';
 import { pingDB } from '../../plugins/db.js';
 import { checkKnowledgeStorage } from '../knowledge/indexer/oss-storage.js';
+import { isRagServiceConfigured, checkRagReady } from '../rag/rag.client.js';
 
 export async function healthRoutes(app: FastifyInstance) {
   app.get('/health', async (_request, reply) => {
     const checks: Record<string, string> = {};
-
-    try {
-      await getRedis().ping();
-      checks.redis = 'ok';
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      app.log.warn({ err: msg }, 'Redis health check failed');
-      checks.redis = `error: ${msg}`;
-    }
 
     const dbOk = await pingDB();
     checks.database = dbOk ? 'ok' : 'error: connection failed';
@@ -24,13 +15,22 @@ export async function healthRoutes(app: FastifyInstance) {
       checks.knowledgeStorage = backend === 'oss' ? 'ok (oss)' : 'ok (local)';
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      app.log.warn({ err: msg }, 'Knowledge storage health check failed');
-      checks.knowledgeStorage = `error: ${msg}`;
+      app.log.warn({ err: msg }, 'Knowledge storage health check failed (optional)');
+      checks.knowledgeStorage = `optional: ${msg}`;
     }
 
-    const allOk = Object.values(checks).every(
-      (v) => v === 'ok' || v.startsWith('ok ('),
-    );
-    reply.code(allOk ? 200 : 503).send({ status: allOk ? 'healthy' : 'degraded', checks });
+    if (isRagServiceConfigured()) {
+      const rag = await checkRagReady();
+      checks.rag = rag.ok ? 'ok' : `optional: ${rag.detail}`;
+    } else {
+      checks.rag = 'disabled';
+    }
+
+    // Only database is required for a healthy API on rollback.
+    const healthy = checks.database === 'ok';
+    reply.code(healthy ? 200 : 503).send({
+      status: healthy ? 'healthy' : 'degraded',
+      checks,
+    });
   });
 }

@@ -33,10 +33,15 @@ export async function meRoutes(app: FastifyInstance) {
 
     return reply.send({
       orgId: user.orgId,
-      canUploadFiles: await canWriteKnowledge(user.orgId, user.sub),
-      orgFileUploadEnabled: profile.fileUpload,
-      canManageOrgKnowledge,
+      canUploadFiles: env.KNOWLEDGE_UPLOAD_ENABLED
+        ? await canWriteKnowledge(user.orgId, user.sub)
+        : false,
+      orgFileUploadEnabled: env.KNOWLEDGE_UPLOAD_ENABLED ? profile.fileUpload : false,
+      canManageOrgKnowledge: env.KNOWLEDGE_UPLOAD_ENABLED ? canManageOrgKnowledge : false,
       canAccessKnowledgeLibrary,
+      knowledgeUploadDisabledReason: env.KNOWLEDGE_UPLOAD_ENABLED
+        ? undefined
+        : 'Knowledge upload is temporarily disabled. Content is ingested via SSH to userbank-rag.',
       features: {
         knowledgeLibrary: canAccessKnowledgeLibrary,
       },

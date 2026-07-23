@@ -10,7 +10,7 @@ ENV_FILE="${ENV_FILE:-.env.staging}"
 STAGING_NGINX_PORT="${STAGING_NGINX_PORT:-8081}"
 
 redact_url() {
-  sed -E 's#(postgresql://[^:]+:)[^@]+@#\1***@#; s#(redis://:)[^@]+@#\1***@#'
+  sed -E 's#(postgresql://[^:]+:)[^@]+@#\1***@#'
 }
 
 section() {
@@ -41,7 +41,7 @@ else
 fi
 
 section "DEPLOY KNOBS (.env.staging)"
-grep -E '^(BUILD_FROM_SOURCE|REBUILD_IMAGES|REBUILD_POSTGRES|GIT_PULL|APP_STAG_IMAGE_REF|WEB_STAG_IMAGE_REF|VECTOR_STORE_DIMENSION)=' "$ENV_FILE" 2>/dev/null || true
+grep -E '^(BUILD_FROM_SOURCE|REBUILD_IMAGES|GIT_PULL|APP_STAG_IMAGE_REF|WEB_STAG_IMAGE_REF|KNOWLEDGE_UPLOAD_ENABLED|RAG_SERVICE_URL|VECTOR_STORE_DIMENSION)=' "$ENV_FILE" 2>/dev/null || true
 
 section "DOCKER COMPOSE PS"
 docker compose "${compose_args[@]}" ps 2>&1 || true
@@ -73,35 +73,9 @@ if [[ -n "$pg_cid" ]]; then
   docker inspect "$pg_cid" --format 'container: {{.Name}}
 image:     {{.Config.Image}}
 status:    {{.State.Status}}' 2>/dev/null || true
-  echo "extensions:"
-  docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
-    "SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector','pg_textsearch') ORDER BY extname;" 2>&1 || true
-  echo "embedding column:"
-  docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
-    "SELECT t.typname AS type
-     FROM pg_attribute a
-     JOIN pg_class c ON c.oid = a.attrelid
-     JOIN pg_type t ON t.oid = a.atttypid
-     JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relname = 'knowledge_chunks'
-       AND a.attname = 'embedding' AND NOT a.attisdropped;" 2>&1 || true
-  echo "embedding_vector column:"
-  docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
-    "SELECT t.typname AS type, a.attnotnull AS not_null
-     FROM pg_attribute a
-     JOIN pg_class c ON c.oid = a.attrelid
-     JOIN pg_type t ON t.oid = a.atttypid
-     JOIN pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relname = 'knowledge_chunks'
-       AND a.attname = 'embedding_vector' AND NOT a.attisdropped;" 2>&1 || true
-  echo "knowledge_chunks counts:"
-  docker exec "$pg_cid" psql -U postgres -d rag_backend -c \
-    "SELECT COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE embedding IS NOT NULL AND embedding <> '') AS with_embedding_json,
-            COUNT(*) FILTER (WHERE embedding_vector IS NOT NULL) AS with_embedding_vector
-     FROM knowledge_chunks;" 2>&1 || true
+  docker exec "$pg_cid" psql -U postgres -d rag_backend -c "SELECT 1 AS ok;" 2>&1 || true
 else
-  echo "userbank-prod-postgres container not found"
+  echo "prod postgres container not found"
 fi
 
 section "DATABASE_URL (redacted)"
@@ -117,18 +91,6 @@ curl -fsS -o /dev/null -w "nginx /api/health: HTTP %{http_code}\n" "http://127.0
 
 section "APP-STAG LOGS (last 80 lines)"
 docker compose "${compose_args[@]}" logs --tail=80 app-stag 2>&1 || true
-
-section "MIGRATION MARKERS"
-logs="$(docker compose "${compose_args[@]}" logs --tail=200 app-stag 2>&1 || true)"
-if echo "$logs" | grep -qE 'vector-only-v[234]'; then
-  echo "OK: vector-only migration code detected"
-elif echo "$logs" | grep -qE 'replacing embedding_vector|embedding_vector backfill:'; then
-  echo "OK: post-396a150 vector migration markers detected"
-elif echo "$logs" | grep -q 'invalid input syntax for type halfvec'; then
-  echo "FAIL: legacy halfvec migration still running — rebuild app-stag after git pull (REBUILD_IMAGES=1)"
-else
-  echo "UNKNOWN: no migration markers in recent logs (container may still be booting)"
-fi
 
 echo ""
 echo "========== END DIAGNOSTICS =========="

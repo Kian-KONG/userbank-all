@@ -1,0 +1,162 @@
+import { randomUUID } from 'node:crypto';
+import { env } from '../../config/env.js';
+
+const TIMEOUT_RETRIEVE_MS = 60_000;
+const TIMEOUT_READY_MS = 10_000;
+
+export interface RagChunk {
+  chunkId: string;
+  documentId: string;
+  pageNumber: number;
+  text: string;
+  score: number;
+  filename?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface RagCitation {
+  id: string;
+  title: string;
+  snippet: string;
+}
+
+export interface RagRetrieveInput {
+  query: string;
+  groupId: string;
+  documentIds?: string[];
+  topK?: number;
+  hybridEnabled?: boolean;
+  rerankEnabled?: boolean;
+}
+
+export interface RagRetrieveResult {
+  chunks: RagChunk[];
+  citations: RagCitation[];
+}
+
+export function isRagServiceConfigured(): boolean {
+  return Boolean(env.RAG_SERVICE_URL?.trim());
+}
+
+function ragBaseUrl(): string {
+  const base = env.RAG_SERVICE_URL.trim().replace(/\/$/, '');
+  if (!base) {
+    throw new Error('RAG_SERVICE_URL is not configured');
+  }
+  return base;
+}
+
+function ragHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Request-Id': randomUUID(),
+  };
+  if (env.RAG_INTERNAL_SECRET) {
+    headers['X-RAG-Secret'] = env.RAG_INTERNAL_SECRET;
+  }
+  return headers;
+}
+
+async function ragPost<T>(path: string, body: unknown, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${ragBaseUrl()}${path}`, {
+      method: 'POST',
+      headers: ragHeaders(),
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`RAG service HTTP ${response.status}: ${detail || response.statusText}`);
+    }
+    return await response.json() as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function mapRetrieveChunk(raw: Record<string, unknown>): RagChunk {
+  return {
+    chunkId: String(raw.chunk_id ?? raw.chunkId ?? ''),
+    documentId: String(raw.document_id ?? raw.documentId ?? ''),
+    pageNumber: Number(raw.page_number ?? raw.pageNumber ?? 0),
+    text: String(raw.text ?? ''),
+    score: Number(raw.score ?? 0),
+    filename: raw.filename != null ? String(raw.filename) : undefined,
+    metadata: (raw.metadata as Record<string, unknown> | undefined) ?? undefined,
+  };
+}
+
+export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveResult> {
+  const body: Record<string, unknown> = {
+    query: input.query,
+    group_id: input.groupId,
+    top_k: input.topK,
+    hybrid_enabled: input.hybridEnabled,
+    rerank_enabled: input.rerankEnabled,
+  };
+  if (input.documentIds?.length) {
+    body.filters = input.documentIds.length === 1
+      ? { document_id: input.documentIds[0] }
+      : { document_ids: input.documentIds };
+  }
+
+  const data = await ragPost<{
+    chunks?: string[] | Array<Record<string, unknown>>;
+    citations?: Array<Record<string, unknown>>;
+  }>('/api/v1/retrieve', body, TIMEOUT_RETRIEVE_MS);
+
+  const citationRows = data.citations ?? [];
+  const ragChunks: RagChunk[] = citationRows.length > 0
+    ? citationRows.map(mapRetrieveChunk)
+    : (data.chunks ?? []).map((entry, index) => {
+      if (typeof entry === 'string') {
+        return {
+          chunkId: '',
+          documentId: '',
+          pageNumber: index + 1,
+          text: entry,
+          score: Math.max(0.5, 1 - index * 0.05),
+        };
+      }
+      return mapRetrieveChunk(entry);
+    });
+
+  return {
+    chunks: ragChunks,
+    citations: ragChunks.map((chunk) => ({
+      id: chunk.documentId || chunk.chunkId,
+      title: chunk.filename ?? chunk.documentId ?? chunk.chunkId,
+      snippet: chunk.text.slice(0, 200),
+    })),
+  };
+}
+
+export async function checkRagReady(): Promise<{ ok: boolean; detail: string }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_READY_MS);
+  try {
+    const response = await fetch(`${ragBaseUrl()}/health/ready`, {
+      headers: ragHeaders(),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      return { ok: false, detail: `HTTP ${response.status}: ${detail || response.statusText}` };
+    }
+    const data = await response.json() as { status?: string; checks?: Record<string, string> };
+    const degraded = data.status === 'degraded'
+      || (data.checks != null && Object.values(data.checks).some((v) => v !== 'ok'));
+    if (degraded) {
+      return { ok: false, detail: JSON.stringify(data.checks ?? data) };
+    }
+    return { ok: true, detail: 'ok' };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return { ok: false, detail: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}

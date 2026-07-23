@@ -3,14 +3,11 @@ import { initDB, closeDB } from './plugins/db.js';
 import { MIGRATION_SCHEMA_VERSION } from './plugins/db/migrations.js';
 import { env } from './config/env.js';
 import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
-import { getRedis, disconnectRedis } from './plugins/queue.js';
+import { isRagServiceConfigured } from './modules/rag/rag.client.js';
 
 // Load skills at startup to register them
 import './modules/skills/persona-distiller.js';
 import './modules/skills/memory-extractor.js';
-import './modules/skills/rag-trigger.js';
-import { startKnowledgeWorker } from './modules/knowledge/queue/knowledge.worker.js';
-import { backfillKnowledgeSearchIndex } from './modules/knowledge/index.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -31,9 +28,9 @@ function logStartupBanner(): void {
   console.info(`[startup] node=${process.version} env=${env.NODE_ENV} migration_schema=${MIGRATION_SCHEMA_VERSION}`);
   console.info(`[startup] build git=${process.env.APP_GIT_SHA ?? 'unknown'} time=${process.env.APP_BUILD_TIME ?? 'unknown'}`);
   console.info(`[startup] database=${redactConnectionUrl(env.DATABASE_URL)}`);
-  console.info(`[startup] redis=${redactConnectionUrl(env.REDIS_URL)}`);
+  console.info(`[startup] rag_service=${isRagServiceConfigured() ? env.RAG_SERVICE_URL : '(disabled)'}`);
+  console.info(`[startup] knowledge_upload=${env.KNOWLEDGE_UPLOAD_ENABLED ? 'enabled' : 'disabled'}`);
   console.info(`[startup] vector_dim=${env.VECTOR_STORE_DIMENSION}`);
-  console.info(`[startup] max_image_document_pages=${env.MAX_IMAGE_DOCUMENT_PAGES}`);
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
@@ -62,10 +59,6 @@ async function runStartupCheck(name: string, fn: () => Promise<void>, hint: stri
   }
 }
 
-async function checkRedis(): Promise<void> {
-  await getRedis().ping();
-}
-
 async function checkKnowledgeStorageBackend(): Promise<void> {
   await checkKnowledgeStorage();
 }
@@ -78,16 +71,14 @@ async function main() {
     initDB,
     `Verify DATABASE_URL (${redactConnectionUrl(env.DATABASE_URL)}) and database network reachability.`,
   );
-  await runStartupCheck(
-    'redis',
-    checkRedis,
-    `Verify REDIS_URL (${env.REDIS_URL}) and REDIS_TLS/REDIS_PASSWORD settings.`,
-  );
-  await runStartupCheck(
-    'knowledge-storage',
-    checkKnowledgeStorageBackend,
-    'Ensure /app/data/knowledge is writable (Docker volume + entrypoint), or configure OSS (including OSS_SECURITY_TOKEN for STS credentials).',
-  );
+
+  // Local disk for avatars/media; OSS optional. Never block boot on bad OSS keys.
+  try {
+    await checkKnowledgeStorageBackend();
+    console.info('[startup] check: knowledge-storage OK (optional)');
+  } catch (err) {
+    console.warn('[startup] check: knowledge-storage skipped:', err instanceof Error ? err.message : err);
+  }
 
   const app = await buildApp();
 
@@ -101,16 +92,8 @@ async function main() {
     }
   }, 60_000);
 
-  // ── Knowledge Worker ───────────────────────────────────────
-  const knowledgeWorker = startKnowledgeWorker();
-  knowledgeWorker.on('error', (err) => app.log.error({ err: err.message }, 'Knowledge worker error'));
-
-  // ── Knowledge search index backfill (pgvector + pg_textsearch) ──
-  try {
-    await backfillKnowledgeSearchIndex();
-  } catch (err) {
-    app.log.warn({ err }, 'Knowledge search index backfill failed (hybrid RAG may be incomplete until next run)');
-  }
+  // Knowledge HTTP upload/index worker intentionally not started on rollback
+  // (SSH → userbank-rag). Redis is no longer required to boot or chat.
 
   // ── Graceful shutdown ─────────────────────────────────────────
   let shuttingDown = false;
@@ -121,13 +104,7 @@ async function main() {
 
     clearInterval(memCheck);
 
-    // Close worker with 5s timeout
-    try { await Promise.race([knowledgeWorker.close(), new Promise(r => setTimeout(r, 5000))]); } catch (err) { app.log.warn({ err }, 'Knowledge worker close error'); }
-    // Close Fastify
     try { await app.close(); } catch (err) { app.log.warn({ err }, 'Fastify close error'); }
-    // Disconnect Redis
-    try { await disconnectRedis(); } catch (err) { app.log.warn({ err }, 'Redis disconnect error'); }
-    // Close Postgres
     try { await closeDB(); } catch (err) { app.log.warn({ err }, 'DB close error'); }
 
     process.exit(0);

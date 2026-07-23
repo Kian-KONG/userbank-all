@@ -687,31 +687,37 @@ async function seedOrgKnowledge(pool: Pool, orgId: string): Promise<void> {
   if (mdFiles.length === 0) return;
 
   const now = new Date().toISOString();
-  const { indexMarkdown } = await import('../../modules/knowledge/indexer/text-indexer.js');
-  const { insertChunks } = await import('../../modules/knowledge/document-chunks.js');
+  const { uploadChunkText } = await import('../../modules/knowledge/indexer/oss-storage.js');
 
   for (const filename of mdFiles) {
     const docId = scopedSeedId(orgId, `seed-knowledge::${filename}`);
     const content = await readFile(join(dir, filename), 'utf-8');
+    const textOssKey = await uploadChunkText(orgId, docId, 1, content);
 
     await pool.query(
       `INSERT INTO knowledge_documents (id, filename, source_type, status, page_count, size, group_id, created_at)
-       VALUES ($1, $2, 'text', 'completed', 0, $3, $4, $5)
+       VALUES ($1, $2, 'text', 'completed', 1, $3, $4, $5)
        ON CONFLICT (id) DO UPDATE SET
          filename = EXCLUDED.filename,
          source_type = EXCLUDED.source_type,
          status = EXCLUDED.status,
+         page_count = EXCLUDED.page_count,
          size = EXCLUDED.size,
          group_id = EXCLUDED.group_id`,
       [docId, filename, Buffer.byteLength(content), orgId, now],
     );
 
-    const chunks = await indexMarkdown(docId, content, orgId);
-    await insertChunks(docId, orgId, chunks);
-
+    const chunkId = scopedSeedId(orgId, `seed-knowledge-chunk::${filename}`);
     await pool.query(
-      `UPDATE knowledge_documents SET page_count = $1 WHERE id = $2`,
-      [chunks.length, docId],
+      `INSERT INTO knowledge_chunks (
+         id, document_id, page_number, source_page_number, content, search_text,
+         embedding, text_oss_key, image_oss_key, created_at
+       ) VALUES ($1, $2, 1, NULL, $3, $3, NULL, $4, NULL, $5)
+       ON CONFLICT (document_id, page_number) DO UPDATE SET
+         content = EXCLUDED.content,
+         search_text = EXCLUDED.search_text,
+         text_oss_key = EXCLUDED.text_oss_key`,
+      [chunkId, docId, content, textOssKey, now],
     );
   }
 
