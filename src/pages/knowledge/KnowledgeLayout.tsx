@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FileText, FileStack, History } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { cn } from '@/lib/utils';
-import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
+import { useCanManageOrgKnowledge, useCanUploadFiles } from '@/features/auth/hooks/useOrgFeatures';
 
 function tabClassName(isActive: boolean): string {
   return cn(
@@ -17,6 +17,7 @@ function tabClassName(isActive: boolean): string {
 export function KnowledgeLayout() {
   const { t } = useTranslation();
   const canManageOrgKnowledge = useCanManageOrgKnowledge();
+  const canUploadFiles = useCanUploadFiles();
 
   return (
     <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto">
@@ -27,12 +28,14 @@ export function KnowledgeLayout() {
         </p>
       </div>
 
-      <div
-        role="status"
-        className="mb-6 rounded-[10px] border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
-      >
-        {t('knowledge.temporarilyDisabledBanner')}
-      </div>
+      {!canUploadFiles && (
+        <div
+          role="status"
+          className="mb-6 rounded-[10px] border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+        >
+          {t('knowledge.temporarilyDisabledBanner')}
+        </div>
+      )}
 
       <div className="mb-6 flex gap-1 border-b border-border">
         <NavLink
