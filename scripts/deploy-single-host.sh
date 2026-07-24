@@ -21,6 +21,8 @@ FORCE_RECREATE="${FORCE_RECREATE:-}"
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
 # auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
 ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
+# Start qdrant + userbank-rag profile (optional). Also auto when RAG_SERVICE_URL points at userbank-rag.
+ENABLE_RAG="${ENABLE_RAG:-auto}"
 
 if [[ "$ROLLING_UPDATE" == "1" ]]; then
   : "${DEPLOY_CLEAN:=0}"
@@ -74,10 +76,27 @@ should_enable_tunnel() {
   esac
 }
 
+should_enable_rag() {
+  case "$ENABLE_RAG" in
+    1|true|yes) return 0 ;;
+    0|false|no) return 1 ;;
+    auto)
+      [[ "${RAG_SERVICE_URL:-}" == *"userbank-rag"* ]]
+      ;;
+    *)
+      echo "Invalid ENABLE_RAG=$ENABLE_RAG (use auto, 1, or 0)" >&2
+      exit 1
+      ;;
+  esac
+}
+
 build_profile_args() {
   PROFILE_ARGS=(--profile "$DEPLOY_PROFILE")
   if should_enable_tunnel; then
     PROFILE_ARGS+=(--profile tunnel)
+  fi
+  if should_enable_rag; then
+    PROFILE_ARGS+=(--profile rag)
   fi
 }
 
@@ -225,10 +244,13 @@ profiles_label="$DEPLOY_PROFILE"
 if should_enable_tunnel; then
   profiles_label="$profiles_label,tunnel"
 fi
+if should_enable_rag; then
+  profiles_label="$profiles_label,rag"
+fi
 
 echo "Deploy env file: $ENV_FILE"
 echo "Deploy profiles: $profiles_label"
-echo "  ROLLING_UPDATE=$ROLLING_UPDATE DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
+echo "  ROLLING_UPDATE=$ROLLING_UPDATE DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES ENABLE_RAG=$ENABLE_RAG"
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous stack (volumes preserved)..."
@@ -244,11 +266,16 @@ if [[ "$ROLLING_UPDATE" == "1" && "$DEPLOY_CLEAN" != "1" ]]; then
   echo "Rolling update mode (postgres/logto stay up)..."
 
   # Ensure infra is running without recreating it.
-  infra_services=(nginx)
+  infra_services=()
   if [[ "$DEPLOY_PROFILE" == "full" ]]; then
     infra_services=(postgres postgres-logto logto)
   fi
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d "${infra_services[@]}"
+  if should_enable_rag; then
+    infra_services+=(qdrant userbank-rag)
+  fi
+  if [[ ${#infra_services[@]} -gt 0 ]]; then
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d "${infra_services[@]}"
+  fi
 
   # Build app image once, then roll replicas; build web when recreating web.
   if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then

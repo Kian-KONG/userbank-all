@@ -46,6 +46,8 @@ If you are upgrading from an older deployment with legacy rows missing `group_id
 
 For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
 
+Optional RAG sidecar (Qdrant + userbank-rag): see [docs/rag-local-setup.md](docs/rag-local-setup.md).
+
 ## Development
 
 ```bash

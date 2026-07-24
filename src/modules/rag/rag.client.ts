@@ -25,6 +25,8 @@ export interface RagRetrieveInput {
   groupId: string;
   documentIds?: string[];
   topK?: number;
+  hybridEnabled?: boolean;
+  rerankEnabled?: boolean;
 }
 
 export interface RagRetrieveResult {
@@ -92,6 +94,8 @@ export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveR
     query: input.query,
     group_id: input.groupId,
     top_k: input.topK,
+    hybrid_enabled: input.hybridEnabled ?? true,
+    rerank_enabled: input.rerankEnabled ?? true,
   };
   if (input.documentIds?.length) {
     body.filters = input.documentIds.length === 1

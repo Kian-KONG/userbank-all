@@ -1,0 +1,385 @@
+openapi: 3.1.0
+info:
+  title: userbank-rag internal API (api → RAG)
+  version: 1.0.0
+  description: |
+    HTTP contract between userbank-api and userbank-rag.
+    All mutating and retrieval endpoints require optional auth via `X-RAG-Secret`
+    when `RAG_INTERNAL_SECRET` is configured on both sides.
+    Every request should include `X-Request-Id` (UUID) for tracing.
+
+servers:
+  - url: http://127.0.0.1:8760
+    description: Local userbank-rag (default RAG_SERVICE_URL)
+
+paths:
+  /api/v1/index/chunk:
+    post:
+      summary: Index a single chunk
+      operationId: indexChunk
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+        - $ref: '#/components/parameters/XRagSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexChunkRequest'
+      responses:
+        '200':
+          description: Chunk indexed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexChunkResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/ExternalServiceError'
+
+  /api/v1/index/batch:
+    post:
+      summary: Index multiple chunks for one document
+      operationId: indexBatch
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+        - $ref: '#/components/parameters/XRagSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexBatchRequest'
+      responses:
+        '200':
+          description: Batch indexed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexBatchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/ExternalServiceError'
+
+  /api/v1/index/{group_id}/{document_id}:
+    delete:
+      summary: Delete all chunks for a document in a group collection
+      operationId: deleteDocument
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+        - $ref: '#/components/parameters/XRagSecret'
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/ExternalServiceError'
+
+  /api/v1/retrieve:
+    post:
+      summary: Hybrid retrieve with optional rerank
+      operationId: retrieve
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+        - $ref: '#/components/parameters/XRagSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetrieveRequest'
+      responses:
+        '200':
+          description: Retrieved chunks and citations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetrieveResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/ExternalServiceError'
+
+  /api/v1/embeddings:
+    post:
+      summary: Embed texts (memory extractor and legacy callers)
+      operationId: embed
+      parameters:
+        - $ref: '#/components/parameters/XRequestId'
+        - $ref: '#/components/parameters/XRagSecret'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbedRequest'
+      responses:
+        '200':
+          description: Embedding vectors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/ExternalServiceError'
+
+  /health/ready:
+    get:
+      summary: Readiness probe (embedding, qdrant, reranker)
+      operationId: healthReady
+      responses:
+        '200':
+          description: All dependencies ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReadyResponse'
+        '503':
+          description: One or more dependencies degraded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthReadyResponse'
+
+components:
+  parameters:
+    XRequestId:
+      name: X-Request-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    XRagSecret:
+      name: X-RAG-Secret
+      in: header
+      required: false
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request
+    ExternalServiceError:
+      description: Upstream dependency failure
+
+  schemas:
+    IndexChunkRequest:
+      type: object
+      required: [group_id, document_id, page_number, text]
+      properties:
+        group_id:
+          type: string
+          description: Tenant/org collection id
+        document_id:
+          type: string
+        page_number:
+          type: integer
+        chunk_id:
+          type: string
+          nullable: true
+        text:
+          type: string
+        vector:
+          type: array
+          items:
+            type: number
+          nullable: true
+          description: Precomputed embedding; RAG embeds when omitted
+        filename:
+          type: string
+          nullable: true
+
+    IndexChunkResponse:
+      type: object
+      required: [chunk_id, page_number]
+      properties:
+        chunk_id:
+          type: string
+        page_number:
+          type: integer
+
+    IndexBatchChunk:
+      type: object
+      required: [page_number, text]
+      properties:
+        page_number:
+          type: integer
+        chunk_id:
+          type: string
+          nullable: true
+        text:
+          type: string
+        vector:
+          type: array
+          items:
+            type: number
+          nullable: true
+
+    IndexBatchRequest:
+      type: object
+      required: [group_id, document_id, chunks]
+      properties:
+        group_id:
+          type: string
+        document_id:
+          type: string
+        filename:
+          type: string
+          nullable: true
+        chunks:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexBatchChunk'
+
+    IndexBatchResponse:
+      type: object
+      required: [indexed_count]
+      properties:
+        indexed_count:
+          type: integer
+        chunk_ids:
+          type: array
+          items:
+            type: string
+
+    DeleteResponse:
+      type: object
+      required: [deleted_count]
+      properties:
+        deleted_count:
+          type: integer
+
+    RetrieveRequest:
+      type: object
+      required: [query, group_id]
+      properties:
+        query:
+          type: string
+        group_id:
+          type: string
+        document_ids:
+          type: array
+          items:
+            type: string
+          nullable: true
+        top_k:
+          type: integer
+          nullable: true
+          default: 4
+        hybrid_enabled:
+          type: boolean
+          nullable: true
+          default: true
+        rerank_enabled:
+          type: boolean
+          nullable: true
+
+    RagChunk:
+      type: object
+      required: [chunk_id, document_id, page_number, text, score]
+      properties:
+        chunk_id:
+          type: string
+        document_id:
+          type: string
+        page_number:
+          type: integer
+        text:
+          type: string
+        score:
+          type: number
+        filename:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+
+    RagCitation:
+      type: object
+      required: [id, title, snippet]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        snippet:
+          type: string
+
+    RetrieveResponse:
+      type: object
+      required: [chunks, citations]
+      properties:
+        chunks:
+          type: array
+          items:
+            $ref: '#/components/schemas/RagChunk'
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RagCitation'
+
+    EmbedRequest:
+      type: object
+      required: [texts]
+      properties:
+        texts:
+          type: array
+          items:
+            type: string
+        model:
+          type: string
+          nullable: true
+        input_type:
+          type: string
+          enum: [query, document]
+          default: document
+
+    EmbedResponse:
+      type: object
+      required: [embeddings, dimension]
+      properties:
+        embeddings:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+        dimension:
+          type: integer
+        model:
+          type: string
+          nullable: true
+
+    HealthReadyResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string

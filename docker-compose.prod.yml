@@ -4,9 +4,11 @@
 # Profiles:
 #   full  - single-host stack (postgres, logto, app, app2, web, nginx)
 #   cloud - app + app2 + web + nginx only, for managed DB/Logto
+#   rag   - qdrant + userbank-rag sidecar (optional; pair with full/cloud)
 #
 # Usage:
 #   Single host: docker compose -f docker-compose.prod.yml --profile full up -d
+#   + RAG:       docker compose -f docker-compose.prod.yml --profile full --profile rag up -d
 #   Cloud deps:  docker compose -f docker-compose.prod.yml --profile cloud up -d
 # ====================================================================
 
@@ -114,6 +116,47 @@ services:
       postgres-logto:
         condition: service_healthy
 
+  qdrant:
+    profiles: ["rag"]
+    image: ${QDRANT_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/qdrant/qdrant:v1.13.2}
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  userbank-rag:
+    profiles: ["rag"]
+    build:
+      context: ../userbank-rag
+      dockerfile: Dockerfile
+      args:
+        PYTHON_IMAGE_REF: ${PYTHON_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/python:3.11-slim}
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        PIP_TRUSTED_HOST: "${PIP_TRUSTED_HOST:-pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com mirrors.cloud.tencent.com}"
+    image: ${RAG_IMAGE_REF:-userbank/rag:local}
+    pull_policy: ${RAG_PULL_POLICY:-missing}
+    restart: unless-stopped
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      HOST: 0.0.0.0
+      PORT: 8760
+      VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+      EMBED_BACKEND: ${EMBED_BACKEND:-llama_cpp}
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B-Q8_0.gguf}
+      RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+    volumes:
+      - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro
+    depends_on:
+      qdrant:
+        condition: service_healthy
+
   app:
     <<: *app-base
 
@@ -171,3 +214,4 @@ services:
 volumes:
   postgres_data:
   postgres_logto_data:
+  qdrant_data:
