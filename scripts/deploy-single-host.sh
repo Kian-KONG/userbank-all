@@ -10,14 +10,26 @@ BUILD_FILE="docker-compose.prod.build.yml"
 ENV_FILE="${ENV_FILE:-.env.prod}"
 DEPLOY_PROFILE="${DEPLOY_PROFILE:-full}"
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
-# Stop old containers before redeploy (keeps volumes).
-DEPLOY_CLEAN="${DEPLOY_CLEAN:-1}"
-# Recreate containers even when image tag is unchanged.
-FORCE_RECREATE="${FORCE_RECREATE:-1}"
+# Rolling update keeps postgres/logto/nginx up and recreates app2 → app → web.
+# Set ROLLING_UPDATE=0 for first-time / disaster full recreate.
+ROLLING_UPDATE="${ROLLING_UPDATE:-1}"
+# Stop old containers before redeploy (keeps volumes). Default off when rolling.
+DEPLOY_CLEAN="${DEPLOY_CLEAN:-}"
+# Recreate every service. Default off when rolling.
+FORCE_RECREATE="${FORCE_RECREATE:-}"
 # Remove local app/web images before build (forces fresh image layers).
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
 # auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
 ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
+
+if [[ "$ROLLING_UPDATE" == "1" ]]; then
+  : "${DEPLOY_CLEAN:=0}"
+  : "${FORCE_RECREATE:=0}"
+  : "${SKIP_INIT_LOGTO:=1}"
+else
+  : "${DEPLOY_CLEAN:=1}"
+  : "${FORCE_RECREATE:=1}"
+fi
 
 load_env_file() {
   local env_file="$1"
@@ -118,6 +130,51 @@ wait_http() {
   done
 }
 
+wait_service_healthy() {
+  local service="$1"
+  local timeout_seconds="${2:-180}"
+  local started_at now status
+  started_at="$(date +%s)"
+
+  while true; do
+    status="$(docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps --format json "$service" 2>/dev/null \
+      | head -1 \
+      | sed -n 's/.*"Health":"\([^"]*\)".*/\1/p')"
+    if [[ -z "$status" ]]; then
+      # Fallback when --format json is unavailable: treat running as ok after healthcheck start_period.
+      if docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps --status running --services 2>/dev/null | grep -qx "$service"; then
+        if docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" exec -T "$service" \
+          node -e "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))" \
+          >/dev/null 2>&1; then
+          return 0
+        fi
+      fi
+    elif [[ "$status" == "healthy" ]]; then
+      return 0
+    fi
+
+    now="$(date +%s)"
+    if (( now - started_at >= timeout_seconds )); then
+      return 1
+    fi
+    sleep 2
+  done
+}
+
+recreate_service() {
+  local service="$1"
+  local build_flag=()
+  if [[ "$BUILD_FROM_SOURCE" == "1" && ( "$service" == "app" || "$service" == "app2" || "$service" == "web" ) ]]; then
+    # app2 reuses the already-built app image; only --build for app/web.
+    if [[ "$service" == "app" || "$service" == "web" ]]; then
+      build_flag=(--build)
+    fi
+  fi
+
+  echo "Rolling recreate: $service ..."
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d --no-deps --force-recreate "${build_flag[@]}" "$service"
+}
+
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -171,7 +228,7 @@ fi
 
 echo "Deploy env file: $ENV_FILE"
 echo "Deploy profiles: $profiles_label"
-echo "  DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
+echo "  ROLLING_UPDATE=$ROLLING_UPDATE DEPLOY_CLEAN=$DEPLOY_CLEAN FORCE_RECREATE=$FORCE_RECREATE REBUILD_IMAGES=$REBUILD_IMAGES"
 
 if [[ "$DEPLOY_CLEAN" == "1" ]]; then
   echo "Stopping previous stack (volumes preserved)..."
@@ -183,20 +240,71 @@ if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_IMAGE_REF:-userbank/api:local}" "${WEB_IMAGE_REF:-userbank/web:local}" 2>/dev/null || true
 fi
 
-up_args=(-d)
-if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
-  up_args+=(--build)
-fi
-if [[ "$FORCE_RECREATE" == "1" ]]; then
-  up_args+=(--force-recreate)
-fi
+if [[ "$ROLLING_UPDATE" == "1" && "$DEPLOY_CLEAN" != "1" ]]; then
+  echo "Rolling update mode (postgres/logto stay up)..."
 
-echo "Starting stack..."
-if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
+  # Ensure infra is running without recreating it.
+  infra_services=(nginx)
+  if [[ "$DEPLOY_PROFILE" == "full" ]]; then
+    infra_services=(postgres postgres-logto logto)
+  fi
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d "${infra_services[@]}"
+
+  # Build app image once, then roll replicas; build web when recreating web.
+  if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+    echo "Building app image..."
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" build app
+  else
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull app || true
+  fi
+
+  recreate_service app2
+  if ! wait_service_healthy app2 180; then
+    echo "app2 health gate failed" >&2
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app2
+    exit 1
+  fi
+  echo "  app2 healthy"
+
+  recreate_service app
+  if ! wait_service_healthy app 180; then
+    echo "app health gate failed" >&2
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app
+    exit 1
+  fi
+  echo "  app healthy"
+
+  # Pick up nginx upstream (app + app2) without taking APIs down.
+  echo "Reloading nginx with dual API upstream..."
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d --force-recreate --no-deps nginx
+
+  if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+    echo "Building web image..."
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" build web
+  else
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull web || true
+  fi
+  recreate_service web
+
+  if should_enable_tunnel; then
+    docker compose "${compose_args[@]}" --profile tunnel up -d tunnel
+  fi
 else
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
+  up_args=(-d)
+  if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+    up_args+=(--build)
+  fi
+  if [[ "$FORCE_RECREATE" == "1" ]]; then
+    up_args+=(--force-recreate)
+  fi
+
+  echo "Starting stack (non-rolling)..."
+  if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
+  else
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
+  fi
 fi
 
 if [[ "$DEPLOY_PROFILE" == "full" && "${SKIP_INIT_LOGTO:-0}" != "1" ]]; then
@@ -207,14 +315,14 @@ fi
 echo "Waiting for reverse proxy health gate..."
 if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/healthz" 180; then
   echo "nginx health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=80 nginx app web logto
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=80 nginx app app2 web logto
   exit 1
 fi
 
 echo "Waiting for API health gate..."
 if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
   echo "api health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app app2
   exit 1
 fi
 

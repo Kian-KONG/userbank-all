@@ -2,8 +2,8 @@
 # Production Docker Compose — User Bank
 # ====================================================================
 # Profiles:
-#   full  - single-host stack (postgres, logto, app, web, nginx)
-#   cloud - app + web + nginx only, for managed DB/Logto
+#   full  - single-host stack (postgres, logto, app, app2, web, nginx)
+#   cloud - app + app2 + web + nginx only, for managed DB/Logto
 #
 # Usage:
 #   Single host: docker compose -f docker-compose.prod.yml --profile full up -d
@@ -11,6 +11,60 @@
 # ====================================================================
 
 name: userbank-prod
+
+x-app: &app-base
+  profiles: ["full", "cloud"]
+  image: ${APP_IMAGE_REF:-userbank/api:local}
+  pull_policy: ${APP_PULL_POLICY:-missing}
+  restart: unless-stopped
+  env_file: ${ENV_FILE:-.env.prod}
+  environment:
+    NODE_ENV: production
+    PORT: 3000
+    HOST: 0.0.0.0
+
+    DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
+    DATABASE_SSL: ${DATABASE_SSL:-false}
+    DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+
+    LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
+    LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
+    LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
+    LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
+
+    CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+
+    AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
+    KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
+    RAG_SERVICE_URL: ${RAG_SERVICE_URL:-}
+    RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+    RAG_INTERNAL_SECRET_FILE: ${RAG_INTERNAL_SECRET_FILE:-}
+
+    BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
+    LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
+    EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
+    TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
+    NEWS_REFRESH_SECRET_FILE: ${NEWS_REFRESH_SECRET_FILE:-}
+    OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
+    OSS_SECURITY_TOKEN: ${OSS_SECURITY_TOKEN:-}
+    OSS_SECURITY_TOKEN_FILE: ${OSS_SECURITY_TOKEN_FILE:-}
+    SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
+  volumes:
+    - ./data:/app/data
+    - ./seed:/app/seed:ro
+  healthcheck:
+    test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+  depends_on:
+    postgres:
+      condition: service_healthy
+      required: false
+    logto:
+      condition: service_started
+      required: false
 
 services:
   postgres:
@@ -55,70 +109,16 @@ services:
       DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
       CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
       TRUST_PROXY_HEADER: "1"
-      # Logto validates admin tokens by fetching OIDC metadata over HTTPS to
-      # ADMIN_ENDPOINT from inside the container (via nginx network aliases + :443).
       NODE_TLS_REJECT_UNAUTHORIZED: "0"
     depends_on:
       postgres-logto:
         condition: service_healthy
 
   app:
-    profiles: ["full", "cloud"]
-    image: ${APP_IMAGE_REF:-userbank/api:local}
-    pull_policy: ${APP_PULL_POLICY:-missing}
-    restart: unless-stopped
-    env_file: ${ENV_FILE:-.env.prod}
-    environment:
-      NODE_ENV: production
-      PORT: 3000
-      HOST: 0.0.0.0
+    <<: *app-base
 
-      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
-      DATABASE_SSL: ${DATABASE_SSL:-false}
-      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
-
-      LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
-      LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
-      LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
-      LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
-
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
-
-      AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
-      KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
-      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-}
-      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
-      RAG_INTERNAL_SECRET_FILE: ${RAG_INTERNAL_SECRET_FILE:-}
-
-      # Bosch AIGC: unified key for embedding / LLM.
-      BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
-      LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
-      EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
-      TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
-      NEWS_REFRESH_SECRET_FILE: ${NEWS_REFRESH_SECRET_FILE:-}
-      OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
-      OSS_SECURITY_TOKEN: ${OSS_SECURITY_TOKEN:-}
-      OSS_SECURITY_TOKEN_FILE: ${OSS_SECURITY_TOKEN_FILE:-}
-      SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
-    volumes:
-      - ./data:/app/data
-      - ./seed:/app/seed:ro
-    networks:
-      default:
-        aliases:
-          - api
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 5
-    depends_on:
-      postgres:
-        condition: service_healthy
-        required: false
-      logto:
-        condition: service_started
-        required: false
+  app2:
+    <<: *app-base
 
   web:
     profiles: ["full", "cloud"]

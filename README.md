@@ -77,7 +77,9 @@ npm run deploy:single-host
 
 Notes:
 
-- Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
+- Default deploy is a **rolling update** (`ROLLING_UPDATE=1`): recreates `app2` → `app` → nginx → `web` while postgres/logto stay up. No new secrets required in `.env.prod`.
+- Escape hatch (full downtime recreate): `ROLLING_UPDATE=0 DEPLOY_CLEAN=1 bash scripts/deploy-single-host.sh`
+- Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `app2`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
 - When `CF_TUNNEL_TOKEN` is set in `.env.prod`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
