@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { toPgVector } from '../../modules/knowledge/pg-vector.js';
 
 /** Bump when hybrid-search migration logic changes (visible in startup logs). */
-export const MIGRATION_SCHEMA_VERSION = 'vector-only-v4';
+export const MIGRATION_SCHEMA_VERSION = 'vector-only-v5';
 
 async function runMigrationStep(label: string, fn: () => Promise<void>): Promise<void> {
   const startedAt = Date.now();
@@ -15,6 +15,19 @@ async function runMigrationStep(label: string, fn: () => Promise<void>): Promise
     const reason = error instanceof Error ? error.message : String(error);
     console.error(`[migration] << ${label} FAILED (${Date.now() - startedAt}ms): ${reason}`);
     throw error;
+  }
+}
+
+/** Soft-skip optional RAG/extension work so plain Postgres can boot. */
+async function runOptionalMigrationStep(label: string, fn: () => Promise<void>): Promise<void> {
+  const startedAt = Date.now();
+  console.info(`[migration] >> ${label}`);
+  try {
+    await fn();
+    console.info(`[migration] << ${label} OK (${Date.now() - startedAt}ms)`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.warn(`[migration] << ${label} skipped (${Date.now() - startedAt}ms): ${reason}`);
   }
 }
 
@@ -261,20 +274,14 @@ export async function runDbMigrations(pool: Pool): Promise<void> {
     }
   });
 
-  await runMigrationStep('knowledge chunk embedding column', () => ensureKnowledgeChunkEmbeddingColumn(pool));
-  // Hybrid search (pgvector / BM25) is optional on rollback — plain Postgres must boot.
-  {
-    const label = 'knowledge hybrid search';
-    const startedAt = Date.now();
-    console.info(`[migration] >> ${label}`);
-    try {
-      await ensureKnowledgeHybridSearch(pool);
-      console.info(`[migration] << ${label} OK (${Date.now() - startedAt}ms)`);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      console.warn(`[migration] << ${label} skipped (${Date.now() - startedAt}ms): ${reason}`);
-    }
-  }
+  // Drop leftover BM25 indexes from the old RAG postgres image before any
+  // knowledge_chunks scans — otherwise plain alpine Postgres fails with:
+  // "pg_textsearch must be loaded via shared_preload_libraries".
+  await runOptionalMigrationStep('drop legacy hybrid indexes', () => dropLegacyHybridIndexes(pool));
+
+  // Embedding / hybrid columns are optional on rollback (LLM-only + remote RAG).
+  await runOptionalMigrationStep('knowledge chunk embedding column', () => ensureKnowledgeChunkEmbeddingColumn(pool));
+  await runOptionalMigrationStep('knowledge hybrid search', () => ensureKnowledgeHybridSearch(pool));
   await runMigrationStep('knowledge content hash', () => ensureKnowledgeContentHash(pool));
   await runMigrationStep('legacy group ids', () => backfillLegacyGroupIds(pool));
   await runMigrationStep('conversation personas', () => backfillConversationPersonas(pool));
@@ -412,25 +419,43 @@ async function probeKnowledgeColumnReadable(pool: Pool, column: 'embedding' | 'e
     }
     return true;
   } catch (err) {
-    if (isHalfvecError(err)) {
+    if (isSkippableLegacyStorageError(err)) {
       return false;
     }
     throw err;
   }
 }
 
-async function dropLegacyKnowledgeChunkIndexes(pool: Pool): Promise<void> {
+async function dropLegacyHybridIndexes(pool: Pool): Promise<void> {
+  // Known index names from prior hybrid RAG migrations.
+  await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_search_text_bm25_idx`);
+  await pool.query(`DROP INDEX IF EXISTS knowledge_chunks_embedding_hnsw_idx`);
+
   const { rows } = await pool.query<{ indexname: string; indexdef: string }>(
     `SELECT indexname, indexdef
      FROM pg_indexes
      WHERE schemaname = 'public' AND tablename = 'knowledge_chunks'`,
   );
   for (const row of rows) {
-    if (row.indexdef.includes('halfvec')) {
-      console.warn(`[migration] dropping legacy halfvec index: ${row.indexname}`);
-      await pool.query(`DROP INDEX IF EXISTS ${row.indexname}`);
+    const def = row.indexdef.toLowerCase();
+    if (
+      def.includes('bm25')
+      || def.includes('halfvec')
+      || def.includes('hnsw')
+      || def.includes('pg_textsearch')
+    ) {
+      console.warn(`[migration] dropping legacy hybrid index: ${row.indexname}`);
+      await pool.query(`DROP INDEX IF EXISTS ${quoteIdent(row.indexname)}`);
     }
   }
+}
+
+function quoteIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+async function dropLegacyKnowledgeChunkIndexes(pool: Pool): Promise<void> {
+  await dropLegacyHybridIndexes(pool);
 }
 
 async function forceRecreateKnowledgeEmbeddingTextColumn(pool: Pool, reason: string): Promise<void> {
@@ -470,6 +495,19 @@ async function ensureKnowledgeEmbeddingTextColumn(pool: Pool): Promise<void> {
 function isHalfvecError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);
   return message.includes('halfvec');
+}
+
+/** Errors from leftover pg_textsearch / pgvector state on plain Postgres. */
+function isSkippableLegacyStorageError(err: unknown): boolean {
+  const message = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    message.includes('halfvec')
+    || message.includes('pg_textsearch')
+    || message.includes('shared_preload_libraries')
+    || message.includes('extension "vector"')
+    || message.includes('type "vector"')
+    || message.includes('operator class "vector_')
+  );
 }
 
 /** Drop and recreate embedding_vector regardless of catalog type (clears legacy halfvec tuple data). */
@@ -534,7 +572,7 @@ async function logKnowledgeSchemaSummary(pool: Pool, dim: number): Promise<void>
   try {
     await logKnowledgeSchemaSummaryInner(pool, dim);
   } catch (err) {
-    if (!isHalfvecError(err)) {
+    if (!isSkippableLegacyStorageError(err)) {
       throw err;
     }
     console.warn('[migration] schema summary hit halfvec; repairing embedding columns');
@@ -562,7 +600,7 @@ async function backfillKnowledgeEmbeddingVectors(pool: Pool, dim: number): Promi
   try {
     await backfillKnowledgeEmbeddingVectorsInner(pool, dim);
   } catch (err) {
-    if (!isHalfvecError(err)) {
+    if (!isSkippableLegacyStorageError(err)) {
       throw err;
     }
     console.warn('[migration] embedding backfill hit legacy halfvec data; repairing embedding columns');
