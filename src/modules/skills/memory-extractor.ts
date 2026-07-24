@@ -2,11 +2,8 @@
  * Memory Extraction Skill
  *
  * Extracts structured long-term memories from conversation turns.
- * Pipeline: LLM analyze → parse JSON → embed → store in PostgreSQL.
- *
- * Configurable: prompt template, memory types, LLM parameters, similarity threshold.
+ * Pipeline: LLM analyze → parse JSON → store in PostgreSQL (no embeddings).
  */
-import { embed } from '../indexing/embedding.client.js';
 import { completeJson } from '../chat/llm.client.js';
 import type { LLMMessage } from '../chat/types.js';
 import { saveMemory, retrieveMemories, type RelevantMemory, type MemoryRow } from '../chat/memory.js';
@@ -26,8 +23,6 @@ export interface MemoryExtractInput {
   temperature?: number;
   /** LLM max_tokens (default 2000 for reasoning models) */
   maxTokens?: number;
-  /** Whether to embed extracted memories (default true) */
-  embedMemories?: boolean;
 }
 
 export interface MemoryExtractOutput {
@@ -37,14 +32,11 @@ export interface MemoryExtractOutput {
 
 export interface MemoryRetrieveInput {
   conversationId: string;
-  questionEmbedding: number[];
   limit?: number;
-  similarityThreshold?: number;
 }
 
 export interface MemoryRetrieveOutput {
   memories: RelevantMemory[];
-  queryTokens: number;
 }
 
 // ─── Default extraction prompt (configurable) ───
@@ -68,7 +60,6 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
     validTypes = DEFAULT_TYPES,
     temperature = 0.1,
     maxTokens = 2000,
-    embedMemories = true,
   } = input;
 
   const messages: LLMMessage[] = [
@@ -95,14 +86,9 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
   const validItems = extracted.filter(item => item.content && item.type);
   if (validItems.length === 0) return { extracted: extracted, stored: 0 };
 
-  const embeddings = embedMemories
-    ? (await embed(validItems.map(item => item.content))) ?? undefined
-    : undefined;
-
-  for (let i = 0; i < validItems.length; i++) {
-    const item = validItems[i];
+  for (const item of validItems) {
     const type = validTypes.includes(item.type) ? item.type : 'fact';
-    await saveMemory(conversationId, type as MemoryRow['type'], item.content, embeddings?.[i]);
+    await saveMemory(conversationId, type as MemoryRow['type'], item.content);
     stored++;
   }
 
@@ -110,24 +96,9 @@ async function extractMemories(input: MemoryExtractInput): Promise<MemoryExtract
 }
 
 async function retrieve(input: MemoryRetrieveInput): Promise<MemoryRetrieveOutput> {
-  const {
-    conversationId,
-    questionEmbedding,
-    limit = 5,
-    similarityThreshold = 0.5,
-  } = input;
-
-  const memories = await retrieveMemories(
-    conversationId,
-    questionEmbedding,
-    limit,
-    similarityThreshold,
-  );
-
-  return {
-    memories,
-    queryTokens: 0,
-  };
+  const { conversationId, limit = 5 } = input;
+  const memories = await retrieveMemories(conversationId, limit);
+  return { memories };
 }
 
 // ─── Register ───
@@ -140,7 +111,7 @@ export const memoryExtractSkill: Skill<MemoryExtractInput, MemoryExtractOutput> 
 
 export const memoryRetrieveSkill: Skill<MemoryRetrieveInput, MemoryRetrieveOutput> = {
   name: 'memory-retriever',
-  description: 'Retrieves relevant long-term memories by embedding similarity',
+  description: 'Retrieves recent long-term memories for a conversation',
   run: retrieve,
 };
 

@@ -1,31 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { db, memories } from '../../plugins/db.js';
-import { eq } from 'drizzle-orm';
-import { cosineSimilarity } from '../../utils/index.js';
+import { eq, desc } from 'drizzle-orm';
 
 export interface MemoryRow {
   id: string;
   conversationId: string;
   type: 'preference' | 'fact' | 'persona' | 'knowledge';
   content: string;
-  embedding: string | null; // JSON number[]
+  embedding: string | null; // legacy column; no longer written by API
   createdAt: string;
 }
-
-// --- Storage ---
 
 export async function saveMemory(
   conversationId: string,
   type: MemoryRow['type'],
   content: string,
-  embedding?: number[],
 ): Promise<MemoryRow> {
   const row = {
     id: randomUUID(),
     conversationId,
     type,
     content,
-    embedding: embedding ? JSON.stringify(embedding) : null,
+    embedding: null,
     createdAt: new Date().toISOString(),
   };
   await db.insert(memories).values(row);
@@ -45,37 +41,25 @@ export async function deleteMemory(id: string): Promise<boolean> {
   return true;
 }
 
-// --- Retrieval ---
-
 export interface RelevantMemory {
   content: string;
   type: string;
   score: number;
 }
 
-/**
- * Search long-term memories for a conversation by embedding similarity.
- */
+/** Return recent long-term memories (no embedding similarity). */
 export async function retrieveMemories(
   conversationId: string,
-  questionEmbedding: number[],
   limit: number = 5,
-  similarityThreshold = 0.5,
 ): Promise<RelevantMemory[]> {
-  const rows = await getMemoriesByConversation(conversationId);
-  if (rows.length === 0) return [];
+  const rows = await db.select().from(memories)
+    .where(eq(memories.conversationId, conversationId))
+    .orderBy(desc(memories.createdAt))
+    .limit(limit);
 
-  return rows
-    .map(m => {
-      if (!m.embedding) return { content: m.content, type: m.type, score: 0 };
-      try {
-        const emb = JSON.parse(m.embedding) as number[];
-        return { content: m.content, type: m.type, score: cosineSimilarity(questionEmbedding, emb) };
-      } catch {
-        return { content: m.content, type: m.type, score: 0 };
-      }
-    })
-    .filter(m => m.score >= similarityThreshold)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  return (rows as MemoryRow[]).map((m) => ({
+    content: m.content,
+    type: m.type,
+    score: 1,
+  }));
 }

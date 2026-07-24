@@ -23,7 +23,6 @@ function loadSecretFromFile(key: string): void {
 }
 
 [
-  'EMBEDDING_API_KEY',
   'LLM_API_KEY',
   'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
@@ -37,8 +36,7 @@ function loadSecretFromFile(key: string): void {
   'LOGTO_APP_SECRET',
 ].forEach(loadSecretFromFile);
 
-// Pre-load Bosch AIGC key resolution so the three per-client z.string()
-// fields can default to the unified key when not explicitly overridden.
+// Pre-load Bosch AIGC key resolution so LLM_API_KEY can default to the unified key.
 const boschAigcKeys = resolveAllBoschAigcKeys();
 
 const envSchema = z.object({
@@ -50,18 +48,16 @@ const envSchema = z.object({
   DATABASE_SSL: z.string().default('').transform(v => v ? v === 'true' || v === '1' || v === 'yes' : undefined),
   DATABASE_POOL_MAX: z.coerce.number().default(20),
 
-  // Bosch AIGC: a single key (BOSCH_AIGC_API_KEY) is shared by all three
-  // clients by default. The three per-client vars below override the
-  // unified key when set, and fall back to it otherwise. Empty string in
-  // .env is treated as "not configured" so the unified key still wins.
-  EMBEDDING_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v2/embeddings'),
-  EMBEDDING_API_KEY: z.string().default(boschAigcKeys.embedding ?? ''),
-  EMBEDDING_MODEL: z.string().default('text-embedding-v3'),
-
+  // Bosch AIGC: LLM uses BOSCH_AIGC_API_KEY unless LLM_API_KEY overrides it.
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('gemini-3.5-flash'),
 
+  /**
+   * Kept for survey bundle validation / optional hybrid migration soft-skip only.
+   * Chat no longer calls an embedding API from this service.
+   */
+  EMBEDDING_MODEL: z.string().default('text-embedding-v3'),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
   /** Empty = RAG disabled (chat is LLM-only). Set to userbank-rag base URL to enable retrieve. */

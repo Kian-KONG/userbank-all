@@ -41,6 +41,5 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 
 - Node is pinned to 24.x.
 - PostgreSQL is required to boot; Redis is not used.
-- `VECTOR_STORE_DIMENSION` must match the embedding model output dimension (used for memory embeddings).
 - Embedding + LLM share `BOSCH_AIGC_API_KEY` (optional per-client overrides).
 - Empty `RAG_SERVICE_URL` means chat is LLM-only.

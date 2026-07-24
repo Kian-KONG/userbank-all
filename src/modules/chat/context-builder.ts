@@ -33,7 +33,6 @@ export interface BuildStructuredContextOptions {
   incomingMessages: ChatMessage[];
   ragChunks?: string[];
   nativeRAGChunks?: NativeRAGChunk[];
-  questionEmbedding?: number[];
   personaPrompt?: string;
   personaNames?: Record<string, string>;
 }
@@ -141,7 +140,7 @@ export function formatConversationSection(history: ContextHistoryMessage[]): str
 // ─── Master context assembler ───
 
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
-  const { conversationId, ragChunks, nativeRAGChunks, questionEmbedding, personaPrompt, personaNames } = options;
+  const { conversationId, ragChunks, nativeRAGChunks, personaPrompt, personaNames } = options;
   const sections: string[] = [];
   let totalTokens = 0;
   let truncated = false;
@@ -154,9 +153,9 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
     if (t <= remaining()) { sections.push(section); totalTokens += t; }
   }
 
-  // 2. Long-term memories
-  if (questionEmbedding && conversationId) {
-    const memories = await retrieveMemories(conversationId, questionEmbedding, 5);
+  // 2. Long-term memories (recent, no embedding similarity)
+  if (conversationId) {
+    const memories = await retrieveMemories(conversationId, 5);
     const section = formatMemorySection(memories);
     const t = estimateTokens(section);
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }

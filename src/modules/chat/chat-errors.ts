@@ -1,7 +1,6 @@
 import type { FastifyReply } from 'fastify';
 
 export type ChatDependency =
-  | 'embedding'
   | 'llm'
   | 'database'
   | 'rag'
@@ -21,14 +20,6 @@ function errorMessage(err: unknown): string {
 export function classifyChatDependencyError(err: unknown): ChatDependencyErrorBody {
   const cause = errorMessage(err);
   const lower = cause.toLowerCase();
-
-  if (lower.includes('embedding')) {
-    return {
-      dependency: 'embedding',
-      error: 'Embedding service is unavailable. Check EMBEDDING_API_URL, API key, and network access.',
-      cause,
-    };
-  }
 
   if (lower.includes('llm api') || lower.includes('llm request timeout') || lower.includes('llm response')) {
     return {

@@ -1,4 +1,3 @@
-import { embed } from '../indexing/embedding.client.js';
 import { complete } from './llm.client.js';
 import { saveMessage, type ChatCitation } from './context.js';
 import { buildStructuredContext } from './context-builder.js';
@@ -83,16 +82,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     await saveMessage(conversationId, 'user', content);
   }
 
-  // 2. Optional embedding for memory only (never fail the chat)
-  let questionVector: number[] | undefined;
-  const vectors = await embed([question], { softFail: true });
-  if (vectors?.[0]) {
-    questionVector = vectors[0];
-  } else {
-    console.warn('Embedding unavailable; continuing without memory retrieval.');
-  }
-
-  // 3. Optional remote RAG via userbank-rag (softFail — never block chat)
+  // 2. Optional remote RAG via userbank-rag (softFail — never block chat)
   let ragChunks: string[] | undefined;
   let citations: ChatCitation[] = [];
 
@@ -116,17 +106,16 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     }
   }
 
-  // 4. Build structured context (includes memory when embedding available)
+  // 3. Build structured context (recent memories + optional RAG)
   const ctx = await buildStructuredContext({
     conversationId,
     incomingMessages: newMessages,
     ragChunks,
-    questionEmbedding: questionVector ?? undefined,
     personaPrompt: personaSystemPrompt,
     personaNames,
   });
 
-  // 4b. Fetch persona documents if persona is selected
+  // 4. Fetch persona documents if persona is selected
   let personaDocsContent = '';
   if (personaId) {
     personaDocsContent = await getPersonaDocumentsContent(personaId);

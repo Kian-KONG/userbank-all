@@ -30,7 +30,6 @@ function logStartupBanner(): void {
   console.info(`[startup] database=${redactConnectionUrl(env.DATABASE_URL)}`);
   console.info(`[startup] rag_service=${isRagServiceConfigured() ? env.RAG_SERVICE_URL : '(disabled)'}`);
   console.info(`[startup] knowledge_upload=${env.KNOWLEDGE_UPLOAD_ENABLED ? 'enabled' : 'disabled'}`);
-  console.info(`[startup] vector_dim=${env.VECTOR_STORE_DIMENSION}`);
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
