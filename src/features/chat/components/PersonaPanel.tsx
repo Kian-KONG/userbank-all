@@ -30,10 +30,12 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   const traits = persona.traits;
   const knowledgeQuery = useAllKnowledgeDocuments();
   const knowledgeDocuments = knowledgeQuery.data ?? [];
-  const newsQuery = usePersonaNewsQuery(persona.id, Boolean(persona.newsEnabled));
+  const newsEnabled = Boolean(persona.newsEnabled);
+  const newsQuery = usePersonaNewsQuery(persona.id, newsEnabled);
   const news = newsQuery.data ?? [];
-  const newsLoading = newsQuery.isPending;
-  const newsError = newsQuery.error ? t('persona.news.loadError') : null;
+  // Disabled queries stay isPending forever in TanStack Query — only show loading while fetching.
+  const newsLoading = newsEnabled && newsQuery.isFetching;
+  const newsError = newsEnabled && newsQuery.error ? t('persona.news.loadError') : null;
 
   const metaTags = useMemo(() => {
     const tags: string[] = [];
@@ -158,36 +160,38 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
           </ul>
         </section>
 
-        <section className="mt-6">
-          <h3 className="text-sm font-bold mb-3">{t('persona.news.title')}</h3>
-          {newsLoading && (
-            <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
-          )}
-          {newsError && <p className="text-xs text-destructive">{newsError}</p>}
-          {!newsLoading && !newsError && news.length === 0 && (
-            <p className="text-xs text-muted-foreground">{t('persona.news.empty')}</p>
-          )}
-          <ul className="space-y-2">
-            {news.slice(0, 5).map((item) => (
-              <li
-                key={item.id}
-                className="flex items-start justify-between gap-3 text-sm"
-              >
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-foreground/90 hover:text-link line-clamp-2"
+        {newsEnabled && (
+          <section className="mt-6">
+            <h3 className="text-sm font-bold mb-3">{t('persona.news.title')}</h3>
+            {newsLoading && (
+              <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
+            )}
+            {newsError && <p className="text-xs text-destructive">{newsError}</p>}
+            {!newsLoading && !newsError && news.length === 0 && (
+              <p className="text-xs text-muted-foreground">{t('persona.news.empty')}</p>
+            )}
+            <ul className="space-y-2">
+              {news.slice(0, 5).map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-start justify-between gap-3 text-sm"
                 >
-                  {item.title}
-                </a>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {formatNewsDate(item.publishedAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-foreground/90 hover:text-link line-clamp-2"
+                  >
+                    {item.title}
+                  </a>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {formatNewsDate(item.publishedAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <ChatOutputSection
           conversationId={activeConversationId}
