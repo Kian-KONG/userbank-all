@@ -13,6 +13,8 @@
 #   3) 公网抽检（经 Cloudflare）
 #   4) 各 tunnel 容器错误日志
 #   5) Logto → admin OIDC 容器内回环（Admin 登录 500 常见原因）
+#   6) API 后端 app/app2: 容器状态、nginx→app upstream 可达性、启动日志与生效配置
+#      （:80/healthz OK 但 /api/health FAIL 时，登录失败的根因在 app/app2）
 # ==============================================================================
 set -u
 
@@ -139,9 +141,64 @@ else
 fi
 
 echo
-echo "=== 6. 判读提示 ==="
+echo "=== 6. API 后端 app/app2（登录失败主因：/healthz OK 但 /api/health FAIL）==="
+mapfile -t APP_LINES < <(docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' | grep -E 'userbank-prod-app' || true)
+if [[ ${#APP_LINES[@]} -eq 0 ]]; then
+  bad "找不到 userbank-prod-app* 容器（app/app2 未部署或被删）"
+else
+  printf '  %-40s %-32s %s\n' NAME STATUS IMAGE
+  for line in "${APP_LINES[@]}"; do
+    IFS=$'\t' read -r n s i <<<"$line"
+    printf '  %-40s %-32s %s\n' "$n" "$s" "$i"
+    if ! docker ps --format '{{.Names}}' | grep -qx "$n"; then
+      echo "  ^^^ $n 未运行（Exited / CrashLoopBackOff）"
+    fi
+  done
+fi
+
+echo
+echo "=== 6b. nginx → app/app2 upstream 可达性 ==="
+NGINX_APP=$(docker ps --format '{{.Names}}' | grep -E 'nginx' | grep -ivE 'effort|stag' | head -1 || true)
+if [[ -n "${NGINX_APP:-}" ]]; then
+  for upstream in app:3000 app2:3000; do
+    if docker exec "$NGINX_APP" wget -qO- "http://$upstream/health" >/dev/null 2>&1; then
+      ok "nginx 容器内可达 $upstream/health"
+    else
+      bad "nginx 容器内不可达 $upstream/health"
+    fi
+  done
+else
+  bad "找不到 nginx 容器"
+fi
+
+echo
+echo "=== 6c. app/app2 启动日志与生效配置 ==="
+mapfile -t APP_NAMES < <(docker ps -a --format '{{.Names}}' | grep -E 'userbank-prod-app' || true)
+for name in "${APP_NAMES[@]}"; do
+  echo "  ---- $name 最近错误/迁移日志 ----"
+  logs=$(docker logs --tail 120 "$name" 2>&1 | grep -iE 'error|fatal|panic|migration|exit|unhandled|throw' | tail -25)
+  if [[ -n "$logs" ]]; then
+    echo "$logs"
+  else
+    echo "  (无匹配 error/fatal/migration 行；完整日志: docker logs --tail 200 $name)"
+  fi
+
+  echo "  ---- $name 实际生效配置（密码已打码）----"
+  if docker ps --format '{{.Names}}' | grep -qx "$name"; then
+    docker exec "$name" sh -c 'env | grep -E "^(LOGTO_|DATABASE_URL|DATABASE_SSL|DATABASE_POOL_MAX|PORT|HOST|NODE_ENV|CORS_ORIGIN)="' 2>/dev/null \
+      | sed -E 's#(DATABASE_URL=postgresql://[^:]*:)[^@]*@#\1***@#g' \
+      || echo "  (无法 exec 读取 env)"
+  else
+    echo "  (容器未运行，无法读取 env)"
+  fi
+done
+
+echo
+echo "=== 7. 判读提示 ==="
 cat <<'EOF'
   - tunnel 容器数 = 2 且都 Up：不是「互踢」；QUIC timeout 多为短暂断线，容器仍 Up 可忽略。
+  - 本机 UB /healthz OK 但 /api/health FAIL：app/app2 未运行或崩了，看第 6 节状态与日志（登录失败主因）。
+  - 第 6b 节 nginx 内不可达 app/app2：app/app2 与 nginx 不在同一网络，或容器崩了。
   - 本机 UB /api 需带 Host: www.userbank.tech（脚本已带）；裸 curl 127.0.0.1 会误打到 auth 块。
   - admin /console/welcome → 302 /console 属正常，不是故障。
   - Logto 回环 OK 时，Admin 登不进请看浏览器 Network 具体失败 API（非 nginx 别名问题）。
