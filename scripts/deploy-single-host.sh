@@ -287,7 +287,9 @@ if [[ "$ROLLING_UPDATE" == "1" && "$DEPLOY_CLEAN" != "1" ]]; then
   recreate_service web
 
   if should_enable_tunnel; then
-    docker compose "${compose_args[@]}" --profile tunnel up -d tunnel
+    # tunnel's depends_on nginx requires the base profile (full/cloud) to be
+    # part of the project; --profile tunnel alone makes nginx undefined.
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d tunnel
   fi
 else
   up_args=(-d)
