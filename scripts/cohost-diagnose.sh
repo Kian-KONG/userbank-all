@@ -188,6 +188,15 @@ for name in "${APP_NAMES[@]}"; do
     docker exec "$name" sh -c 'env | grep -E "^(LOGTO_|DATABASE_URL|DATABASE_SSL|DATABASE_POOL_MAX|PORT|HOST|NODE_ENV|CORS_ORIGIN)="' 2>/dev/null \
       | sed -E 's#(DATABASE_URL=postgresql://[^:]*:)[^@]*@#\1***@#g' \
       || echo "  (无法 exec 读取 env)"
+
+    lt=$(docker exec "$name" sh -c 'env | grep -E "^LOGTO_ENDPOINT="' 2>/dev/null | head -1)
+    if [[ -z "$lt" ]]; then
+      bad "$name 缺少 LOGTO_ENDPOINT → 退化为 http://localhost:3001，登录/鉴权必坏（需用当前 compose 重建）"
+    elif [[ "$lt" == "LOGTO_ENDPOINT=http://localhost:3001" ]]; then
+      bad "$name LOGTO_ENDPOINT 仍是默认 localhost（应 http://logto:3001），登录/鉴权必坏"
+    else
+      ok "$name $lt"
+    fi
   else
     echo "  (容器未运行，无法读取 env)"
   fi
