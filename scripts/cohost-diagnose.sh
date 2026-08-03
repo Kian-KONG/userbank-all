@@ -42,22 +42,57 @@ fi
 
 echo
 echo "=== 2. 本机 origin ==="
-if curl -sf --max-time 3 http://127.0.0.1/healthz >/dev/null; then ok "UB  :80/healthz"; else bad "UB  :80/healthz"; fi
-if curl -sf --max-time 3 http://127.0.0.1/api/health >/dev/null; then ok "UB  :80/api/health"; else bad "UB  :80/api/health"; fi
+# nginx 按 server_name 分流，必须带 Host，否则 /api 会打到 auth/logto 块而误报 FAIL
+if curl -sf --max-time 3 -H 'Host: www.userbank.tech' http://127.0.0.1/healthz >/dev/null; then
+  ok "UB  :80/healthz (Host: www.userbank.tech)"
+else
+  bad "UB  :80/healthz"
+fi
+if curl -sf --max-time 3 -H 'Host: www.userbank.tech' http://127.0.0.1/api/health >/dev/null; then
+  ok "UB  :80/api/health (Host: www.userbank.tech)"
+else
+  bad "UB  :80/api/health"
+fi
 if curl -sf --max-time 3 http://127.0.0.1:8090/health >/dev/null; then ok "ET  :8090/health"; else bad "ET  :8090/health"; fi
 if curl -sf --max-time 3 http://127.0.0.1:3101/health >/dev/null; then ok "ET  :3101/health"; else bad "ET  :3101/health"; fi
 
 echo
 echo "=== 3. 公网抽检（经 Cloudflare）==="
-for url in \
-  https://www.userbank.tech/healthz \
-  https://auth.userbank.tech/oidc/.well-known/openid-configuration \
-  https://admin.userbank.tech/console/welcome \
-  https://efforttracking.online/health
-do
-  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 "$url" 2>/dev/null || echo err)
-  if [[ "$code" == "200" ]]; then ok "$code  $url"; else bad "$code  $url"; fi
-done
+# admin /console/welcome 常 302 → /console，属正常
+check_http() {
+  local url="$1"
+  local expect="$2" # e.g. 200 or 200|302
+  local code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 "$url" 2>/dev/null || echo 000)
+  if echo "|$expect|" | grep -q "|$code|"; then
+    ok "$code  $url"
+  else
+    bad "$code  $url (expect $expect)"
+  fi
+}
+check_http https://www.userbank.tech/healthz 200
+check_http https://www.userbank.tech/api/health 200
+check_http https://auth.userbank.tech/oidc/.well-known/openid-configuration 200
+check_http https://admin.userbank.tech/console/welcome '200|302'
+check_http https://admin.userbank.tech/console '200|302'
+check_http https://efforttracking.online/health 200
+
+echo
+echo "=== 3b. efforttracking.online DNS ==="
+if command -v dig >/dev/null 2>&1; then
+  cname=$(dig +short efforttracking.online CNAME 2>/dev/null | head -1)
+  a=$(dig +short efforttracking.online A 2>/dev/null | head -3 | tr '\n' ' ')
+  if [[ -n "$cname" ]]; then
+    ok "CNAME $cname"
+    echo "$cname" | grep -q 'cfargotunnel.com' && ok "指向 Cloudflare Tunnel" || info "CNAME 不是 *.cfargotunnel.com，请确认是否 ET 那条隧道"
+  elif [[ -n "$a" ]]; then
+    info "A $a（橙云代理时通常应是 CNAME → <tunnel-id>.cfargotunnel.com）"
+  else
+    bad "efforttracking.online 无法解析（DNS 未配置或未生效）— 这是 ET 公网 000 的主因"
+  fi
+else
+  getent hosts efforttracking.online >/dev/null 2>&1 && ok "getent 可解析" || bad "efforttracking.online 无法解析"
+fi
 
 echo
 echo "=== 4. 各 tunnel 容器最近错误日志 ==="
@@ -106,10 +141,12 @@ fi
 echo
 echo "=== 6. 判读提示 ==="
 cat <<'EOF'
-  - tunnel 容器数 < 2：缺的那条用对应 compose --profile tunnel 补起（不同 token 不会互踢）。
-  - 本机 UB OK、公网 FAIL：查该域名 Cloudflare Public Hostname / DNS 是否指错隧道。
-  - 公网 admin console 200，但本节 5 FAIL：recreate nginx+logto（Admin 登录 500 常见原因）。
-  - ET 本机 OK、efforttracking 公网 FAIL：ET 隧道 Public Hostname 应为 http://frontend:80。
+  - tunnel 容器数 = 2 且都 Up：不是「互踢」；QUIC timeout 多为短暂断线，容器仍 Up 可忽略。
+  - 本机 UB /api 需带 Host: www.userbank.tech（脚本已带）；裸 curl 127.0.0.1 会误打到 auth 块。
+  - admin /console/welcome → 302 /console 属正常，不是故障。
+  - Logto 回环 OK 时，Admin 登不进请看浏览器 Network 具体失败 API（非 nginx 别名问题）。
+  - efforttracking.online 无法解析：在 Cloudflare DNS 为该域名加橙云 CNAME → ET 隧道 <id>.cfargotunnel.com，
+    且 Zero Trust 该隧道 Public Hostname → http://frontend:80。
   - 期望 Hostname：
       www/auth/admin.userbank.tech → http://nginx:80   (UB 隧道)
       efforttracking.online        → http://frontend:80 (ET 隧道，独立 token)
