@@ -3,6 +3,7 @@ import { env } from '../../config/env.js';
 
 const TIMEOUT_RETRIEVE_MS = 60_000;
 const TIMEOUT_READY_MS = 10_000;
+const TIMEOUT_INDEX_MS = 300_000;
 
 export interface RagChunk {
   chunkId: string;
@@ -132,6 +133,62 @@ export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveR
       snippet: chunk.text.slice(0, 200),
     })),
   };
+}
+
+export interface RagIndexBatchInput {
+  groupId: string;
+  documentId: string;
+  filename?: string;
+  chunks: Array<{
+    chunk_id?: string;
+    page_number: number;
+    text: string;
+    vector?: number[];
+  }>;
+}
+
+export async function ragIndexBatch(
+  input: RagIndexBatchInput,
+): Promise<{ indexed: number; chunk_ids: string[] }> {
+  const data = await ragPost<{ indexed: number; chunk_ids: string[] }>(
+    '/api/v1/index/batch',
+    {
+      group_id: input.groupId,
+      document_id: input.documentId,
+      filename: input.filename,
+      chunks: input.chunks,
+    },
+    TIMEOUT_INDEX_MS,
+  );
+  return {
+    indexed: data.indexed ?? 0,
+    chunk_ids: data.chunk_ids ?? [],
+  };
+}
+
+export async function ragDeleteDocument(
+  groupId: string,
+  documentId: string,
+): Promise<{ deleted_count: number }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_READY_MS);
+  try {
+    const response = await fetch(
+      `${ragBaseUrl()}/api/v1/index/${encodeURIComponent(groupId)}/${encodeURIComponent(documentId)}`,
+      {
+        method: 'DELETE',
+        headers: ragHeaders(),
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`RAG delete HTTP ${response.status}: ${detail || response.statusText}`);
+    }
+    return await response.json() as { deleted_count: number };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function checkRagReady(): Promise<{ ok: boolean; detail: string }> {

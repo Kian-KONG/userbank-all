@@ -31,11 +31,37 @@ import {
   listKnowledgeAuditEvents,
   recordKnowledgeAuditEvent,
 } from './audit.service.js';
+import { pool } from '../../plugins/db.js';
+import {
+  importPreembeddedKnowledgeChunks,
+  type ImportKnowledgeVectorsManifest,
+} from './knowledge-import.service.js';
 
 const knowledgeUploadDisabled = {
   error: 'Knowledge upload is disabled on this deployment. Upload via SSH to userbank-rag.',
   code: 'knowledge_upload_disabled',
 };
+
+function hasSurveyImportSecret(request: { headers: Record<string, unknown> }): boolean {
+  const expected = env.SURVEY_IMPORT_SECRET.trim();
+  if (!expected) return false;
+  const provided = String(
+    request.headers['x-survey-import-secret']
+      ?? request.headers['X-Survey-Import-Secret']
+      ?? '',
+  ).trim();
+  return provided.length > 0 && provided === expected;
+}
+
+interface ImportKnowledgeVectorsBody {
+  manifest: ImportKnowledgeVectorsManifest;
+  chunks: Array<{
+    id?: string;
+    text: string;
+    embedding: number[];
+    metadata?: Record<string, unknown>;
+  }>;
+}
 
 function assertDocumentAccess(
   doc: Awaited<ReturnType<typeof getDocument>>,
@@ -229,4 +255,60 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
 
     return reply.status(204).send();
   });
+
+  app.post(
+    '/knowledge/import-vectors',
+    {
+      preHandler: [
+        async (request, reply) => {
+          if (hasSurveyImportSecret(request as { headers: Record<string, unknown> })) {
+            return;
+          }
+          await logtoMiddleware(request, reply);
+        },
+      ],
+    },
+    async (request, reply) => {
+      if (!hasSurveyImportSecret(request as { headers: Record<string, unknown> })) {
+        const { user } = request as { user?: LogtoUser };
+        if (!user) {
+          return reply.status(401).send({ error: 'Unauthorized' });
+        }
+        const orgIdAuth = requireOrgId(user, reply);
+        if (!orgIdAuth) return;
+        const manage = await resolveKnowledgeManageContext(orgIdAuth, user.sub);
+        if (!manage.canManageOrgKnowledge) {
+          return reply.status(403).send({ error: 'Only knowledge writers can import vectors' });
+        }
+      }
+
+      const groupId = (request.query as { groupId?: string }).groupId;
+      if (!groupId) {
+        return reply.status(400).send({ error: 'groupId is required' });
+      }
+
+      const body = request.body as ImportKnowledgeVectorsBody;
+      if (!body?.manifest || !Array.isArray(body.chunks)) {
+        return reply.status(400).send({ error: 'manifest and chunks are required' });
+      }
+
+      try {
+        const result = await importPreembeddedKnowledgeChunks(
+          pool,
+          groupId,
+          body.manifest,
+          body.chunks.map((chunk) => ({
+            id: chunk.id,
+            text: chunk.text,
+            embedding: chunk.embedding,
+            metadata: chunk.metadata ?? {},
+          })),
+        );
+        return result;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return reply.status(400).send({ error: message });
+      }
+    },
+  );
 }

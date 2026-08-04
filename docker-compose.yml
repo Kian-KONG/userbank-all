@@ -68,7 +68,8 @@ services:
       LOGTO_ISSUER: http://localhost:8080/logto/oidc
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
       KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
-      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-}
+      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-http://rag:8760}
+      SURVEY_IMPORT_SECRET: ${SURVEY_IMPORT_SECRET:-}
     volumes:
       - ./data:/app/data
     depends_on:
@@ -80,6 +81,32 @@ services:
       default:
         aliases:
           - api
+
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    profiles: ["rag"]
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  rag:
+    build:
+      context: ../userbank-rag
+    profiles: ["rag"]
+    ports:
+      - "8760:8760"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8760
+      QDRANT_URL: http://qdrant:6333
+      EMBED_BACKEND: ${EMBED_BACKEND:-mock}
+      EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+    depends_on:
+      - qdrant
 
   web:
     build:

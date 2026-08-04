@@ -31,6 +31,7 @@ function loadSecretFromFile(key: string): void {
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
   'RAG_INTERNAL_SECRET',
+  'SURVEY_IMPORT_SECRET',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
   'LOGTO_APP_SECRET',
@@ -57,12 +58,14 @@ const envSchema = z.object({
    * Kept for survey bundle validation / optional hybrid migration soft-skip only.
    * Chat no longer calls an embedding API from this service.
    */
-  EMBEDDING_MODEL: z.string().default('text-embedding-v3'),
+  EMBEDDING_MODEL: z.string().default('qwen3-embedding:0.6b'),
   VECTOR_STORE_DIMENSION: z.coerce.number().default(1024),
 
   /** Empty = RAG disabled (chat is LLM-only). Set to userbank-rag base URL to enable retrieve. */
   RAG_SERVICE_URL: z.string().default(''),
   RAG_INTERNAL_SECRET: z.string().default(''),
+  /** Shared secret for local/SSH pre-embedded vector import (`x-survey-import-secret`). */
+  SURVEY_IMPORT_SECRET: z.string().default(''),
   /** When false (default), HTTP knowledge upload is disabled; SSH → userbank-rag instead. */
   KNOWLEDGE_UPLOAD_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 

@@ -216,3 +216,21 @@ src/
 1. **Chat:** Load persona/memory from Postgres → optional `ragRetrieve` if `RAG_SERVICE_URL` is set → LLM streaming via SSE
 2. **Knowledge:** Metadata in Postgres; HTTP upload disabled on this rollback branch
 3. **Deploy:** Plain `postgres:17.5-alpine` + Logto + app + web + nginx (no Redis)
+
+## Local vector import (userbank-local → api → rag)
+
+```bash
+# compose profile
+docker compose --profile rag up -d qdrant rag
+
+# env
+RAG_SERVICE_URL=http://127.0.0.1:8760
+SURVEY_IMPORT_SECRET=dev-secret
+EMBEDDING_MODEL=qwen3-embedding:0.6b
+
+# endpoint
+POST /knowledge/import-vectors?groupId=<org>
+Header: x-survey-import-secret: <SURVEY_IMPORT_SECRET>
+```
+
+Rust `userbank-rag` lives in the sibling repo; build context is `../userbank-rag`.
