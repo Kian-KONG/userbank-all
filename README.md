@@ -6,13 +6,10 @@ Standalone RAG sidecar: **Candle** embeddings (Qwen3-Embedding-0.6B), Qdrant hyb
 
 ```bash
 cp .env.example .env
-# Dev without model weights:
-export EMBED_BACKEND=mock
+# Put secrets in `.env` (gitignored). `cargo run` loads it via dotenvy.
 
-# Optional: real Candle weights
-# export EMBED_BACKEND=candle
-# export EMBED_MODEL_PATH=~/models/Qwen3-Embedding-0.6B   # HF snapshot dir
-# export EMBED_DEVICE=auto   # metal | cuda | cpu
+# Minimal local test (no embed weights): EMBED_BACKEND=mock
+# Real embed: EMBED_BACKEND=candle + EMBED_MODEL_PATH=...
 
 docker compose up -d qdrant
 cargo run -p userbank-rag
@@ -21,19 +18,26 @@ curl -s http://127.0.0.1:8760/health
 curl -s http://127.0.0.1:8760/health/ready
 ```
 
+## Secrets
+
+Edit **`.env`** (not `.env.example`):
+
+- `RERANKER_API_KEY` — cloud rerank
+- `LLM_API_KEY` — vision (optional)
+- `RAG_INTERNAL_SECRET` — optional internal auth
+
 ## Make targets
 
 ```bash
-make rag-up      # qdrant + build/run hints
+make rag-up      # qdrant
 make rag-test    # unit tests
 make rag-check   # cargo check
+make rag-run     # cargo run (reads .env)
 ```
 
 ## API
 
 See [docs/rag-service-contract.yaml](docs/rag-service-contract.yaml).
-
-Auth: set `RAG_INTERNAL_SECRET` and send header `X-RAG-Secret` on `/api/v1/*` (health is open).
 
 ## Memory notes
 
@@ -41,7 +45,3 @@ Auth: set `RAG_INTERNAL_SECRET` and send header `X-RAG-Secret` on `/api/v1/*` (h
 - Default `EMBED_N_THREADS=4`.
 - `READY_SKIP_EMBED_PROBE=true` skips model load on `/health/ready`.
 - Prefer Metal on Mac, CUDA on GPU hosts, CPU otherwise.
-
-## Legacy Python
-
-Previous Python implementation is archived under `legacy-python/` for reference.

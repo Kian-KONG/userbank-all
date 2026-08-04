@@ -10,6 +10,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
+dotenvy.workspace = true
 rag-api.workspace = true
 rag-core.workspace = true
 tokio.workspace = true

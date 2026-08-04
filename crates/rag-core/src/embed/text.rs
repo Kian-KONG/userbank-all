@@ -2,8 +2,6 @@ use crate::error::{RagError, RagResult};
 use serde::{Deserialize, Serialize};
 
 pub const EOS_TOKEN: &str = "<|endoftext|>";
-pub const DEFAULT_QUERY_INSTRUCTION: &str =
-    "Given a web search query, retrieve relevant passages that answer the query";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
