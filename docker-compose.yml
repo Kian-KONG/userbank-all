@@ -1,0 +1,36 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  rag:
+    build: .
+    profiles: ["full"]
+    ports:
+      - "8760:8760"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8760
+      QDRANT_URL: http://qdrant:6333
+      EMBED_BACKEND: ${EMBED_BACKEND:-mock}
+      EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-}
+      EMBED_MODEL_ID: ${EMBED_MODEL_ID:-Qwen/Qwen3-Embedding-0.6B}
+      EMBED_N_THREADS: ${EMBED_N_THREADS:-4}
+      VECTOR_DIMENSION: ${VECTOR_DIMENSION:-1024}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      RERANKER_API_URL: ${RERANKER_API_URL:-}
+      RERANKER_API_KEY: ${RERANKER_API_KEY:-}
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    depends_on:
+      - qdrant
+    volumes:
+      - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro
+
+volumes:
+  qdrant_data:

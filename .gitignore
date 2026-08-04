@@ -1,6 +1,10 @@
-__pycache__/
-*.pyc
-.venv/
+/target
 .env
+.venv/
+__pycache__/
 *.egg-info/
 .DS_Store
+*.pyc
+legacy-python/.venv/
+**/userbank_rag.egg-info/
+.venv/
