@@ -260,8 +260,13 @@ EDGE_PORT=7844
 PROBE_IMAGE="${PROBE_IMAGE:-docker.m.daocloud.io/library/alpine:3.20}"
 edge_probe() {
   # edge_probe net cmd...  → 在 tunnel 同一网络里执行探测，返回退出码
+  # 整体套 timeout 30，避免容器内 apk/DNS 等无限重试卡死 diagnose
   local net="$1"; shift
-  docker run --rm --network "$net" "$PROBE_IMAGE" sh -c "$*" 2>/dev/null || true
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 30 docker run --rm --network "$net" "$PROBE_IMAGE" sh -c "$*" 2>/dev/null || true
+  else
+    docker run --rm --network "$net" "$PROBE_IMAGE" sh -c "$*" 2>/dev/null || true
+  fi
 }
 mapfile -t TUNNEL_NAMES < <(docker ps -a --format '{{.Names}}' | grep -iE 'tunnel|cloudflare' || true)
 if [[ ${#TUNNEL_NAMES[@]} -eq 0 ]]; then
@@ -300,8 +305,8 @@ else
       bad "TCP 能连但数据/回包超时（典型 DPI/防火墙按内容掐流量 → cloudflared TLS 握手 i/o timeout）"
     fi
 
-    # 4c-4) TLS 握手真实测（alpine 无 openssl，先 apk 装，装不上则提示）
-    tls_out=$(edge_probe "$net" "apk add --no-cache openssl >/dev/null 2>&1 && echo | timeout 6 openssl s_client -connect $EDGE_HOST:$EDGE_PORT 2>&1 | grep -oE 'CONNECTED|verify error|SSL handshake has read' | sort -u | tr '\n' ' '")
+    # 4c-4) TLS 握手真实测（alpine 无 openssl，先 apk 装，装不上/超时则提示）
+    tls_out=$(edge_probe "$net" "timeout 15 apk add --no-cache openssl >/dev/null 2>&1 && echo | timeout 6 openssl s_client -connect $EDGE_HOST:$EDGE_PORT 2>&1 | grep -oE 'CONNECTED|verify error|SSL handshake has read' | sort -u | tr '\n' ' '")
     if [[ -z "$tls_out" ]]; then
       info "TLS 探测: 无法安装 openssl 或无输出（apk 网络也不通时请关注 §4c-3 结论）"
     elif echo "$tls_out" | grep -q 'CONNECTED'; then
@@ -316,6 +321,28 @@ else
       bad "$name 容器内有代理变量: $(echo "$prox" | tr '\n' ' ')"
     else
       ok "$name 无代理变量"
+    fi
+
+    # 4c-6) 日志中 cloudflared 实际连过的 edge IP 逐一实测
+    # region1 DNS 只返回一组 IP；日志里出现的另一组（常是 198.41.200.x）才可能是被封的。
+    log_ips=$(docker logs --tail 200 "$name" 2>&1 \
+      | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:7844' | sed 's/:7844//' \
+      | sort -u | head -5 | tr '\n' ' ')
+    if [[ -n "$log_ips" ]]; then
+      info "cloudflared 日志实际 edge IP: $log_ips"
+      for ip in $log_ips; do
+        if edge_probe "$net" "nc -zv -w 4 $ip 7844 >/dev/null 2>&1"; then
+          if edge_probe "$net" "echo x | nc -w 4 $ip 7844 >/dev/null 2>&1"; then
+            ok "  $ip:7844 TCP+数据 OK"
+          else
+            bad "  $ip:7844 TCP 通但数据超时（该 edge IP 被 DPI/掐流量）"
+          fi
+        else
+          bad "  $ip:7844 TCP connect 失败（cloudflared 撞上该 IP 即 i/o timeout）"
+        fi
+      done
+    else
+      info "日志中未提取到 edge IP"
     fi
   done
 fi
@@ -422,7 +449,9 @@ cat <<EOF
       · §4c-3 数据超时：TCP 通但发数据被掐（TLS 握手 i/o timeout 同源）。
       · §4c-4 TLS 未 CONNECTED：链路对 cloudflared 协议不可达，改网络或换边缘节点。
       · §4c-5 有代理变量：清掉再 recreate；无则忽略。
-      · 修复顺序：先清代理 → 强制 http2 协议（绕 QUIC/UDP）→ 放行出站 7844/443 → 换可用 edge IP。
+      · §4c-6 日志实际 edge IP 逐测：region1 DNS 只给一组 IP，cloudflared 常轮换到另一组（如
+        198.41.200.x）被掐导致 i/o timeout；定位后可用 hosts/--edge 钉到通的那组。
+      · 修复顺序：先清代理 → 强制 http2 协议（绕 QUIC/UDP）→ 放行出站 7844/443 → 钉通可达的 edge IP。
   - 公网 502：隧道在，origin 不通。看 §2 本机 health、§4b tunnel 网络 → nginx/frontend。
   - 公网 000：DNS。看 §3b；ET 需 CNAME → *.cfargotunnel.com（或橙云 A）。
   - cloudflared 请用 docker.io/cloudflare/cloudflared:latest；国内镜像常缺新 tag，会一直 1033。
