@@ -21,7 +21,7 @@
 set -u
 
 # latest is preferred (official Hub); pin still accepted for rollback.
-EXPECTED_CLOUDFLARED="${EXPECTED_CLOUDFLARED:-latest}"
+EXPECTED_CLOUDFLARED="${EXPECTED_CLOUDFLARED:-2026.7.3}"
 
 ok()   { printf '  OK   %s\n' "$*"; }
 bad()  { printf '  FAIL %s\n' "$*"; }

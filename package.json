@@ -13,6 +13,7 @@
     "deploy:single-host:image": "BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
     "deploy:cloud": "DEPLOY_PROFILE=cloud BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
     "diagnose": "bash scripts/cohost-diagnose.sh",
+    "tunnel:refresh": "bash scripts/refresh-tunnel.sh",
     "lint": "tsc --noEmit",
     "test": "tsx --test test/**/*.test.ts",
     "migrate": "npx tsx src/migrate.ts",

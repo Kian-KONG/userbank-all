@@ -175,6 +175,43 @@ recreate_service() {
   docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d --no-deps --force-recreate "${build_flag[@]}" "$service"
 }
 
+# Force a real Hub pull for cloudflared. Never swallow pull errors — that left
+# stale local tags running and caused public Error 1033.
+refresh_tunnel_image() {
+  local default_image="docker.io/cloudflare/cloudflared:2026.7.3"
+  local image="${CLOUDFLARED_IMAGE_REF:-$default_image}"
+  local ver_out=""
+
+  if echo "$image" | grep -qE 'daocloud|docker\.m\.'; then
+    echo "WARN: CLOUDFLARED_IMAGE_REF=$image uses CN mirror; switching to $default_image"
+    image="$default_image"
+  fi
+  if echo "$image" | grep -qE 'cloudflared:latest$'; then
+    echo "WARN: cloudflared:latest is often stale behind registry-mirrors; using $default_image"
+    image="$default_image"
+  fi
+
+  export CLOUDFLARED_IMAGE_REF="$image"
+  echo "Tunnel image: $CLOUDFLARED_IMAGE_REF"
+
+  echo "docker pull $CLOUDFLARED_IMAGE_REF ..."
+  if ! docker pull "$CLOUDFLARED_IMAGE_REF"; then
+    echo "ERROR: docker pull failed for $CLOUDFLARED_IMAGE_REF" >&2
+    echo "  If ECS registry-mirrors intercept docker.io, remove them for this pull or run: bash scripts/refresh-tunnel.sh" >&2
+    exit 1
+  fi
+
+  ver_out="$(docker run --rm --entrypoint cloudflared "$CLOUDFLARED_IMAGE_REF" version 2>&1 || true)"
+  echo "  cloudflared version: $ver_out"
+  if ! echo "$ver_out" | grep -qE '2026\.(7|8|9)\.'; then
+    echo "ERROR: pulled image is too old ($ver_out). Mirror likely served stale layers." >&2
+    exit 1
+  fi
+
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" rm -f tunnel 2>/dev/null || true
+  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d --no-deps --force-recreate --pull never tunnel
+}
+
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -289,11 +326,8 @@ if [[ "$ROLLING_UPDATE" == "1" && "$DEPLOY_CLEAN" != "1" ]]; then
   if should_enable_tunnel; then
     # tunnel's depends_on nginx requires the base profile (full/cloud) to be
     # part of the project; --profile tunnel alone makes nginx undefined.
-    # Always pull + force-recreate: plain `up -d tunnel` keeps a stale image
-    # when only CLOUDFLARED_IMAGE_REF / tag changed (causes CF 1033/502).
-    echo "Pulling and recreating Cloudflare tunnel..."
-    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull tunnel || true
-    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up -d --no-deps --force-recreate tunnel
+    echo "Pulling and recreating Cloudflare tunnel (fail if pull/version bad)..."
+    refresh_tunnel_image
   fi
 else
   up_args=(-d)
@@ -310,6 +344,10 @@ else
   else
     docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" pull
     docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" up "${up_args[@]}"
+  fi
+  if should_enable_tunnel; then
+    echo "Refreshing Cloudflare tunnel image after stack up..."
+    refresh_tunnel_image
   fi
 fi
 
@@ -345,13 +383,25 @@ if should_enable_tunnel; then
 
   echo "Checking Cloudflare tunnel can reach nginx..."
   if [[ "$tunnel_ready" == true ]]; then
-    if ! docker compose "${compose_args[@]}" --profile tunnel exec -T tunnel wget -qO- "http://nginx:80/healthz" >/dev/null 2>&1; then
+    # cloudflared image is distroless — no wget. Probe from alpine on same network.
+    tunnel_cid="$(docker compose "${compose_args[@]}" --profile tunnel ps -q tunnel | head -1)"
+    tunnel_net="$(docker inspect "$tunnel_cid" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | awk '{print $1}')"
+    probe_image="${PROBE_IMAGE:-docker.m.daocloud.io/library/alpine:3.20}"
+    if [[ -z "$tunnel_net" ]] || ! docker run --rm --network "$tunnel_net" "$probe_image" \
+        wget -qO- "http://nginx:80/healthz" >/dev/null 2>&1; then
       echo "tunnel container is running but cannot reach http://nginx:80/healthz" >&2
       echo "If Cloudflare Dashboard uses http://nginx:80, public traffic will 502." >&2
       docker compose "${compose_args[@]}" --profile tunnel logs --tail=50 tunnel
       exit 1
     fi
     echo "  tunnel -> nginx OK"
+    if docker compose "${compose_args[@]}" --profile tunnel logs --tail=80 tunnel 2>&1 \
+        | grep -qiE 'Registered tunnel connection|Connected to the edge'; then
+      echo "  tunnel registered with Cloudflare edge"
+    else
+      echo "WARN: tunnel running but no Registered line in recent logs (public may still 1033)" >&2
+      docker compose "${compose_args[@]}" --profile tunnel logs --tail=40 tunnel || true
+    fi
   else
     echo "tunnel profile enabled but tunnel container is not running" >&2
     docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps
