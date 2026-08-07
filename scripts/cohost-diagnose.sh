@@ -15,6 +15,8 @@
 #   3b) DNS（UB + ET）
 #   4) tunnel 连接态日志（Registered / Unauthorized / error）
 #   4b) tunnel 网络 → origin（nginx:80 / frontend:80）
+#   4c) 隧道网络内实测 → Cloudflare edge 连通性（复现 1033 根因：
+#       host 上 nc 通但容器内 cloudflared TLS 握手 i/o timeout 时看这节）
 #   5) Logto → admin OIDC 容器内回环（Admin 登录 500 常见原因）
 #   6) API 后端 app/app2: 容器状态、nginx→app upstream 可达性、启动日志与生效配置
 # ==============================================================================
@@ -247,6 +249,78 @@ else
 fi
 
 echo
+echo "=== 4c. 隧道网络内实测 → Cloudflare edge 连通性（复现 1033 根因）==="
+# 背景：host 上 nc -vz 通不代表 cloudflared 通——
+#   · nc -vz 只测 TCP connect，cloudflared 还要 TLS 握手（数据被 DPI/防火墙掐 → i/o timeout）
+#   · nc -vzu 的 UDP "succeed" 无意义（UDP 无连接，发出去即报成功）
+#   · Docker 容器内 DNS 解析的 edge IP 可能与 host 不同，cloudflared 轮换可能撞上被封 IP
+# 因此本段用临时 alpine 挂到与 tunnel 相同的 docker 网络，复现容器视角的真实链路。
+EDGE_HOST="${EDGE_HOST:-region1.v2.argotunnel.com}"
+EDGE_PORT=7844
+PROBE_IMAGE="${PROBE_IMAGE:-docker.m.daocloud.io/library/alpine:3.20}"
+edge_probe() {
+  # edge_probe net cmd...  → 在 tunnel 同一网络里执行探测，返回退出码
+  local net="$1"; shift
+  docker run --rm --network "$net" "$PROBE_IMAGE" sh -c "$*" 2>/dev/null || true
+}
+mapfile -t TUNNEL_NAMES < <(docker ps -a --format '{{.Names}}' | grep -iE 'tunnel|cloudflare' || true)
+if [[ ${#TUNNEL_NAMES[@]} -eq 0 ]]; then
+  info "无 tunnel 容器可测"
+else
+  for name in "${TUNNEL_NAMES[@]}"; do
+    echo "  ---- $name ----"
+    net=$(docker inspect "$name" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | awk '{print $1}')
+    if [[ -z "$net" ]]; then
+      bad "$name 无法获取 docker 网络，跳过"
+      continue
+    fi
+
+    # 4c-1) 容器内 DNS 解析 vs host（edge IP 可能不同 → cloudflared 撞上被封 IP）
+    host_ip=$(getent ahostsv4 "$EDGE_HOST" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ')
+    ctr_ip=$(edge_probe "$net" "getent ahostsv4 $EDGE_HOST 2>/dev/null | awk '{print \$1}' | sort -u | tr '\n' ' '")
+    info "host 解析 $EDGE_HOST → ${host_ip:-失败}"
+    info "容器内解析 $EDGE_HOST → ${ctr_ip:-失败}"
+    if [[ -n "$host_ip" && "$host_ip" == "$ctr_ip" ]]; then
+      ok "host 与容器内解析的 edge IP 一致"
+    else
+      bad "host 与容器内解析的 edge IP 不一致（cloudflared 用的可能是被拦的那组 IP）"
+    fi
+
+    # 4c-2) TCP connect（容器内真实路径，非 host）
+    if edge_probe "$net" "nc -zv -w 5 $EDGE_HOST $EDGE_PORT >/dev/null 2>&1"; then
+      ok "容器内 TCP connect $EDGE_HOST:$EDGE_PORT 成功"
+    else
+      bad "容器内 TCP connect $EDGE_HOST:$EDGE_PORT 失败（出站 7844 被拦 → 1033）"
+    fi
+
+    # 4c-3) TCP 能连 ≠ 数据能过：发数据并等回包（复现 TLS 握手 i/o timeout）
+    if edge_probe "$net" "echo probe | nc -w 5 $EDGE_HOST $EDGE_PORT >/dev/null 2>&1"; then
+      ok "TCP 数据可双向回环（握手阶段不会 i/o timeout）"
+    else
+      bad "TCP 能连但数据/回包超时（典型 DPI/防火墙按内容掐流量 → cloudflared TLS 握手 i/o timeout）"
+    fi
+
+    # 4c-4) TLS 握手真实测（alpine 无 openssl，先 apk 装，装不上则提示）
+    tls_out=$(edge_probe "$net" "apk add --no-cache openssl >/dev/null 2>&1 && echo | timeout 6 openssl s_client -connect $EDGE_HOST:$EDGE_PORT 2>&1 | grep -oE 'CONNECTED|verify error|SSL handshake has read' | sort -u | tr '\n' ' '")
+    if [[ -z "$tls_out" ]]; then
+      info "TLS 探测: 无法安装 openssl 或无输出（apk 网络也不通时请关注 §4c-3 结论）"
+    elif echo "$tls_out" | grep -q 'CONNECTED'; then
+      ok "TLS 握手 CONNECTED（网络链路对 cloudflared 协议可达）"
+    else
+      bad "TLS 握手未 CONNECTED（${tls_out:-无输出}）→ 与 cloudflared i/o timeout 相符"
+    fi
+
+    # 4c-5) 容器内是否有残留代理变量（会让 cloudflared 走死代理/不走直连）
+    prox=$(docker inspect "$name" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -iE '^(HTTP|HTTPS|ALL|NO)_PROXY=' || true)
+    if [[ -n "$prox" ]]; then
+      bad "$name 容器内有代理变量: $(echo "$prox" | tr '\n' ' ')"
+    else
+      ok "$name 无代理变量"
+    fi
+  done
+fi
+
+echo
 echo "=== 5. Logto → admin OIDC 容器内回环（Admin 登不进关键）==="
 LOGTO=$(docker ps --format '{{.Names}}' | grep -E 'logto' | grep -v postgres | head -1 || true)
 NGINX=$(docker ps --format '{{.Names}}' | grep -E 'nginx' | grep -ivE 'effort|stag' | head -1 || true)
@@ -343,6 +417,12 @@ echo
 echo "=== 7. 判读提示 ==="
 cat <<EOF
   - 公网 530 / Error 1033：隧道断了。看 §1 容器是否 Up、§1 是否官方 latest、§4 有无 Registered。
+  - §4c 是 1033 核心：TCP connect OK 但数据回环/TLS 握手 FAIL = 防火墙/DPI 掐数据，不是镜像问题。
+      · §4c-1 DNS 不一致：cloudflared 轮换到被封的 edge IP（198.41.x.x 国内常部分不通）。
+      · §4c-3 数据超时：TCP 通但发数据被掐（TLS 握手 i/o timeout 同源）。
+      · §4c-4 TLS 未 CONNECTED：链路对 cloudflared 协议不可达，改网络或换边缘节点。
+      · §4c-5 有代理变量：清掉再 recreate；无则忽略。
+      · 修复顺序：先清代理 → 强制 http2 协议（绕 QUIC/UDP）→ 放行出站 7844/443 → 换可用 edge IP。
   - 公网 502：隧道在，origin 不通。看 §2 本机 health、§4b tunnel 网络 → nginx/frontend。
   - 公网 000：DNS。看 §3b；ET 需 CNAME → *.cfargotunnel.com（或橙云 A）。
   - cloudflared 请用 docker.io/cloudflare/cloudflared:latest；国内镜像常缺新 tag，会一直 1033。
