@@ -163,7 +163,9 @@ services:
     image: ${CLOUDFLARED_IMAGE_REF:-docker.io/cloudflare/cloudflared:2026.7.3}
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
-    command: tunnel run
+      # Aliyun/CN often blocks or flaky UDP QUIC:7844 → force TCP http2
+      TUNNEL_TRANSPORT_PROTOCOL: ${TUNNEL_TRANSPORT_PROTOCOL:-http2}
+    command: tunnel --protocol ${TUNNEL_TRANSPORT_PROTOCOL:-http2} run
     restart: unless-stopped
     depends_on:
       nginx:

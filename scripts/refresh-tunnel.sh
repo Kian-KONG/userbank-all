@@ -84,9 +84,10 @@ echo "$ver_out" | grep -qE "$MIN_VERSION_REGEX" \
 digest="$(docker image inspect "$IMAGE" --format '{{index .RepoDigests 0}}' 2>/dev/null || echo '(no digest)')"
 echo "  RepoDigest: $digest"
 
-log "Recreate tunnel with --pull never (already pulled) + force-recreate"
+log "Recreate tunnel with --pull never (already pulled) + force-recreate + http2"
 # Pass image via env so compose interpolation matches what we pulled
 CLOUDFLARED_IMAGE_REF="$IMAGE" CF_TUNNEL_TOKEN="$TOKEN" \
+  TUNNEL_TRANSPORT_PROTOCOL="${TUNNEL_TRANSPORT_PROTOCOL:-http2}" \
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --pull never tunnel
 
 log "Wait for running"
