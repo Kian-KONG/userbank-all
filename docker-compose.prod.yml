@@ -159,7 +159,9 @@ services:
 
   tunnel:
     profiles: ["tunnel"]
-    image: ${CLOUDFLARED_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/cloudflare/cloudflared:2026.7.3}
+    # Always prefer official Hub for cloudflared — CN mirrors often lag and keep stale tags
+    # (stale connector → CF Error 1033). Override via CLOUDFLARED_IMAGE_REF if needed.
+    image: ${CLOUDFLARED_IMAGE_REF:-docker.io/cloudflare/cloudflared:latest}
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
     command: tunnel run

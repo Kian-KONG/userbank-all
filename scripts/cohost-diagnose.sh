@@ -20,8 +20,8 @@
 # ==============================================================================
 set -u
 
-# Keep in sync with docker-compose*.yml defaults / .env.example
-EXPECTED_CLOUDFLARED="${EXPECTED_CLOUDFLARED:-2026.7.3}"
+# latest is preferred (official Hub); pin still accepted for rollback.
+EXPECTED_CLOUDFLARED="${EXPECTED_CLOUDFLARED:-latest}"
 
 ok()   { printf '  OK   %s\n' "$*"; }
 bad()  { printf '  FAIL %s\n' "$*"; }
@@ -77,12 +77,14 @@ else
       bad "$n 未稳定运行（$s）→ 1033"
     fi
     if echo "$i" | grep -q 'cloudflared'; then
-      if echo "$i" | grep -q "$EXPECTED_CLOUDFLARED"; then
-        ok "$n 镜像版本含 $EXPECTED_CLOUDFLARED"
-      elif echo "$i" | grep -qE 'cloudflared:(latest|2026\.7\.)'; then
-        info "$n 镜像=$i（未钉死 $EXPECTED_CLOUDFLARED，确认实际 digest/版本）"
+      if echo "$i" | grep -qE 'daocloud|docker\.m\.'; then
+        bad "$n 仍走国内镜像: $i（cloudflared 请用 docker.io/...，国内源常缺新 tag）"
+      elif echo "$i" | grep -qE "cloudflared:(latest|${EXPECTED_CLOUDFLARED})"; then
+        ok "$n 镜像=$i"
+      elif echo "$i" | grep -qE 'cloudflared:2026\.(7|8|9)\.'; then
+        info "$n 镜像=$i（较新 pin，可接受；推荐 latest 自官方 Hub）"
       else
-        bad "$n 镜像过旧或未更新: $i（期望含 $EXPECTED_CLOUDFLARED）— rolling up -d 不会 pull，需 pull + force-recreate"
+        bad "$n 镜像过旧或未更新: $i — 需 docker.io/...:latest 并 pull + force-recreate"
       fi
     fi
   done
@@ -116,13 +118,15 @@ do
     bad "CF_TUNNEL_TOKEN 缺失/占位 → tunnel profile 不会真正连上"
   fi
   if [[ -n "$img" ]]; then
-    if echo "$img" | grep -q "$EXPECTED_CLOUDFLARED"; then
+    if echo "$img" | grep -qE 'daocloud|docker\.m\.'; then
+      bad "CLOUDFLARED_IMAGE_REF 仍走国内源: $img（请改 docker.io/cloudflare/cloudflared:latest）"
+    elif echo "$img" | grep -qE 'cloudflare/cloudflared:(latest|2026\.(7|8|9)\.)'; then
       ok "CLOUDFLARED_IMAGE_REF=$img"
     else
-      bad "CLOUDFLARED_IMAGE_REF 仍钉旧版: $img（应含 $EXPECTED_CLOUDFLARED；会覆盖 compose 默认）"
+      bad "CLOUDFLARED_IMAGE_REF 可疑/过旧: $img（推荐 docker.io/cloudflare/cloudflared:latest）"
     fi
   else
-    info "未设置 CLOUDFLARED_IMAGE_REF（将用 compose 默认 tag）"
+    info "未设置 CLOUDFLARED_IMAGE_REF（将用 compose 默认 docker.io/...:latest）"
   fi
 done
 
@@ -338,9 +342,10 @@ done
 echo
 echo "=== 7. 判读提示 ==="
 cat <<EOF
-  - 公网 530 / Error 1033：隧道断了。看 §1 容器是否 Up、§1 镜像是否含 $EXPECTED_CLOUDFLARED、§4 有无 Registered。
+  - 公网 530 / Error 1033：隧道断了。看 §1 容器是否 Up、§1 是否官方 latest、§4 有无 Registered。
   - 公网 502：隧道在，origin 不通。看 §2 本机 health、§4b tunnel 网络 → nginx/frontend。
   - 公网 000：DNS。看 §3b；ET 需 CNAME → *.cfargotunnel.com（或橙云 A）。
+  - cloudflared 请用 docker.io/cloudflare/cloudflared:latest；国内镜像常缺新 tag，会一直 1033。
   - .env 钉死旧 CLOUDFLARED_IMAGE_REF 会覆盖 compose 默认；改完必须 pull + force-recreate tunnel。
   - rolling 部署旧逻辑只 up -d tunnel 不会换镜像；现脚本已改为 pull + recreate。
   - tunnel 容器数 = 2 且都 Up：不是「互踢」；QUIC timeout 多为短暂断线，容器仍 Up 可忽略。
@@ -351,6 +356,8 @@ cat <<EOF
       www/auth/admin.userbank.tech → http://nginx:80   (UB 隧道)
       efforttracking.online        → http://frontend:80 (ET 隧道，独立 token)
   - 修复示例：
+      # .env / .env.prod:
+      # CLOUDFLARED_IMAGE_REF=docker.io/cloudflare/cloudflared:latest
       docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tunnel pull tunnel
       docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tunnel up -d --no-deps --force-recreate tunnel
 EOF
