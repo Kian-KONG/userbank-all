@@ -63,7 +63,14 @@ docker compose version >/dev/null 2>&1 || die "docker compose plugin required"
 export CLOUDFLARED_IMAGE_REF="$IMAGE"
 export CF_TUNNEL_TOKEN="$TOKEN"
 
-COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" --profile full --profile tunnel)
+# If pin-tunnel-edge.sh already generated an edge IP override, keep applying it.
+EDGE_FILE="docker-compose.edge.yml"
+COMPOSE_FILE_ARGS=(-f "$COMPOSE_FILE")
+if [[ -f "$EDGE_FILE" ]]; then
+  echo "Using edge override: $EDGE_FILE"
+  COMPOSE_FILE_ARGS+=(-f "$EDGE_FILE")
+fi
+COMPOSE=(docker compose --env-file "$ENV_FILE" "${COMPOSE_FILE_ARGS[@]}" --profile full --profile tunnel)
 
 log "Removing old tunnel container (if any)"
 "${COMPOSE[@]}" rm -f tunnel 2>/dev/null || true

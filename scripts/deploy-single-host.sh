@@ -249,6 +249,11 @@ build_profile_args
 validate_logto_env
 
 compose_args=(--env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+# If pin-tunnel-edge.sh generated an edge IP override, keep applying it.
+if [[ -f "docker-compose.edge.yml" ]]; then
+  echo "Using edge IP override: docker-compose.edge.yml"
+  compose_args+=(-f "docker-compose.edge.yml")
+fi
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   if [[ -z "${VITE_LOGTO_ENDPOINT:-}" ]]; then
     if [[ -n "${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-}}" ]]; then

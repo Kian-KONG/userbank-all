@@ -7,6 +7,7 @@ minio_data/
 .env.local
 .env.staging
 .env.prod
+docker-compose.edge.yml
 k8s/base/secrets.yaml
 *.log
 .DS_Store
