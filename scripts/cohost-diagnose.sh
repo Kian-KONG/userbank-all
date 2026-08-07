@@ -8,39 +8,123 @@
 #   bash /tmp/cohost-diagnose.sh
 #
 # 检查项:
-#   1) 所有 tunnel/cloudflare 容器（期望同机 UB+ET 时为 2 个 running）
+#   1) 所有 tunnel/cloudflare 容器 + cloudflared 镜像版本是否过旧
+#   1b) .env 里 CF_TUNNEL_TOKEN / CLOUDFLARED_IMAGE_REF（不打印 token）
 #   2) 本机 origin: UB :80 / ET :8090 :3101
-#   3) 公网抽检（经 Cloudflare）
-#   4) 各 tunnel 容器错误日志
+#   3) 公网抽检（区分 1033/530 隧道断、502 origin 不通、000 DNS）
+#   3b) DNS（UB + ET）
+#   4) tunnel 连接态日志（Registered / Unauthorized / error）
+#   4b) tunnel 网络 → origin（nginx:80 / frontend:80）
 #   5) Logto → admin OIDC 容器内回环（Admin 登录 500 常见原因）
 #   6) API 后端 app/app2: 容器状态、nginx→app upstream 可达性、启动日志与生效配置
-#      （:80/healthz OK 但 /api/health FAIL 时，登录失败的根因在 app/app2）
 # ==============================================================================
 set -u
+
+# Keep in sync with docker-compose*.yml defaults / .env.example
+EXPECTED_CLOUDFLARED="${EXPECTED_CLOUDFLARED:-2026.7.3}"
 
 ok()   { printf '  OK   %s\n' "$*"; }
 bad()  { printf '  FAIL %s\n' "$*"; }
 info() { printf '  --   %s\n' "$*"; }
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+UB_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+env_get() {
+  # env_get KEY file → value (last match), empty if missing
+  local key="$1" file="$2"
+  [[ -f "$file" ]] || return 0
+  grep -E "^${key}=" "$file" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' || true
+}
+
+check_dns() {
+  local host="$1"
+  if command -v dig >/dev/null 2>&1; then
+    local cname a
+    cname=$(dig +short "$host" CNAME 2>/dev/null | head -1)
+    a=$(dig +short "$host" A 2>/dev/null | head -3 | tr '\n' ' ')
+    if [[ -n "$cname" ]]; then
+      ok "$host CNAME $cname"
+      echo "$cname" | grep -q 'cfargotunnel.com' && ok "$host 指向 Cloudflare Tunnel" \
+        || info "$host CNAME 不是 *.cfargotunnel.com（橙云 A 也可能正常，请对照 Zero Trust）"
+    elif [[ -n "$a" ]]; then
+      info "$host A $a（橙云代理常见；隧道场景更常见 CNAME → *.cfargotunnel.com）"
+    else
+      bad "$host 无法解析（DNS 未配置/未生效）— 公网会是 000"
+    fi
+  else
+    getent hosts "$host" >/dev/null 2>&1 && ok "$host getent 可解析" || bad "$host 无法解析"
+  fi
+}
+
 echo "========================================"
 echo " Cohost diagnose  $(date -Is 2>/dev/null || date)"
 echo " host=$(hostname)  arch=$(uname -m)"
+echo " expected cloudflared: $EXPECTED_CLOUDFLARED"
 echo "========================================"
 
 echo
 echo "=== 1. Tunnel / cloudflared 容器 ==="
 mapfile -t TUNNEL_LINES < <(docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}' 2>/dev/null | grep -iE 'tunnel|cloudflare' || true)
 if [[ ${#TUNNEL_LINES[@]} -eq 0 ]]; then
-  bad "没有任何 tunnel/cloudflare 容器"
+  bad "没有任何 tunnel/cloudflare 容器 → 公网典型 Error 1033 / HTTP 530"
 else
   printf '  %-36s %-28s %s\n' NAME STATUS IMAGE
   for line in "${TUNNEL_LINES[@]}"; do
     IFS=$'\t' read -r n s i <<<"$line"
     printf '  %-36s %-28s %s\n' "$n" "$s" "$i"
+    if echo "$s" | grep -qiE 'exit|restarting|dead|created'; then
+      bad "$n 未稳定运行（$s）→ 1033"
+    fi
+    if echo "$i" | grep -q 'cloudflared'; then
+      if echo "$i" | grep -q "$EXPECTED_CLOUDFLARED"; then
+        ok "$n 镜像版本含 $EXPECTED_CLOUDFLARED"
+      elif echo "$i" | grep -qE 'cloudflared:(latest|2026\.7\.)'; then
+        info "$n 镜像=$i（未钉死 $EXPECTED_CLOUDFLARED，确认实际 digest/版本）"
+      else
+        bad "$n 镜像过旧或未更新: $i（期望含 $EXPECTED_CLOUDFLARED）— rolling up -d 不会 pull，需 pull + force-recreate"
+      fi
+    fi
   done
   running=$(docker ps --format '{{.Names}}' | grep -iE 'tunnel|cloudflare' | wc -l | tr -d ' ')
   info "running cloudflared-like containers: $running (期望 UB+ET 同机时为 2)"
+  if [[ "$running" -eq 0 ]]; then
+    bad "0 个 running tunnel → 公网 Error 1033"
+  fi
 fi
+
+echo
+echo "=== 1b. .env token / cloudflared 钉死版本（不打印 token）==="
+for f in \
+  "$UB_ROOT/.env.prod" \
+  "$UB_ROOT/.env" \
+  "$(cd "$UB_ROOT/../EffortTracking" 2>/dev/null && pwd)/.env" \
+  "$(cd "$UB_ROOT/../../EffortTracking" 2>/dev/null && pwd)/.env"
+do
+  [[ -n "$f" && -f "$f" ]] || continue
+  # de-dupe if paths resolve the same
+  real="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
+  case " ${seen_env:-} " in *" $real "*) continue ;; esac
+  seen_env="${seen_env:-} $real"
+
+  token="$(env_get CF_TUNNEL_TOKEN "$f")"
+  img="$(env_get CLOUDFLARED_IMAGE_REF "$f")"
+  echo "  file: $real"
+  if [[ -n "$token" && "$token" != "<your-cloudflare-tunnel-token>" ]]; then
+    ok "CF_TUNNEL_TOKEN 已设置 (len=${#token})"
+  else
+    bad "CF_TUNNEL_TOKEN 缺失/占位 → tunnel profile 不会真正连上"
+  fi
+  if [[ -n "$img" ]]; then
+    if echo "$img" | grep -q "$EXPECTED_CLOUDFLARED"; then
+      ok "CLOUDFLARED_IMAGE_REF=$img"
+    else
+      bad "CLOUDFLARED_IMAGE_REF 仍钉旧版: $img（应含 $EXPECTED_CLOUDFLARED；会覆盖 compose 默认）"
+    fi
+  else
+    info "未设置 CLOUDFLARED_IMAGE_REF（将用 compose 默认 tag）"
+  fi
+done
 
 echo
 echo "=== 2. 本机 origin ==="
@@ -61,16 +145,26 @@ if curl -sf --max-time 3 http://127.0.0.1:3101/health >/dev/null; then ok "ET  :
 echo
 echo "=== 3. 公网抽检（经 Cloudflare）==="
 # admin /console/welcome 常 302 → /console，属正常
+# 530 ≈ Error 1033（隧道断）；502 ≈ 隧道在但 origin 不通；000 ≈ DNS/网络
 check_http() {
   local url="$1"
   local expect="$2" # e.g. 200 or 200|302
-  local code
-  code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 "$url" 2>/dev/null || echo 000)
+  local code body hint=""
+  body=$(mktemp)
+  code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 12 "$url" 2>/dev/null || echo 000)
   if echo "|$expect|" | grep -q "|$code|"; then
     ok "$code  $url"
   else
-    bad "$code  $url (expect $expect)"
+    if [[ "$code" == "530" ]] || grep -q 'Error 1033\|Cloudflare Tunnel error' "$body" 2>/dev/null; then
+      hint=" → Error 1033：cloudflared 未连上（容器挂了/未 pull 新镜像/token 无效）"
+    elif [[ "$code" == "502" ]]; then
+      hint=" → 502：隧道边沿可达，但 origin（nginx/frontend）不可达或 hostname 配错"
+    elif [[ "$code" == "000" ]]; then
+      hint=" → 000：DNS 解析失败或出网不通"
+    fi
+    bad "$code  $url (expect $expect)$hint"
   fi
+  rm -f "$body"
 }
 check_http https://www.userbank.tech/healthz 200
 check_http https://www.userbank.tech/api/health 200
@@ -80,33 +174,72 @@ check_http https://admin.userbank.tech/console '200|302'
 check_http https://efforttracking.online/health 200
 
 echo
-echo "=== 3b. efforttracking.online DNS ==="
-if command -v dig >/dev/null 2>&1; then
-  cname=$(dig +short efforttracking.online CNAME 2>/dev/null | head -1)
-  a=$(dig +short efforttracking.online A 2>/dev/null | head -3 | tr '\n' ' ')
-  if [[ -n "$cname" ]]; then
-    ok "CNAME $cname"
-    echo "$cname" | grep -q 'cfargotunnel.com' && ok "指向 Cloudflare Tunnel" || info "CNAME 不是 *.cfargotunnel.com，请确认是否 ET 那条隧道"
-  elif [[ -n "$a" ]]; then
-    info "A $a（橙云代理时通常应是 CNAME → <tunnel-id>.cfargotunnel.com）"
-  else
-    bad "efforttracking.online 无法解析（DNS 未配置或未生效）— 这是 ET 公网 000 的主因"
-  fi
-else
-  getent hosts efforttracking.online >/dev/null 2>&1 && ok "getent 可解析" || bad "efforttracking.online 无法解析"
-fi
+echo "=== 3b. DNS ==="
+check_dns www.userbank.tech
+check_dns auth.userbank.tech
+check_dns efforttracking.online
 
 echo
-echo "=== 4. 各 tunnel 容器最近错误日志 ==="
+echo "=== 4. 各 tunnel 连接态 / 错误日志 ==="
 mapfile -t TUNNEL_NAMES < <(docker ps -a --format '{{.Names}}' | grep -iE 'tunnel|cloudflare' || true)
 if [[ ${#TUNNEL_NAMES[@]} -eq 0 ]]; then
   info "无 tunnel 容器可查日志"
 else
   for name in "${TUNNEL_NAMES[@]}"; do
     echo "  ---- $name ----"
-    docker logs --tail 80 "$name" 2>&1 | grep -iE 'error|fail|panic|unable|refused|unregistered' | tail -20 \
-      || echo "  (无匹配 error/fail 行；完整日志: docker logs --tail 100 $name)"
+    logs=$(docker logs --tail 120 "$name" 2>&1 || true)
+    if echo "$logs" | grep -qiE 'Registered tunnel connection|Connected to the edge'; then
+      ok "$name 近期有 Registered/Connected（隧道已连上边沿）"
+    else
+      bad "$name 近期未见 Registered tunnel connection（未连上 → 1033）"
+    fi
+    if echo "$logs" | grep -qiE 'unauthorized|invalid token|token is invalid'; then
+      bad "$name token 无效/过期 — 到 Zero Trust 重新复制 Install token"
+    fi
+    errs=$(echo "$logs" | grep -iE 'error|fail|panic|unable|refused|unregistered|unauthorized' | tail -20)
+    if [[ -n "$errs" ]]; then
+      echo "$errs"
+    else
+      echo "  (无匹配 error/fail 行；完整日志: docker logs --tail 100 $name)"
+    fi
   done
+fi
+
+echo
+echo "=== 4b. tunnel 网络 → origin ==="
+# UB: tunnel 与 nginx 同 compose 网络，服务名 nginx
+# ET: container_name=effort-tracking-tunnel，origin=frontend:80
+NGINX=$(docker ps --format '{{.Names}}' | grep -E 'nginx' | grep -ivE 'effort|stag' | head -1 || true)
+ET_TUNNEL=$(docker ps --format '{{.Names}}' | grep -E 'effort-tracking-tunnel' | head -1 || true)
+UB_TUNNEL=$(docker ps --format '{{.Names}}' | grep -iE 'tunnel|cloudflare' | grep -ivE 'effort' | head -1 || true)
+
+if [[ -n "${UB_TUNNEL:-}" && -n "${NGINX:-}" ]]; then
+  # cloudflared 镜像多为 distroless，无 wget；用临时 alpine 挂到同一网络探测
+  net=$(docker inspect "$UB_TUNNEL" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | awk '{print $1}')
+  if [[ -n "$net" ]]; then
+    probe="${PROBE_IMAGE:-docker.m.daocloud.io/library/alpine:3.20}"
+    if docker run --rm --network "$net" "$probe" wget -qO- "http://nginx:80/healthz" >/dev/null 2>&1; then
+      ok "UB tunnel 网络 → nginx:80/healthz"
+    else
+      bad "UB tunnel 网络不可达 nginx:80/healthz（公网易 502；或探测镜像 $probe 拉不到）"
+    fi
+  fi
+else
+  info "跳过 UB tunnel→nginx 探测（缺 tunnel 或 nginx 容器）"
+fi
+
+if [[ -n "${ET_TUNNEL:-}" ]]; then
+  net=$(docker inspect "$ET_TUNNEL" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null | awk '{print $1}')
+  if [[ -n "$net" ]]; then
+    probe="${PROBE_IMAGE:-docker.m.daocloud.io/library/alpine:3.20}"
+    if docker run --rm --network "$net" "$probe" wget -qO- "http://frontend:80/health" >/dev/null 2>&1; then
+      ok "ET tunnel 网络 → frontend:80/health"
+    else
+      bad "ET tunnel 网络不可达 frontend:80/health（公网易 502；Public Hostname 应为 http://frontend:80）"
+    fi
+  fi
+else
+  info "跳过 ET tunnel→frontend 探测（无 effort-tracking-tunnel）"
 fi
 
 echo
@@ -204,18 +337,22 @@ done
 
 echo
 echo "=== 7. 判读提示 ==="
-cat <<'EOF'
+cat <<EOF
+  - 公网 530 / Error 1033：隧道断了。看 §1 容器是否 Up、§1 镜像是否含 $EXPECTED_CLOUDFLARED、§4 有无 Registered。
+  - 公网 502：隧道在，origin 不通。看 §2 本机 health、§4b tunnel 网络 → nginx/frontend。
+  - 公网 000：DNS。看 §3b；ET 需 CNAME → *.cfargotunnel.com（或橙云 A）。
+  - .env 钉死旧 CLOUDFLARED_IMAGE_REF 会覆盖 compose 默认；改完必须 pull + force-recreate tunnel。
+  - rolling 部署旧逻辑只 up -d tunnel 不会换镜像；现脚本已改为 pull + recreate。
   - tunnel 容器数 = 2 且都 Up：不是「互踢」；QUIC timeout 多为短暂断线，容器仍 Up 可忽略。
-  - 本机 UB /healthz OK 但 /api/health FAIL：app/app2 未运行或崩了，看第 6 节状态与日志（登录失败主因）。
-  - 第 6b 节 nginx 内不可达 app/app2：app/app2 与 nginx 不在同一网络，或容器崩了。
-  - 本机 UB /api 需带 Host: www.userbank.tech（脚本已带）；裸 curl 127.0.0.1 会误打到 auth 块。
-  - admin /console/welcome → 302 /console 属正常，不是故障。
-  - Logto 回环 OK 时，Admin 登不进请看浏览器 Network 具体失败 API（非 nginx 别名问题）。
-  - efforttracking.online 无法解析：在 Cloudflare DNS 为该域名加橙云 CNAME → ET 隧道 <id>.cfargotunnel.com，
-    且 Zero Trust 该隧道 Public Hostname → http://frontend:80。
+  - 本机 UB /healthz OK 但 /api/health FAIL：app/app2 未运行或崩了，看第 6 节。
+  - 本机 UB /api 需带 Host: www.userbank.tech（脚本已带）。
+  - admin /console/welcome → 302 /console 属正常。
   - 期望 Hostname：
       www/auth/admin.userbank.tech → http://nginx:80   (UB 隧道)
       efforttracking.online        → http://frontend:80 (ET 隧道，独立 token)
+  - 修复示例：
+      docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tunnel pull tunnel
+      docker compose --env-file .env.prod -f docker-compose.prod.yml --profile tunnel up -d --no-deps --force-recreate tunnel
 EOF
 
 echo
