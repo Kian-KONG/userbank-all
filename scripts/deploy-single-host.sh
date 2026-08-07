@@ -19,8 +19,8 @@ DEPLOY_CLEAN="${DEPLOY_CLEAN:-}"
 FORCE_RECREATE="${FORCE_RECREATE:-}"
 # Remove local app/web images before build (forces fresh image layers).
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
-# auto = start tunnel when CF_TUNNEL_TOKEN is set; 1 = force; 0 = disable
-ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
+# Skip final nginx/api HTTP health gates (useful when only refreshing tunnel).
+SKIP_HEALTH_GATES="${SKIP_HEALTH_GATES:-0}"
 
 if [[ "$ROLLING_UPDATE" == "1" ]]; then
   : "${DEPLOY_CLEAN:=0}"
@@ -113,11 +113,21 @@ validate_logto_env() {
 wait_http() {
   local url="$1"
   local timeout_seconds="$2"
+  local host_header="${3:-}"
   local started_at now
+  local curl_args=(-fsS --max-time 3)
   started_at="$(date +%s)"
 
+  # nginx routes by server_name — bare 127.0.0.1 without Host often misses www and looks "down".
+  if [[ -z "$host_header" && "$url" == http://127.0.0.1* ]]; then
+    host_header="${CANONICAL_HOST:-www.userbank.tech}"
+  fi
+  if [[ -n "$host_header" ]]; then
+    curl_args+=(-H "Host: $host_header")
+  fi
+
   while true; do
-    if curl -fsS "$url" >/dev/null 2>&1; then
+    if curl "${curl_args[@]}" "$url" >/dev/null 2>&1; then
       return 0
     fi
 
@@ -356,18 +366,22 @@ if [[ "$DEPLOY_PROFILE" == "full" && "${SKIP_INIT_LOGTO:-0}" != "1" ]]; then
   LOGTO_DB_PASSWORD="${LOGTO_DB_PASSWORD:-${DB_PASSWORD:-}}" bash seed/init-logto.sh
 fi
 
-echo "Waiting for reverse proxy health gate..."
-if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/healthz" 180; then
-  echo "nginx health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=80 nginx app app2 web logto
-  exit 1
-fi
+if [[ "${SKIP_HEALTH_GATES}" == "1" ]]; then
+  echo "Skipping reverse proxy / API health gates (SKIP_HEALTH_GATES=1)"
+else
+  echo "Waiting for reverse proxy health gate..."
+  if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/healthz" 60; then
+    echo "nginx health gate failed (timeout 60s)" >&2
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=80 nginx app app2 web logto
+    exit 1
+  fi
 
-echo "Waiting for API health gate..."
-if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 180; then
-  echo "api health gate failed (timeout 180s)" >&2
-  docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app app2
-  exit 1
+  echo "Waiting for API health gate..."
+  if ! wait_http "http://127.0.0.1:${NGINX_HTTP_PORT:-80}/api/health" 60; then
+    echo "api health gate failed (timeout 60s)" >&2
+    docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" logs --tail=120 app app2
+    exit 1
+  fi
 fi
 
 if should_enable_tunnel; then
