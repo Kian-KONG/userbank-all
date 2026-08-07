@@ -159,7 +159,7 @@ services:
 
   tunnel:
     profiles: ["tunnel"]
-    image: ${CLOUDFLARED_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/cloudflare/cloudflared:2026.5.0}
+    image: ${CLOUDFLARED_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/cloudflare/cloudflared:2026.7.3}
     environment:
       TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
     command: tunnel run
