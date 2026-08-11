@@ -86,9 +86,13 @@ services:
       HOST: 0.0.0.0
       PORT: 8760
       VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
-      EMBED_BACKEND: ${EMBED_BACKEND:-llama_cpp}
-      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B-Q8_0.gguf}
-      RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
+      EMBED_BACKEND: ${EMBED_BACKEND:-candle}
+      EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B}
+      EMBED_MODEL_ID: ${EMBED_MODEL_ID:-Qwen/Qwen3-Embedding-0.6B}
+      RERANKER_API_URL: ${RERANKER_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/rerank}
+      RERANKER_API_KEY: ${RERANKER_API_KEY:-}
+      RERANKER_MODEL: ${RERANKER_MODEL:-qwen3-rerank}
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
     volumes:

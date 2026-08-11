@@ -20,10 +20,8 @@ Index content via SSH / rag `/api/v1/index/*`.
 
 ```bash
 cd userbank-api
-mkdir -p models
-./scripts/download-embed-model.sh modelscope   # ~640MB GGUF into ./models or ~/models
-
-# Optional: place reranker GGUF next to it as Qwen3-Reranker-0.6B.Q8_0.gguf
+# Candle needs HF safetensors (~1.2GB), not the old GGUF:
+./scripts/download-embed-model.sh modelscope   # -> ~/models/Qwen3-Embedding-0.6B
 
 docker compose -f docker-compose.infra.yml --profile rag up -d --build
 curl -fsS http://127.0.0.1:8760/health/ready
@@ -37,7 +35,9 @@ RAG_SERVICE_URL=http://127.0.0.1:8760
 RAG_INTERNAL_SECRET=          # must match userbank-rag if set
 ```
 
-Or bare-metal RAG (Qdrant from compose, API/RAG on host): see `../userbank-rag/README.md`.
+Bare-metal RAG on Mac (Metal): see `../userbank-rag/README.md`
+(`EMBED_BACKEND=candle`, `EMBED_MODEL_PATH=~/models/Qwen3-Embedding-0.6B`,
+cloud `RERANKER_API_*` for Bosch rerank).
 
 ---
 
@@ -48,8 +48,12 @@ Or bare-metal RAG (Qdrant from compose, API/RAG on host): see `../userbank-rag/R
 ```bash
 RAG_SERVICE_URL=http://userbank-rag:8760
 RAG_INTERNAL_SECRET=<same-as-rag-container>
-# models on host, mounted into userbank-rag:
+# On the host, download once then bind-mount:
+#   EMBED_MODEL_DIR=./models bash ../userbank-rag/scripts/download-embed-model.sh
 # EMBED_MODEL_HOST_PATH=./models
+# EMBED_BACKEND=candle
+# EMBED_DEVICE=cpu
+# EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B
 ```
 
 Deploy:
