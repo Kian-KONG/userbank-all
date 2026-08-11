@@ -89,7 +89,9 @@ Manual Cloudflare Zero Trust steps:
 
 Hong Kong edge:
   git clone …/userbank-edge-hk && cd userbank-edge-hk
-  cp .env.example .env   # CF_TUNNEL_TOKEN (reuse) + ORIGIN_WG_IP=${ORIGIN_WG_IP}
+  cp .env.example .env
+  # CF_TUNNEL_TOKEN_USERBANK=<this app's token>  (Effort uses CF_TUNNEL_TOKEN_EFFORT)
+  # ORIGIN_WG_IP=${ORIGIN_WG_IP}
   # WireGuard up both sides, then:
   ./scripts/check-origin.sh && ./scripts/up.sh
 
