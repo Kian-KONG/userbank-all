@@ -80,10 +80,11 @@ Notes:
 - Default deploy is a **rolling update** (`ROLLING_UPDATE=1`): recreates `app2` → `app` → nginx → `web` while postgres/logto stay up. No new secrets required in `.env.prod`.
 - Escape hatch (full downtime recreate): `ROLLING_UPDATE=0 DEPLOY_CLEAN=1 bash scripts/deploy-single-host.sh`
 - Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `app2`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
-- When `CF_TUNNEL_TOKEN` is set in `.env.prod`, it also starts profile `tunnel` (Cloudflare Tunnel → `nginx:80`).
+- **Production edge (recommended):** run Cloudflare Tunnel on the Hong Kong host via sibling repo `userbank-edge-hk` (WireGuard → this host's `nginx:80`). Set `ENABLE_TUNNEL=0` in `.env.prod`.
+- Legacy same-host tunnel: when `ENABLE_TUNNEL=auto` and `CF_TUNNEL_TOKEN` is set, profile `tunnel` starts on this host (`Cloudflare Tunnel → nginx:80`). Prefer HK edge instead if mainland→CF is unstable.
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
-- It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when enabled.
+- It blocks until reverse proxy and `/api/health` are reachable, and verifies tunnel → nginx when the local tunnel profile is enabled.
 - Prefer `npm run deploy:single-host` over raw `docker compose ... up -d` (the script also loads build overrides and health gates).
 - Canonical production host is `https://www.userbank.tech`. Bare `userbank.tech` is 301-redirected at nginx; also add a Cloudflare **Bulk Redirect** (`userbank.tech/*` → `https://www.userbank.tech/$1`).
 - Logto runs on dedicated subdomains (recommended): `https://auth.userbank.tech` (Experience/OIDC) and `https://admin.userbank.tech` (Admin Console). See **Cloudflare + subdomain setup** below.
@@ -119,10 +120,22 @@ For digest locking, replace image tags in `.env.prod` with `@sha256:<digest>` re
 
 ### Cloudflare + subdomain setup
 
-Traffic path:
+Traffic path (recommended — HK edge):
 
 ```text
-Internet → Cloudflare Tunnel → nginx:80
+Internet → Cloudflare → cloudflared (HK, userbank-edge-hk)
+  → WireGuard → mainland nginx:80
+    auth.userbank.tech  → logto:3001
+    admin.userbank.tech → logto:3002
+    www.userbank.tech   → web:80 + /api → app:3000
+```
+
+See `../userbank-edge-hk/README.md` for WireGuard templates and `./scripts/up.sh`.
+
+Legacy same-host path:
+
+```text
+Internet → Cloudflare Tunnel (this host) → nginx:80
   auth.userbank.tech  → logto:3001
   admin.userbank.tech → logto:3002
   www.userbank.tech   → web:80 + /api → app:3000
