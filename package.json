@@ -12,12 +12,9 @@
     "deploy:single-host": "bash scripts/deploy-single-host.sh",
     "deploy:single-host:image": "BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
     "deploy:cloud": "DEPLOY_PROFILE=cloud BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
-<<<<<<< HEAD
     "diagnose": "bash scripts/cohost-diagnose.sh",
     "tunnel:refresh": "bash scripts/refresh-tunnel.sh",
-=======
     "cutover:hk-edge": "bash scripts/cutover-hk-edge.sh",
->>>>>>> ea30273 (Add HK edge cutover script without rebuilding the app stack.)
     "lint": "tsc --noEmit",
     "test": "tsx --test test/**/*.test.ts",
     "migrate": "npx tsx src/migrate.ts",
