@@ -13,6 +13,9 @@ use tokenizers::Tokenizer;
 
 struct CandleInner {
     filenames: Vec<PathBuf>,
+    /// Official Qwen3-Embedding safetensors omit the `model.` prefix that
+    /// candle-transformers::models::qwen3 expects (`model.embed_tokens` …).
+    strip_model_prefix: bool,
     config: Qwen3Config,
     tokenizer: Tokenizer,
     device: Device,
@@ -65,13 +68,11 @@ impl CandleEmbedder {
             DType::F32
         };
         let filenames = safetensor_files(&model_dir)?;
+        let strip_model_prefix = weights_need_model_prefix_strip(&filenames)?;
 
         // Validate weights load once at startup.
         {
-            let vb = unsafe {
-                VarBuilder::from_mmaped_safetensors(&filenames, dtype, &device)
-                    .map_err(|e| RagError::msg(format!("load safetensors: {e}")))?
-            };
+            let vb = load_var_builder(&filenames, dtype, &device, strip_model_prefix)?;
             let _ = Qwen3Model::new(&config, vb)
                 .map_err(|e| RagError::msg(format!("build Qwen3 model: {e}")))?;
         }
@@ -79,6 +80,7 @@ impl CandleEmbedder {
         Ok(Self {
             inner: Arc::new(CandleInner {
                 filenames,
+                strip_model_prefix,
                 max_seq_len: settings
                     .embed_max_seq_len
                     .min(config.max_position_embeddings),
@@ -94,10 +96,12 @@ impl CandleEmbedder {
     }
 
     fn build_model(inner: &CandleInner) -> RagResult<Qwen3Model> {
-        let vb = unsafe {
-            VarBuilder::from_mmaped_safetensors(&inner.filenames, inner.dtype, &inner.device)
-                .map_err(|e| RagError::msg(format!("load safetensors: {e}")))?
-        };
+        let vb = load_var_builder(
+            &inner.filenames,
+            inner.dtype,
+            &inner.device,
+            inner.strip_model_prefix,
+        )?;
         Qwen3Model::new(&inner.config, vb).map_err(|e| RagError::msg(format!("build model: {e}")))
     }
 
@@ -250,6 +254,60 @@ fn resolve_model_dir(settings: &Settings) -> RagResult<PathBuf> {
         )));
     }
     Ok(dir)
+}
+
+fn load_var_builder<'a>(
+    filenames: &'a [PathBuf],
+    dtype: DType,
+    device: &Device,
+    strip_model_prefix: bool,
+) -> RagResult<VarBuilder<'a>> {
+    let vb = unsafe {
+        VarBuilder::from_mmaped_safetensors(filenames, dtype, device)
+            .map_err(|e| RagError::msg(format!("load safetensors: {e}")))?
+    };
+    if strip_model_prefix {
+        tracing::info!("Candle weights lack model.* prefix; remapping lookups");
+        Ok(vb.rename_f(|name| {
+            name.strip_prefix("model.")
+                .unwrap_or(name)
+                .to_string()
+        }))
+    } else {
+        Ok(vb)
+    }
+}
+
+/// Detect HF snapshots that store `embed_tokens.weight` instead of `model.embed_tokens.weight`.
+fn weights_need_model_prefix_strip(filenames: &[PathBuf]) -> RagResult<bool> {
+    for path in filenames {
+        let mut file = std::fs::File::open(path)
+            .map_err(|e| RagError::msg(format!("open {}: {e}", path.display())))?;
+        use std::io::Read;
+        let mut len_buf = [0u8; 8];
+        file.read_exact(&mut len_buf)
+            .map_err(|e| RagError::msg(format!("read header len {}: {e}", path.display())))?;
+        let header_len = u64::from_le_bytes(len_buf) as usize;
+        if header_len == 0 || header_len > 64 * 1024 * 1024 {
+            continue;
+        }
+        let mut header_bytes = vec![0u8; header_len];
+        file.read_exact(&mut header_bytes)
+            .map_err(|e| RagError::msg(format!("read header {}: {e}", path.display())))?;
+        let header: serde_json::Value = serde_json::from_slice(&header_bytes)
+            .map_err(|e| RagError::msg(format!("parse safetensors header: {e}")))?;
+        let obj = header
+            .as_object()
+            .ok_or_else(|| RagError::msg("safetensors header is not an object"))?;
+        if obj.contains_key("embed_tokens.weight") && !obj.contains_key("model.embed_tokens.weight")
+        {
+            return Ok(true);
+        }
+        if obj.contains_key("model.embed_tokens.weight") {
+            return Ok(false);
+        }
+    }
+    Ok(false)
 }
 
 fn safetensor_files(dir: &Path) -> RagResult<Vec<PathBuf>> {

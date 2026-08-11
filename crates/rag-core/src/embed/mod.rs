@@ -87,7 +87,8 @@ impl EmbeddingService {
         let backend = std::env::var("EMBED_BACKEND").unwrap_or_else(|_| "candle".into());
         let embedder: Arc<dyn Embedder> = match backend.to_ascii_lowercase().as_str() {
             "mock" => Arc::new(MockEmbedder::new(&settings)),
-            "candle" | "" => {
+            "candle" => Arc::new(CandleEmbedder::try_load(&settings).await?),
+            "" => {
                 match CandleEmbedder::try_load(&settings).await {
                     Ok(e) => Arc::new(e),
                     Err(err) => {

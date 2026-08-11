@@ -67,7 +67,7 @@ impl Settings {
                 "https://aigc.bosch.com.cn/llmservice/api/v1/rerank",
             ),
             reranker_api_key: env_string("RERANKER_API_KEY", ""),
-            reranker_model: env_string("RERANKER_MODEL", "qwen3-reranker:0.6b"),
+            reranker_model: env_string("RERANKER_MODEL", "qwen3-rerank"),
             reranker_timeout_secs: env_parse("RERANKER_TIMEOUT_SECS", 120_u64),
 
             llm_api_url: env_string(

@@ -390,9 +390,15 @@ fn point_to_hit(point: qdrant_client::qdrant::ScoredPoint) -> SearchHit {
 
 fn normalize_qdrant_url(url: &str) -> String {
     let trimmed = url.trim().trim_end_matches('/');
-    if trimmed.contains("localhost") {
+    let mut out = if trimmed.contains("localhost") {
         trimmed.replace("localhost", "127.0.0.1")
     } else {
         trimmed.to_string()
+    };
+    // Rust qdrant-client speaks gRPC (default 6334). REST is usually 6333.
+    if out.ends_with(":6333") {
+        out = format!("{}:6334", out.trim_end_matches(":6333"));
+        tracing::warn!("rewrote Qdrant REST :6333 -> gRPC :6334 ({out})");
     }
+    out
 }

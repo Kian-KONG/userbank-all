@@ -72,22 +72,40 @@ impl RerankerService {
             .send()
             .await
             .map_err(|e| RagError::External(format!("rerank request: {e}")))?;
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let text = resp.text().await.unwrap_or_default();
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| RagError::External(format!("rerank body: {e}")))?;
+        if !status.is_success() {
             return Err(RagError::External(format!(
                 "rerank HTTP {status}: {text}"
             )));
         }
-        #[derive(Deserialize)]
-        struct Resp {
-            results: Vec<RerankItem>,
+
+        let value: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|e| RagError::External(format!("rerank decode: {e}; body={text}")))?;
+
+        // Bosch gateway often returns HTTP 200 with {code,msg,data}.
+        if let Some(code) = value.get("code").and_then(|v| v.as_i64()) {
+            if code != 0 && code != 200 {
+                let msg = value
+                    .get("msg")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("rerank failed");
+                return Err(RagError::External(format!("rerank API code={code}: {msg}")));
+            }
         }
-        let parsed: Resp = resp
-            .json()
-            .await
-            .map_err(|e| RagError::External(format!("rerank decode: {e}")))?;
-        let mut results = parsed.results;
+
+        let results_val = value
+            .get("results")
+            .cloned()
+            .or_else(|| value.pointer("/data/results").cloned())
+            .ok_or_else(|| {
+                RagError::External(format!("rerank response missing results: {text}"))
+            })?;
+        let mut results: Vec<RerankItem> = serde_json::from_value(results_val)
+            .map_err(|e| RagError::External(format!("rerank results decode: {e}")))?;
         if let Some(n) = top_n {
             results.truncate(n);
         }
@@ -95,13 +113,23 @@ impl RerankerService {
     }
 
     pub async fn probe(&self) -> RagResult<()> {
-        let results = self
-            .rerank("health check", &["document one".into(), "document two".into()], None, Some(2))
-            .await?;
-        if results.is_empty() {
-            return Err(RagError::External("Rerank probe returned no results".into()));
+        // Soft probe: missing subscription/model should not block /health/ready forever.
+        match self
+            .rerank(
+                "health check",
+                &["document one".into(), "document two".into()],
+                None,
+                Some(2),
+            )
+            .await
+        {
+            Ok(results) if !results.is_empty() => Ok(()),
+            Ok(_) => Err(RagError::External("Rerank probe returned no results".into())),
+            Err(err) => {
+                tracing::warn!("rerank probe failed (retrieve may still work): {err}");
+                Err(err)
+            }
         }
-        Ok(())
     }
 }
 

@@ -1,4 +1,4 @@
-.PHONY: rag-check rag-test rag-up rag-run
+.PHONY: rag-check rag-test rag-up rag-run rag-download-embed
 
 rag-check:
 	cargo check -p userbank-rag
@@ -8,7 +8,10 @@ rag-test:
 
 rag-up:
 	docker compose up -d qdrant
-	@echo "Qdrant on :6333. Run: EMBED_BACKEND=mock cargo run -p userbank-rag"
+	@echo "Qdrant on :6333. Next: make rag-download-embed && make rag-run"
+
+rag-download-embed:
+	bash scripts/download-embed-model.sh $${EMBED_DOWNLOAD_SOURCE:-modelscope}
 
 rag-run:
-	EMBED_BACKEND=$${EMBED_BACKEND:-mock} cargo run -p userbank-rag
+	EMBED_BACKEND=$${EMBED_BACKEND:-candle} cargo run -p userbank-rag
