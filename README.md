@@ -83,6 +83,7 @@ Notes:
 - Escape hatch (full downtime recreate): `ROLLING_UPDATE=0 DEPLOY_CLEAN=1 bash scripts/deploy-single-host.sh`
 - Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `app2`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
 - **Production edge (recommended):** run Cloudflare Tunnel on the Hong Kong host via sibling repo `userbank-edge-hk` (WireGuard → this host's `nginx:80`). Set `ENABLE_TUNNEL=0` in `.env.prod`.
+- Pure cutover (no app rebuild): `bash scripts/cutover-hk-edge.sh` or `npm run cutover:hk-edge` — stops colocated tunnel and prints CF / HK checklist.
 - Legacy same-host tunnel: when `ENABLE_TUNNEL=auto` and `CF_TUNNEL_TOKEN` is set, profile `tunnel` starts on this host (`Cloudflare Tunnel → nginx:80`). Prefer HK edge instead if mainland→CF is unstable.
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
 - It also runs `seed/init-logto.sh` (idempotent) by default.
