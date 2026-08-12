@@ -101,10 +101,13 @@ services:
       HOST: 0.0.0.0
       PORT: 8760
       QDRANT_URL: http://qdrant:6333
-      EMBED_BACKEND: ${EMBED_BACKEND:-mock}
-      EMBED_DEVICE: ${EMBED_DEVICE:-cpu}
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B-Q8_0.gguf}
+      EMBED_N_THREADS: ${EMBED_N_THREADS:-10}
+      RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+    volumes:
+      - ${EMBED_MODEL_HOST_PATH:-../models}:/models:ro
     depends_on:
       - qdrant
 

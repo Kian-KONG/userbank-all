@@ -11,11 +11,9 @@ data:
   MINERU_MODE: agent
   MINERU_API_URL: https://mineru.net
 
-  EMBEDDING_API_URL: https://api.siliconflow.cn/v1/embeddings
-  EMBEDDING_MODEL: BAAI/bge-m3
+  EMBEDDING_MODEL: qwen3-embedding:0.6b
 
-  RERANKER_API_URL: https://api.siliconflow.cn/v1/rerank
-  RERANKER_MODEL: BAAI/bge-reranker-v2-m3
+  RERANKER_MODEL: qwen3-reranker:0.6b
 
   LLM_API_URL: https://api.deepseek.com/v1/chat/completions
   LLM_MODEL: gemini-3.5-flash

@@ -247,4 +247,4 @@ POST /knowledge/import-vectors?groupId=<org>
 Header: x-survey-import-secret: <SURVEY_IMPORT_SECRET>
 ```
 
-Rust `userbank-rag` lives in the sibling repo; build context is `../userbank-rag`.
+Python `userbank-rag` (llama-cpp + GGUF) lives in the sibling repo; build context is `../userbank-rag`.

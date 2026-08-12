@@ -2,7 +2,7 @@
 
 Chat on the slim API already calls remote RAG when `RAG_SERVICE_URL` is set
 (`src/modules/rag/rag.client.ts` → `POST /api/v1/retrieve`). Embed / hybrid /
-rerank / index live in **userbank-rag**, not in this API.
+rerank / index live in **userbank-rag** (Python + llama-cpp), not in this API.
 
 | Component | Port | Role |
 |-----------|------|------|
@@ -20,8 +20,8 @@ Index content via SSH / rag `/api/v1/index/*`.
 
 ```bash
 cd userbank-api
-# Candle needs HF safetensors (~1.2GB), not the old GGUF:
-./scripts/download-embed-model.sh modelscope   # -> ~/models/Qwen3-Embedding-0.6B
+# Canonical Q8_0 GGUF (~639MB) — same file for prod RAG and laptop ingest:
+./scripts/download-embed-model.sh modelscope   # -> ~/models/Qwen3-Embedding-0.6B-Q8_0.gguf
 
 docker compose -f docker-compose.infra.yml --profile rag up -d --build
 curl -fsS http://127.0.0.1:8760/health/ready
@@ -36,8 +36,8 @@ RAG_INTERNAL_SECRET=          # must match userbank-rag if set
 ```
 
 Bare-metal RAG on Mac (Metal): see `../userbank-rag/README.md`
-(`EMBED_BACKEND=candle`, `EMBED_MODEL_PATH=~/models/Qwen3-Embedding-0.6B`,
-cloud `RERANKER_API_*` for Bosch rerank).
+(`EMBED_MODEL_PATH=~/models/Qwen3-Embedding-0.6B-Q8_0.gguf`,
+`EMBED_N_GPU_LAYERS=-1` when llama-cpp is built with Metal).
 
 ---
 
@@ -51,9 +51,8 @@ RAG_INTERNAL_SECRET=<same-as-rag-container>
 # On the host, download once then bind-mount:
 #   EMBED_MODEL_DIR=./models bash ../userbank-rag/scripts/download-embed-model.sh
 # EMBED_MODEL_HOST_PATH=./models
-# EMBED_BACKEND=candle
-# EMBED_DEVICE=cpu
-# EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B
+# EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B-Q8_0.gguf
+# RERANKER_MODEL_PATH=/models/Qwen3-Reranker-0.6B.Q8_0.gguf
 ```
 
 Deploy:
@@ -71,7 +70,5 @@ Production without RAG: leave `RAG_SERVICE_URL` empty and do not set `ENABLE_RAG
 
 ```bash
 curl -fsS http://127.0.0.1:8760/health/ready
-curl -fsS http://127.0.0.1/api/health   # checks.rag should be ok when configured
+curl -fsS http://127.0.0.1:3000/api/health
 ```
-
-Contract: [rag-service-contract.yaml](./rag-service-contract.yaml).
