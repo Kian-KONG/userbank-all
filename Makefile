@@ -1,10 +1,4 @@
-.PHONY: rag-check rag-test rag-up rag-run rag-download-embed
-
-rag-check:
-	cargo check -p userbank-rag
-
-rag-test:
-	EMBED_BACKEND=mock cargo test -p rag-core --lib
+.PHONY: rag-up rag-run rag-download-embed rag-test
 
 rag-up:
 	docker compose up -d qdrant
@@ -14,4 +8,12 @@ rag-download-embed:
 	bash scripts/download-embed-model.sh $${EMBED_DOWNLOAD_SOURCE:-modelscope}
 
 rag-run:
-	EMBED_BACKEND=$${EMBED_BACKEND:-candle} cargo run -p userbank-rag
+	@test -d .venv || python3 -m venv .venv
+	.venv/bin/pip install -q -U pip
+	.venv/bin/pip install -q -e ".[dev]"
+	.venv/bin/uvicorn src.main:app --host $${HOST:-0.0.0.0} --port $${PORT:-8760}
+
+rag-test:
+	@test -d .venv || python3 -m venv .venv
+	.venv/bin/pip install -q -e ".[dev]"
+	.venv/bin/pytest -q

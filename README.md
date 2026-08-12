@@ -1,64 +1,55 @@
-# userbank-rag (Rust)
+# userbank-rag
 
-Standalone RAG sidecar: **Candle** embeddings (Qwen3-Embedding-0.6B), Qdrant hybrid search, cloud rerank/vision.
+Runtime RAG sidecar for UserBank (embed, hybrid retrieve, index, vision, rerank).
 
-## Quick start (no api/local)
+## Role vs siblings
 
-```bash
-cp .env.example .env
-# Put secrets in `.env` (gitignored). `cargo run` loads it via dotenvy.
+| Repo | Role |
+|------|------|
+| **userbank-rag** (this) | Always-on ML/retrieval service → Qdrant |
+| **userbank-api** | Business API; HTTP client to this service |
+| **userbank-local** | Laptop-only MinerU/DeepRead ingest; calls this service for `/embeddings` when building upload bundles |
+| **userbank-web** | Product UI |
 
-# Candle needs an HF snapshot (safetensors), not GGUF:
-make rag-download-embed          # -> ~/models/Qwen3-Embedding-0.6B
-# EMBED_BACKEND=candle
-# EMBED_MODEL_PATH=~/models/Qwen3-Embedding-0.6B
-# EMBED_DEVICE=auto              # Metal on Mac, CUDA on GPU hosts, else CPU
+Do **not** delete this repo because “few feature changes remain.” Production chat and knowledge search depend on it.
 
-# Minimal test without weights: EMBED_BACKEND=mock
+## Embedding (locked: Q8_0)
 
-docker compose up -d qdrant
-cargo run -p userbank-rag
+**Same file everywhere** — production RAG and laptop ingest (`userbank-local` → this service):
 
-curl -s http://127.0.0.1:8760/health
-curl -s http://127.0.0.1:8760/health/ready
-```
+**Backend:** `llama-cpp-python` + official GGUF  
+`Qwen3-Embedding-0.6B-Q8_0.gguf` (~639 MB). Dimension 1024.
 
-## Production host
+Startup refuses any other filename (no BF16 / Q6_K / F16).
 
-On the Ubuntu amd64 server, download once onto the host bind-mount (same script):
+| Env | Default | Notes |
+|-----|---------|--------|
+| `EMBED_MODEL_PATH` | `…/Qwen3-Embedding-0.6B-Q8_0.gguf` | Must match exact filename on all hosts. |
+| `EMBED_N_THREADS` | `10` | Use 10–12 on a 12-core CPU. |
+| `EMBED_MAX_BATCH_SIZE` | `16` | Raise after load testing if needed. |
 
-```bash
-EMBED_MODEL_DIR=./models ./scripts/download-embed-model.sh modelscope
-# compose mounts ./models -> /models
-# EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B
-# EMBED_BACKEND=candle EMBED_DEVICE=cpu
-```
+Download: `./scripts/download-embed-model.sh modelscope`
 
-## Secrets
+## Reranker (production)
 
-Edit **`.env`** (not `.env.example`):
+**Backend:** `llama-cpp-python` + Voodisss GGUF (not Bosch API)  
+`Qwen3-Reranker-0.6B.Q8_0.gguf` (~639 MB).
 
-- `RERANKER_API_KEY` — cloud rerank
-- `LLM_API_KEY` — vision (optional)
-- `RAG_INTERNAL_SECRET` — optional internal auth
+| Env | Default | Notes |
+|-----|---------|--------|
+| `RERANKER_MODEL_PATH` | `…/Qwen3-Reranker-0.6B.Q8_0.gguf` | Must be the Voodisss conversion (RANK + cls head). |
+| `RERANKER_N_THREADS` | `10` | Use 10–12 on a 12-core CPU. |
 
-## Make targets
+Download (manual, not part of prep by default):  
+`./scripts/download-rerank-model.sh hf-mirror`
 
-```bash
-make rag-up               # qdrant
-make rag-download-embed   # HF safetensors -> ~/models/Qwen3-Embedding-0.6B
-make rag-test             # unit tests (mock embed)
-make rag-check            # cargo check
-make rag-run              # cargo run (default EMBED_BACKEND=candle)
-```
+## Main endpoints
 
-## API
+- `POST /api/v1/embeddings`
+- `POST /api/v1/retrieve`
+- `POST /api/v1/index/chunk` · `POST /api/v1/index/batch`
+- `DELETE /api/v1/index/{group_id}/{document_id}`
+- `POST /api/v1/vision/describe-pages`
+- `GET /health/ready`
 
-See [docs/rag-service-contract.yaml](docs/rag-service-contract.yaml).
-
-## Memory notes
-
-- Single process, in-process Candle (no TEI sidecar).
-- Default `EMBED_N_THREADS=4`.
-- `READY_SKIP_EMBED_PROBE=true` skips model load on `/health/ready`.
-- Prefer Metal on Mac, CUDA on GPU hosts, CPU otherwise.
+Contract (api repo): `docs/rag-service-contract.yaml`.
