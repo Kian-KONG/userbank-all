@@ -10,6 +10,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "deploy:single-host": "bash scripts/deploy-single-host.sh",
+    "deploy:test-ecs": "bash scripts/deploy-test-ecs.sh",
     "deploy:single-host:image": "BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
     "deploy:cloud": "DEPLOY_PROFILE=cloud BUILD_FROM_SOURCE=0 bash scripts/deploy-single-host.sh",
     "cutover:hk-edge": "bash scripts/cutover-hk-edge.sh",

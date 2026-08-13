@@ -1,0 +1,15 @@
+# Isolated test ECS overlay. Merged with docker-compose.prod.yml.
+# Project name is set by scripts/deploy-test-ecs.sh (COMPOSE_PROJECT_NAME=userbank-test).
+# Do not run this on the production host.
+# !override replaces prod nginx mounts so default.conf is not also bound.
+
+services:
+  nginx:
+    volumes: !override
+      - ./docker/nginx/test.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      default:
+        aliases:
+          - auth-test.userbank.tech
+          - admin-test.userbank.tech
