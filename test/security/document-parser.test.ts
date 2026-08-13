@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import JSZip from 'jszip';
 import {
   buildMarkdownFromPages,
   pagesToMarkdown,
+  parseDocument,
+  stripHtml,
   stripMarkdown,
-} from '../../src/modules/indexing/liteparse.client.js';
-import type { ParsedPage } from '../../src/modules/indexing/liteparse.client.js';
+} from '../../src/modules/indexing/document-parser.js';
+import type { ParsedPage } from '../../src/modules/indexing/document-parser.js';
 
 function makePage(pageNum: number, items: Array<{ text: string; x: number; y: number; width: number; height: number }>): ParsedPage {
   return {
@@ -61,4 +67,27 @@ test('pagesToMarkdown wraps the plain text in a heading with the filename', () =
 test('pagesToMarkdown handles .md extension as-is (no wrapping)', () => {
   const md = pagesToMarkdown('# Already markdown', 'doc.md');
   assert.equal(md, '# Already markdown');
+});
+
+test('stripHtml drops tags and script blocks', () => {
+  const out = stripHtml('<html><script>alert(1)</script><p>Hello <b>world</b></p></html>');
+  assert.equal(out, 'Hello world');
+});
+
+test('parseDocument extracts pptx slide text', async () => {
+  const zip = new JSZip();
+  zip.file('ppt/slides/slide1.xml', '<p><a:t>Hello</a:t><a:t> deck</a:t></p>');
+  const dir = await mkdtemp(join(tmpdir(), 'pptx-'));
+  const filePath = join(dir, 'talk.pptx');
+  await writeFile(filePath, await zip.generateAsync({ type: 'nodebuffer' }));
+  const parsed = await parseDocument(filePath);
+  assert.match(parsed.text, /Hello/);
+  assert.match(parsed.text, /deck/);
+});
+
+test('parseDocument rejects legacy .doc', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'doc-'));
+  const filePath = join(dir, 'old.doc');
+  await writeFile(filePath, 'legacy');
+  await assert.rejects(() => parseDocument(filePath), /not supported/);
 });

@@ -11,8 +11,8 @@ export async function healthRoutes(app: FastifyInstance) {
     checks.database = dbOk ? 'ok' : 'error: connection failed';
 
     try {
-      const backend = await checkKnowledgeStorage();
-      checks.knowledgeStorage = backend === 'oss' ? 'ok (oss)' : 'ok (local)';
+      await checkKnowledgeStorage();
+      checks.knowledgeStorage = 'ok (local)';
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       app.log.warn({ err: msg }, 'Knowledge storage health check failed (optional)');

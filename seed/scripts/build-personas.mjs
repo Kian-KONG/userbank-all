@@ -69,8 +69,8 @@ function buildSystemPrompt(name, detailProfile, conversationBehavior) {
 }
 
 function buildAvatarUrl(pack, avatarFile) {
-  const filename = avatarFile.replace(/\.svg$/i, '');
-  return `/api/persona-avatars/seed/${encodeURIComponent(pack)}/${encodeURIComponent(filename)}.svg`;
+  const filename = avatarFile.replace(/\.(svg|jpe?g|png|webp)$/i, '') + '.jpg';
+  return `/api/persona-avatars/seed/${encodeURIComponent(pack)}/${encodeURIComponent(filename)}`;
 }
 
 function main() {

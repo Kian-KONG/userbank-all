@@ -29,7 +29,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Alexander%20Schmidt.svg"
+      "avatar": "/api/persona-avatars/seed/default/Alexander%20Schmidt.jpg"
     },
     {
       "id": "seed-b2c-thomas-wagner",
@@ -58,7 +58,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Thomas%20Wagner.svg"
+      "avatar": "/api/persona-avatars/seed/default/Thomas%20Wagner.jpg"
     },
     {
       "id": "seed-b2c-julia-fischer",
@@ -87,7 +87,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Julia%20Fischer.svg"
+      "avatar": "/api/persona-avatars/seed/default/Julia%20Fischer.jpg"
     },
     {
       "id": "seed-b2c-nadine-huber",
@@ -116,7 +116,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Nadine%20Huber.svg"
+      "avatar": "/api/persona-avatars/seed/default/Nadine%20Huber.jpg"
     },
     {
       "id": "seed-b2c-felix-weber",
@@ -145,7 +145,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Felix%20Weber.svg"
+      "avatar": "/api/persona-avatars/seed/default/Felix%20Weber.jpg"
     },
     {
       "id": "seed-b2b-dealer-john",
@@ -177,7 +177,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Dealer%20John.svg"
+      "avatar": "/api/persona-avatars/seed/default/Dealer%20John.jpg"
     },
     {
       "id": "seed-b2b-installer-paul",
@@ -209,7 +209,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Installer%20Paul.svg"
+      "avatar": "/api/persona-avatars/seed/default/Installer%20Paul.jpg"
     },
     {
       "id": "seed-b2b-designer-liu",
@@ -241,7 +241,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/default/Designer%20Liu.svg"
+      "avatar": "/api/persona-avatars/seed/default/Designer%20Liu.jpg"
     }
   ]
 }

@@ -24,16 +24,22 @@ FROM --platform=${TARGETPLATFORM} ${NODE_IMAGE_REF} AS runner
 ARG APT_MIRROR=mirrors.aliyun.com
 ARG GIT_SHA=unknown
 ARG BUILD_TIME=unknown
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG NO_PROXY
 
 WORKDIR /app
-ENV APP_GIT_SHA=${GIT_SHA} APP_BUILD_TIME=${BUILD_TIME}
+ENV APP_GIT_SHA=${GIT_SHA} APP_BUILD_TIME=${BUILD_TIME} NODE_ENV=production
+ENV HTTP_PROXY=${HTTP_PROXY} \
+    HTTPS_PROXY=${HTTPS_PROXY} \
+    NO_PROXY=${NO_PROXY}
 RUN groupadd --system app && useradd --system --gid app --create-home --home-dir /home/app app
 RUN mkdir -p /app/data/knowledge /app/data/avatars && chown -R app:app /app/data
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+COPY package.json package-lock.json .npmrc ./
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY package.json ./
 COPY seed/ ./seed/
 EXPOSE 3000
 ENTRYPOINT ["docker-entrypoint.sh"]

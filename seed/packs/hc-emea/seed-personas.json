@@ -29,7 +29,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/hc-emea/Alexander%20Schmidt.svg"
+      "avatar": "/api/persona-avatars/seed/hc-emea/Alexander%20Schmidt.jpg"
     },
     {
       "id": "seed-b2c-hans-muller",
@@ -58,7 +58,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/hc-emea/Hans%20M%C3%BCller.svg"
+      "avatar": "/api/persona-avatars/seed/hc-emea/Hans%20M%C3%BCller.jpg"
     },
     {
       "id": "seed-b2c-anna-becker",
@@ -87,7 +87,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/hc-emea/Anna%20Becker.svg"
+      "avatar": "/api/persona-avatars/seed/hc-emea/Anna%20Becker.jpg"
     },
     {
       "id": "seed-b2c-sophie-van-dijk",
@@ -116,7 +116,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/hc-emea/Sophie%20van%20Dijk.svg"
+      "avatar": "/api/persona-avatars/seed/hc-emea/Sophie%20van%20Dijk.jpg"
     },
     {
       "id": "seed-b2c-lukas-schneider",
@@ -145,7 +145,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/hc-emea/Lukas%20Schneider.svg"
+      "avatar": "/api/persona-avatars/seed/hc-emea/Lukas%20Schneider.jpg"
     }
   ]
 }

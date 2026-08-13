@@ -71,7 +71,7 @@ async function main() {
     `Verify DATABASE_URL (${redactConnectionUrl(env.DATABASE_URL)}) and database network reachability.`,
   );
 
-  // Local disk for avatars/media; OSS optional. Never block boot on bad OSS keys.
+  // Local disk for avatars/media. Never block boot on a missing data volume.
   try {
     await checkKnowledgeStorageBackend();
     console.info('[startup] check: knowledge-storage OK (optional)');

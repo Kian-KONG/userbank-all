@@ -298,6 +298,22 @@ export function isSafeSeedAvatarFilename(filename: string): boolean {
   return !filename.includes('..') && !filename.includes('/') && !filename.includes('\\');
 }
 
+const SEED_AVATAR_FALLBACK_EXTS = ['.jpg', '.jpeg', '.webp', '.png', '.svg'];
+
+/** Prefer the requested name, then common image extensions for legacy .svg URLs. */
+export function seedAvatarFilenameCandidates(filename: string): string[] {
+  const candidates = [filename];
+  const match = filename.match(/^(.*)(\.[^.]+)$/);
+  if (!match) return candidates;
+  const [, base, ext] = match;
+  for (const next of SEED_AVATAR_FALLBACK_EXTS) {
+    if (next.toLowerCase() !== ext.toLowerCase()) {
+      candidates.push(`${base}${next}`);
+    }
+  }
+  return candidates;
+}
+
 export function buildSeedAvatarUrl(pack: string, filename: string): string {
   return `/api/persona-avatars/seed/${encodeURIComponent(pack)}/${encodeURIComponent(filename)}`;
 }

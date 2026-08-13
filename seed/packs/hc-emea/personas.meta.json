@@ -7,7 +7,7 @@
       "emoji": "b2c",
       "category": "Demanding Achiever",
       "description": "Detailed B2C persona profile for Demanding Achiever in Munich. Used for persona detail/edit and as LLM grounding.",
-      "avatarFile": "Alexander Schmidt.svg",
+      "avatarFile": "Alexander Schmidt.jpg",
       "traits": {
         "segment": "B2C",
         "location": "Munich, Bavaria, Germany",
@@ -39,7 +39,7 @@
       "emoji": "b2c",
       "category": "Sceptic Reassurance Seeker",
       "description": "Detailed B2C persona profile for Sceptic Reassurance Seeker in southern Germany.",
-      "avatarFile": "Hans Müller.svg",
+      "avatarFile": "Hans Müller.jpg",
       "traits": {
         "segment": "B2C",
         "location": "Southern Germany (mid-sized city suburb)",
@@ -69,7 +69,7 @@
       "emoji": "b2c",
       "category": "Informed Pragmatist",
       "description": "Detailed B2C persona profile for Informed Pragmatist outside Frankfurt, Germany.",
-      "avatarFile": "Anna Becker.svg",
+      "avatarFile": "Anna Becker.jpg",
       "traits": {
         "segment": "B2C",
         "location": "Frankfurt suburb, Hesse, Germany",
@@ -99,7 +99,7 @@
       "emoji": "b2c",
       "category": "Interested Comfort Lover",
       "description": "Detailed B2C persona profile for Interested Comfort Lover outside Utrecht, Netherlands.",
-      "avatarFile": "Sophie van Dijk.svg",
+      "avatarFile": "Sophie van Dijk.jpg",
       "traits": {
         "segment": "B2C",
         "location": "Utrecht suburb, Netherlands",
@@ -129,7 +129,7 @@
       "emoji": "b2c",
       "category": "Smart Planner",
       "description": "Detailed B2C persona profile for Smart Planner in Munich, Germany.",
-      "avatarFile": "Lukas Schneider.svg",
+      "avatarFile": "Lukas Schneider.jpg",
       "traits": {
         "segment": "B2C",
         "location": "Munich outskirts, Bavaria, Germany",
