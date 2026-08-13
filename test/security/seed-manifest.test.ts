@@ -12,6 +12,7 @@ import {
   resolveSeedFileCandidates,
   resolveSeedPackForOrg,
   resetSeedManifestCache,
+  seedAvatarFilenameCandidates,
 } from '../../src/plugins/db/seed-manifest.js';
 
 const originalOrgPacks = process.env.LOGTO_SEED_ORG_PACKS;
@@ -115,8 +116,8 @@ test('hasChatModelLabAccess follows chatModelLabUsers configuration', () => {
 
 test('buildSeedAvatarUrl namespaces avatars by seed pack', () => {
   assert.equal(
-    buildSeedAvatarUrl('eb', 'Clara Convenience.svg'),
-    '/api/persona-avatars/seed/eb/Clara%20Convenience.svg',
+    buildSeedAvatarUrl('eb', 'Clara Convenience.jpg'),
+    '/api/persona-avatars/seed/eb/Clara%20Convenience.jpg',
   );
 });
 
@@ -128,8 +129,15 @@ test('isSafeSeedPackName rejects unsafe pack segments', () => {
 });
 
 test('isSafeSeedAvatarFilename rejects path traversal', () => {
-  assert.equal(isSafeSeedAvatarFilename('Clara Convenience.svg'), true);
-  assert.equal(isSafeSeedAvatarFilename('../secret.svg'), false);
+  assert.equal(isSafeSeedAvatarFilename('Clara Convenience.jpg'), true);
+  assert.equal(isSafeSeedAvatarFilename('../secret.jpg'), false);
+});
+
+test('seedAvatarFilenameCandidates falls back from legacy svg URLs', () => {
+  assert.deepEqual(
+    seedAvatarFilenameCandidates('Clara Convenience.svg').slice(0, 2),
+    ['Clara Convenience.svg', 'Clara Convenience.jpg'],
+  );
 });
 
 /* ── Unified org profile resolution ──────────────────────────────────────── */

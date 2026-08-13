@@ -308,7 +308,7 @@ Works identically to `/chat` but uses a product-analysis system prompt template.
 ## Pipeline Overview
 
 ```
-Upload → liteparse (native) parse → chunking (500 chars / 50 overlap)
+Upload → JS parse (unpdf / mammoth) → chunking (500 chars / 50 overlap)
       → batch embedding → PostgreSQL metadata + embeddings
 
     Chat   → embed question → cosine search + BM25

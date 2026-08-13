@@ -30,7 +30,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/bu-enterprise/Dealer%20John.svg"
+      "avatar": "/api/persona-avatars/seed/bu-enterprise/Dealer%20John.jpg"
     },
     {
       "id": "seed-b2b-installer-paul",
@@ -62,7 +62,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/bu-enterprise/Installer%20Paul.svg"
+      "avatar": "/api/persona-avatars/seed/bu-enterprise/Installer%20Paul.jpg"
     },
     {
       "id": "seed-b2b-designer-liu",
@@ -94,7 +94,7 @@
       "context": {
         "locale": "en"
       },
-      "avatar": "/api/persona-avatars/seed/bu-enterprise/Designer%20Liu.svg"
+      "avatar": "/api/persona-avatars/seed/bu-enterprise/Designer%20Liu.jpg"
     }
   ]
 }

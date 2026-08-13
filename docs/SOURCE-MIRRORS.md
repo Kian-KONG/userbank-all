@@ -157,7 +157,7 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 
 | 服务 | 地址 |
 |---|---|
-| 文档解析 (`@llamaindex/liteparse`) | 本地 native binary,无外部依赖 |
+| 文档解析（persona 上传） | 进程内 JS（`unpdf` / `mammoth`），无外部服务 |
 | Bosch AIGC Embedding | `https://aigc.bosch.com.cn/llmservice/api/v2/embeddings` |
 | Bosch AIGC Reranker | `https://aigc.bosch.com.cn/llmservice/api/rerank` |
 | Bosch AIGC LLM | `https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions` |

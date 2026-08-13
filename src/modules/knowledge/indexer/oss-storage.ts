@@ -1,5 +1,4 @@
-import { isOssEnabled, getOssClient, checkOssConnectivity } from '../../../plugins/oss.js';
-import { writeFile, mkdir, readFile, unlink, readdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile, unlink, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 
@@ -35,8 +34,7 @@ export function resolveImageOssKey(
   documentId: string,
   pageNumber: number,
 ): string {
-  const key = imageKey(groupId, documentId, pageNumber);
-  return isOssEnabled() ? key : `local://${key}`;
+  return `local://${imageKey(groupId, documentId, pageNumber)}`;
 }
 
 export function resolveChunkTextOssKey(
@@ -45,8 +43,7 @@ export function resolveChunkTextOssKey(
   pageNumber: number,
   suffix = 'txt',
 ): string {
-  const key = chunkKey(groupId, documentId, pageNumber, suffix);
-  return isOssEnabled() ? key : `local://${key}`;
+  return `local://${chunkKey(groupId, documentId, pageNumber, suffix)}`;
 }
 
 async function localWrite(key: string, content: Buffer | string): Promise<void> {
@@ -55,18 +52,8 @@ async function localWrite(key: string, content: Buffer | string): Promise<void> 
   await writeFile(p, content);
 }
 
-/** Verify knowledge blobs can be stored (OSS or writable local directory). */
-export async function checkKnowledgeStorage(): Promise<'oss' | 'local'> {
-  if (isOssEnabled()) {
-    try {
-      await checkOssConnectivity();
-      return 'oss';
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      console.warn(`[knowledge-storage] OSS unavailable (${detail}); falling back to local disk`);
-    }
-  }
-
+/** Verify knowledge blobs can be stored on local disk. */
+export async function checkKnowledgeStorage(): Promise<'local'> {
   await mkdir(LOCAL_BASE, { recursive: true });
   const probe = join(LOCAL_BASE, '._write_probe');
   try {
@@ -75,7 +62,7 @@ export async function checkKnowledgeStorage(): Promise<'oss' | 'local'> {
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(
       `Local knowledge storage is not writable (${LOCAL_BASE}): ${detail}. ` +
-      'Ensure the /app/data volume is mounted and writable, or configure OSS_BUCKET + OSS_ACCESS_KEY_ID.',
+      'Ensure the /app/data volume is mounted and writable.',
     );
   } finally {
     await unlink(probe).catch(() => {});
@@ -92,7 +79,6 @@ async function localRead(key: string): Promise<Buffer> {
 async function localDeletePrefix(prefix: string): Promise<void> {
   const dir = join(LOCAL_BASE, prefix);
   if (existsSync(dir)) {
-    const { rm } = await import('node:fs/promises');
     await rm(dir, { recursive: true, force: true });
   }
 }
@@ -105,13 +91,8 @@ export async function uploadChunkText(
   suffix = 'txt',
 ): Promise<string> {
   const key = chunkKey(groupId, documentId, pageNumber, suffix);
-  if (!isOssEnabled()) {
-    await localWrite(key, Buffer.from(content, 'utf-8'));
-    return `local://${key}`;
-  }
-  const client = getOssClient();
-  await client.put(key, Buffer.from(content, 'utf-8'));
-  return key;
+  await localWrite(key, Buffer.from(content, 'utf-8'));
+  return `local://${key}`;
 }
 
 export function pageTextSuffix(sourceType: 'text' | 'image'): string {
@@ -136,12 +117,6 @@ async function listLocalDirectoryFilenames(relativeDir: string): Promise<string[
   return readdir(dir);
 }
 
-async function listOssObjectNames(prefix: string): Promise<string[]> {
-  const client = getOssClient() as unknown as Record<string, (...args: unknown[]) => Promise<{ objects?: Array<{ name: string }> }>>;
-  const result = await client.list({ prefix, 'max-keys': 1000 }, {});
-  return (result.objects ?? []).map(o => o.name.slice(prefix.length));
-}
-
 export async function hasChunkText(
   groupId: string,
   documentId: string,
@@ -149,15 +124,7 @@ export async function hasChunkText(
   suffix = 'txt',
 ): Promise<boolean> {
   const key = chunkKey(groupId, documentId, pageNumber, suffix);
-  if (!isOssEnabled()) {
-    return existsSync(join(LOCAL_BASE, key));
-  }
-  try {
-    await getOssClient().get(key);
-    return true;
-  } catch {
-    return false;
-  }
+  return existsSync(join(LOCAL_BASE, key));
 }
 
 export async function getChunkText(
@@ -167,13 +134,8 @@ export async function getChunkText(
   suffix = 'txt',
 ): Promise<string> {
   const key = chunkKey(groupId, documentId, pageNumber, suffix);
-  if (!isOssEnabled()) {
-    const buf = await localRead(key);
-    return buf.toString('utf-8');
-  }
-  const client = getOssClient();
-  const result = await client.get(key);
-  return result.content.toString('utf-8');
+  const buf = await localRead(key);
+  return buf.toString('utf-8');
 }
 
 export async function listPageImageNumbers(
@@ -181,9 +143,7 @@ export async function listPageImageNumbers(
   documentId: string,
 ): Promise<number[]> {
   const imagesDir = `${prefixKey(groupId, documentId)}/images/`;
-  const filenames = isOssEnabled()
-    ? await listOssObjectNames(imagesDir)
-    : await listLocalDirectoryFilenames(imagesDir);
+  const filenames = await listLocalDirectoryFilenames(imagesDir);
   return parsePageNumbersFromFiles(filenames, PAGE_IMAGE_FILE_RE);
 }
 
@@ -200,18 +160,11 @@ export async function listDescIndexedPages(
   documentId: string,
 ): Promise<number[]> {
   const chunksDir = `${prefixKey(groupId, documentId)}/chunks/`;
-  const filenames = isOssEnabled()
-    ? await listOssObjectNames(chunksDir)
-    : await listLocalDirectoryFilenames(chunksDir);
+  const filenames = await listLocalDirectoryFilenames(chunksDir);
   return parsePageNumbersFromFiles(filenames, PAGE_DESC_FILE_RE);
 }
 
 async function listGroupDescChunkRelativePaths(groupId: string): Promise<string[]> {
-  const groupPrefix = `${groupPrefixKey(groupId)}/`;
-  if (isOssEnabled()) {
-    return (await listOssObjectNames(groupPrefix)).filter(name => name.includes('/chunks/page_') && name.endsWith('.desc.txt'));
-  }
-
   const groupDir = join(LOCAL_BASE, groupPrefixKey(groupId));
   if (!existsSync(groupDir)) return [];
 
@@ -283,13 +236,8 @@ export async function uploadPageImage(
 ): Promise<string> {
   const key = imageKey(groupId, documentId, pageNumber);
   try {
-    if (!isOssEnabled()) {
-      await localWrite(key, buffer);
-      return `local://${key}`;
-    }
-    const client = getOssClient();
-    await client.put(key, buffer);
-    return key;
+    await localWrite(key, buffer);
+    return `local://${key}`;
   } catch (err) {
     const code = typeof err === 'object' && err !== null && 'code' in err
       ? String((err as { code?: unknown }).code ?? '')
@@ -305,25 +253,15 @@ export async function getPageImage(
   documentId: string,
   pageNumber: number,
 ): Promise<Buffer> {
-  const key = imageKey(groupId, documentId, pageNumber);
-  if (!isOssEnabled()) {
-    return localRead(key);
-  }
-  const client = getOssClient();
-  const result = await client.get(key);
-  return result.content;
+  return localRead(imageKey(groupId, documentId, pageNumber));
 }
 
 export async function getPageImageUrl(
-  groupId: string,
-  documentId: string,
-  pageNumber: number,
+  _groupId: string,
+  _documentId: string,
+  _pageNumber: number,
 ): Promise<string | null> {
-  if (!isOssEnabled()) {
-    return null;
-  }
-  const key = imageKey(groupId, documentId, pageNumber);
-  return getOssClient().signatureUrl(key, { expires: 3600 });
+  return null;
 }
 
 export function hasPageImage(
@@ -331,25 +269,12 @@ export function hasPageImage(
   documentId: string,
   pageNumber: number,
 ): boolean {
-  const key = imageKey(groupId, documentId, pageNumber);
-  if (!isOssEnabled()) {
-    return existsSync(join(LOCAL_BASE, key));
-  }
-  return true;
+  return existsSync(join(LOCAL_BASE, imageKey(groupId, documentId, pageNumber)));
 }
 
 export async function deleteDocumentFiles(
   groupId: string,
   documentId: string,
 ): Promise<void> {
-  const prefix = prefixKey(groupId, documentId);
-  if (!isOssEnabled()) {
-    await localDeletePrefix(prefix);
-    return;
-  }
-  const client = getOssClient() as Record<string, any>;
-  const result = await client.list({ prefix, 'max-keys': 1000 }, {});
-  if (result.objects && result.objects.length > 0) {
-    await client.deleteMulti(result.objects.map((o: { name: string }) => o.name));
-  }
+  await localDeletePrefix(prefixKey(groupId, documentId));
 }

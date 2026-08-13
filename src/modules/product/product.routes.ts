@@ -7,7 +7,6 @@ import { uploadMedia, analyzeProduct } from './product.service.js';
 import { getPersona } from '../persona/persona.service.js';
 import { createConversation, getConversation, saveMessage, updateConversationPersona } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
-import { isOssEnabled, getOssClient } from '../../plugins/oss.js';
 import { getReplyStyle } from '../chat/reply-styles.service.js';
 import { listProjects, getProject, createProject, updateProject, deleteProject } from './product-project.service.js';
 import { parse } from 'csv-parse/sync';
@@ -51,11 +50,6 @@ export async function productRoutes(app: FastifyInstance) {
     const { filename } = request.params as { filename: string };
     if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
       return reply.status(400).send({ error: 'Invalid filename' });
-    }
-
-    if (isOssEnabled()) {
-      const url = getOssClient().signatureUrl(`media/${filename}`, { expires: 3600 });
-      return reply.redirect(url, 302);
     }
 
     const { readFile } = await import('node:fs/promises');

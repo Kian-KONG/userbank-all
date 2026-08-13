@@ -69,7 +69,7 @@ const envSchema = z.object({
   /** When false (default), HTTP knowledge upload is disabled; SSH → userbank-rag instead. */
   KNOWLEDGE_UPLOAD_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
 
-  /** Max pages for liteparse / persona document parsing. */
+  /** Max pages for persona document parsing. */
   MAX_IMAGE_DOCUMENT_PAGES: z.coerce.number().int().min(1).max(500).default(255),
 
   MULTIPART_MAX_MB: z.coerce.number().default(50),
