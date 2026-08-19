@@ -22,8 +22,39 @@ export const logtoConfig: LogtoConfig = {
   ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
 
+/** Nginx sends this after an auth-domain OIDC resume 400 so the SPA can restart login. */
+export const reauthQueryParam = 'reauth';
+
 export function getRedirectUri() {
   return import.meta.env.VITE_LOGTO_REDIRECT ?? `${window.location.origin}/callback`;
+}
+
+/** Drop an in-flight PKCE login only. Do not clear localStorage (theme, tokens, prefs). */
+export function clearLogtoSignInSession(
+  appId: string,
+  storage: Pick<Storage, 'removeItem'> | undefined = getSessionStorage(),
+): void {
+  if (!appId || !storage) return;
+  storage.removeItem(`logto:${appId}:signInSession`);
+  storage.removeItem(`logto:${appId}`);
+}
+
+export function stripReauthQuery(search: string): { nextSearch: string; shouldReauth: boolean } {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const shouldReauth = params.get(reauthQueryParam) === '1';
+  if (!shouldReauth) {
+    return { nextSearch: search.startsWith('?') ? search.slice(1) : search, shouldReauth: false };
+  }
+  params.delete(reauthQueryParam);
+  return { nextSearch: params.toString(), shouldReauth: true };
+}
+
+function getSessionStorage(): Pick<Storage, 'removeItem'> | undefined {
+  try {
+    return sessionStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 export function getPostLogoutRedirectUri() {
