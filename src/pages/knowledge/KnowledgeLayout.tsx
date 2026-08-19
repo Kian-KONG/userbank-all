@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FileText, FileStack, History } from 'lucide-react';
+import { FileStack, History } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { cn } from '@/lib/utils';
 import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
@@ -35,13 +35,6 @@ export function KnowledgeLayout() {
       </div>
 
       <div className="mb-6 flex gap-1 border-b border-border">
-        <NavLink
-          to={ROUTES.KNOWLEDGE_TEXT}
-          className={({ isActive }) => tabClassName(isActive)}
-        >
-          <FileText className="h-4 w-4 inline mr-1.5" />
-          {t('knowledge.textEntryTab')}
-        </NavLink>
         <NavLink
           to={ROUTES.KNOWLEDGE_IMAGE}
           className={({ isActive }) => tabClassName(isActive)}

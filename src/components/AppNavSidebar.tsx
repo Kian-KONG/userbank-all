@@ -76,7 +76,7 @@ export function AppNavSidebar() {
       dividerAfter: true,
     },
     {
-      to: ROUTES.KNOWLEDGE_TEXT,
+      to: ROUTES.KNOWLEDGE_IMAGE,
       label: t('nav.knowledgeLibrary'),
       icon: BookOpen,
       isActive: isKnowledgePath(pathname),

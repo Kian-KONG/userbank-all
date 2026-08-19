@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { knowledgeClient } from '@/services/knowledge-client';
+import { preferLatestDocumentByFilename } from '@/lib/knowledge-document';
 import { useAuthStore } from '@/stores/auth';
 import type { KnowledgeSourceType } from '@/types/knowledge';
 
@@ -9,6 +10,10 @@ export function allKnowledgeDocumentsQueryKey(orgId: string | null) {
 
 export function knowledgeDocumentsQueryKey(orgId: string | null, sourceType: KnowledgeSourceType) {
   return ['knowledge-documents', orgId, sourceType] as const;
+}
+
+export function visibleKnowledgeDocumentsQueryKey(orgId: string | null) {
+  return ['knowledge-documents', orgId, 'visible'] as const;
 }
 
 export function useAllKnowledgeDocuments() {
@@ -22,6 +27,17 @@ export function useAllKnowledgeDocuments() {
   });
 }
 
+export function useVisibleKnowledgeDocuments() {
+  const organizationId = useAuthStore((state) => state.organizationId);
+
+  return useQuery({
+    queryKey: visibleKnowledgeDocumentsQueryKey(organizationId),
+    queryFn: async () => preferLatestDocumentByFilename(await knowledgeClient.listDocuments()),
+    enabled: Boolean(organizationId),
+    refetchInterval: 5000,
+  });
+}
+
 export function useKnowledgeDocuments(sourceType: KnowledgeSourceType) {
   const organizationId = useAuthStore((state) => state.organizationId);
 
@@ -29,7 +45,7 @@ export function useKnowledgeDocuments(sourceType: KnowledgeSourceType) {
     queryKey: knowledgeDocumentsQueryKey(organizationId, sourceType),
     queryFn: async () => {
       const all = await knowledgeClient.listDocuments();
-      return all.filter((doc) => doc.sourceType === sourceType);
+      return preferLatestDocumentByFilename(all.filter((doc) => doc.sourceType === sourceType));
     },
     enabled: Boolean(organizationId),
     refetchInterval: 5000,

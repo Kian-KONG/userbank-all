@@ -1,13 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { KnowledgeDocumentList } from '@/features/knowledge/components/KnowledgeDocumentList';
 import { useKnowledgeDocumentMutations } from '@/features/knowledge/hooks/useKnowledgeDocumentMutations';
-import { useKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { useVisibleKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { useCanUploadFiles } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 import { knowledgeClient } from '@/services/knowledge-client';
@@ -18,7 +17,6 @@ import {
   isSupportedImageDocument,
   MAX_DOCUMENT_UPLOAD_BYTES,
 } from '@/lib/document-upload-utils';
-import { ROUTES } from '@/constants';
 import type { KnowledgeDocumentStatusResponse } from '@/types/knowledge';
 import { CheckCircle2, CircleStop, FileText, Loader2, Lock, Upload, X } from 'lucide-react';
 
@@ -49,9 +47,9 @@ export function KnowledgeImageEntryPage() {
   const activeTaskIdRef = useRef<string | null>(null);
   const uploadCancelledRef = useRef(false);
 
-  const docsQuery = useKnowledgeDocuments('image');
+  const docsQuery = useVisibleKnowledgeDocuments();
   const documents = docsQuery.data ?? [];
-  const { deleteMutation, cancelMutation, retryMutation, invalidate } = useKnowledgeDocumentMutations('image');
+  const { cancelMutation, retryMutation, invalidate } = useKnowledgeDocumentMutations('image');
 
   const resetUploadState = useCallback(() => {
     setUploadProgress(null);
@@ -236,9 +234,7 @@ export function KnowledgeImageEntryPage() {
 
   const listError = docsQuery.error
     ? getErrorMessage(docsQuery.error, 'Failed to load image documents.')
-    : deleteMutation.error
-      ? getErrorMessage(deleteMutation.error, 'Failed to delete the document.')
-      : retryMutation.error
+    : retryMutation.error
         ? getErrorMessage(retryMutation.error, 'Failed to retry indexing.')
       : cancelMutation.error
         ? getErrorMessage(cancelMutation.error, 'Failed to cancel indexing.')
@@ -396,19 +392,9 @@ export function KnowledgeImageEntryPage() {
         currentUserSub={currentUserSub}
         onCancel={(id) => cancelMutation.mutate(id)}
         onRetry={(id) => retryMutation.mutate(id)}
-        onDelete={(id) => deleteMutation.mutate(id)}
         cancellingId={cancelMutation.isPending ? cancelMutation.variables : undefined}
         retryingId={retryMutation.isPending ? retryMutation.variables : undefined}
-        deletingId={deleteMutation.isPending ? deleteMutation.variables : undefined}
       />
-
-      <p className="mt-6 text-xs text-muted-foreground">
-        Upload plain text files in{' '}
-        <Link to={ROUTES.KNOWLEDGE_TEXT} className="text-primary underline-offset-2 hover:underline">
-          Text Entry
-        </Link>
-        .
-      </p>
     </>
   );
 }

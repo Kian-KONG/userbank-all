@@ -44,7 +44,7 @@ export function KnowledgeTextEntryPage() {
 
   const docsQuery = useKnowledgeDocuments('text');
   const documents = docsQuery.data ?? [];
-  const { deleteMutation, cancelMutation, invalidate } = useKnowledgeDocumentMutations('text');
+  const { cancelMutation, invalidate } = useKnowledgeDocumentMutations('text');
 
   const resetUploadState = useCallback(() => {
     setUploadProgress(null);
@@ -158,9 +158,7 @@ export function KnowledgeTextEntryPage() {
 
   const listError = docsQuery.error
     ? getErrorMessage(docsQuery.error, 'Failed to load text documents.')
-    : deleteMutation.error
-      ? getErrorMessage(deleteMutation.error, 'Failed to delete the document.')
-      : cancelMutation.error
+    : cancelMutation.error
         ? getErrorMessage(cancelMutation.error, 'Failed to cancel indexing.')
         : null;
 
@@ -278,9 +276,7 @@ export function KnowledgeTextEntryPage() {
         emptyTitle={t('knowledge.emptyTextTitle', 'No text documents yet. Upload a file above.')}
         currentUserSub={currentUserSub}
         onCancel={(id) => cancelMutation.mutate(id)}
-        onDelete={(id) => deleteMutation.mutate(id)}
         cancellingId={cancelMutation.isPending ? cancelMutation.variables : undefined}
-        deletingId={deleteMutation.isPending ? deleteMutation.variables : undefined}
       />
 
       <p className="mt-6 text-xs text-muted-foreground">

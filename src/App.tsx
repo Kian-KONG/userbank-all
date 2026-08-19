@@ -16,7 +16,6 @@ const ProductListPage = lazy(async () => ({ default: (await import('./pages/Prod
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
 const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
 const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLayout')).KnowledgeLayout }));
-const KnowledgeTextEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeTextEntryPage')).KnowledgeTextEntryPage }));
 const KnowledgeImageEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeImageEntryPage')).KnowledgeImageEntryPage }));
 const KnowledgeActivityPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeActivityPage')).KnowledgeActivityPage }));
 const KnowledgeDocumentPage = lazy(async () => ({ default: (await import('./pages/KnowledgeDocumentPage')).KnowledgeDocumentPage }));
@@ -71,8 +70,8 @@ export default function App() {
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={`${ROUTES.KNOWLEDGE}/documents/:id`} element={<KnowledgeRouteGuard><KnowledgeDocumentPage /></KnowledgeRouteGuard>} />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgeLayout /></KnowledgeRouteGuard>}>
-                <Route index element={<Navigate to="text" replace />} />
-                <Route path="text" element={<KnowledgeTextEntryPage />} />
+                <Route index element={<Navigate to="image" replace />} />
+                <Route path="text" element={<Navigate to={ROUTES.KNOWLEDGE_IMAGE} replace />} />
                 <Route path="image" element={<KnowledgeImageEntryPage />} />
                 <Route
                   path="activity"
