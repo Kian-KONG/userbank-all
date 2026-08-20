@@ -55,6 +55,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
   const [systemPrompt, setSystemPrompt] = useState(editing?.systemPrompt ?? '');
   const [promptManuallyEdited, setPromptManuallyEdited] = useState(Boolean(editing?.systemPrompt));
   const [traitValues, setTraitValues] = useState<TraitValues>(initTraitValues(editing));
+  const [latentAxes, setLatentAxes] = useState<Record<string, string> | undefined>(editing?.traits?.latentAxes);
   const [avatarUrl, setAvatarUrl] = useState(editing?.avatar ?? '');
   const [model, setModel] = useState(editing?.model ?? 'deepseek-v4-pro');
   const [temperature, setTemperature] = useState(editing?.temperature?.toString() ?? '0.7');
@@ -102,6 +103,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
     setSystemPrompt(editing?.systemPrompt ?? '');
     setPromptManuallyEdited(Boolean(editing?.systemPrompt));
     setTraitValues(initTraitValues(editing));
+    setLatentAxes(editing?.traits?.latentAxes);
     setAvatarUrl(editing?.avatar ?? '');
     setModel(editing?.model ?? 'deepseek-v4-pro');
     setTemperature(editing?.temperature?.toString() ?? '0.7');
@@ -118,6 +120,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
     const traits: PersonaTraits = {
       ...(editing?.traits ?? {}),
       segment,
+      latentAxes,
     };
     for (const field of segmentFields) {
       if (field.key === 'name') continue;
@@ -140,7 +143,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
     if (promptManuallyEdited) return;
     setSystemPrompt(composeSystemPrompt(segment, name, buildTraits(), labelFor));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segment, name, traitValues, promptManuallyEdited]);
+  }, [segment, name, traitValues, latentAxes, promptManuallyEdited]);
 
   const setTrait = (key: string, value: string) => {
     setTraitValues((prev) => ({ ...prev, [key]: value }));
@@ -166,6 +169,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
         }
       }
       setTraitValues(nextValues);
+      setLatentAxes(mapped.traits.latentAxes);
       // Let the auto-compose effect rebuild the prompt from fresh fields.
       setPromptManuallyEdited(false);
     } catch (err) {

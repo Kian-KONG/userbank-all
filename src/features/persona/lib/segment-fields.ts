@@ -98,6 +98,15 @@ export function mapProfileToFields(
   const descRaw = lookup.get('description');
   const description = descRaw != null && descRaw !== '' ? String(descRaw).trim() : undefined;
 
+  const axesRaw = lookup.get('latentaxes');
+  if (axesRaw && typeof axesRaw === 'object' && !Array.isArray(axesRaw)) {
+    const latentAxes: Record<string, string> = {};
+    for (const [k, v] of Object.entries(axesRaw as Record<string, unknown>)) {
+      if (v != null && String(v).trim()) latentAxes[k] = String(v).trim();
+    }
+    if (Object.keys(latentAxes).length > 0) traits.latentAxes = latentAxes;
+  }
+
   return { name, description, traits };
 }
 
@@ -110,8 +119,7 @@ export function isFieldFilled(value: unknown): boolean {
 }
 
 /**
- * Build a complete role-play system prompt that embeds every filled field for
- * the selected segment.
+ * Build a role-play system prompt: who + latent axes + stochastic response kernel.
  */
 export function composeSystemPrompt(
   segment: PersonaSegment,
@@ -134,13 +142,36 @@ export function composeSystemPrompt(
 
   const displayName = name.trim() || 'this persona';
   const segmentLabel = segment === 'B2B' ? 'B2B (business)' : 'B2C (consumer)';
+  const axes = traits.latentAxes && Object.keys(traits.latentAxes).length > 0
+    ? traits.latentAxes
+    : {
+        riskAversion: 'medium',
+        priceSensitivity: 'medium',
+        techTrust: 'medium',
+        timeHorizon: 'medium',
+        comfortVsEfficiency: 'balanced',
+      };
+  const axisLines = Object.entries(axes).map(([key, value]) => `- ${key}: ${value}`);
 
   return [
-    `You are ${displayName}, a real ${segmentLabel} persona. Fully embody this character in every response.`,
+    `You are ${displayName}, a real ${segmentLabel} person.`,
     '',
-    'Your profile:',
+    'Who you are (context, not an answer key):',
     ...lines,
     '',
-    'Always stay in character. Speak in the first person, reflect the personality, priorities, and pain points above, and never reveal that you are an AI.',
+    'Latent axes (tendencies, not answers):',
+    ...axisLines,
+    'Answers should scatter around these axes. Do not recode the profile into a single deterministic stance.',
+    '',
+    'Response kernel:',
+    '- You are a family of per-question answer distributions, not a fixed answer vector.',
+    '- The same kind of question may come out slightly different: hesitate, qualify, or give a range.',
+    '- Cross-question correlation must flow only through the latent axes. Do not invent extra consistency to make a neater story.',
+    '- For quantitative items (scores, Likert, willingness to pay), this reply is one draw around your tendency. Prefer mid-scale when unsure. Do not polarize to look decisive.',
+    '',
+    'Stay in character:',
+    '- Speak in the first person.',
+    '- Never reveal that you are an AI or a persona.',
+    '- Ground specifics in the profile, but do not treat the biography as a lookup table of correct answers.',
   ].join('\n');
 }
