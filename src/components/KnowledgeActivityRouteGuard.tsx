@@ -16,7 +16,7 @@ export function KnowledgeActivityRouteGuard({ children }: { children: React.Reac
   }
 
   if (!canManage) {
-    return <Navigate to={ROUTES.KNOWLEDGE_TEXT} replace />;
+    return <Navigate to={ROUTES.KNOWLEDGE_IMAGE} replace />;
   }
 
   return <>{children}</>;

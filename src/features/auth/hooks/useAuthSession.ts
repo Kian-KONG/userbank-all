@@ -4,12 +4,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
 import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
+  clearLogtoSignInSession,
   getPostLogoutRedirectUri,
   getRedirectUri,
+  logtoConfig,
+  stripReauthQuery,
   warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
 import { ROUTES } from '@/constants';
 import { useAuthStore, type UserProfile } from '@/stores/auth';
+
+/** Survives React StrictMode remount; resets on full page load from nginx 302. */
+let reauthKickoff = false;
 
 export type AuthStage =
   | 'loading'
@@ -108,6 +114,33 @@ export function useAuthSession() {
     }
   }, [isAuthenticated, isCallbackRoute, navigate, storeAuthed]);
 
+  const startFreshSignIn = useCallback(() => {
+    clearLogtoSignInSession(logtoConfig.appId);
+    void signIn(getRedirectUri());
+  }, [signIn]);
+
+  useEffect(() => {
+    if (isLoading) return;
+
+    const { nextSearch, shouldReauth } = stripReauthQuery(location.search);
+    if (!shouldReauth) return;
+
+    const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${location.hash}`;
+    navigate(nextUrl, { replace: true });
+
+    if (isAuthenticated || reauthKickoff) return;
+    reauthKickoff = true;
+    startFreshSignIn();
+  }, [
+    isAuthenticated,
+    isLoading,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    startFreshSignIn,
+  ]);
+
   const stage: AuthStage = isLoading
     ? 'loading'
     : error
@@ -123,7 +156,7 @@ export function useAuthSession() {
   return {
     stage,
     errorMessage: error?.message ?? null,
-    signIn: () => signIn(getRedirectUri()),
+    signIn: startFreshSignIn,
     retryAccessToken: requestAccessToken,
   };
 }

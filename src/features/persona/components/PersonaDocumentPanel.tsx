@@ -92,7 +92,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
         )}>
           {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           {uploading && uploadProgress !== null ? `${Math.round(uploadProgress)}%` : t('persona.uploadDoc')}
-          <input type="file" className="hidden" onChange={handleUpload} accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md,.html" />
+          <input type="file" className="hidden" onChange={handleUpload} accept=".pdf,.docx,.pptx,.txt,.md,.html" />
         </label>
 
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -16,17 +15,13 @@ import {
   Image as ImageIcon,
   Loader2,
   RefreshCw,
-  Trash2,
-  X,
 } from 'lucide-react';
 
 function sourceTypeLabel(doc: KnowledgeDocument): string {
-  if (doc.sourceType === 'image') {
-    const lower = doc.filename.toLowerCase();
-    if (lower.endsWith('.pdf')) return 'PDF';
-    if (lower.endsWith('.ppt') || lower.endsWith('.pptx')) return 'PPT';
-    return 'Image';
-  }
+  const lower = doc.filename.toLowerCase();
+  if (lower.endsWith('.pdf')) return 'PDF';
+  if (lower.endsWith('.ppt') || lower.endsWith('.pptx')) return 'PPT';
+  if (doc.sourceType === 'image') return 'Image';
   return 'Text';
 }
 
@@ -42,10 +37,8 @@ interface KnowledgeDocumentListProps {
   emptyTitle: string;
   currentUserSub: string | null | undefined;
   onCancel: (id: string) => void;
-  onDelete: (id: string) => void;
   onRetry?: (id: string) => void;
   cancellingId?: string;
-  deletingId?: string;
   retryingId?: string;
 }
 
@@ -56,10 +49,8 @@ export function KnowledgeDocumentList({
   emptyTitle,
   currentUserSub,
   onCancel,
-  onDelete,
   onRetry,
   cancellingId,
-  deletingId,
   retryingId,
 }: KnowledgeDocumentListProps) {
   return (
@@ -93,10 +84,8 @@ export function KnowledgeDocumentList({
               document={doc}
               currentUserSub={currentUserSub}
               onCancel={onCancel}
-              onDelete={onDelete}
               onRetry={onRetry}
               isCancelling={cancellingId === doc.id}
-              isDeleting={deletingId === doc.id}
               isRetrying={retryingId === doc.id}
             />
           ))}
@@ -110,10 +99,8 @@ interface DocumentRowProps {
   document: KnowledgeDocument;
   currentUserSub: string | null | undefined;
   onCancel: (id: string) => void;
-  onDelete: (id: string) => void;
   onRetry?: (id: string) => void;
   isCancelling: boolean;
-  isDeleting: boolean;
   isRetrying: boolean;
 }
 
@@ -121,15 +108,12 @@ function DocumentRow({
   document: doc,
   currentUserSub,
   onCancel,
-  onDelete,
   onRetry,
   isCancelling,
-  isDeleting,
   isRetrying,
 }: DocumentRowProps) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const canManageOrgKnowledge = useCanManageOrgKnowledge();
   const canManage = canManageKnowledgeDocument(doc, currentUserSub, {
     canManageOrgKnowledge,
@@ -138,7 +122,6 @@ function DocumentRow({
   const isOrphan = isLegacyOrphanDocument(doc);
   const canCancel = canManage && isIndexing;
   const canRetry = canManage && isRetryableImageDocument(doc);
-  const canDelete = canManage && !isIndexing;
 
   const statusIcons: Record<KnowledgeDocument['status'], React.ReactNode> = {
     pending: <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />,
@@ -216,14 +199,14 @@ function DocumentRow({
             )}
             {doc.status === 'cancelled' && (
               <p className="text-xs text-muted-foreground mt-1">
-                {t('knowledge.cancelledHint', 'Indexing was cancelled. You can delete this document when ready.')}
+                {t('knowledge.cancelledHint', 'Indexing was cancelled.')}
               </p>
             )}
             {isOrphan && isIndexing && (
               <p className="text-xs text-muted-foreground mt-1">
                 {t(
                   'knowledge.legacyOrphanHint',
-                  'Legacy group upload with no owner. Any org member can cancel or delete it.',
+                  'Legacy group upload with no owner. Any org member can cancel it.',
                 )}
               </p>
             )}
@@ -268,51 +251,6 @@ function DocumentRow({
               </>
             )}
           </Button>
-        ) : null}
-
-        {canDelete ? (
-          confirmDelete ? (
-            <div className="flex items-center gap-1 shrink-0 max-w-[280px]">
-              <span className="text-xs text-destructive font-medium line-clamp-3">
-                {isOrphan && isIndexing
-                  ? `Delete legacy document "${doc.filename}"? This will stop indexing and cannot be undone.`
-                  : `Delete "${doc.filename}"? This cannot be undone.`}
-              </span>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={isDeleting}
-                onClick={() => {
-                  onDelete(doc.id);
-                  setConfirmDelete(false);
-                }}
-              >
-                Delete
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setConfirmDelete(false)}
-                aria-label="Cancel delete"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              disabled={isDeleting}
-              onClick={() => setConfirmDelete(true)}
-              aria-label={`Delete ${doc.filename}`}
-            >
-              <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
-          )
         ) : null}
       </div>
     </Card>

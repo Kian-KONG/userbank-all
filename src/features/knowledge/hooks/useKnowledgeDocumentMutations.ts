@@ -10,6 +10,7 @@ export function useKnowledgeDocumentMutations(sourceType: KnowledgeSourceType) {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, sourceType) });
+    queryClient.invalidateQueries({ queryKey: ['knowledge-documents', organizationId] });
   };
 
   const deleteMutation = useMutation({

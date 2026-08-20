@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -7,14 +7,13 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
-import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
+import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, preferLatestDocumentByFilename, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
 import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
 import { Markdown } from '@/components/Markdown';
-import { knowledgeEntryPath } from '@/lib/knowledge-routes';
-import { knowledgeDocumentsQueryKey } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { knowledgeDocumentsQueryKey, useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
 import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, Trash2, CircleStop, X, ChevronDown, ChevronRight, Pencil, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, CircleStop, ChevronDown, ChevronRight, Pencil, RefreshCw } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -458,7 +457,6 @@ export function KnowledgeDocumentPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const docQuery = useQuery({
     queryKey: ['knowledge-document', id],
@@ -481,8 +479,11 @@ export function KnowledgeDocumentPage() {
     : false;
   const canCancel = canManage && isIndexing;
   const canRetry = canManage && doc ? isRetryableImageDocument(doc) : false;
-  const canDelete = canManage && !isIndexing;
   const canEditDoc = Boolean(doc?.status === 'completed' && canManageOrgKnowledge);
+  const allDocsQuery = useAllKnowledgeDocuments();
+  const currentVisible = doc
+    ? preferLatestDocumentByFilename(allDocsQuery.data ?? [doc]).find((item) => item.filename === doc.filename)
+    : undefined;
 
   const cancelMutation = useMutation({
     mutationFn: () => knowledgeClient.cancelDocument(id!),
@@ -501,21 +502,11 @@ export function KnowledgeDocumentPage() {
       if (doc?.sourceType) {
         queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
       }
+      queryClient.invalidateQueries({ queryKey: ['knowledge-documents', organizationId] });
     },
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: () => knowledgeClient.deleteDocument(id!),
-    onSuccess: () => {
-      const backPath = doc ? knowledgeEntryPath(doc.sourceType) : ROUTES.KNOWLEDGE_TEXT;
-      if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
-      }
-      navigate(backPath);
-    },
-  });
-
-  const backPath = doc ? knowledgeEntryPath(doc.sourceType) : ROUTES.KNOWLEDGE_TEXT;
+  const backPath = ROUTES.KNOWLEDGE_IMAGE;
 
   const scrollToPage = (pageNumber: number) => {
     const el = document.getElementById(`page-${pageNumber}`);
@@ -544,6 +535,10 @@ export function KnowledgeDocumentPage() {
         </div>
       </main>
     );
+  }
+
+  if (doc && currentVisible && currentVisible.id !== doc.id) {
+    return <Navigate to={`/knowledge/documents/${currentVisible.id}`} replace />;
   }
 
   if (docQuery.error || !doc) {
@@ -587,9 +582,11 @@ export function KnowledgeDocumentPage() {
               <h1 className="text-[1.25rem] font-bold truncate">{doc.filename}</h1>
               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                 <Badge variant="outline" className="text-[10px] h-5">
-                  {doc.sourceType === 'image'
-                    ? (doc.filename.toLowerCase().endsWith('.pdf') ? 'PDF' : 'Image')
-                    : 'Text'}
+                  {doc.filename.toLowerCase().endsWith('.pdf')
+                    ? 'PDF'
+                    : doc.sourceType === 'image'
+                      ? 'Image'
+                      : 'Text'}
                 </Badge>
                 <Badge
                   variant={
@@ -622,12 +619,12 @@ export function KnowledgeDocumentPage() {
               )}
               {doc.status === 'cancelled' && (
                 <p className="text-xs text-muted-foreground mt-2">
-                  Indexing was cancelled. You can delete this document when ready.
+                  Indexing was cancelled.
                 </p>
               )}
               {isOrphan && isIndexing && (
                 <p className="text-xs text-muted-foreground mt-2">
-                  Legacy group upload with no owner. Any org member can cancel or delete it.
+                  Legacy group upload with no owner. Any org member can cancel it.
                 </p>
               )}
             </div>
@@ -671,55 +668,14 @@ export function KnowledgeDocumentPage() {
                 )}
               </Button>
             ) : null}
-
-            {canDelete ? (
-              confirmDelete ? (
-                <div className="flex items-center gap-1">
-                  <span className="text-xs text-destructive font-medium max-w-[220px] line-clamp-3">
-                    {isOrphan && isIndexing
-                      ? 'Delete legacy document? This stops indexing permanently.'
-                      : 'Delete permanently?'}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={deleteMutation.isPending}
-                    onClick={() => deleteMutation.mutate()}
-                  >
-                    Delete
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setConfirmDelete(false)}
-                    aria-label="Cancel delete"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  disabled={deleteMutation.isPending}
-                  onClick={() => setConfirmDelete(true)}
-                  aria-label={`Delete ${doc.filename}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              )
-            ) : null}
           </div>
         </div>
 
-        {(cancelMutation.error || retryMutation.error || deleteMutation.error) && (
+        {(cancelMutation.error || retryMutation.error) && (
           <div className="mt-3">
             <ErrorMessage
               message={getErrorMessage(
-                cancelMutation.error ?? retryMutation.error ?? deleteMutation.error,
+                cancelMutation.error ?? retryMutation.error,
                 'Action failed.',
               )}
             />
