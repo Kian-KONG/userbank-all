@@ -160,7 +160,7 @@ export const PRODUCT_EVAL_JSON_INSTRUCTION = `Evaluate this product concept. At 
 \`\`\`json
 {
   "firstImpression": { "score": <0-10>, "maxScore": 10, "notes": "<bullet-point rationale>" },
-  "willingnessToPay": { "score": <0-10>, "maxScore": 10, "notes": "<bullet-point rationale>" },
+  "willingnessToPay": { "score": <0-10>, "maxScore": 10, "notes": "<bullet-point rationale; mention likely score drift if asked again>" },
   "summary": "<brief summary>",
   "overallScore": <0-10 one decimal>,
   "formula": "(First Impression Score * 0.3) + (Willingness to Pay Score * 0.7)",

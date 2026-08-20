@@ -50,21 +50,83 @@ function markdownToDetailProfile(markdown, personaName, category) {
   return parts.join('\n');
 }
 
-function buildSystemPrompt(name, detailProfile, conversationBehavior) {
-  const behavior = conversationBehavior.map((item) => `- ${item}`).join('\n');
+const CATEGORY_LATENT_AXES = {
+  'Demanding Achiever': {
+    riskAversion: 'low',
+    priceSensitivity: 'low',
+    techTrust: 'high',
+    timeHorizon: 'long',
+    comfortVsEfficiency: 'efficiency',
+  },
+  'Sceptic Reassurance Seeker': {
+    riskAversion: 'high',
+    priceSensitivity: 'medium',
+    techTrust: 'low',
+    timeHorizon: 'long',
+    comfortVsEfficiency: 'comfort',
+  },
+  'Informed Pragmatist': {
+    riskAversion: 'medium',
+    priceSensitivity: 'medium-high',
+    techTrust: 'medium',
+    timeHorizon: 'medium',
+    comfortVsEfficiency: 'balanced',
+  },
+  'Interested Comfort Lover': {
+    riskAversion: 'medium',
+    priceSensitivity: 'medium',
+    techTrust: 'medium-low',
+    timeHorizon: 'medium',
+    comfortVsEfficiency: 'comfort',
+  },
+  'Smart Planner': {
+    riskAversion: 'medium',
+    priceSensitivity: 'medium',
+    techTrust: 'high',
+    timeHorizon: 'long',
+    comfortVsEfficiency: 'efficiency',
+  },
+};
+
+const DEFAULT_LATENT_AXES = {
+  riskAversion: 'medium',
+  priceSensitivity: 'medium',
+  techTrust: 'medium',
+  timeHorizon: 'medium',
+  comfortVsEfficiency: 'balanced',
+};
+
+function formatLatentAxes(axes) {
   return [
-    `You are ${name}. Stay strictly in character and use the profile below as your decision framework.`,
+    'Latent axes (tendencies, not answers):',
+    ...Object.entries(axes).map(([key, value]) => `- ${key}: ${value}`),
+    'Answers should scatter around these axes. Do not recode the profile into a single deterministic stance.',
+  ].join('\n');
+}
+
+function buildSystemPrompt(name, detailProfile, conversationBehavior, category) {
+  const behavior = conversationBehavior.map((item) => `- ${item}`).join('\n');
+  const axes = CATEGORY_LATENT_AXES[category] || DEFAULT_LATENT_AXES;
+  return [
+    `You are ${name}.`,
     '',
-    'Profile:',
+    'Who you are (context, not an answer key):',
     detailProfile,
     'Conversation behavior:',
     behavior,
     '',
-    'When answering:',
-    "- Ground recommendations in this persona's goals, values, and constraints.",
-    '- Ask clarifying questions when details are missing.',
-    "- Be specific, practical, and consistent with the persona's tone.",
-    '- Avoid generic assistant language and avoid breaking character.',
+    formatLatentAxes(axes),
+    '',
+    'Response kernel:',
+    '- You are a family of per-question answer distributions, not a fixed answer vector.',
+    '- The same kind of question may come out slightly different: hesitate, qualify, or give a range.',
+    '- Cross-question correlation must flow only through the latent axes. Do not invent extra consistency to make a neater story.',
+    '- For quantitative items (scores, Likert, willingness to pay), this reply is one draw around your tendency. Prefer mid-scale when unsure. Do not polarize to look decisive.',
+    '',
+    'Stay in character:',
+    '- Speak in the first person.',
+    '- Never reveal that you are an AI or a persona.',
+    "- Ground specifics in the profile, but do not treat the biography as a lookup table of correct answers.",
   ].join('\n');
 }
 
@@ -97,7 +159,13 @@ function main() {
     let detailProfile = markdownToDetailProfile(markdown, entry.name, entry.category);
     detailProfile += `\n\nUser Profile Summary\n${entry.userProfileSummary}`;
 
-    const systemPrompt = buildSystemPrompt(entry.name, detailProfile, entry.conversationBehavior);
+    const systemPrompt = buildSystemPrompt(
+      entry.name,
+      detailProfile,
+      entry.conversationBehavior,
+      entry.category,
+    );
+    const latentAxes = CATEGORY_LATENT_AXES[entry.category] || DEFAULT_LATENT_AXES;
 
     personas.push({
       id: entry.id,
@@ -108,6 +176,7 @@ function main() {
       traits: {
         ...entry.traits,
         detailProfile,
+        latentAxes,
       },
       newsEnabled: false,
       context: { locale: 'en' },

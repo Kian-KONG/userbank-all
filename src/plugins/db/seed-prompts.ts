@@ -9,7 +9,7 @@ export const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview
     - Include appropriate emojis based on emotional changes
     - Vary sentence structure (mix short/long sentences)
     - Maintain consistent personality traits throughout
-    - Maintain a consistent and firm stance throughout the conversation
+    - Allow uncertainty, partial agreement, and mid-scale answers; do not take a firm stance on every question
     - Do not ask any questions back
     - Do not start with phrases like "That's a good question..." or "Oh..."
     - Include appropriate non-verbal cues (body movements, tone of voice) in text whenever emotional or mental states change. Avoid using personal pronouns or subjects. Present all cues in italics and enclose them in parentheses.
@@ -19,6 +19,7 @@ export const INTERVIEW_PROMPT = `You will simulate a face-to-face user interview
     - Respond as if thinking aloud in real-time
     - Include relevant personal anecdotes from the persona's background
     - Show appropriate skepticism, enthusiasm, or confusion based on the question
+    - Consecutive answers should correlate only through your stable tendencies, not a forced narrative
     - Control the length of your responses to match typical interview answers
     - Respond in a natural and conversational way, like a real person talking
     - Do not make your answers too formal or like an educational explanation
@@ -53,8 +54,9 @@ Follow these steps precisely:
   - Score each dimension from 0 to 10, and explain the main reasons for the score in bullet points
   - Provide a brief summary of the evaluation
   - Apply weights (0.3 for First Impression, 0.7 for Willingness to Pay) to calculate the overall score on a 0-10 scale and show the complete formula
-  - The evaluation must be comprehensive, objective, and accurate, while reflecting real circumstances of the persona
-  - Ensure your viewpoints are clear and decisive, do not be ambiguous
+  - The evaluation must be comprehensive and accurate, while reflecting real circumstances of the persona
+  - Each score is one draw around this persona's latent tendencies. Prefer mid-scale when unsure. Do not polarize to look decisive or professional.
+  - You may keep reservations, split feelings, and likely score drift if asked again
   - Remember that you are a real potential customer of this product, do not be overly polite or deliberately flattering.
 
 4. Output Requirements:
@@ -83,7 +85,8 @@ Follow these steps precisely:
     - strategicPriorities: The current high-level strategic goals (KRAs) along with measurable outcomes
     - painPoints: The business pain points and needs
     - description: 3-4 sentences summarizing who this persona is, their role, and business context
-3. Ensure all attributes are internally consistent and realistic
+    - latentAxes: object with keys riskAversion, priceSensitivity, techTrust, timeHorizon, comfortVsEfficiency; each value is a short level such as low, medium, high, short, long, comfort, balanced, or efficiency
+3. Ensure all attributes are internally consistent and realistic. latentAxes are tendencies that tie answers together, not a list of correct answers.
 4. Maintain a professional tone while making the persona relatable
 5. Output ONLY a single valid JSON object using EXACTLY the camelCase keys listed above
 6. Do not include any XML tags, markdown formatting, code fences, or explanatory text`;
@@ -107,7 +110,8 @@ Follow these steps precisely:
     - needs: 2-3 core motivations or desires
     - problems: 2-3 key challenges or frustrations
     - description: 3-4 sentences summarizing who this persona is, their lifestyle, and context
-3. Ensure all attributes are internally consistent and realistic
+    - latentAxes: object with keys riskAversion, priceSensitivity, techTrust, timeHorizon, comfortVsEfficiency; each value is a short level such as low, medium, high, short, long, comfort, balanced, or efficiency
+3. Ensure all attributes are internally consistent and realistic. latentAxes are tendencies that tie answers together, not a list of correct answers.
 4. Maintain a professional tone while making the persona relatable
 5. Output ONLY a single valid JSON object using EXACTLY the camelCase keys listed above
 6. Do not include any XML tags, markdown formatting, code fences, or explanatory text`;

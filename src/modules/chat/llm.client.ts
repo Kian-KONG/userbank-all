@@ -15,12 +15,12 @@ interface LLMChunk {
 
 export function complete(
   messages: ChatMessage[],
-  options?: { model?: string; apiUrl?: string; apiKey?: string },
+  options?: { model?: string; apiUrl?: string; apiKey?: string; temperature?: number },
 ): LLMStreamResult {
   const apiUrl = options?.apiUrl ?? env.LLM_API_URL;
   const apiKey = options?.apiKey ?? env.LLM_API_KEY;
   const model = options?.model ?? env.LLM_MODEL;
-  return streamChat(apiUrl, apiKey, model, messages);
+  return streamChat(apiUrl, apiKey, model, messages, { temperature: options?.temperature });
 }
 
 export async function completeJson(
@@ -64,6 +64,7 @@ export function streamChat(
   apiKey: string,
   model: string,
   messages: ChatMessage[],
+  options?: { temperature?: number },
 ): LLMStreamResult {
   const abortController = new AbortController();
   let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
@@ -91,7 +92,12 @@ export function streamChat(
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${apiKey}`,
           },
-          body: JSON.stringify({ model, messages, stream: true }),
+          body: JSON.stringify({
+            model,
+            messages,
+            stream: true,
+            ...(options?.temperature != null ? { temperature: options.temperature } : {}),
+          }),
           signal: abortController.signal,
         });
 

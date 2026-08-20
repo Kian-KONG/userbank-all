@@ -54,6 +54,8 @@ export interface PersonaTraits {
   strategicPriorities?: string;
   /** Business pain points and needs */
   painPoints?: string;
+  /** Low-dimensional tendencies that tie answers together (not an answer key). */
+  latentAxes?: Record<string, string>;
 
   // ── Legacy/general fields ──────────────────────────────────────────
   identity?: string;

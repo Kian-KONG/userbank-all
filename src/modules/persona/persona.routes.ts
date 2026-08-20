@@ -11,6 +11,7 @@ import { env } from '../../config/env.js';
 import { loadSeedPersonaChats } from '../../plugins/db/org-seeding.js';
 import { buildSeedChatForPersona } from './persona-seed-chat.service.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
+import { GENERATE_PROMPT_SYSTEM } from './persona-prompt.js';
 import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
 import { logtoMiddleware } from '../auth/logto.js';
@@ -410,16 +411,7 @@ export async function personaRoutes(app: FastifyInstance) {
           messages: [
             {
               role: 'system',
-              content: `You are an expert persona designer. Based on the user's description, generate a complete persona profile.${existingContext}
-
-Output ONLY a valid JSON object with these exact keys:
-{
-  "name": "a realistic but uncommon full name",
-  "description": "3-4 sentences describing the persona's core identity, profession, personality, and context",
-  "systemPrompt": "a well-structured system prompt for an LLM to role-play this persona. Start with 'You are...', include core principles, thinking models, language style, and key behaviors"
-}
-
-No markdown, no XML tags, no explanation — just the JSON object.`,
+              content: `${GENERATE_PROMPT_SYSTEM}${existingContext}`,
             },
             { role: 'user', content: `Create a persona for: ${description}` },
           ],
@@ -445,6 +437,7 @@ No markdown, no XML tags, no explanation — just the JSON object.`,
           name: profile.name ?? '',
           description: profile.description ?? '',
           systemPrompt: profile.systemPrompt ?? content,
+          latentAxes: profile.latentAxes ?? undefined,
         });
       } catch {
         return reply.send({ name: '', description: '', systemPrompt: content });

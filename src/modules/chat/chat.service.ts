@@ -28,6 +28,7 @@ export interface ChatOptions {
   personaName?: string;
   personaId?: string;
   personaNames?: Record<string, string>;
+  temperature?: number;
   ragMode?: 'retrieval' | 'native';
   styleId?: string;
   deferPersistence?: boolean;
@@ -59,6 +60,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     model,
     llmApiUrl,
     llmApiKey,
+    temperature,
   } = options;
   const question = extractQuestion(newMessages);
 
@@ -141,7 +143,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   ];
 
   // 6. LLM call
-  const llmResult = complete(contextMessages, { model, apiUrl: llmApiUrl, apiKey: llmApiKey });
+  const llmResult = complete(contextMessages, { model, apiUrl: llmApiUrl, apiKey: llmApiKey, temperature });
 
   // 7. Wrap for persistence + memory extraction (skipped when deferring to route handler)
   if (deferPersistence || !conversationId) {

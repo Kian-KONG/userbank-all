@@ -26,7 +26,9 @@ export async function uploadMedia(filename: string, filePath: string) {
 
 export async function analyzeProduct(
   messages: ChatMessage[],
-  productId?: string,
+  options?: { temperature?: number },
 ): Promise<LLMStreamResult> {
-  return streamChat(env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL, messages);
+  return streamChat(env.LLM_API_URL, env.LLM_API_KEY, env.LLM_MODEL, messages, {
+    temperature: options?.temperature,
+  });
 }

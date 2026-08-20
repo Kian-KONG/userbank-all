@@ -1,6 +1,6 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { answer } from './chat.service.js';
-import { getPersona } from '../persona/persona.service.js';
+import { resolvePersonaRuntime } from '../persona/persona-runtime.js';
 import {
   createConversationWithPersonas,
   getConversation,
@@ -138,7 +138,7 @@ async function handleChat(
       }
     }
 
-    const personaRecords = await Promise.all(conversationPersonaIds.map((id) => getPersona(id)));
+    const personaRecords = await Promise.all(conversationPersonaIds.map((id) => resolvePersonaRuntime(id)));
     for (let i = 0; i < personaRecords.length; i++) {
       const persona = personaRecords[i];
       if (!persona) {
@@ -152,9 +152,9 @@ async function handleChat(
     const requiredSegment = requiredSegmentForStyle(styleId);
     if (requiredSegment) {
       for (const persona of personaRecords) {
-        if (persona?.traits?.segment && persona.traits.segment !== requiredSegment) {
+        if (persona?.segment && persona.segment !== requiredSegment) {
           return reply.status(400).send({
-            error: `Persona ${persona.name} is ${persona.traits.segment}, but ${requiredSegment} style is required`,
+            error: `Persona ${persona.name} is ${persona.segment}, but ${requiredSegment} style is required`,
           });
         }
       }
@@ -196,6 +196,7 @@ async function handleChat(
           model: chatModel,
           llmApiUrl,
           llmApiKey,
+          temperature: persona?.temperature,
         });
 
         return {

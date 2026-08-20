@@ -4,7 +4,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 import { uploadMedia, analyzeProduct } from './product.service.js';
-import { getPersona } from '../persona/persona.service.js';
+import { resolvePersonaRuntime, type PersonaRuntime } from '../persona/persona-runtime.js';
 import { createConversation, getConversation, saveMessage, updateConversationPersona } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
 import { getReplyStyle } from '../chat/reply-styles.service.js';
@@ -113,17 +113,17 @@ export async function productRoutes(app: FastifyInstance) {
       }
     }
 
-    let personaSystemPrompt: string | undefined;
+    let personaRuntime: PersonaRuntime | null = null;
     const requestedPersonaId = body.personaId || null;
     if (requestedPersonaId) {
-      const persona = await getPersona(requestedPersonaId);
+      const persona = await resolvePersonaRuntime(requestedPersonaId);
       if (!persona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
       if (!canReadPersonaResource(persona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      personaSystemPrompt = persona.systemPrompt || undefined;
+      personaRuntime = persona;
     }
 
     if (!conversationId) {
@@ -138,15 +138,15 @@ export async function productRoutes(app: FastifyInstance) {
       await updateConversationPersona(conversationId, requestedPersonaId);
     }
 
-    if (!personaSystemPrompt && conversation?.personaId) {
-      const conversationPersona = await getPersona(conversation.personaId);
+    if (!personaRuntime && conversation?.personaId) {
+      const conversationPersona = await resolvePersonaRuntime(conversation.personaId);
       if (!conversationPersona) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
       if (!canReadPersonaResource(conversationPersona, orgId, user.sub)) {
         return reply.status(403).send({ error: 'Not authorized' });
       }
-      personaSystemPrompt = conversationPersona.systemPrompt || undefined;
+      personaRuntime = conversationPersona;
     }
 
     const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
@@ -159,13 +159,13 @@ export async function productRoutes(app: FastifyInstance) {
     }
 
     const messages = [...newMessages];
-    if (personaSystemPrompt) {
+    if (personaRuntime?.systemPrompt) {
       const evalStyle = await getReplyStyle('product_eval');
       const stylePrompt = evalStyle?.prompt || '';
-      messages.unshift({ role: 'system', content: `${stylePrompt}\n\n${personaSystemPrompt}` });
+      messages.unshift({ role: 'system', content: `${stylePrompt}\n\n${personaRuntime.systemPrompt}` });
     }
 
-    const result = await analyzeProduct(messages);
+    const result = await analyzeProduct(messages, { temperature: personaRuntime?.temperature });
 
     await writeSSE({
       reply,
@@ -336,9 +336,9 @@ export async function productRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: `At most ${MAX_TEST_PERSONAS} personas can be evaluated at once` });
     }
 
-    const personaRecords: Array<Awaited<ReturnType<typeof getPersona>>> = [];
+    const personaRecords: PersonaRuntime[] = [];
     for (const personaId of personaIds) {
-      const record = await getPersona(personaId);
+      const record = await resolvePersonaRuntime(personaId);
       if (!record) {
         return reply.status(404).send({ error: 'Persona not found' });
       }
@@ -362,7 +362,7 @@ export async function productRoutes(app: FastifyInstance) {
     ].filter(Boolean).join('\n');
 
     const runEvaluation = async (
-      personaRecord: Awaited<ReturnType<typeof getPersona>> | null,
+      personaRecord: PersonaRuntime | null,
     ): Promise<{ outputText: string; evaluation: ProductEvaluation | { raw: string } }> => {
       const personaPrompt = personaRecord?.systemPrompt ?? '';
       const systemContent = personaPrompt
@@ -378,7 +378,7 @@ export async function productRoutes(app: FastifyInstance) {
             { role: 'system', content: systemContent },
             { role: 'user', content: PRODUCT_EVAL_JSON_INSTRUCTION },
           ],
-          temperature: 0.3,
+          temperature: personaRecord?.temperature ?? 0.7,
           max_tokens: 3000,
           stream: false,
         }),
@@ -400,7 +400,7 @@ export async function productRoutes(app: FastifyInstance) {
         : finalizeEvaluation(
             parsedEvaluation,
             personaRecord
-              ? { id: personaRecord.id, name: personaRecord.name, context: personaRecord.context }
+              ? { id: personaRecord.id, name: personaRecord.name, context: { category: personaRecord.category } }
               : undefined,
           );
       return { outputText, evaluation };
