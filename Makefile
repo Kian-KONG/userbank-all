@@ -1,3 +1,5 @@
+PIP_INDEX := https://pypi.tuna.tsinghua.edu.cn/simple
+
 .PHONY: rag-up rag-run rag-download-embed rag-test
 
 rag-up:
@@ -9,11 +11,11 @@ rag-download-embed:
 
 rag-run:
 	@test -d .venv || python3 -m venv .venv
-	.venv/bin/pip install -q -U pip
-	.venv/bin/pip install -q -e ".[dev]"
+	.venv/bin/pip install -q -U pip -i $(PIP_INDEX)
+	.venv/bin/pip install -q -e ".[dev]" -i $(PIP_INDEX)
 	.venv/bin/uvicorn src.main:app --host $${HOST:-0.0.0.0} --port $${PORT:-8760}
 
 rag-test:
 	@test -d .venv || python3 -m venv .venv
-	.venv/bin/pip install -q -e ".[dev]"
+	.venv/bin/pip install -q -e ".[dev]" -i $(PIP_INDEX)
 	.venv/bin/pytest -q
