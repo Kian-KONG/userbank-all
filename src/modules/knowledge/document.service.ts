@@ -2,6 +2,8 @@ import { db } from '../../plugins/db.js';
 import { eq, desc, and, isNull } from 'drizzle-orm';
 import { knowledgeDocuments, knowledgeChunks } from './db/schema.js';
 import { deleteDocumentFiles } from './indexer/oss-storage.js';
+import { ragDeleteDocument, ragDeleteTable } from '../rag/rag.client.js';
+import { env } from '../../config/env.js';
 import {
   isDocumentDeleted,
 } from './document-access.js';
@@ -67,6 +69,10 @@ export async function deleteDocument(id: string, actorUserId: string): Promise<b
 
   // Best-effort local blob cleanup; metadata soft-delete already succeeded.
   await deleteDocumentFiles(doc.groupId, id).catch(() => {});
+  if (env.RAG_SERVICE_URL.trim()) {
+    await ragDeleteDocument(doc.groupId, id).catch(() => {});
+    await ragDeleteTable(doc.groupId, id).catch(() => {});
+  }
 
   return true;
 }

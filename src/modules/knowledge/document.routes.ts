@@ -61,6 +61,10 @@ interface ImportKnowledgeVectorsBody {
     embedding: number[];
     metadata?: Record<string, unknown>;
   }>;
+  table?: {
+    rows: Array<Record<string, unknown>>;
+    catalog?: unknown[];
+  };
 }
 
 function assertDocumentAccess(
@@ -303,6 +307,7 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
             embedding: chunk.embedding,
             metadata: chunk.metadata ?? {},
           })),
+          body.table,
         );
         return result;
       } catch (error) {

@@ -4,7 +4,8 @@ import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { getReplyStyle } from './reply-styles.service.js';
-import { isRagServiceConfigured, ragRetrieve } from '../rag/rag.client.js';
+import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk } from '../rag/rag.client.js';
+import { formatSurveyTable } from './context-builder.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 
 // ─── Citation type ──────────────────────────────────────────────────
@@ -87,13 +88,14 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   // 2. Optional remote RAG via userbank-rag (softFail — never block chat)
   let ragChunks: string[] | undefined;
   let citations: ChatCitation[] = [];
+  let surveyTable: string | undefined;
 
   if (isRagServiceConfigured()) {
     try {
       const result = await ragRetrieve({
         query: question,
         groupId,
-        topK: 4,
+        topK: 8,
       });
       if (result.chunks.length > 0) {
         ragChunks = result.chunks.map((c) => c.text);
@@ -102,6 +104,29 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
           title: c.title,
           snippet: c.snippet,
         }));
+        const surveyHits = result.chunks.filter(isSurveyChunk);
+        if (surveyHits.length > 0) {
+          try {
+            const questions = uniqueQuestions(surveyHits);
+            const documentIds = uniqueDocumentIds(surveyHits);
+            const table = await ragQueryTable({
+              groupId,
+              query: question,
+              documentIds: documentIds.length > 0 ? documentIds : undefined,
+              questions,
+            });
+            surveyTable = formatSurveyTable(table);
+            if (table.sql) {
+              citations.push({
+                id: documentIds[0] || 'survey-table',
+                title: 'Survey table',
+                snippet: table.sql.slice(0, 200),
+              });
+            }
+          } catch (err) {
+            console.warn('Survey table query failed; continuing with retrieved chunks:', err);
+          }
+        }
       }
     } catch (err) {
       console.warn('RAG retrieve failed; continuing without knowledge context:', err);
@@ -115,6 +140,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     ragChunks,
     personaPrompt: personaSystemPrompt,
     personaNames,
+    surveyTable,
   });
 
   // 4. Fetch persona documents if persona is selected
@@ -129,7 +155,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const identityPrefix = personaName
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
-  let systemContent = `${identityPrefix}${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, and <conversation_history> as needed.\n\n${ctx.formatted}`;
+  let systemContent = `${identityPrefix}${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, and <conversation_history> as needed. Numbers in <survey_table> are authoritative; do not invent percentages.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }
@@ -206,4 +232,33 @@ function wrapStreamWithMemory(
   });
 
   return { stream: persistentStream, abort: () => { llmResult.abort(); persistentStream.cancel().catch(() => {}); }, usage: llmResult.usage };
+}
+
+function isSurveyChunk(chunk: RagChunk): boolean {
+  const meta = chunk.metadata ?? {};
+  return meta.chunk_type === 'excel_catalog' || meta.sheet_kind === 'crosstab';
+}
+
+function uniqueQuestions(chunks: RagChunk[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    const question = String(chunk.metadata?.question ?? '').trim();
+    if (!question || seen.has(question)) continue;
+    seen.add(question);
+    out.push(question);
+  }
+  return out;
+}
+
+function uniqueDocumentIds(chunks: RagChunk[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    const id = chunk.documentId.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
 }

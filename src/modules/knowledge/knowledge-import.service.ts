@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { uploadChunkText } from './indexer/oss-storage.js';
-import { ragDeleteDocument, ragIndexBatch } from '../rag/rag.client.js';
+import { ragDeleteDocument, ragDeleteTable, ragIndexBatch, ragIngestTable } from '../rag/rag.client.js';
 
 export interface PreembeddedKnowledgeChunkInput {
   id?: string;
@@ -19,8 +19,14 @@ export interface ImportKnowledgeVectorsManifest {
   batch_index?: number;
   total_batches?: number;
   reset_document?: boolean;
+  has_sql_table?: boolean;
   corpus?: Record<string, unknown>;
   corpus_oss_key?: string;
+}
+
+export interface ImportSurveyTableInput {
+  rows: Array<Record<string, unknown>>;
+  catalog?: unknown[];
 }
 
 function validateImportManifest(manifest: ImportKnowledgeVectorsManifest): void {
@@ -53,6 +59,7 @@ async function ensureKnowledgeDocument(
     await pool.query(`DELETE FROM knowledge_documents WHERE id = $1`, [documentId]);
     if (env.RAG_SERVICE_URL.trim()) {
       await ragDeleteDocument(orgId, documentId).catch(() => undefined);
+      await ragDeleteTable(orgId, documentId).catch(() => undefined);
     }
     await pool.query(
       `INSERT INTO knowledge_documents (
@@ -88,16 +95,23 @@ export async function importPreembeddedKnowledgeChunks(
   orgId: string,
   manifest: ImportKnowledgeVectorsManifest,
   chunks: PreembeddedKnowledgeChunkInput[],
+  table?: ImportSurveyTableInput,
 ): Promise<{
   documentId: string;
   imported: number;
   totalPages: number;
   indexed: number;
+  tableRows: number;
 }> {
   validateImportManifest(manifest);
 
   if (chunks.length === 0) {
     throw new Error('chunks must not be empty');
+  }
+
+  const tableRows = table?.rows ?? [];
+  if (manifest.has_sql_table && tableRows.length === 0) {
+    throw new Error('has_sql_table is set but table.rows is empty');
   }
 
   for (const chunk of chunks) {
@@ -123,6 +137,7 @@ export async function importPreembeddedKnowledgeChunks(
     page_number: number;
     text: string;
     vector: number[];
+    metadata?: Record<string, unknown>;
   }> = [];
 
   for (let i = 0; i < chunks.length; i++) {
@@ -130,7 +145,6 @@ export async function importPreembeddedKnowledgeChunks(
     const chunk = chunks[i];
     const chunkId = chunk.id?.trim() || `${documentId}:${pageNumber}`;
     const textOssKey = await uploadChunkText(orgId, documentId, pageNumber, chunk.text);
-    const embeddingJson = JSON.stringify(chunk.embedding);
 
     await pool.query(
       `INSERT INTO knowledge_chunks (
@@ -141,7 +155,7 @@ export async function importPreembeddedKnowledgeChunks(
          search_text = EXCLUDED.search_text,
          embedding = EXCLUDED.embedding,
          text_oss_key = EXCLUDED.text_oss_key`,
-      [chunkId, documentId, pageNumber, chunk.text, embeddingJson, textOssKey, now],
+      [chunkId, documentId, pageNumber, chunk.text, null, textOssKey, now],
     );
 
     ragChunks.push({
@@ -149,6 +163,7 @@ export async function importPreembeddedKnowledgeChunks(
       page_number: pageNumber,
       text: chunk.text,
       vector: chunk.embedding,
+      metadata: chunk.metadata,
     });
   }
 
@@ -161,6 +176,21 @@ export async function importPreembeddedKnowledgeChunks(
       chunks: ragChunks,
     });
     indexed = result.indexed;
+  }
+
+  let ingestedTableRows = 0;
+  if (tableRows.length > 0) {
+    if (!env.RAG_SERVICE_URL.trim()) {
+      throw new Error('RAG_SERVICE_URL is required to ingest a survey table');
+    }
+    const tableResult = await ragIngestTable({
+      groupId: orgId,
+      documentId,
+      filename: manifest.filename,
+      rows: tableRows,
+      catalog: table?.catalog,
+    });
+    ingestedTableRows = tableResult.rowCount;
   }
 
   const totalPages = pageOffset + chunks.length;
@@ -183,5 +213,6 @@ export async function importPreembeddedKnowledgeChunks(
     imported: chunks.length,
     totalPages,
     indexed,
+    tableRows: ingestedTableRows,
   };
 }

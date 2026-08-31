@@ -35,6 +35,7 @@ export interface BuildStructuredContextOptions {
   nativeRAGChunks?: NativeRAGChunk[];
   personaPrompt?: string;
   personaNames?: Record<string, string>;
+  surveyTable?: string;
 }
 
 // ─── XML helpers ───
@@ -83,6 +84,44 @@ export function formatRAGSection(chunks: string[], docTitle?: string): string {
   if (docTitle) attrs.title = docTitle;
   return wrapSection('knowledge_base', attrs,
     chunks.map((c, i) => wrapSection('chunk', { index: String(i) }, `  ${c.trim()}`)).join('\n'));
+}
+
+export function formatSurveyTableSection(tableXml: string): string {
+  const content = tableXml.trim();
+  if (!content) return '';
+  return content.startsWith('<survey_table')
+    ? content
+    : wrapSection('survey_table', { source: 'sql' }, `  ${content}`);
+}
+
+export function formatSurveyTable(result: {
+  sql: string;
+  columns: string[];
+  rows: unknown[][];
+}): string {
+  if (result.columns.length === 0) {
+    return wrapSection(
+      'survey_table',
+      { source: 'sql', empty: 'true' },
+      '  No matching survey rows. Do not invent percentages.',
+    );
+  }
+  const header = result.columns.join('\t');
+  const body = result.rows.map((row) => row.map(formatSurveyCell).join('\t')).join('\n');
+    const note = 'metric pct is a 0-1 column share — report as percent (value × 100). cluster empty/NULL is the country total. skip option Total/Base n unless asked.';
+  return wrapSection(
+    'survey_table',
+    { source: 'sql', sql: result.sql.slice(0, 500), note },
+    `  ${header}\n${body}`,
+  );
+}
+
+function formatSurveyCell(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Number.isInteger(value) ? String(value) : String(Math.round(value * 10000) / 10000);
+  }
+  return String(value);
 }
 
 // ─── Native RAG section ───
@@ -140,7 +179,7 @@ export function formatConversationSection(history: ContextHistoryMessage[]): str
 // ─── Master context assembler ───
 
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
-  const { conversationId, ragChunks, nativeRAGChunks, personaPrompt, personaNames } = options;
+  const { conversationId, ragChunks, nativeRAGChunks, personaPrompt, personaNames, surveyTable } = options;
   const sections: string[] = [];
   let totalTokens = 0;
   let truncated = false;
@@ -172,6 +211,12 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
     }
   } else if (ragChunks && ragChunks.length > 0) {
     const section = formatRAGSection(ragChunks);
+    const t = estimateTokens(section);
+    if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
+  }
+
+  if (surveyTable) {
+    const section = formatSurveyTableSection(surveyTable);
     const t = estimateTokens(section);
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
   }

@@ -144,6 +144,7 @@ export interface RagIndexBatchInput {
     page_number: number;
     text: string;
     vector?: number[];
+    metadata?: Record<string, unknown>;
   }>;
 }
 
@@ -163,6 +164,81 @@ export async function ragIndexBatch(
   return {
     indexed: data.indexed ?? 0,
     chunk_ids: data.chunk_ids ?? [],
+  };
+}
+
+export interface RagTableQueryInput {
+  groupId: string;
+  query: string;
+  documentId?: string;
+  documentIds?: string[];
+  questions?: string[];
+  limit?: number;
+}
+
+export interface RagTableQueryResult {
+  sql: string;
+  columns: string[];
+  rows: unknown[][];
+  rowCount: number;
+  repaired: boolean;
+}
+
+export async function ragQueryTable(
+  input: RagTableQueryInput,
+): Promise<RagTableQueryResult> {
+  const data = await ragPost<{
+    sql?: string;
+    columns?: string[];
+    rows?: unknown[][];
+    row_count?: number;
+    repaired?: boolean;
+  }>(
+    '/api/v1/tables/query',
+    {
+      group_id: input.groupId,
+      query: input.query,
+      document_id: input.documentId,
+      document_ids: input.documentIds,
+      questions: input.questions ?? [],
+      limit: input.limit,
+    },
+    TIMEOUT_RETRIEVE_MS,
+  );
+  return {
+    sql: String(data.sql ?? ''),
+    columns: data.columns ?? [],
+    rows: data.rows ?? [],
+    rowCount: data.row_count ?? (data.rows?.length ?? 0),
+    repaired: Boolean(data.repaired),
+  };
+}
+
+export interface RagTableIngestInput {
+  groupId: string;
+  documentId: string;
+  filename?: string;
+  rows: Array<Record<string, unknown>>;
+  catalog?: unknown[];
+}
+
+export async function ragIngestTable(
+  input: RagTableIngestInput,
+): Promise<{ rowCount: number; catalogCount: number }> {
+  const data = await ragPost<{ row_count?: number; catalog_count?: number }>(
+    '/api/v1/tables/ingest',
+    {
+      group_id: input.groupId,
+      document_id: input.documentId,
+      filename: input.filename,
+      rows: input.rows,
+      catalog: input.catalog ?? [],
+    },
+    TIMEOUT_INDEX_MS,
+  );
+  return {
+    rowCount: data.row_count ?? 0,
+    catalogCount: data.catalog_count ?? 0,
   };
 }
 
@@ -186,6 +262,31 @@ export async function ragDeleteDocument(
       throw new Error(`RAG delete HTTP ${response.status}: ${detail || response.statusText}`);
     }
     return await response.json() as { deleted_count: number };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function ragDeleteTable(
+  groupId: string,
+  documentId: string,
+): Promise<{ deleted: number }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_READY_MS);
+  try {
+    const response = await fetch(
+      `${ragBaseUrl()}/api/v1/tables/${encodeURIComponent(groupId)}/${encodeURIComponent(documentId)}`,
+      {
+        method: 'DELETE',
+        headers: ragHeaders(),
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`RAG table delete HTTP ${response.status}: ${detail || response.statusText}`);
+    }
+    return await response.json() as { deleted: number };
   } finally {
     clearTimeout(timer);
   }
