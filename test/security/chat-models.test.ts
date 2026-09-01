@@ -36,8 +36,19 @@ test('isValidCustomLlmApiUrl accepts https and local http', () => {
   assert.equal(isValidCustomLlmApiUrl('ftp://example.com'), false);
 });
 
-test('resolveChatLlmRequest rejects custom fields for non-lab orgs', () => {
+test('resolveChatLlmRequest allows allowlisted models for non-lab orgs', () => {
   const result = resolveChatLlmRequest({ model: 'qwen3.7-max' }, false);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.config.model, 'qwen3.7-max');
+  }
+});
+
+test('resolveChatLlmRequest rejects custom endpoints for non-lab orgs', () => {
+  const result = resolveChatLlmRequest({
+    model: 'qwen3.7-max',
+    llmApiUrl: 'https://example.com/v1/chat/completions',
+  }, false);
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.equal(result.status, 403);

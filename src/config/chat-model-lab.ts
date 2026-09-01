@@ -31,10 +31,14 @@ export function resolveChatLlmRequest(
   const requestedModel = typeof body.model === 'string' ? body.model.trim() : undefined;
   const requestedUrl = typeof body.llmApiUrl === 'string' ? body.llmApiUrl.trim() : '';
   const requestedKey = typeof body.llmApiKey === 'string' ? body.llmApiKey.trim() : '';
-  const hasCustom = Boolean(requestedModel || requestedUrl || requestedKey);
+  const hasCustomEndpoint = Boolean(requestedUrl || requestedKey);
+
+  if (requestedModel && !isValidChatModel(requestedModel)) {
+    return { ok: false, status: 400, error: 'Invalid chat model' };
+  }
 
   if (!canAccessLab) {
-    if (hasCustom) {
+    if (hasCustomEndpoint) {
       return {
         ok: false,
         status: 403,
@@ -44,15 +48,11 @@ export function resolveChatLlmRequest(
     return {
       ok: true,
       config: {
-        model: env.LLM_MODEL,
+        model: resolveChatModel(requestedModel),
         apiUrl: env.LLM_API_URL,
         apiKey: env.LLM_API_KEY,
       },
     };
-  }
-
-  if (requestedModel && !isValidChatModel(requestedModel)) {
-    return { ok: false, status: 400, error: 'Invalid chat model' };
   }
 
   if (requestedUrl && !isValidCustomLlmApiUrl(requestedUrl)) {

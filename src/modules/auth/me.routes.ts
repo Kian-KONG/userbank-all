@@ -48,7 +48,7 @@ export async function meRoutes(app: FastifyInstance) {
       canEditSystemPrompt: user.accessMode === 'all',
       canAccessChatModelLab,
       canSwitchChatModel: canAccessChatModelLab,
-      chatModels: canAccessChatModelLab ? [...CHAT_MODELS] : [],
+      chatModels: [...CHAT_MODELS],
       defaultLlmApiUrl: env.LLM_API_URL,
       orgName: profile.label ?? null,
     });
