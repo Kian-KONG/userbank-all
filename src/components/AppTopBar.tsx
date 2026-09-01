@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
+import { PAGE_INSET_CLASS, PageTitle } from '@/components/PageChrome';
+import { cn } from '@/lib/utils';
 import { LandingQuickActions } from '@/features/persona/components/LandingQuickActions';
+import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
 import { useAuthStore } from '@/stores/auth';
 import type { Persona } from '@/types/persona';
 
@@ -15,18 +18,23 @@ export function AppTopBar({ personas = [] }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const profile = useAuthStore((s) => s.profile);
+  const { data } = useOrgFeatures();
+  const orgName = data?.orgName?.trim() || null;
+  const workspaceTitle = orgName
+    ? t('app.workspace', { org: orgName })
+    : t('app.workspaceBare');
   const avatarSrc = profile?.picture ?? APP_USER_AVATAR_SRC;
   const avatarFallback = (profile?.name ?? profile?.username ?? profile?.email ?? 'UB')
     .slice(0, 2)
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-10 shrink-0 pl-8 pr-6 lg:pr-10 py-4">
+    <header className={cn('sticky top-0 z-10 shrink-0 py-4 lg:pr-10', PAGE_INSET_CLASS)}>
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col items-start gap-3">
-          <h1 className="text-[20px] font-bold text-foreground">
-            {t('app.workspace')}
-          </h1>
+          <PageTitle>
+            {workspaceTitle}
+          </PageTitle>
           <LandingQuickActions personas={personas} />
         </div>
 

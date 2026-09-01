@@ -8,7 +8,6 @@ const AuthGuard = lazy(async () => ({ default: (await import('./components/AuthG
 const Layout = lazy(async () => ({ default: (await import('./components/Layout')).Layout }));
 const PersonaSectionLayout = lazy(async () => ({ default: (await import('./components/PersonaSectionLayout')).PersonaSectionLayout }));
 const PersonaLandingPage = lazy(async () => ({ default: (await import('./pages/PersonaLandingPage')).PersonaLandingPage }));
-const PersonaPool = lazy(async () => ({ default: (await import('./pages/PersonaPool')).PersonaPool }));
 const ChatView = lazy(async () => ({ default: (await import('./pages/ChatView')).ChatView }));
 const PersonaEditList = lazy(async () => ({ default: (await import('./pages/PersonaEditList')).PersonaEditList }));
 const PersonaEditPage = lazy(async () => ({ default: (await import('./pages/PersonaEditPage')).PersonaEditPage }));
@@ -16,16 +15,13 @@ const ProductListPage = lazy(async () => ({ default: (await import('./pages/Prod
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
 const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
 const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLayout')).KnowledgeLayout }));
-const KnowledgeImageEntryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeImageEntryPage')).KnowledgeImageEntryPage }));
-const KnowledgeActivityPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeActivityPage')).KnowledgeActivityPage }));
-const KnowledgeDocumentPage = lazy(async () => ({ default: (await import('./pages/KnowledgeDocumentPage')).KnowledgeDocumentPage }));
+const KnowledgeLibraryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLibraryPage')).KnowledgeLibraryPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
 const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
 const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
 const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
 const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
-const KnowledgeActivityRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeActivityRouteGuard')).KnowledgeActivityRouteGuard }));
 
 function RouteFallback() {
   const { t } = useTranslation();
@@ -50,7 +46,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/persona" element={<PersonaSectionLayout />}>
                 <Route index element={<PersonaLandingPage />} />
-                <Route path="pool" element={<PersonaPool />} />
+                <Route path="pool" element={<Navigate to={ROUTES.PERSONA_MANAGEMENT} replace />} />
                 <Route path="chat" element={<ChatView />} />
                 <Route path="chat/history" element={<Navigate to={ROUTES.PERSONA_CHAT} replace />} />
                 <Route path="chat/:convId" element={<ChatView />} />
@@ -68,19 +64,15 @@ export default function App() {
                 )}
               />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
-              <Route path={`${ROUTES.KNOWLEDGE}/documents/:id`} element={<KnowledgeRouteGuard><KnowledgeDocumentPage /></KnowledgeRouteGuard>} />
+              <Route
+                path={`${ROUTES.KNOWLEDGE}/documents/:id`}
+                element={<Navigate to={ROUTES.KNOWLEDGE} replace />}
+              />
               <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgeLayout /></KnowledgeRouteGuard>}>
-                <Route index element={<Navigate to="image" replace />} />
-                <Route path="text" element={<Navigate to={ROUTES.KNOWLEDGE_IMAGE} replace />} />
-                <Route path="image" element={<KnowledgeImageEntryPage />} />
-                <Route
-                  path="activity"
-                  element={(
-                    <KnowledgeActivityRouteGuard>
-                      <KnowledgeActivityPage />
-                    </KnowledgeActivityRouteGuard>
-                  )}
-                />
+                <Route index element={<KnowledgeLibraryPage />} />
+                <Route path="text" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
+                <Route path="image" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
+                <Route path="activity" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
               </Route>
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />

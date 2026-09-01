@@ -67,6 +67,9 @@
     "signInAgain": "重新登录",
     "signIn": "登录",
     "gettingToken": "正在获取访问令牌...",
+    "tokenMissingOrg": "账号未加入组织，无法获取访问令牌。请让管理员把该用户加入组织后重新登录。",
+    "tokenMissingResource": "前端未配置 API Resource，无法获取访问令牌。",
+    "tokenUnavailable": "无法获取组织访问令牌。请退出登录后重新登录。",
     "retry": "重试",
     "completingSignIn": "正在完成登录",
     "devSigningIn": "正在使用本地开发账号登录...",
@@ -82,14 +85,14 @@
   "app": {
     "title": "User Bank",
     "version": "User Bank v0.1.0",
-    "workspace": "User Bank 0.9 for BBX Europe",
+    "workspace": "User Bank 0.9 for {{org}}",
+    "workspaceBare": "User Bank 0.9",
     "notifications": "通知"
   },
   "nav": {
     "home": "首页",
     "chats": "聊天",
     "ideaTesting": "创意测试",
-    "personaLibrary": "Persona 库",
     "knowledgeLibrary": "知识库",
     "settings": "设置",
     "chatModelLab": "模型实验室",
@@ -170,7 +173,8 @@
     },
     "theyKnow": {
       "title": "他们了解",
-      "empty": "暂无已索引的知识库文件，请前往知识库上传。",
+      "caption": "聊天时会使用这些组织知识文件。",
+      "empty": "暂无已索引的组织知识文件。",
       "mock1": "行业趋势与竞争格局",
       "mock2": "企业出行领域的客户痛点"
     },
@@ -223,8 +227,7 @@
     },
     "pickPersona": {
       "title": "选择 Persona 开始对话",
-      "subtitle": "在下方选择一个人格，或浏览资料库开始聊天。",
-      "browseLibrary": "浏览 Persona 资料库 →",
+      "subtitle": "在下方选择一个人格开始聊天。",
       "panelPlaceholder": "选择 Persona 后可查看其详情与背景。",
       "inputPlaceholder": "请先选择 Persona 再开始对话..."
     }
@@ -232,6 +235,7 @@
   "persona": {
     "pageTitle": "人格管理",
     "heading": "Persona 管理",
+    "listSubtitle": "创建、编辑和管理你的 Persona。",
     "newButton": "新建人格",
     "empty": "暂无角色人格，创建一个开始使用。",
     "pool": {
@@ -426,9 +430,35 @@
   },
   "knowledge": {
     "pageTitle": "知识库",
-    "subtitle": "上传文档，管理知识库。",
-    "layoutSubtitle": "上传纯文本文件或 PDF 文档。PDF 每一页会在服务器端渲染后再索引。",
-    "temporarilyDisabledBanner": "知识库上传暂不可用。新文档通过 SSH 写入 userbank-rag；恢复后将重新开放本页上传。",
+    "subtitle": "这些文件对组织内每位人物可用，聊天时会自动使用。",
+    "layoutSubtitle": "这些文件对组织内每位人物可用，聊天时会自动使用。",
+    "listTitle": "组织文件",
+    "listCount": "{{count}} 个文件",
+    "sortLabel": "排序",
+    "sortByType": "类型",
+    "sortByName": "名称",
+    "sortByDate": "添加日期",
+    "emptyLibrary": "当前组织还没有知识文件。",
+    "sharedBadge": "共享",
+    "loadError": "加载文件失败。",
+    "pageCount": "{{count}} 页",
+    "fileKind": {
+      "pptx": "PPT",
+      "pptm": "PPTM",
+      "docx": "Word",
+      "xlsx": "Excel",
+      "pdf": "PDF",
+      "text": "文本",
+      "other": "文件"
+    },
+    "fileGroup": {
+      "presentation": "演示文稿",
+      "spreadsheet": "表格",
+      "document": "文档",
+      "pdf": "PDF",
+      "text": "文本",
+      "other": "其他"
+    },
     "textEntryTab": "文本上传",
     "documentEntryTab": "PDF",
     "activityTab": "活动历史",
@@ -452,19 +482,9 @@
     },
     "documentFileTooLarge": "每个文件不得超过 100 MB。",
     "emptyTitle": "暂无文件",
-    "emptyTextTitle": "暂无文本文档，请在上方上传文件。",
-    "emptyImageTitle": "暂无 PDF 文档，请在上方上传文件。",
-    "emptyDesc": "上传文档、图片或其他文件到知识库。",
-    "uploadButton": "上传文件",
-    "uploading": "上传中...",
-    "uploadDisabled": "上传已禁用",
-    "status": {
-      "uploading": "上传中",
-      "processing": "处理中",
-      "ready": "就绪",
-      "error": "错误"
-    },
-    "deleteAria": "删除 {{name}}",
+    "emptyTextTitle": "暂无文本文档。",
+    "emptyImageTitle": "暂无文档。",
+    "emptyDesc": "组织知识文件入库后会显示在这里。",
     "backToList": "返回列表",
     "chunkCount": "{{count}} 个分块",
     "pageOf": "第 {{page}} / {{total}} 页",
@@ -489,19 +509,12 @@
   },
   "settings": {
     "pageTitle": "设置",
-    "subtitle": "管理 Persona、偏好与账户。",
+    "subtitle": "管理偏好与账户。",
     "sections": {
-      "persona": "Persona",
       "preferences": "偏好设置",
       "support": "帮助与反馈",
       "account": "账户"
     },
-    "personaHome": "Persona",
-    "personaHomeDesc": "浏览精选 Persona 并开始研究。",
-    "personaLibrary": "Persona 库",
-    "personaLibraryDesc": "浏览所有 Persona 并开始对话。",
-    "personaManagement": "Persona 管理",
-    "personaManagementDesc": "创建、编辑和管理你的 Persona。",
     "language": "语言",
     "theme": "主题",
     "themeLight": "浅色模式",

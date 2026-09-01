@@ -39,6 +39,7 @@ export function useAuthSession() {
   const navigate = useNavigate();
   const location = useLocation();
   const [tokenError, setTokenError] = useState(false);
+  const [tokenFailReason, setTokenFailReason] = useState<string | null>(null);
   const isCallbackRoute = location.pathname === '/callback';
 
   useHandleSignInCallback();
@@ -72,6 +73,7 @@ export function useAuthSession() {
   const handleToken = useCallback((token: string, organizationId?: string) => {
     setSession(token, organizationId ?? null);
     setTokenError(false);
+    setTokenFailReason(null);
     setSignOutFn(() => () => {
       signOut(getPostLogoutRedirectUri());
     });
@@ -85,6 +87,7 @@ export function useAuthSession() {
   const requestAccessToken = useCallback(() => {
     const run = async () => {
       setTokenError(false);
+      setTokenFailReason(null);
 
       const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
       authDebug('api access token result', result);
@@ -94,10 +97,12 @@ export function useAuthSession() {
         return;
       }
 
+      setTokenFailReason(result.reason);
       setTokenError(true);
     };
 
     run().catch(() => {
+      setTokenFailReason('token-unavailable');
       setTokenError(true);
     });
   }, [getAccessToken, getIdTokenClaims, handleToken]);
@@ -156,6 +161,7 @@ export function useAuthSession() {
   return {
     stage,
     errorMessage: error?.message ?? null,
+    tokenFailReason,
     signIn: startFreshSignIn,
     retryAccessToken: requestAccessToken,
   };

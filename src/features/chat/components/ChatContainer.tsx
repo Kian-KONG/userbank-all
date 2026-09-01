@@ -14,6 +14,8 @@ import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { CHAT_INSET_CLASS, PageTitle } from '@/components/PageChrome';
+import { cn } from '@/lib/utils';
 import type { Conversation } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
@@ -225,15 +227,16 @@ export function ChatContainer({
       className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
       data-interview-style={interviewStyle}
     >
-      <header className="shrink-0 px-4 lg:px-8 pt-5 pb-3 relative">
+      <header className={cn('relative shrink-0 pt-5 pb-3', CHAT_INSET_CLASS)}>
         <div className="flex items-start justify-between gap-4">
           {chatTitle ? (
-            <h1
-              className="flex-1 min-w-0 truncate text-left text-base lg:text-lg font-bold pl-0 pr-2 lg:pr-16"
+            <PageTitle
+              variant="chat"
+              className="min-w-0 flex-1 truncate text-left pl-0 pr-2 lg:pr-16"
               title={chatTitle}
             >
               {chatTitle}
-            </h1>
+            </PageTitle>
           ) : (
             <div className="flex-1 min-h-[1.75rem]" />
           )}
@@ -273,7 +276,7 @@ export function ChatContainer({
         </div>
       </header>
 
-      <div ref={scrollRef} className="relative flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none px-4 lg:px-8 py-4">
+      <div ref={scrollRef} className={cn('relative flex-1 min-w-0 overflow-x-hidden overflow-y-auto scrollbar-none py-4', CHAT_INSET_CLASS)}>
         {loadingConversation && (
           <div className="flex items-center justify-center py-12">
             <LoadingSpinner />
@@ -318,7 +321,7 @@ export function ChatContainer({
       </div>
 
       {!canChat && (
-        <p className="px-4 lg:px-8 pb-2 text-center text-sm text-muted-foreground">
+        <p className={cn('pb-2 text-center text-sm text-muted-foreground', CHAT_INSET_CLASS)}>
           {t('chat.selectPersonaToChat')}
         </p>
       )}

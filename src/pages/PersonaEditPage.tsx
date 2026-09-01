@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import { PageScrollArea } from '@/components/PageChrome';
 import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
@@ -63,7 +64,7 @@ export function PersonaEditPage() {
     if (!persona) return;
     try {
       await deletePersonaMutation.mutateAsync(persona.id);
-      navigate(-1);
+      navigate(ROUTES.PERSONA_MANAGEMENT);
     } catch (e) {
       setError(getErrorMessage(e, t('errors.personaDelete')));
     }
@@ -79,7 +80,7 @@ export function PersonaEditPage() {
 
   if (!isNew && persona && isOrgPersona(persona)) {
     return (
-      <main className="mx-auto max-w-[1120px] px-4 py-6">
+      <PageScrollArea className="h-full py-6">
         <button
           onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
@@ -88,7 +89,7 @@ export function PersonaEditPage() {
           {t('persona.backToList')}
         </button>
         <ErrorMessage message={t('persona.orgNotEditable')} />
-      </main>
+      </PageScrollArea>
     );
   }
 
@@ -98,60 +99,55 @@ export function PersonaEditPage() {
 
   if (!isNew && !persona) {
     return (
-      <main className="mx-auto max-w-[1120px] px-4 py-6">
+      <PageScrollArea className="h-full py-6">
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      </main>
+      </PageScrollArea>
     );
   }
 
   return (
-    <main className="mx-auto max-w-[1120px] px-4 py-6 h-full flex flex-col">
-      <div className="shrink-0">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          {t('persona.backToList')}
-        </button>
+    <PageScrollArea className="h-full py-6">
+      <button
+        onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
+      >
+        <ArrowLeft className="h-3 w-3" />
+        {t('persona.backToList')}
+      </button>
+      {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
 
-        {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none">
-        <PersonaForm
-          editing={persona}
-          onSave={handleSave}
-          onUpdate={handleUpdate}
-          onCancel={() => navigate(-1)}
-          showSystemPrompt={canEditSystemPrompt}
-        >
-          {!isNew && persona && (
-            <>
-              {(persona.newsEnabled || news.length > 0 || newsError) && (
-                <div className="mt-6">
-                  <NewsList items={news} loading={newsLoading} errorText={newsError} />
-                </div>
-              )}
-              {persona.source !== 'seed' && (
-                <PersonaDocumentPanel personaId={persona.id} />
-              )}
-              {persona.source !== 'seed' && (
-                <div className="mt-6 border-t border-border pt-4">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={handleDelete}
-                    disabled={deleting}
-                  >
-                    {deleting ? t('common.loading') : t('persona.deletePersona')}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </PersonaForm>
-      </div>
-    </main>
+      <PersonaForm
+        editing={persona}
+        onSave={handleSave}
+        onUpdate={handleUpdate}
+        onCancel={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+        showSystemPrompt={canEditSystemPrompt}
+      >
+        {!isNew && persona && (
+          <>
+            {(persona.newsEnabled || news.length > 0 || newsError) && (
+              <div className="mt-6">
+                <NewsList items={news} loading={newsLoading} errorText={newsError} />
+              </div>
+            )}
+            {persona.source !== 'seed' && (
+              <PersonaDocumentPanel personaId={persona.id} />
+            )}
+            {persona.source !== 'seed' && (
+              <div className="mt-6 border-t border-border pt-4">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                >
+                  {deleting ? t('common.loading') : t('persona.deletePersona')}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </PersonaForm>
+    </PageScrollArea>
   );
 }

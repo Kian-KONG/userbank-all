@@ -1,12 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Upload, Trash2, Search, FolderTree, FileText, ChevronRight, ChevronDown, Loader2 } from 'lucide-react';
+import { Search, FolderTree, FileText, ChevronRight, ChevronDown, Loader2 } from 'lucide-react';
 import { ErrorMessage } from '@/components/ErrorMessage';
-import {
-  useDeletePersonaDocumentMutation,
-  usePersonaDocumentsQuery,
-  useUploadPersonaDocumentMutation,
-} from '@/features/persona/hooks/usePersonaDocumentQueries';
+import { usePersonaDocumentsQuery } from '@/features/persona/hooks/usePersonaDocumentQueries';
 import { getErrorMessage } from '@/lib/errors';
 import type { PersonaDocument, DocTreeNode } from '@/types/persona';
 import { cn } from '@/lib/utils';
@@ -20,45 +16,14 @@ interface Props {
 export function PersonaDocumentPanel({ personaId }: Props) {
   const { t } = useTranslation();
   const documentsQuery = usePersonaDocumentsQuery(personaId);
-  const uploadDocumentMutation = useUploadPersonaDocumentMutation(personaId);
-  const deleteDocumentMutation = useDeletePersonaDocumentMutation(personaId);
   const docs = documentsQuery.data ?? [];
   const loading = documentsQuery.isPending;
-  const uploading = uploadDocumentMutation.isPending;
-  const error = deleteDocumentMutation.error
-    ? getErrorMessage(deleteDocumentMutation.error, 'Failed to delete the document.')
-    : uploadDocumentMutation.error
-      ? getErrorMessage(uploadDocumentMutation.error, 'Failed to upload the document.')
-      : documentsQuery.error
-        ? getErrorMessage(documentsQuery.error, 'Failed to load persona documents.')
-        : null;
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const error = documentsQuery.error
+    ? getErrorMessage(documentsQuery.error, 'Failed to load persona documents.')
+    : null;
   const [selectedDoc, setSelectedDoc] = useState<PersonaDocument | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('fulltext');
   const [searchQuery, setSearchQuery] = useState('');
-
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadProgress(0);
-    try {
-      await uploadDocumentMutation.mutateAsync({ file, onProgress: setUploadProgress });
-    } catch {
-      return;
-    } finally {
-      setUploadProgress(null);
-      e.target.value = '';
-    }
-  };
-
-  const handleDelete = async (docId: string) => {
-    try {
-      await deleteDocumentMutation.mutateAsync(docId);
-      if (selectedDoc?.id === docId) setSelectedDoc(null);
-    } catch {
-      return;
-    }
-  };
 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim() || !selectedDoc) return null;
@@ -83,18 +48,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
         </div>
       )}
 
-      {/* Upload + file list row */}
       <div className="flex items-center gap-2 mb-3">
-        <label className={cn(
-          'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors',
-          'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-          uploading && 'opacity-50 pointer-events-none',
-        )}>
-          {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-          {uploading && uploadProgress !== null ? `${Math.round(uploadProgress)}%` : t('persona.uploadDoc')}
-          <input type="file" className="hidden" onChange={handleUpload} accept=".pdf,.docx,.pptx,.txt,.md,.html" />
-        </label>
-
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
 
         {docs.map((doc) => (
@@ -102,7 +56,7 @@ export function PersonaDocumentPanel({ personaId }: Props) {
             key={doc.id}
             onClick={() => { setSelectedDoc(doc); setSearchQuery(''); }}
             className={cn(
-              'group inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-colors',
+              'inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-colors',
               selectedDoc?.id === doc.id
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:text-foreground',
@@ -110,14 +64,6 @@ export function PersonaDocumentPanel({ personaId }: Props) {
           >
             <FileText className="h-3 w-3" />
             <span className="max-w-[120px] truncate">{doc.filename}</span>
-            {doc.source !== 'seed' && (
-              <button
-                onClick={(ev) => { ev.stopPropagation(); handleDelete(doc.id); }}
-                className="ml-0.5 p-0.5 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            )}
           </button>
         ))}
 

@@ -246,7 +246,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
   };
 
   return (
-    <Card className="bg-background" style={formVarsStyle}>
+    <Card className="rounded-[10px] bg-background" style={formVarsStyle}>
       <form onSubmit={handleSubmit}>
         <CardHeader>
           <CardTitle>{editing ? editing.name : t('persona.form.create')}</CardTitle>

@@ -14,6 +14,7 @@ import { hasDisplayableEvaluation } from '../features/product/lib/evaluation';
 import { ProductProjectDetailsPanel } from '../features/product/components/ProductProjectDetailsPanel';
 import { getErrorMessage } from '../lib/errors';
 import { ROUTES } from '@/constants';
+import { PAGE_INSET_CLASS } from '@/components/PageChrome';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { Button } from '../components/ui/button';
@@ -169,8 +170,8 @@ export function ProductTestPage() {
   );
 
   return (
-    <main className="mx-auto max-w-[1120px] h-full flex flex-col">
-      <div className="shrink-0 px-4 py-2 flex items-center gap-1">
+    <main className="h-full flex flex-col">
+      <div className={`shrink-0 py-2 flex items-center gap-1 ${PAGE_INSET_CLASS}`}>
         <button
           onClick={() => navigate(ROUTES.IDEA)}
           className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors mr-auto"
@@ -194,7 +195,7 @@ export function ProductTestPage() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-hidden">
-        {error && <div className="px-4 py-2"><ErrorMessage message={error} /></div>}
+        {error && <div className={`${PAGE_INSET_CLASS} py-2`}><ErrorMessage message={error} /></div>}
         {content}
       </div>
 

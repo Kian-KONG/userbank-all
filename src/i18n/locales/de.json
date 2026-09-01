@@ -67,6 +67,9 @@
     "signInAgain": "Erneut anmelden",
     "signIn": "Anmelden",
     "gettingToken": "Zugriffstoken wird abgerufen...",
+    "tokenMissingOrg": "Dieses Konto ist keiner Organisation zugeordnet. Bitte den Benutzer zur Organisation hinzufügen und erneut anmelden.",
+    "tokenMissingResource": "VITE_LOGTO_RESOURCE fehlt, daher kann kein API-Token ausgestellt werden.",
+    "tokenUnavailable": "Organisations-Zugriffstoken konnte nicht geholt werden. Bitte abmelden und erneut anmelden.",
     "retry": "Erneut versuchen",
     "completingSignIn": "Anmeldung wird abgeschlossen",
     "devSigningIn": "Anmeldung mit lokalen Entwickler-Zugangsdaten...",
@@ -82,14 +85,14 @@
   "app": {
     "title": "User Bank",
     "version": "User Bank v0.1.0",
-    "workspace": "User Bank 0.9 for BBX Europe",
+    "workspace": "User Bank 0.9 for {{org}}",
+    "workspaceBare": "User Bank 0.9",
     "notifications": "Benachrichtigungen"
   },
   "nav": {
     "home": "Start",
     "chats": "Chats",
     "ideaTesting": "Idea Testing",
-    "personaLibrary": "Persona-Bibliothek",
     "knowledgeLibrary": "Wissensbibliothek",
     "settings": "Einstellungen",
     "chatModelLab": "Model Lab",
@@ -170,7 +173,8 @@
     },
     "theyKnow": {
       "title": "Sie wissen",
-      "empty": "Noch keine indexierten Wissensdokumente. Laden Sie Dateien in der Wissensbibliothek hoch.",
+      "caption": "Diese Organisationsdateien werden verwendet, wenn du mit dieser Persona chattest.",
+      "empty": "Noch keine Organisationsdateien indexiert.",
       "mock1": "Branchentrends und Wettbewerbslandschaft",
       "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"
     },
@@ -223,8 +227,7 @@
     },
     "pickPersona": {
       "title": "Persona zum Chatten wählen",
-      "subtitle": "Wähle unten eine Persona oder durchsuche die Bibliothek.",
-      "browseLibrary": "Persona-Bibliothek durchsuchen →",
+      "subtitle": "Wähle unten eine Persona, um zu beginnen.",
       "panelPlaceholder": "Wähle eine Persona, um Profil und Kontext anzuzeigen.",
       "inputPlaceholder": "Wähle zuerst eine Persona, um zu chatten..."
     }
@@ -232,6 +235,7 @@
   "persona": {
     "pageTitle": "Persona-Verwaltung",
     "heading": "Persona Verwaltung",
+    "listSubtitle": "Personas erstellen, bearbeiten und organisieren.",
     "newButton": "Neue Persona",
     "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
     "pool": {
@@ -426,9 +430,35 @@
   },
   "knowledge": {
     "pageTitle": "Wissensbasis",
-    "subtitle": "Lade Dokumente hoch und verwalte deine Wissensbasis.",
-    "layoutSubtitle": "Lade Textdateien oder PDF-Dokumente hoch. PDF-Seiten werden nach dem Upload serverseitig gerendert.",
-    "temporarilyDisabledBanner": "Der Wissens-Upload ist vorübergehend deaktiviert. Neue Dokumente werden per SSH nach userbank-rag übernommen; danach wird diese Seite wieder freigeschaltet.",
+    "subtitle": "Diese Dateien stehen allen Personas deiner Organisation zur Verfügung und werden beim Chatten automatisch verwendet.",
+    "layoutSubtitle": "Diese Dateien stehen allen Personas deiner Organisation zur Verfügung und werden beim Chatten automatisch verwendet.",
+    "listTitle": "Organisationsdateien",
+    "listCount": "{{count}} Dateien",
+    "sortLabel": "Sortieren",
+    "sortByType": "Typ",
+    "sortByName": "Name",
+    "sortByDate": "Hinzugefügt",
+    "emptyLibrary": "In dieser Organisation gibt es noch keine Dokumente.",
+    "sharedBadge": "Geteilt",
+    "loadError": "Dokumente konnten nicht geladen werden.",
+    "pageCount": "{{count}} Seiten",
+    "fileKind": {
+      "pptx": "PPT",
+      "pptm": "PPTM",
+      "docx": "Word",
+      "xlsx": "Excel",
+      "pdf": "PDF",
+      "text": "Text",
+      "other": "Datei"
+    },
+    "fileGroup": {
+      "presentation": "Präsentationen",
+      "spreadsheet": "Tabellen",
+      "document": "Dokumente",
+      "pdf": "PDF",
+      "text": "Text",
+      "other": "Sonstiges"
+    },
     "textEntryTab": "Text",
     "documentEntryTab": "PDF",
     "activityTab": "Aktivität",
@@ -452,17 +482,7 @@
     },
     "documentFileTooLarge": "Jede Datei darf höchstens 100 MB groß sein.",
     "emptyTitle": "Noch keine Dateien",
-    "emptyDesc": "Lade Dokumente, Bilder oder andere Dateien in die Wissensbasis hoch.",
-    "uploadButton": "Dateien hochladen",
-    "uploading": "Wird hochgeladen...",
-    "uploadDisabled": "Hochladen deaktiviert",
-    "status": {
-      "uploading": "Hochladen",
-      "processing": "Verarbeiten",
-      "ready": "Bereit",
-      "error": "Fehler"
-    },
-    "deleteAria": "{{name}} löschen",
+    "emptyDesc": "Organisationsdateien erscheinen hier, sobald sie übernommen wurden.",
     "backToList": "Zurück zur Liste",
     "chunkCount": "{{count}} Chunks",
     "pageOf": "Seite {{page}} von {{total}}",
@@ -483,19 +503,12 @@
   },
   "settings": {
     "pageTitle": "Einstellungen",
-    "subtitle": "Personas, Einstellungen und Konto verwalten.",
+    "subtitle": "Einstellungen und Konto verwalten.",
     "sections": {
-      "persona": "Persona",
       "preferences": "Einstellungen",
       "support": "Hilfe & Feedback",
       "account": "Konto"
     },
-    "personaHome": "Persona",
-    "personaHomeDesc": "Empfohlene Personas ansehen und mit der Recherche starten.",
-    "personaLibrary": "Persona-Bibliothek",
-    "personaLibraryDesc": "Alle Personas durchsuchen und ein Gespräch starten.",
-    "personaManagement": "Persona-Verwaltung",
-    "personaManagementDesc": "Personas erstellen, bearbeiten und organisieren.",
     "language": "Sprache",
     "theme": "Design",
     "themeLight": "Hellmodus",

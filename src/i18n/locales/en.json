@@ -67,6 +67,9 @@
     "signInAgain": "Sign in again",
     "signIn": "Sign in",
     "gettingToken": "Getting access token...",
+    "tokenMissingOrg": "This account is not in an organization, so an API token cannot be issued. Ask an admin to add the user to the org, then sign in again.",
+    "tokenMissingResource": "VITE_LOGTO_RESOURCE is missing, so an API token cannot be issued.",
+    "tokenUnavailable": "Could not get an organization access token. Sign out and sign in again.",
     "retry": "Retry",
     "completingSignIn": "Completing sign in",
     "devSigningIn": "Signing in with local dev credentials...",
@@ -82,14 +85,14 @@
   "app": {
     "title": "User Bank",
     "version": "User Bank v0.1.0",
-    "workspace": "User Bank 0.9 for BBX Europe",
+    "workspace": "User Bank 0.9 for {{org}}",
+    "workspaceBare": "User Bank 0.9",
     "notifications": "Notifications"
   },
   "nav": {
     "home": "Home",
     "chats": "Chats",
     "ideaTesting": "Idea Testing",
-    "personaLibrary": "Persona Library",
     "knowledgeLibrary": "Knowledge Library",
     "settings": "Settings",
     "chatModelLab": "Model Lab",
@@ -170,7 +173,8 @@
     },
     "theyKnow": {
       "title": "They Know",
-      "empty": "No knowledge documents indexed yet. Upload files in the Knowledge Library.",
+      "caption": "These organization files are used when you chat with this persona.",
+      "empty": "No organization files indexed yet.",
       "mock1": "Industry trends and competitive landscape",
       "mock2": "Customer pain points in enterprise mobility"
     },
@@ -223,8 +227,7 @@
     },
     "pickPersona": {
       "title": "Choose a Persona to chat",
-      "subtitle": "Select a persona below or browse the library to get started.",
-      "browseLibrary": "Browse Persona Library →",
+      "subtitle": "Select a persona below to get started.",
       "panelPlaceholder": "Select a persona to view their profile and context.",
       "inputPlaceholder": "Select a persona to start chatting..."
     }
@@ -232,6 +235,7 @@
   "persona": {
     "pageTitle": "Persona Manager",
     "heading": "Persona Management",
+    "listSubtitle": "Create, edit, and organize your personas.",
     "newButton": "New Persona",
     "empty": "No personas yet. Create one to get started.",
     "pool": {
@@ -426,9 +430,35 @@
   },
   "knowledge": {
     "pageTitle": "Knowledge Base",
-    "subtitle": "Upload documents and manage your knowledge base.",
-    "layoutSubtitle": "Upload plain-text files or PDF documents. PDF pages are rendered on the server after upload.",
-    "temporarilyDisabledBanner": "Knowledge upload is temporarily disabled. New documents are ingested via SSH to userbank-rag; this page will be re-enabled afterward.",
+    "subtitle": "These files are available to every persona in your organization and are used automatically when you chat.",
+    "layoutSubtitle": "These files are available to every persona in your organization and are used automatically when you chat.",
+    "listTitle": "Organization files",
+    "listCount": "{{count}} files",
+    "sortLabel": "Sort",
+    "sortByType": "Type",
+    "sortByName": "Name",
+    "sortByDate": "Date added",
+    "emptyLibrary": "No documents in this organization yet.",
+    "sharedBadge": "Shared",
+    "loadError": "Failed to load documents.",
+    "pageCount": "{{count}} pages",
+    "fileKind": {
+      "pptx": "PPT",
+      "pptm": "PPTM",
+      "docx": "Word",
+      "xlsx": "Excel",
+      "pdf": "PDF",
+      "text": "Text",
+      "other": "File"
+    },
+    "fileGroup": {
+      "presentation": "Presentations",
+      "spreadsheet": "Spreadsheets",
+      "document": "Documents",
+      "pdf": "PDF",
+      "text": "Text",
+      "other": "Other"
+    },
     "textEntryTab": "Text Entry",
     "documentEntryTab": "PDF",
     "activityTab": "Activity",
@@ -452,19 +482,9 @@
     },
     "documentFileTooLarge": "Each file must be 100 MB or smaller.",
     "emptyTitle": "No files yet",
-    "emptyTextTitle": "No text documents yet. Upload a file above.",
-    "emptyImageTitle": "No PDF documents yet. Upload a file above.",
-    "emptyDesc": "Upload documents, images, or other files to your knowledge base.",
-    "uploadButton": "Upload Files",
-    "uploading": "Uploading...",
-    "uploadDisabled": "Upload disabled",
-    "status": {
-      "uploading": "Uploading",
-      "processing": "Processing",
-      "ready": "Ready",
-      "error": "Error"
-    },
-    "deleteAria": "Delete {{name}}",
+    "emptyTextTitle": "No text documents yet.",
+    "emptyImageTitle": "No documents yet.",
+    "emptyDesc": "Organization knowledge files appear here once they have been ingested.",
     "backToList": "Back to list",
     "chunkCount": "{{count}} chunks",
     "pageOf": "Page {{page}} of {{total}}",
@@ -489,19 +509,12 @@
   },
   "settings": {
     "pageTitle": "Settings",
-    "subtitle": "Manage personas, preferences, and your account.",
+    "subtitle": "Manage preferences and your account.",
     "sections": {
-      "persona": "Persona",
       "preferences": "Preferences",
       "support": "Help & feedback",
       "account": "Account"
     },
-    "personaHome": "Persona",
-    "personaHomeDesc": "Browse featured personas and start research.",
-    "personaLibrary": "Persona Library",
-    "personaLibraryDesc": "Browse all personas and start a conversation.",
-    "personaManagement": "Persona Management",
-    "personaManagementDesc": "Create, edit, and organize your personas.",
     "language": "Language",
     "theme": "Theme",
     "themeLight": "Light mode",

@@ -94,7 +94,7 @@ export function UserPage() {
         <InfoRow
           icon={Building2}
           title={t('user.currentOrg')}
-          value={orgId ?? t('user.unavailable')}
+          value={data?.orgName?.trim() || orgId || t('user.unavailable')}
         />
       </UserSection>
 

@@ -4,9 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
+import {
+  PageHeader,
+  PageScrollArea,
+  PageSection,
+  SurfaceList,
+  SurfaceListRow,
+  SurfacePanel,
+} from '@/components/PageChrome';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, ArrowLeft, Pencil, Check, X } from 'lucide-react';
+import { Plus, Pencil, Check, X } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { getErrorMessage } from '@/lib/errors';
 import {
@@ -58,7 +66,7 @@ export function PersonaEditList() {
     } catch (e) {
       setPageError(getErrorMessage(e, t('errors.personaUpdate')));
     }
-  }, [editDesc, editName, updatePersonaMutation]);
+  }, [editDesc, editName, t, updatePersonaMutation]);
 
   const { seeded, user } = useMemo(() => {
     const s = personas.filter(p => p.source === 'seed');
@@ -69,129 +77,129 @@ export function PersonaEditList() {
   const renderRow = (p: Persona) => {
     const isSeed = isOrgPersona(p);
     const isEditing = editingId === p.id && !isSeed;
+    if (isEditing) {
+      return (
+        <SurfaceListRow key={p.id} className="items-start">
+          <PersonaAvatar persona={p} size="sm" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder={t('persona.form.name')}
+              className="h-7 text-sm"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveEdit(p.id);
+                if (e.key === 'Escape') cancelEdit();
+              }}
+              autoFocus
+            />
+            <Input
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              placeholder={t('persona.form.description')}
+              className="h-7 text-sm"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') cancelEdit();
+              }}
+            />
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => saveEdit(p.id)} disabled={saving}>
+              <Check className="h-3.5 w-3.5 text-green-500" />
+            </Button>
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
+              <X className="h-3.5 w-3.5 text-muted-foreground" />
+            </Button>
+          </div>
+        </SurfaceListRow>
+      );
+    }
+
+    if (isSeed) {
+      return (
+        <SurfaceListRow key={p.id}>
+          <PersonaAvatar persona={p} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
+            {subtitle(p) ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p)}</p>
+            ) : null}
+          </div>
+        </SurfaceListRow>
+      );
+    }
+
     return (
-      <div key={p.id}>
-        {isEditing ? (
-          <div className="flex items-start gap-3 py-3">
-            <PersonaAvatar persona={p} size="sm" />
-            <div className="flex-1 min-w-0 space-y-2">
-              <Input
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                placeholder={t('persona.form.name')}
-                className="h-7 text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') saveEdit(p.id);
-                  if (e.key === 'Escape') cancelEdit();
-                }}
-                autoFocus
-              />
-              <Input
-                value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
-                placeholder={t('persona.form.description')}
-                className="h-7 text-sm"
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') cancelEdit();
-                }}
-              />
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => saveEdit(p.id)} disabled={saving}>
-                <Check className="h-3.5 w-3.5 text-green-500" />
-              </Button>
-              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={cancelEdit}>
-                <X className="h-3.5 w-3.5 text-muted-foreground" />
-              </Button>
-            </div>
+      <SurfaceListRow key={p.id} className="group">
+        <button
+          type="button"
+          onClick={() => navigate(`/persona/management/${p.id}`)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <PersonaAvatar persona={p} size="sm" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
+            {subtitle(p) ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p)}</p>
+            ) : null}
           </div>
-        ) : isSeed ? (
-          <div className="flex w-full items-center gap-4 py-3">
-            <PersonaAvatar persona={p} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{p.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{subtitle(p)}</p>
-            </div>
-          </div>
-        ) : (
-          <button
-            onClick={() => navigate(`/persona/management/${p.id}`)}
-            className="w-full flex items-center gap-4 py-3 text-left hover:bg-accent/50 transition-colors group"
-          >
-            <PersonaAvatar persona={p} size="sm" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{p.name}</p>
-              <p className="text-xs text-muted-foreground truncate">{subtitle(p)}</p>
-            </div>
-            {!isSeed && (
-              <button
-                onClick={(e) => { e.stopPropagation(); startEdit(p); }}
-                className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground/0 group-hover:text-muted-foreground hover:bg-accent transition-all shrink-0"
-                aria-label={t('persona.form.edit')}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </button>
-        )}
-      </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => startEdit(p)}
+          className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground/0 group-hover:text-muted-foreground hover:bg-accent transition-all shrink-0"
+          aria-label={t('persona.form.edit')}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </SurfaceListRow>
     );
   };
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
+      <div className="flex h-full items-center justify-center">
         <LoadingSpinner />
       </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-[1120px] px-4 py-6 h-full flex flex-col">
-      <div className="shrink-0 mb-8 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => navigate(ROUTES.SETTINGS)}
-            className="h-7 w-7 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0"
-            aria-label={t('nav.settings')}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-          </button>
-          <h1 className="text-[1.25rem] font-bold">{t('persona.heading')}</h1>
-        </div>
-        <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
-          <Plus className="h-4 w-4" />
-          {t('persona.newButton')}
-        </Button>
-      </div>
-
-      {error && <div className="shrink-0 mb-4"><ErrorMessage message={error} /></div>}
-
-      <div className="flex-1 overflow-y-auto scrollbar-none pb-6">
-        {personas.length === 0 && (
-          <p className="py-12 text-center text-muted-foreground">
-            {t('persona.empty')}
-          </p>
+    <PageScrollArea className="h-full py-6">
+      <PageHeader
+        title={t('persona.heading')}
+        subtitle={t('persona.listSubtitle')}
+        actions={(
+          <Button size="sm" onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
+            <Plus className="h-4 w-4" />
+            {t('persona.newButton')}
+          </Button>
         )}
+      />
 
-        {seeded.length > 0 && (
-          <section className="mb-8">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('persona.pool.builtIn')}</h2>
-            <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
-              {seeded.map(renderRow)}
-            </div>
-          </section>
-        )}
+      {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
 
-        {user.length > 0 && (
-          <section className="mb-8">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('persona.pool.yourPersonas')}</h2>
-            <div className="rounded-sm bg-background overflow-hidden divide-y divide-border">
-              {user.map(renderRow)}
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
+      {personas.length === 0 && (
+        <SurfacePanel className="px-4 py-16 text-center">
+          <p className="mb-4 text-sm font-medium text-muted-foreground">{t('persona.empty')}</p>
+          <Button onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)}>
+            <Plus className="h-4 w-4" />
+            {t('persona.pool.createFirst')}
+          </Button>
+        </SurfacePanel>
+      )}
+
+      {seeded.length > 0 && (
+        <PageSection title={t('persona.pool.builtIn')} className="mb-8" compact>
+          <SurfaceList>{seeded.map(renderRow)}</SurfaceList>
+        </PageSection>
+      )}
+
+      {user.length > 0 && (
+        <PageSection title={t('persona.pool.yourPersonas')} className="mb-8" compact>
+          <SurfaceList>{user.map(renderRow)}</SurfaceList>
+        </PageSection>
+      )}
+    </PageScrollArea>
   );
 }

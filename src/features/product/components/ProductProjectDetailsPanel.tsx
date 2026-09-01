@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Table2, Pencil, Check, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { PageTitle } from '@/components/PageChrome';
 import type { ProductProject } from '@/types/product-project';
 
 const DETAIL_FIELDS: Array<{
@@ -101,10 +102,10 @@ export function ProductProjectDetailsPanel({
           <Input
             value={nameValue}
             onChange={e => onEditChange?.('name', e.target.value)}
-            className="text-[1.25rem] font-bold h-auto py-1 px-2 -mx-2 mb-1"
+            className="text-[20px] font-bold h-auto py-1 px-2 -mx-2 mb-1"
           />
         ) : (
-          <h1 className="text-[1.25rem] font-bold">{project.name}</h1>
+          <PageTitle>{project.name}</PageTitle>
         )}
         {editing ? (
           <textarea

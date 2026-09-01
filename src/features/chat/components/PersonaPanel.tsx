@@ -140,7 +140,8 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
         </section>
 
         <section className="mt-6">
-          <h3 className="text-sm font-bold mb-3">{t('chat.theyKnow.title')}</h3>
+          <h3 className="text-sm font-bold mb-1">{t('chat.theyKnow.title')}</h3>
+          <p className="mb-3 text-xs text-muted-foreground">{t('chat.theyKnow.caption')}</p>
           {knowledgeQuery.isPending && (
             <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
           )}

@@ -41,7 +41,8 @@ async function getOrgScopedAccessToken(
 ): Promise<string | undefined> {
   try {
     return await getAccessToken(resource, organizationId);
-  } catch {
+  } catch (error) {
+    console.warn('[auth] getAccessToken failed', error);
     return undefined;
   }
 }

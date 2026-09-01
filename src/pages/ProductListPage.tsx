@@ -11,6 +11,7 @@ import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '../lib/errors';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { PageHeader, PageScrollArea, SurfaceList, SurfaceListRow, SurfacePanel } from '@/components/PageChrome';
 import { Button } from '../components/ui/button';
 import { Plus, Upload, Trash2, Table2, CheckSquare, Square, Zap, Loader2 } from 'lucide-react';
 import { PersonaTag } from '@/components/PersonaTag';
@@ -207,36 +208,40 @@ export function ProductListPage() {
   const allSelected = projects.length > 0 && selectedIds.size === projects.length;
 
   if (loading && projects.length === 0) {
-    return <div className="flex justify-center py-16"><LoadingSpinner /></div>;
+    return (
+      <div className="flex h-full items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    );
   }
 
   return (
-    <main className="mx-auto max-w-[960px] px-4 py-6 h-full overflow-y-auto scrollbar-none">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-[1.25rem] font-bold">{t('product.pageTitle')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('product.subtitle')}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <input ref={fileInputRef} type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
-          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={csvUploading}>
-            <Upload className="h-4 w-4" />
-            {t('product.uploadCsv')}
-          </Button>
-          <Button size="sm" onClick={() => navigate(ROUTES.IDEA_NEW)}>
-            <Plus className="h-4 w-4" />
-            {t('product.newProject')}
-          </Button>
-        </div>
-      </div>
+    <PageScrollArea className="h-full py-6">
+      <PageHeader
+        title={t('product.pageTitle')}
+        subtitle={t('product.subtitle')}
+        actions={(
+          <>
+            <input ref={fileInputRef} type="file" accept=".csv" onChange={handleCsvUpload} className="hidden" />
+            <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={csvUploading}>
+              <Upload className="h-4 w-4" />
+              {t('product.uploadCsv')}
+            </Button>
+            <Button size="sm" onClick={() => navigate(ROUTES.IDEA_NEW)}>
+              <Plus className="h-4 w-4" />
+              {t('product.newProject')}
+            </Button>
+          </>
+        )}
+      />
 
       {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
       {!error && csvError && <div className="mb-4"><ErrorMessage message={csvError} /></div>}
       {!error && !csvError && batchDeleteError && <div className="mb-4"><ErrorMessage message={batchDeleteError} /></div>}
 
       {csvData && (
-        <div className="mb-6 rounded-sm bg-background overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+        <SurfacePanel className="mb-6 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border">
             <span className="text-sm font-medium flex items-center gap-2">
               <Table2 className="h-4 w-4" /> {t('product.csvRowCount', { filename: csvData.filename, count: csvData.count })}
             </span>
@@ -265,11 +270,11 @@ export function ProductListPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </SurfacePanel>
       )}
 
       {selectedIds.size > 0 && (
-        <div className="mb-3 flex items-center gap-3 px-3 py-2 rounded-sm bg-accent/50">
+        <div className="mb-3 flex items-center gap-3 px-3 py-2 rounded-[10px] bg-accent/50">
           <span className="text-sm text-muted-foreground">
             {t('product.selectedCount', { count: selectedIds.size, max: projects.length })}
           </span>
@@ -296,7 +301,7 @@ export function ProductListPage() {
       )}
 
       {projects.length > 0 && (
-        <div className="flex items-center gap-2 mb-2 px-1">
+        <div className="flex items-center gap-2 mb-2">
           <button
             type="button"
             onClick={toggleSelectAll}
@@ -309,73 +314,80 @@ export function ProductListPage() {
       )}
 
       {projects.length === 0 && !csvData && (
-        <p className="py-12 text-center text-muted-foreground">{t('product.empty')}</p>
+        <SurfacePanel className="px-4 py-16 text-center">
+          <p className="text-sm font-medium text-muted-foreground">{t('product.empty')}</p>
+        </SurfacePanel>
       )}
 
-      <div className="divide-y divide-[#c3c3c4]">
-        {projects.map(p => {
-          const isSelected = selectedIds.has(p.id);
-          const isEvaluating = evaluatingId === p.id;
-          return (
-            <div
-              key={p.id}
-              className="flex items-center gap-4 h-[66px] group"
-            >
-              <button
-                type="button"
-                onClick={() => toggleSelect(p.id)}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                {isSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-              </button>
-              <ProductIcon name={p.name} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium truncate">{p.name}</p>
-                {p.description && <p className="text-xs text-muted-foreground truncate">{p.description}</p>}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <div className="min-w-[52px] text-center">
-                  <ProjectListScore project={p} unavailableTitle={t('product.scoreUnavailableTitle')} />
-                </div>
+      {projects.length > 0 && (
+        <SurfaceList>
+          {projects.map(p => {
+            const isSelected = selectedIds.has(p.id);
+            const isEvaluating = evaluatingId === p.id;
+            return (
+              <SurfaceListRow key={p.id} className="group">
                 <button
+                  type="button"
+                  onClick={() => toggleSelect(p.id)}
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  {isSelected ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+                </button>
+                <ProductIcon name={p.name} />
+                <button
+                  type="button"
                   onClick={() => navigate(`${ROUTES.IDEA}/test/${p.id}`)}
-                  className="min-w-[108px] flex justify-center"
-                  title={t('product.viewDetails')}
+                  className="min-w-0 flex-1 text-left"
                 >
-                  <PersonaTag
-                    className="inline-flex items-center justify-center text-center text-[11px] tabular-nums hover:opacity-80 transition-opacity"
-                    style={evaluationTagStyle(p.status)}
-                    title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
+                  <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
+                  {p.description && <p className="mt-0.5 truncate text-xs text-muted-foreground">{p.description}</p>}
+                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="min-w-[52px] text-center">
+                    <ProjectListScore project={p} unavailableTitle={t('product.scoreUnavailableTitle')} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`${ROUTES.IDEA}/test/${p.id}`)}
+                    className="min-w-[108px] flex justify-center"
+                    title={t('product.viewDetails')}
                   >
-                    {evaluationLabel(p, i18n.language, t('product.drafted'))}
-                  </PersonaTag>
-                </button>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-xs h-7"
-                  disabled={isEvaluating || batchEvaluating}
-                  onClick={() => openEvaluate(p.id)}
-                >
-                  {isEvaluating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Zap className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-                <button
-                  onClick={e => { e.stopPropagation(); handleDeleteOne(p.id); }}
-                  className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                    <PersonaTag
+                      className="inline-flex items-center justify-center text-center text-[11px] tabular-nums hover:opacity-80 transition-opacity"
+                      style={evaluationTagStyle(p.status)}
+                      title={p.status === 'tested' ? formatEvaluatedAt(p.updatedAt, i18n.language) : undefined}
+                    >
+                      {evaluationLabel(p, i18n.language, t('product.drafted'))}
+                    </PersonaTag>
+                  </button>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-7"
+                    disabled={isEvaluating || batchEvaluating}
+                    onClick={() => openEvaluate(p.id)}
+                  >
+                    {isEvaluating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Zap className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteOne(p.id)}
+                    className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </SurfaceListRow>
+            );
+          })}
+        </SurfaceList>
+      )}
 
       <ProductPersonaSelectModal
         open={evalModalOpen}
@@ -383,6 +395,6 @@ export function ProductListPage() {
         onClose={() => { setEvalModalOpen(false); setEvalTarget(null); }}
         onConfirm={handleEvaluateConfirm}
       />
-    </main>
+    </PageScrollArea>
   );
 }

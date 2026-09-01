@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useCreateProductProjectMutation } from '../features/product/hooks/useProductProjectQueries';
 import { getErrorMessage } from '../lib/errors';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { PageHeader, PageScrollArea, SurfacePanel } from '@/components/PageChrome';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ArrowLeft } from 'lucide-react';
@@ -57,57 +58,53 @@ export function ProductFormPage() {
   };
 
   return (
-    <main className="mx-auto max-w-[1120px] px-4 py-6 h-full flex flex-col">
-      <div className="shrink-0">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
-        >
-          <ArrowLeft className="h-3 w-3" />
-          {t('product.backToList')}
-        </button>
+    <PageScrollArea className="h-full py-6">
+      <button
+        onClick={() => navigate(ROUTES.IDEA)}
+        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
+      >
+        <ArrowLeft className="h-3 w-3" />
+        {t('product.backToList')}
+      </button>
 
-        <h1 className="text-[1.25rem] font-bold mb-6">{t('product.newProject')}</h1>
-        {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+      <PageHeader title={t('product.newProject')} />
+      {error && <div className="mb-4"><ErrorMessage message={error} /></div>}
+
+      <SurfacePanel className="p-6 space-y-4">
+        {FIELDS.map(f => (
+          <div key={f.key}>
+            <label className="text-sm font-medium mb-1 block">{t(f.i18n)}</label>
+            {f.key === 'description' || f.key === 'problemStatement' || f.key === 'valueProposition' || f.key === 'competitiveLandscape' ? (
+              <textarea
+                value={form[f.key]}
+                onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}
+                rows={3}
+                className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+                placeholder={t(f.i18n)}
+              />
+            ) : (
+              <Input
+                value={form[f.key]}
+                onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}
+                placeholder={t(f.i18n)}
+              />
+            )}
+          </div>
+        ))}
+
+        {csvState && (
+          <div className="text-xs text-muted-foreground">
+            {t('product.csvRowCount', { filename: csvState.filename, count: csvState.count })}
+          </div>
+        )}
+      </SurfacePanel>
+
+      <div className="flex justify-end gap-2 mt-4 pb-6">
+        <Button variant="outline" onClick={() => navigate(ROUTES.IDEA)}>{t('persona.form.cancel')}</Button>
+        <Button onClick={handleSave} disabled={saving || !form.name.trim()}>
+          {saving ? t('common.saving') : t('product.create')}
+        </Button>
       </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none">
-        <div className="bg-background rounded-sm p-6 space-y-4">
-          {FIELDS.map(f => (
-            <div key={f.key}>
-              <label className="text-sm font-medium mb-1 block">{t(f.i18n)}</label>
-              {f.key === 'description' || f.key === 'problemStatement' || f.key === 'valueProposition' || f.key === 'competitiveLandscape' ? (
-                <textarea
-                  value={form[f.key]}
-                  onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}
-                  rows={3}
-                  className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
-                  placeholder={t(f.i18n)}
-                />
-              ) : (
-                <Input
-                  value={form[f.key]}
-                  onChange={e => setForm(s => ({ ...s, [f.key]: e.target.value }))}
-                  placeholder={t(f.i18n)}
-                />
-              )}
-            </div>
-          ))}
-
-          {csvState && (
-            <div className="text-xs text-muted-foreground">
-              {t('product.csvRowCount', { filename: csvState.filename, count: csvState.count })}
-            </div>
-          )}
-        </div>
-
-        <div className="flex justify-end gap-2 mt-4 pb-6">
-          <Button variant="outline" onClick={() => navigate(-1)}>{t('persona.form.cancel')}</Button>
-          <Button onClick={handleSave} disabled={saving || !form.name.trim()}>
-            {saving ? t('common.saving') : t('product.create')}
-          </Button>
-        </div>
-      </div>
-    </main>
+    </PageScrollArea>
   );
 }

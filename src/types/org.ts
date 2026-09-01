@@ -4,6 +4,8 @@ export interface OrgFeatures {
 
 export interface MeResponse {
   orgId: string;
+  /** Human-readable org label from seed manifest, e.g. "HC APAC". */
+  orgName?: string | null;
   canUploadFiles: boolean;
   /** Raw org open-upload flag (ignores writer allowlist). */
   orgFileUploadEnabled?: boolean;

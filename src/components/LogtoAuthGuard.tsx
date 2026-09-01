@@ -7,7 +7,7 @@ import { logtoConfig } from '@/features/auth/logto-config';
 
 function InnerGuard() {
   const { t } = useTranslation();
-  const { stage, errorMessage, signIn, retryAccessToken } = useAuthSession();
+  const { stage, errorMessage, tokenFailReason, signIn, retryAccessToken } = useAuthSession();
 
   if (stage === 'loading') {
     return <AuthStatusScreen message={t('auth.loading')} loading />;
@@ -29,9 +29,17 @@ function InnerGuard() {
   }
 
   if (stage === 'token') {
+    const tokenMessage =
+      tokenFailReason === 'missing-organization'
+        ? t('auth.tokenMissingOrg')
+        : tokenFailReason === 'missing-resource'
+          ? t('auth.tokenMissingResource')
+          : tokenFailReason === 'token-unavailable'
+            ? t('auth.tokenUnavailable')
+            : t('auth.gettingToken');
     return (
       <AuthStatusScreen
-        message={t('auth.gettingToken')}
+        message={tokenMessage}
         actionLabel={t('auth.retry')}
         onAction={retryAccessToken}
       />

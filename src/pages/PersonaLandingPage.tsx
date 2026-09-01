@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AppTopBar } from '@/components/AppTopBar';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
+import { PageScrollArea, PageSection } from '@/components/PageChrome';
 import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
 import { CreatePersonaCard } from '@/features/persona/components/CreatePersonaCard';
 import { NorthStarCard } from '@/features/persona/components/NorthStarCard';
@@ -88,20 +89,28 @@ export function PersonaLandingPage() {
     <div className="flex h-full flex-col overflow-hidden">
       <AppTopBar personas={personas} />
 
-      <main className="flex-1 overflow-y-auto scrollbar-none pt-2 pb-8 pl-8 pr-6">
-        <section className="w-full pb-10">
-          <h2 className="mb-6 text-left text-[16px] font-bold">{t('landing.northStar.orgTitle')}</h2>
+      <PageScrollArea className="flex-1 pt-2 pb-8">
+        <PageSection title={t('landing.northStar.orgTitle')} className="pb-10">
           <PersonaCardGrid
             personas={orgPersonas}
             conversationStats={conversationStats}
             onPersonaClick={startChat}
           />
-        </section>
+        </PageSection>
 
-        <section className="w-full pb-8">
-          <h2 className="mb-6 text-left text-[16px] font-bold">
-            {t('landing.northStar.recentCreatedTitle')}
-          </h2>
+        <PageSection
+          title={t('landing.northStar.recentCreatedTitle')}
+          className="pb-8"
+          actions={(
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              {t('persona.pool.manage')}
+            </button>
+          )}
+        >
           <PersonaCardGrid
             personas={userPersonas}
             conversationStats={conversationStats}
@@ -110,8 +119,8 @@ export function PersonaLandingPage() {
               <CreatePersonaCard onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT_NEW)} />
             }
           />
-        </section>
-      </main>
+        </PageSection>
+      </PageScrollArea>
     </div>
   );
 }

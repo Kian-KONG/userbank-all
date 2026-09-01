@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -7,13 +7,12 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage } from '../components/ErrorMessage';
 import { knowledgeClient } from '../services/knowledge-client';
 import { getErrorMessage } from '../lib/errors';
-import { canManageKnowledgeDocument, effectiveIndexedPages, isLegacyOrphanDocument, isRetryableImageDocument, preferLatestDocumentByFilename, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
-import { useCanManageOrgKnowledge } from '@/features/auth/hooks/useOrgFeatures';
+import { effectiveIndexedPages, isRetryableImageDocument, preferLatestDocumentByFilename, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
+import { knowledgeFileKind, knowledgeFileKindLabelKey } from '@/lib/knowledge-file-type';
 import { Markdown } from '@/components/Markdown';
-import { knowledgeDocumentsQueryKey, useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
-import { useAuthStore } from '../stores/auth';
-import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, CircleStop, ChevronDown, ChevronRight, Pencil, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, CircleStop, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -455,7 +454,6 @@ function PageSection({ docId, page, sourceType, canEdit, lazyLoad = false }: Pag
 export function KnowledgeDocumentPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   const docQuery = useQuery({
@@ -469,44 +467,13 @@ export function KnowledgeDocumentPage() {
   });
 
   const doc = docQuery.data;
-  const organizationId = useAuthStore((s) => s.organizationId);
-  const currentUserSub = useAuthStore((s) => s.profile?.sub);
-  const canManageOrgKnowledge = useCanManageOrgKnowledge();
   const isIndexing = doc?.status === 'pending' || doc?.status === 'processing';
-  const isOrphan = doc ? isLegacyOrphanDocument(doc) : false;
-  const canManage = doc
-    ? canManageKnowledgeDocument(doc, currentUserSub, { canManageOrgKnowledge })
-    : false;
-  const canCancel = canManage && isIndexing;
-  const canRetry = canManage && doc ? isRetryableImageDocument(doc) : false;
-  const canEditDoc = Boolean(doc?.status === 'completed' && canManageOrgKnowledge);
   const allDocsQuery = useAllKnowledgeDocuments();
   const currentVisible = doc
     ? preferLatestDocumentByFilename(allDocsQuery.data ?? [doc]).find((item) => item.filename === doc.filename)
     : undefined;
 
-  const cancelMutation = useMutation({
-    mutationFn: () => knowledgeClient.cancelDocument(id!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
-      if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
-      }
-    },
-  });
-
-  const retryMutation = useMutation({
-    mutationFn: () => knowledgeClient.retryDocument(id!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['knowledge-document', id] });
-      if (doc?.sourceType) {
-        queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, doc.sourceType) });
-      }
-      queryClient.invalidateQueries({ queryKey: ['knowledge-documents', organizationId] });
-    },
-  });
-
-  const backPath = ROUTES.KNOWLEDGE_IMAGE;
+  const backPath = ROUTES.KNOWLEDGE;
 
   const scrollToPage = (pageNumber: number) => {
     const el = document.getElementById(`page-${pageNumber}`);
@@ -551,7 +518,7 @@ export function KnowledgeDocumentPage() {
           onClick={() => navigate(backPath)}
         >
           <ArrowLeft className="h-4 w-4 mr-1.5" />
-          Back to Knowledge Base
+          {t('knowledge.backToList')}
         </Button>
         <ErrorMessage message={docQuery.error ? getErrorMessage(docQuery.error) : 'Document not found.'} />
       </main>
@@ -566,9 +533,9 @@ export function KnowledgeDocumentPage() {
         className="mb-4 -ml-2"
         onClick={() => navigate(backPath)}
       >
-        <ArrowLeft className="h-4 w-4 mr-1.5" />
-        Back to Knowledge Base
-      </Button>
+          <ArrowLeft className="h-4 w-4 mr-1.5" />
+          {t('knowledge.backToList')}
+        </Button>
 
       <div className="mb-6">
         <div className="flex items-start justify-between gap-4">
@@ -582,26 +549,26 @@ export function KnowledgeDocumentPage() {
               <h1 className="text-[1.25rem] font-bold truncate">{doc.filename}</h1>
               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                 <Badge variant="outline" className="text-[10px] h-5">
-                  {doc.filename.toLowerCase().endsWith('.pdf')
-                    ? 'PDF'
-                    : doc.sourceType === 'image'
-                      ? 'Image'
-                      : 'Text'}
+                  {t(knowledgeFileKindLabelKey(knowledgeFileKind(doc.filename)))}
                 </Badge>
-                <Badge
-                  variant={
-                    doc.status === 'failed' ? 'destructive'
-                    : doc.status === 'completed' ? 'default'
-                    : 'secondary'
-                  }
-                  className="text-[10px] h-5 gap-1"
-                >
-                  {statusIcon(doc.status)}
-                  {statusLabel(doc.status, t)}
+                <Badge variant="secondary" className="text-[10px] h-5">
+                  {t('knowledge.sharedBadge')}
                 </Badge>
+                {doc.status !== 'completed' && (
+                  <Badge
+                    variant={
+                      doc.status === 'failed' ? 'destructive'
+                      : 'secondary'
+                    }
+                    className="text-[10px] h-5 gap-1"
+                  >
+                    {statusIcon(doc.status)}
+                    {statusLabel(doc.status, t)}
+                  </Badge>
+                )}
                 {doc.pageCount != null && doc.pageCount > 0 && (
                   <span className="text-xs text-muted-foreground">
-                    {doc.pageCount} page{doc.pageCount !== 1 ? 's' : ''}
+                    {t('knowledge.pageCount', { count: doc.pageCount })}
                   </span>
                 )}
                 {showImageIndexProgress(doc) && (
@@ -619,68 +586,12 @@ export function KnowledgeDocumentPage() {
               )}
               {doc.status === 'cancelled' && (
                 <p className="text-xs text-muted-foreground mt-2">
-                  Indexing was cancelled.
-                </p>
-              )}
-              {isOrphan && isIndexing && (
-                <p className="text-xs text-muted-foreground mt-2">
-                  Legacy group upload with no owner. Any org member can cancel it.
+                  {t('knowledge.cancelledHint', 'Indexing was cancelled.')}
                 </p>
               )}
             </div>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {canRetry ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={retryMutation.isPending}
-                onClick={() => retryMutation.mutate()}
-              >
-                {retryMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-1.5" />
-                    {t('knowledge.retryIndexing', 'Continue indexing')}
-                  </>
-                )}
-              </Button>
-            ) : null}
-
-            {canCancel ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate()}
-              >
-                {cancelMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <CircleStop className="h-4 w-4 mr-1.5" />
-                    Cancel indexing
-                  </>
-                )}
-              </Button>
-            ) : null}
-          </div>
         </div>
-
-        {(cancelMutation.error || retryMutation.error) && (
-          <div className="mt-3">
-            <ErrorMessage
-              message={getErrorMessage(
-                cancelMutation.error ?? retryMutation.error,
-                'Action failed.',
-              )}
-            />
-          </div>
-        )}
       </div>
 
       {isIndexing && doc.pages.length === 0 && (
@@ -719,7 +630,7 @@ export function KnowledgeDocumentPage() {
               docId={doc.id}
               page={page}
               sourceType={doc.sourceType}
-              canEdit={canEditDoc}
+              canEdit={false}
               lazyLoad={doc.sourceType === 'image'}
             />
           </Card>
@@ -734,7 +645,7 @@ export function KnowledgeDocumentPage() {
           onClick={() => navigate(backPath)}
         >
           <ArrowLeft className="h-4 w-4 mr-1.5" />
-          Back to Knowledge Base
+          {t('knowledge.backToList')}
         </Button>
       </div>
     </main>

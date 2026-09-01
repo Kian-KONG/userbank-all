@@ -35,7 +35,6 @@ export function getApiBaseUrl(): string {
 
 export const ROUTES = {
   PERSONA: '/persona',
-  PERSONA_POOL: '/persona/pool',
   PERSONA_CHAT: '/persona/chat',
   PERSONA_CHAT_CONV: '/persona/chat/:convId',
   PERSONA_CHAT_HISTORY: '/persona/chat/history',
@@ -46,7 +45,6 @@ export const ROUTES = {
   KNOWLEDGE_TEXT: '/knowledge/text',
   KNOWLEDGE_IMAGE: '/knowledge/image',
   KNOWLEDGE_ACTIVITY: '/knowledge/activity',
-  KNOWLEDGE_DOCUMENT: '/knowledge/documents/:id',
   IDEA: '/idea',
   IDEA_NEW: '/idea/new',
   SETTINGS: '/settings',

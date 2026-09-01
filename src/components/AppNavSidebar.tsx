@@ -8,7 +8,9 @@ import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
 import { useSidebarStore } from '@/stores/sidebar';
 
 function isHomePath(pathname: string): boolean {
-  return pathname === ROUTES.PERSONA || pathname === `${ROUTES.PERSONA}/`;
+  return pathname === ROUTES.PERSONA
+    || pathname === `${ROUTES.PERSONA}/`
+    || pathname.startsWith('/persona/management');
 }
 
 function isChatPath(pathname: string): boolean {
@@ -24,7 +26,7 @@ function isKnowledgePath(pathname: string): boolean {
 }
 
 function isSettingsPath(pathname: string): boolean {
-  return pathname.startsWith('/settings') || pathname.startsWith('/persona/management');
+  return pathname.startsWith('/settings');
 }
 
 function isChatModelLabPath(pathname: string): boolean {
@@ -76,7 +78,7 @@ export function AppNavSidebar() {
       dividerAfter: true,
     },
     {
-      to: ROUTES.KNOWLEDGE_IMAGE,
+      to: ROUTES.KNOWLEDGE,
       label: t('nav.knowledgeLibrary'),
       icon: BookOpen,
       isActive: isKnowledgePath(pathname),
