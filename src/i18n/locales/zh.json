@@ -330,6 +330,14 @@
       "style": "风格",
       "extracted": "从对话中提取"
     },
+    "markets": {
+      "label": "市场",
+      "JP": "日本",
+      "KR": "韩国",
+      "CN": "中国",
+      "TW": "中国台湾",
+      "TH": "泰国"
+    },
     "backToList": "返回列表",
     "deletePersona": "删除人格",
     "documents": "知识文档",

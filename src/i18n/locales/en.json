@@ -330,6 +330,14 @@
       "style": "Style",
       "extracted": "Distilled from conversation"
     },
+    "markets": {
+      "label": "Markets",
+      "JP": "Japan",
+      "KR": "Korea",
+      "CN": "China",
+      "TW": "Taiwan, China",
+      "TH": "Thailand"
+    },
     "backToList": "Back to list",
     "deletePersona": "Delete Persona",
     "documents": "Knowledge Documents",

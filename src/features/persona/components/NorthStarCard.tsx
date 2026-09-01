@@ -5,6 +5,7 @@ import { personaDisplayCategory, personaDisplayDescription } from '@/features/pe
 import { formatConversationDate } from '@/lib/conversation-stats';
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
+import { PersonaMarketFlags } from './PersonaMarketFlags';
 
 interface Props {
   persona: Persona;
@@ -53,6 +54,7 @@ export function NorthStarCard({
         />
         <h3 className="mt-3 w-full truncate text-[20px] font-bold text-foreground">{persona.name}</h3>
         <p className="mt-1 w-full truncate text-[15px] text-muted-foreground">{category}</p>
+        <PersonaMarketFlags persona={persona} className="mt-1.5" />
       </div>
 
       {detail && (

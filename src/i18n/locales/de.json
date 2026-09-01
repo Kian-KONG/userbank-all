@@ -330,6 +330,14 @@
       "style": "Stil",
       "extracted": "Aus Gespräch extrahiert"
     },
+    "markets": {
+      "label": "Märkte",
+      "JP": "Japan",
+      "KR": "Korea",
+      "CN": "China",
+      "TW": "Taiwan, China",
+      "TH": "Thailand"
+    },
     "backToList": "Zurück zur Liste",
     "deletePersona": "Persona löschen",
     "documents": "Wissensdokumente",

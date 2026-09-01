@@ -1,3 +1,5 @@
+import type { MarketCode } from '@/lib/markets';
+
 // === Persona entity ===
 
 export interface PersonaTraits {
@@ -12,6 +14,8 @@ export interface PersonaTraits {
   gender?: 'male' | 'female';
   age?: number;
   location?: string;
+  /** HVAC / interview markets this persona covers (ISO-like codes, not nationality). */
+  markets?: MarketCode[];
   /** Marital status and children */
   familyInfo?: string;
   /** 3-4 sentence description of core personality traits */

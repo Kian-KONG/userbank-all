@@ -8,8 +8,10 @@ import { personaDisplayDescription } from '@/features/persona/lib/persona-displa
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
-import { cn } from '@/lib/utils';
+import { PersonaMarketFlags } from '@/features/persona/components/PersonaMarketFlags';
 import { audienceStyleForPersona } from '@/lib/interview-style';
+import { parsePersonaMarkets } from '@/lib/markets';
+import { cn } from '@/lib/utils';
 import { useChatStore } from '@/stores/chat';
 import { isOrgPersona, type Persona } from '@/types/persona';
 import { ChatOutputSection } from './ChatOutputSection';
@@ -87,11 +89,9 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
     } else if (traits?.gender === 'female') {
       tags.push(t('chat.personaMeta.female'));
     }
-    if (traits?.location?.trim()) {
-      tags.push(traits.location.trim());
-    }
     return tags;
   }, [traits, t]);
+  const hasMarkets = parsePersonaMarkets(traits?.markets).length > 0;
 
   const hashtagTags = useMemo(() => {
     const fromTraits = [
@@ -142,13 +142,16 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
           </div>
         </div>
 
-        <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
-          {metaTags.map((tag) => (
-            <PersonaTag key={tag} title={tag} audience={personaAudience}>
-              {tag}
-            </PersonaTag>
-          ))}
-        </div>
+        {(metaTags.length > 0 || hasMarkets) && (
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+            {metaTags.map((tag) => (
+              <PersonaTag key={tag} title={tag} audience={personaAudience}>
+                {tag}
+              </PersonaTag>
+            ))}
+            <PersonaMarketFlags persona={persona} className="justify-start" />
+          </div>
+        )}
 
         {(description || traits?.style) && (
           <section className="mt-5">
