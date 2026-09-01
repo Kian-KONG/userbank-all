@@ -1,23 +1,17 @@
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import {
+  PageHeader,
+  PageScrollArea,
+  PageSection,
+  SurfaceList,
+  SurfaceListRow,
+} from '@/components/PageChrome';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { useAuthStore } from '@/stores/auth';
 import { useThemeStore } from '@/stores/theme';
-
-function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {title}
-      </h2>
-      <div className="overflow-hidden rounded-[10px] bg-background divide-y divide-border">
-        {children}
-      </div>
-    </section>
-  );
-}
 
 function SettingsStaticRow({
   title,
@@ -29,13 +23,13 @@ function SettingsStaticRow({
   action: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <SurfaceListRow>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">{title}</p>
         {description && <p className="text-xs text-muted-foreground">{description}</p>}
       </div>
       <div className="shrink-0">{action}</div>
-    </div>
+    </SurfaceListRow>
   );
 }
 
@@ -50,43 +44,49 @@ export function SettingsPage() {
   };
 
   return (
-    <main className="mx-auto h-full max-w-[640px] overflow-y-auto px-4 py-6 scrollbar-none">
-      <div className="mb-8">
-        <h1 className="text-[1.25rem] font-bold">{t('settings.pageTitle')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('settings.subtitle')}</p>
-      </div>
+    <PageScrollArea className="h-full py-6">
+      <PageHeader
+        title={t('settings.pageTitle')}
+        subtitle={t('settings.subtitle')}
+      />
 
-      <SettingsSection title={t('settings.sections.preferences')}>
-        <SettingsStaticRow
-          title={t('settings.language')}
-          action={<LanguageSwitcher className="min-w-[120px]" />}
-        />
-        <SettingsStaticRow
-          title={t('settings.theme')}
-          description={colorMode === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
-          action={<ThemeToggle />}
-        />
-      </SettingsSection>
+      <PageSection title={t('settings.sections.preferences')} className="mb-8" compact>
+        <SurfaceList>
+          <SettingsStaticRow
+            title={t('settings.language')}
+            action={<LanguageSwitcher className="min-w-[120px]" />}
+          />
+          <SettingsStaticRow
+            title={t('settings.theme')}
+            description={colorMode === 'dark' ? t('settings.themeDark') : t('settings.themeLight')}
+            action={<ThemeToggle />}
+          />
+        </SurfaceList>
+      </PageSection>
 
-      <SettingsSection title={t('settings.sections.support')}>
-        <SettingsFeedbackSection />
-      </SettingsSection>
+      <PageSection title={t('settings.sections.support')} className="mb-8" compact>
+        <SurfaceList>
+          <SettingsFeedbackSection />
+        </SurfaceList>
+      </PageSection>
 
-      <SettingsSection title={t('settings.sections.account')}>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
-            <LogOut className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-foreground">{t('settings.logout')}</p>
-            <p className="text-xs text-muted-foreground">{t('settings.logoutDesc')}</p>
-          </div>
-        </button>
-      </SettingsSection>
-    </main>
+      <PageSection title={t('settings.sections.account')} className="mb-8" compact>
+        <SurfaceList>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
+              <LogOut className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-foreground">{t('settings.logout')}</p>
+              <p className="text-xs text-muted-foreground">{t('settings.logoutDesc')}</p>
+            </div>
+          </button>
+        </SurfaceList>
+      </PageSection>
+    </PageScrollArea>
   );
 }

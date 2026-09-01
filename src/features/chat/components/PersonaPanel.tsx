@@ -1,16 +1,18 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { cn } from '@/lib/utils';
 import { audienceStyleForPersona } from '@/lib/interview-style';
 import { useChatStore } from '@/stores/chat';
-import { ChatOutputSection } from './ChatOutputSection';
 import { isOrgPersona, type Persona } from '@/types/persona';
+import { ChatOutputSection } from './ChatOutputSection';
 
 interface Props {
   persona: Persona;
@@ -22,8 +24,45 @@ function formatNewsDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
+function OverflowHoverText({ text, className }: { text: string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [tip, setTip] = useState<{ left: number; top: number } | null>(null);
+
+  return (
+    <>
+      <span
+        ref={ref}
+        className={cn('min-w-0 flex-1 truncate', className)}
+        onMouseEnter={() => {
+          const el = ref.current;
+          if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+          const rect = el.getBoundingClientRect();
+          const maxWidth = 320;
+          const left = Math.min(rect.left, window.innerWidth - maxWidth - 16);
+          setTip({ left: Math.max(16, left), top: rect.bottom + 6 });
+        }}
+        onMouseLeave={() => setTip(null)}
+      >
+        {text}
+      </span>
+      {tip
+        ? createPortal(
+            <div
+              role="tooltip"
+              className="pointer-events-none fixed z-50 max-w-xs break-words rounded-[8px] bg-popover px-2.5 py-1.5 text-xs leading-snug text-popover-foreground shadow-md"
+              style={{ left: tip.left, top: tip.top }}
+            >
+              {text}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
 export function PersonaPanel({ persona, activeConversationId }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const interviewStyle = useChatStore((s) => s.interviewStyle);
   const personaAudience = audienceStyleForPersona(persona, interviewStyle);
@@ -36,6 +75,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   // Disabled queries stay isPending forever in TanStack Query — only show loading while fetching.
   const newsLoading = newsEnabled && newsQuery.isFetching;
   const newsError = newsEnabled && newsQuery.error ? t('persona.news.loadError') : null;
+  const description = personaDisplayDescription(persona, i18n.language);
 
   const metaTags = useMemo(() => {
     const tags: string[] = [];
@@ -110,13 +150,13 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
           ))}
         </div>
 
-        {(persona.description || traits?.style) && (
+        {(description || traits?.style) && (
           <section className="mt-5">
             <h3 className="mb-2 text-sm font-bold">{t('chat.personaPanel.personaDescription')}</h3>
             <div className="text-sm leading-relaxed text-foreground/90">
-              {persona.description && <p>{persona.description}</p>}
+              {description && <p>{description}</p>}
               {traits?.style && (
-                <p className={cn(persona.description && 'mt-3', 'italic text-muted-foreground')}>
+                <p className={cn(description && 'mt-3', 'italic text-muted-foreground')}>
                   &ldquo;{traits.style}&rdquo;
                 </p>
               )}
@@ -152,9 +192,9 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
             {theyKnowItems.map((item) => (
               <li
                 key={item.id}
-                className="flex items-start justify-between gap-3 text-sm"
+                className="flex items-center justify-between gap-3 text-sm"
               >
-                <span className="text-foreground/90">{item.text}</span>
+                <OverflowHoverText text={item.text} className="text-foreground/90" />
                 <span className="shrink-0 text-xs text-muted-foreground">{item.date}</span>
               </li>
             ))}

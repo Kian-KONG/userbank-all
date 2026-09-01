@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function PersonaSelector({ personas, selectedId, onChange, disabled }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -54,7 +55,9 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
 
       {open && (
         <div className="absolute top-full left-0 mt-1 w-72 rounded-md border border-border bg-card shadow-lg z-50 py-1 max-h-64 overflow-y-auto">
-          {personas.map((p) => (
+          {personas.map((p) => {
+            const description = personaDisplayDescription(p, i18n.language);
+            return (
             <button
               key={p.id}
               type="button"
@@ -70,12 +73,13 @@ export function PersonaSelector({ personas, selectedId, onChange, disabled }: Pr
               <PersonaAvatar persona={p} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="font-medium truncate">{p.name}</div>
-                {p.description && (
-                  <div className="text-xs text-muted-foreground truncate mt-0.5">{p.description}</div>
+                {description && (
+                  <div className="text-xs text-muted-foreground truncate mt-0.5">{description}</div>
                 )}
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

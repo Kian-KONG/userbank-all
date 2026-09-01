@@ -21,15 +21,15 @@ import {
   usePersonasQuery,
   useUpdatePersonaMutation,
 } from '@/features/persona/hooks/usePersonaQueries';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { isOrgPersona, type Persona } from '@/types/persona';
 
-function subtitle(p: Persona): string {
-  if (p.description) return p.description;
-  return '';
+function subtitle(p: Persona, language: string): string {
+  return personaDisplayDescription(p, language);
 }
 
 export function PersonaEditList() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const personasQuery = usePersonasQuery();
   const updatePersonaMutation = useUpdatePersonaMutation();
@@ -121,8 +121,8 @@ export function PersonaEditList() {
           <PersonaAvatar persona={p} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
-            {subtitle(p) ? (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p)}</p>
+            {subtitle(p, i18n.language) ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p, i18n.language)}</p>
             ) : null}
           </div>
         </SurfaceListRow>
@@ -139,8 +139,8 @@ export function PersonaEditList() {
           <PersonaAvatar persona={p} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
-            {subtitle(p) ? (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p)}</p>
+            {subtitle(p, i18n.language) ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{subtitle(p, i18n.language)}</p>
             ) : null}
           </div>
         </button>

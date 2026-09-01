@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import type { Persona } from '@/types/persona';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { cn } from '@/lib/utils';
+import type { Persona } from '@/types/persona';
 
 interface Props {
   persona: Persona;
@@ -9,7 +10,8 @@ interface Props {
 }
 
 export function PersonaPoolCard({ persona, onClick }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const description = personaDisplayDescription(persona, i18n.language);
   return (
     <button
       onClick={onClick}
@@ -28,9 +30,9 @@ export function PersonaPoolCard({ persona, onClick }: Props) {
         {persona.name}
       </h3>
 
-      {persona.description && (
+      {description && (
         <p className="mt-1 text-xs text-muted-foreground line-clamp-2 text-center">
-          {persona.description}
+          {description}
         </p>
       )}
 

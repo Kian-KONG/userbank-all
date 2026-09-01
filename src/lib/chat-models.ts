@@ -1,10 +1,10 @@
-export const DEFAULT_CHAT_MODEL = 'deepseek-v4-pro';
+export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash';
 
 export const CHAT_MODELS = [
-  'deepseek-v4-pro',
-  'qwen3.7-max',
   'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
+  'deepseek-v4-pro',
+  'qwen3.7-max',
   'glm-5.2',
   'kimi-k2.6',
   'gpt-5.5',
@@ -12,6 +12,51 @@ export const CHAT_MODELS = [
 
 export type ChatModelId = (typeof CHAT_MODELS)[number];
 
+export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
+  'gemini-3.5-flash': 'Gemini 3.5 Flash',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
+  'deepseek-v4-pro': 'DeepSeek V4 Pro',
+  'qwen3.7-max': 'Qwen 3.7 Max',
+  'glm-5.2': 'GLM 5.2',
+  'kimi-k2.6': 'Kimi K2.6',
+  'gpt-5.5': 'GPT-5.5',
+};
+
+const COMPOSER_MODEL_KEY = 'chatComposerModelByOrg';
+
 export function isAllowedChatModel(model: string, allowedModels: readonly string[]): model is ChatModelId {
   return allowedModels.includes(model) && CHAT_MODELS.includes(model as ChatModelId);
+}
+
+export function isChatModelId(model: string): model is ChatModelId {
+  return CHAT_MODELS.includes(model as ChatModelId);
+}
+
+export function chatModelLabel(model: string): string {
+  if (isChatModelId(model)) return CHAT_MODEL_LABELS[model];
+  return model;
+}
+
+function readComposerMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(COMPOSER_MODEL_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    return parsed as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export function readComposerChatModel(orgId: string | null | undefined): ChatModelId {
+  if (!orgId) return DEFAULT_CHAT_MODEL;
+  const stored = readComposerMap()[orgId];
+  return stored && isChatModelId(stored) ? stored : DEFAULT_CHAT_MODEL;
+}
+
+export function persistComposerChatModel(orgId: string, model: ChatModelId): void {
+  const map = readComposerMap();
+  map[orgId] = model;
+  localStorage.setItem(COMPOSER_MODEL_KEY, JSON.stringify(map));
 }

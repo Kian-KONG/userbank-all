@@ -134,6 +134,7 @@
     "empty": "开始对话。",
     "placeholder": "输入问题...",
     "send": "发送",
+    "selectModel": "选择模型",
     "you": "你",
     "ai": "AI",
     "tokens": "Token",
@@ -240,16 +241,11 @@
     "empty": "暂无角色人格，创建一个开始使用。",
     "pool": {
       "title": "人格池",
-      "subtitle": "选择一个人格，开始对话",
-      "manage": "管理",
       "new": "新建",
-      "emptyTitle": "暂无角色人格",
       "emptyDesc": "重启服务器后将出现预置人格。",
       "builtIn": "内置人格",
       "yourPersonas": "你的人格",
-      "createFirst": "创建你第一个人格",
-      "startChat": "开始对话 →",
-      "back": "浏览人格"
+      "createFirst": "创建你第一个人格"
     },
     "form": {
       "create": "创建人格",
@@ -325,13 +321,6 @@
       "strategicPartnerships": "战略合作伙伴",
       "strategicPriorities": "战略重点（KRAs）",
       "painPoints": "业务痛点"
-    },
-    "card": {
-      "updated": "更新于 {{date}}",
-      "deleteAria": "删除 {{name}}",
-      "deleteConfirm": "确定删除「{{name}}」？此操作不可撤销。",
-      "deleteConfirmBtn": "确认删除",
-      "cancelDelete": "取消"
     },
     "traits": {
       "identity": "身份",

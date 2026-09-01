@@ -52,6 +52,8 @@ export interface PersonaTraits {
   painPoints?: string;
   /** Low-dimensional tendencies that tie answers together (not an answer key). */
   latentAxes?: Record<string, string>;
+  /** Locale-pure display copy. English stays on `description` / `category`; other locales go here. */
+  localized?: Record<string, { name?: string; description?: string; category?: string }>;
 
   // Legacy/general fields
   identity?: string;

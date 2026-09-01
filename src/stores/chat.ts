@@ -9,6 +9,7 @@ import { queryClient } from '@/lib/query-client';
 import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
+import { readComposerChatModel } from '@/lib/chat-models';
 import { useAuthStore } from '@/stores/auth';
 
 let nextId = 1;
@@ -164,6 +165,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
         : undefined;
       const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
       const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
+      const llmPayload = {
+        model: readComposerChatModel(orgId),
+        ...(labPayload?.llmApiUrl ? { llmApiUrl: labPayload.llmApiUrl } : {}),
+        ...(labPayload?.llmApiKey ? { llmApiKey: labPayload.llmApiKey } : {}),
+      };
 
       const res = await withRetry(
         (signal) =>
@@ -173,7 +179,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               conversationId: conversationId ?? undefined,
               personaIds: effectivePersonaIds,
               styleId: interviewStyle,
-              ...labPayload,
+              ...llmPayload,
             },
             (chunk: string, personaId?: string) => {
               if (ac.signal.aborted) return;

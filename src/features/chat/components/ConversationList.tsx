@@ -6,6 +6,7 @@ import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConvers
 import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { formatConversationDate } from '@/lib/conversation-stats';
 import { cn } from '@/lib/utils';
 import {
@@ -96,7 +97,7 @@ export function ConversationList({
   onTrackSelect,
   loadingConversation,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const chatMessages = useChatStore((s) => s.messages);
   const chatConversationId = useChatStore((s) => s.conversationId);
   const draftConversation = useChatStore((s) => s.draftConversation);
@@ -279,7 +280,7 @@ export function ConversationList({
               {isGroup ? t('chat.groupTrackTitle', { count: trackPersonaIds.length }) : trackPersonas[0]?.name}
             </p>
             <p className="mt-0.5 line-clamp-2 min-h-[1.25em] text-[10px] leading-snug text-muted-foreground">
-              {isGroup ? displayName : (trackPersonas[0]?.description || trackPersonas[0]?.traits?.identity || t('chat.defaultPersona'))}
+              {isGroup ? displayName : (personaDisplayDescription(trackPersonas[0], i18n.language) || t('chat.defaultPersona'))}
             </p>
             <p className="mt-0.5 text-[10px] text-foreground">
               {latest ? formatConversationDate(latest.updatedAt) : '\u00A0'}

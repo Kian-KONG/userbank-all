@@ -17,7 +17,7 @@ import {
   readChatModelLabConfigOrDefault,
   type ChatModelLabConfig,
 } from '@/lib/chat-model-lab';
-import { type ChatModelId } from '@/lib/chat-models';
+import { CHAT_MODELS, chatModelLabel, type ChatModelId } from '@/lib/chat-models';
 
 export function ChatModelLabPage() {
   const { t } = useTranslation();
@@ -87,8 +87,8 @@ export function ChatModelLabPage() {
               }))}
               className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              {availableModels.map((model) => (
-                <option key={model} value={model}>{model}</option>
+              {(availableModels.length > 0 ? availableModels : CHAT_MODELS).map((model) => (
+                <option key={model} value={model}>{chatModelLabel(model)}</option>
               ))}
             </select>
           </div>

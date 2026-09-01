@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Check, X } from 'lucide-react';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { INTERVIEW_THEME, personaMatchesStyle, type InterviewStyle } from '@/lib/interview-style';
 import { cn } from '@/lib/utils';
 import type { Persona } from '@/types/persona';
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = INTERVIEW_THEME[style];
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
@@ -134,7 +135,7 @@ export function NewChatPersonaModal({ open, style, personas, onClose, onSelect }
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">{persona.name}</p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {persona.description || persona.traits?.identity || t('chat.defaultPersona')}
+                          {personaDisplayDescription(persona, i18n.language) || t('chat.defaultPersona')}
                         </p>
                       </div>
                     </button>

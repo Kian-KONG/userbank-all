@@ -1,6 +1,7 @@
 import { Calendar, MessageCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayCategory, personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { formatConversationDate } from '@/lib/conversation-stats';
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
@@ -18,10 +19,10 @@ export function NorthStarCard({
   lastConversationAt,
   conversationCount: conversationCountProp,
 }: Props) {
-  const { t } = useTranslation();
-  const detail = persona.description || persona.traits?.identity;
+  const { t, i18n } = useTranslation();
+  const detail = personaDisplayDescription(persona, i18n.language);
   const traits = persona.traits;
-  const category = traits?.category?.trim() || t('landing.northStar.uncategorized');
+  const category = personaDisplayCategory(persona, i18n.language) || t('landing.northStar.uncategorized');
   const segmentStyle = segmentToInterviewStyle(traits?.segment);
   const theme = segmentStyle ? INTERVIEW_THEME[segmentStyle] : null;
   const conversationCount = conversationCountProp ?? traits?.conversationCount ?? 0;

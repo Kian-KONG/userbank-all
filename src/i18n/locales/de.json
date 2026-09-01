@@ -134,6 +134,7 @@
     "empty": "Starte eine Unterhaltung.",
     "placeholder": "Stelle eine Frage...",
     "send": "Senden",
+    "selectModel": "Modell wählen",
     "you": "Du",
     "ai": "KI",
     "tokens": "Tokens",
@@ -240,16 +241,11 @@
     "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
     "pool": {
       "title": "Persona-Pool",
-      "subtitle": "Wähle eine Persona zum Chatten",
-      "manage": "Verwalten",
       "new": "Neu",
-      "emptyTitle": "Noch keine Personas",
       "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart.",
       "builtIn": "Integrierte Personas",
       "yourPersonas": "Deine Personas",
-      "createFirst": "Erstelle deine erste Persona",
-      "startChat": "Chat starten →",
-      "back": "Personas durchsuchen"
+      "createFirst": "Erstelle deine erste Persona"
     },
     "form": {
       "create": "Persona erstellen",
@@ -325,13 +321,6 @@
       "strategicPartnerships": "Strategische Partnerschaften",
       "strategicPriorities": "Strategische Prioritäten (KRAs)",
       "painPoints": "Schmerzpunkte"
-    },
-    "card": {
-      "updated": "Aktualisiert {{date}}",
-      "deleteAria": "{{name}} löschen",
-      "deleteConfirm": "Persona \"{{name}}\" löschen? Dies kann nicht rückgängig gemacht werden.",
-      "deleteConfirmBtn": "Ja, löschen",
-      "cancelDelete": "Abbrechen"
     },
     "traits": {
       "identity": "Identität",

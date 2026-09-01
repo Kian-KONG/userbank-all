@@ -98,19 +98,7 @@ export function PersonaLandingPage() {
           />
         </PageSection>
 
-        <PageSection
-          title={t('landing.northStar.recentCreatedTitle')}
-          className="pb-8"
-          actions={(
-            <button
-              type="button"
-              onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              {t('persona.pool.manage')}
-            </button>
-          )}
-        >
+        <PageSection title={t('landing.northStar.recentCreatedTitle')} className="pb-8">
           <PersonaCardGrid
             personas={userPersonas}
             conversationStats={conversationStats}

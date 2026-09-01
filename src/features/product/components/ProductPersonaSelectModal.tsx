@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Check, X } from 'lucide-react';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
+import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
 import { cn } from '@/lib/utils';
 import type { Persona } from '@/types/persona';
 
@@ -23,7 +24,7 @@ export function ProductPersonaSelectModal({
   onClose,
   onConfirm,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -126,7 +127,7 @@ export function ProductPersonaSelectModal({
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-foreground">{persona.name}</p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {persona.description || persona.traits?.identity || ''}
+                          {personaDisplayDescription(persona, i18n.language) || persona.traits?.identity || ''}
                         </p>
                       </div>
                     </button>
