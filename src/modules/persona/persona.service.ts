@@ -16,6 +16,8 @@ export interface PersonaTraits {
   gender?: 'male' | 'female';
   age?: number;
   location?: string;
+  /** HVAC / interview markets this persona covers (ISO-like codes, not nationality). */
+  markets?: Array<'JP' | 'KR' | 'CN' | 'TW' | 'TH'>;
   /** Marital status and children, e.g. "Married, two children" */
   familyInfo?: string;
   /** 3-4 sentence description of core personality traits */

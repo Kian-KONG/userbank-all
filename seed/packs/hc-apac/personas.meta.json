@@ -10,6 +10,7 @@
       "avatarFile": "Smart Comfort Upgrader.jpg",
       "traits": {
         "segment": "B2C",
+        "markets": ["JP", "KR", "CN", "TW", "TH"],
         "location": "APAC tier-1 or tier-2 city, owner-occupied apartment (5–10 years)",
         "category": "Smart Comfort Upgrader",
         "style": "Evidence-seeking, comfort-first, allergy to empty premium talk",
