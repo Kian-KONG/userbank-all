@@ -1,0 +1,22 @@
+# HC APAC seed pack
+
+B2C persona set for the HC APAC org (`seed/manifest.json` → profile `hc-apac`).
+
+## Layout
+
+```
+hc-apac/
+  personas.meta.json      # IDs, traits, conversation behavior
+  persona-docs/
+    <persona-id>/
+      profile.md          # Long-form profile
+  seed-personas.json      # Generated — do not edit by hand; run npm run seed:personas
+```
+
+This pack has no product seed and no portrait photos. Avatars fall back to `emoji:b2c`.
+
+## Update workflow
+
+1. Edit `persona-docs/<id>/profile.md` and/or fields in `personas.meta.json`.
+2. Regenerate JSON: `npm run seed:personas -- --pack hc-apac`
+3. Re-seed the org (restart with `LOGTO_SEED_ORG_IDS=zaofo1ku2q5w` or trigger org re-seed).

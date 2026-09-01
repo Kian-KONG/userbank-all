@@ -33,7 +33,7 @@
       "label": "HC EMEA"
     },
     "hc-apac": {
-      "pack": "empty",
+      "pack": "hc-apac",
       "chatModelLab": false,
       "fileUpload": false,
       "knowledgeWriters": [],
@@ -56,7 +56,7 @@
     "pqwpdg7esb4c": "eb",
     "h1qqr3lc7om7": "eb",
     "mxe62zlw1chn": "hc-emea",
-    "zaofo1ku2q5w": "empty"
+    "zaofo1ku2q5w": "hc-apac"
   },
   "chatModelTestOrgs": [],
   "chatModelLabUsers": [],

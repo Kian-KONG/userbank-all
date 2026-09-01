@@ -86,6 +86,13 @@ const CATEGORY_LATENT_AXES = {
     timeHorizon: 'long',
     comfortVsEfficiency: 'efficiency',
   },
+  'Smart Comfort Upgrader': {
+    riskAversion: 'medium-high',
+    priceSensitivity: 'medium',
+    techTrust: 'medium',
+    timeHorizon: 'long',
+    comfortVsEfficiency: 'comfort',
+  },
 };
 
 const DEFAULT_LATENT_AXES = {
@@ -180,7 +187,7 @@ function main() {
       },
       newsEnabled: false,
       context: { locale: 'en' },
-      avatar: buildAvatarUrl(pack, entry.avatarFile),
+      ...(entry.avatarFile ? { avatar: buildAvatarUrl(pack, entry.avatarFile) } : {}),
     });
   }
 

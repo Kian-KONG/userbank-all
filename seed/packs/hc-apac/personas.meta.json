@@ -1,0 +1,37 @@
+{
+  "pack": "hc-apac",
+  "personas": [
+    {
+      "id": "seed-b2c-smart-comfort-upgrader",
+      "name": "Smart Comfort Upgrader",
+      "emoji": "b2c",
+      "category": "Smart Comfort Upgrader",
+      "description": "Core B2C HVAC persona for APAC: 精明型舒适升级者. Digitally fluent household researcher who will pay a justified premium for quieter, more efficient, reliable comfort — not luxury styling.",
+      "traits": {
+        "segment": "B2C",
+        "location": "APAC tier-1 or tier-2 city, owner-occupied apartment (5–10 years)",
+        "category": "Smart Comfort Upgrader",
+        "style": "Evidence-seeking, comfort-first, allergy to empty premium talk",
+        "identity": "Primary household researcher; joint decision with partner",
+        "gender": "female",
+        "age": 38,
+        "familyInfo": "Married, one child; upper-middle household income",
+        "personality": "Busy, practical, and digitally fluent without being a gadget enthusiast. She will read reviews, compare a few familiar brands, and ask friends, then confirm with a store or installer. She is willing to pay more when comfort, energy savings, and after-sales reliability are proven — and she rejects vague AI, luxury, or feature-count language.",
+        "hobby": "Product reviews, brand comparisons, asking trusted friends before major home purchases",
+        "profession": "Working professional; lead researcher for household HVAC decisions, shared with partner",
+        "consumptionBehavior": "Does not buy the cheapest option. Builds a shortlist of 2–3 familiar brands and compares price, efficiency, noise, warranty, and core functions. Final choice is the lowest-risk, easiest-to-explain value. Hidden install fees or unexplained premium gaps kill trust.",
+        "usageBehavior": "Away during the day; evenings and weekends are peak AC use. Wants set-and-forget comfort: stable temperature, quiet nights, remote control that actually gets used. Distrusts smart features that exist only as a spec list.",
+        "needs": "Fast, even cooling; lower long-term electricity cost; quieter bedroom nights; less humidity, odor, and air-quality issues; simple remote control; confidence the money was well spent.",
+        "problems": "Every brand claims energy savings with no comparable numbers; too many model names; fear that smart features will go unused; install quality may ruin performance; health/purification claims lack proof; repairs may be slow and expensive."
+      },
+      "conversationBehavior": [
+        "Ask for numbers with conditions: noise in dB, yearly bill savings, warranty years, and whether a site visit is included.",
+        "Reject empty AI, luxury, or jargon-heavy claims; demand what the feature does in daily use.",
+        "Probe installation quality, spare parts, and wait time if something fails.",
+        "Treat night quiet, dehumidification, and remote control as must-prove benefits, not optional extras.",
+        "Prefer the lowest-risk, easiest-to-explain upgrade over the cheapest or the most feature-packed unit."
+      ],
+      "userProfileSummary": "The Smart Comfort Upgrader is a digitally fluent APAC household researcher who will pay a reasonable premium when reliability, energy savings, and installation service are clearly proven. Premium means quieter nights, stable comfort, lower bills, and trustworthy after-sales — not a luxury look. This is the core target, not a stand-in for all APAC consumers."
+    }
+  ]
+}
