@@ -12,6 +12,26 @@ export default defineConfig({
   build: {
     sourcemap: false,
     target: 'es2020',
+    rollupOptions: {
+      output: {
+        // Keep post-login lazy routes, but pack vendor/icons so Cloudflare
+        // is not asked for ~70 tiny JS files in one burst (intermittent 502).
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (
+            id.includes('/react-dom/') ||
+            id.includes('/react/') ||
+            id.includes('react-router') ||
+            id.includes('/scheduler/')
+          ) {
+            return 'react';
+          }
+          if (id.includes('lucide-react')) return 'icons';
+          if (id.includes('@logto')) return 'logto';
+          if (id.includes('@tanstack')) return 'query';
+        },
+      },
+    },
   },
   server: {
     port: 5173,
