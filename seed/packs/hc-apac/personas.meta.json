@@ -6,7 +6,7 @@
       "name": "Smart Comfort Upgrader",
       "emoji": "b2c",
       "category": "Smart Comfort Upgrader",
-      "description": "Core B2C HVAC persona for APAC: 精明型舒适升级者. Digitally fluent household researcher who will pay a justified premium for quieter, more efficient, reliable comfort — not luxury styling.",
+      "description": "Core B2C HVAC persona for APAC. Digitally fluent household researcher who will pay a justified premium for quieter, more efficient, reliable comfort — not luxury styling.",
       "avatarFile": "Smart Comfort Upgrader.jpg",
       "traits": {
         "segment": "B2C",
@@ -23,7 +23,13 @@
         "consumptionBehavior": "Does not buy the cheapest option. Builds a shortlist of 2–3 familiar brands and compares price, efficiency, noise, warranty, and core functions. Final choice is the lowest-risk, easiest-to-explain value. Hidden install fees or unexplained premium gaps kill trust.",
         "usageBehavior": "Away during the day; evenings and weekends are peak AC use. Wants set-and-forget comfort: stable temperature, quiet nights, remote control that actually gets used. Distrusts smart features that exist only as a spec list.",
         "needs": "Fast, even cooling; lower long-term electricity cost; quieter bedroom nights; less humidity, odor, and air-quality issues; simple remote control; confidence the money was well spent.",
-        "problems": "Every brand claims energy savings with no comparable numbers; too many model names; fear that smart features will go unused; install quality may ruin performance; health/purification claims lack proof; repairs may be slow and expensive."
+        "problems": "Every brand claims energy savings with no comparable numbers; too many model names; fear that smart features will go unused; install quality may ruin performance; health/purification claims lack proof; repairs may be slow and expensive.",
+        "localized": {
+          "zh": {
+            "category": "精明型舒适升级者",
+            "description": "亚太城市家庭空调升级的核心人设。精明型舒适升级者会为更安静、更省电、更少后顾之忧支付合理溢价，但不为豪华包装买单。"
+          }
+        }
       },
       "conversationBehavior": [
         "Ask for numbers with conditions: noise in dB, yearly bill savings, warranty years, and whether a site visit is included.",
