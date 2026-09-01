@@ -34,7 +34,8 @@
       "newsEnabled": false,
       "context": {
         "locale": "en"
-      }
+      },
+      "avatar": "/api/persona-avatars/seed/hc-apac/Smart%20Comfort%20Upgrader.jpg"
     }
   ]
 }

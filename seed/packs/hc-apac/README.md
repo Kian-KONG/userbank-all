@@ -13,7 +13,7 @@ hc-apac/
   seed-personas.json      # Generated — do not edit by hand; run npm run seed:personas
 ```
 
-This pack has no product seed and no portrait photos. Avatars fall back to `emoji:b2c`.
+Avatars live under `seed/assets/persona-avatars/packs/hc-apac/`. This pack has no product seed.
 
 ## Update workflow
 
