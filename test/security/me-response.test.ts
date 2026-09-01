@@ -45,6 +45,16 @@ test('default knowledge writers can upload on hc-emea despite fileUpload false',
   assert.equal(me.canAccessKnowledgeLibrary, true);
 });
 
+test('hc-apac org uses the HC APAC label', async () => {
+  const manifest = JSON.parse(
+    readFileSync(join(process.cwd(), 'seed', 'manifest.json'), 'utf-8'),
+  ) as { orgProfiles?: Record<string, { profile?: string }>; orgProfileTemplates?: Record<string, { label?: string }> };
+  const profile = await resolveOrgProfileForOrgAsync('zaofo1ku2q5w', manifest);
+  assert.equal(profile.label, 'HC APAC');
+  assert.equal(manifest.orgProfiles?.['zaofo1ku2q5w']?.profile, 'hc-apac');
+  assert.equal(manifest.orgProfileTemplates?.['hc-apac']?.label, 'HC APAC');
+});
+
 test('manifest hc-emea template has fileUpload disabled', () => {
   const manifest = JSON.parse(
     readFileSync(join(process.cwd(), 'seed', 'manifest.json'), 'utf-8'),

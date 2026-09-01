@@ -50,6 +50,7 @@ export async function meRoutes(app: FastifyInstance) {
       canSwitchChatModel: canAccessChatModelLab,
       chatModels: canAccessChatModelLab ? [...CHAT_MODELS] : [],
       defaultLlmApiUrl: env.LLM_API_URL,
+      orgName: profile.label ?? null,
     });
   });
 }

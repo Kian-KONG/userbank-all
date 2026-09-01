@@ -31,6 +31,13 @@
       "fileUpload": false,
       "knowledgeWriters": [],
       "label": "HC EMEA"
+    },
+    "hc-apac": {
+      "pack": "empty",
+      "chatModelLab": false,
+      "fileUpload": false,
+      "knowledgeWriters": [],
+      "label": "HC APAC"
     }
   },
   "orgProfiles": {
@@ -39,7 +46,8 @@
     "local-dev-eb": { "profile": "local-dev-eb" },
     "pqwpdg7esb4c": { "profile": "eb-trial" },
     "h1qqr3lc7om7": { "profile": "eb-test" },
-    "mxe62zlw1chn": { "profile": "hc-emea" }
+    "mxe62zlw1chn": { "profile": "hc-emea" },
+    "zaofo1ku2q5w": { "profile": "hc-apac" }
   },
   "orgPacks": {
     "local-dev": "default",
@@ -47,7 +55,8 @@
     "local-dev-eb": "eb",
     "pqwpdg7esb4c": "eb",
     "h1qqr3lc7om7": "eb",
-    "mxe62zlw1chn": "hc-emea"
+    "mxe62zlw1chn": "hc-emea",
+    "zaofo1ku2q5w": "empty"
   },
   "chatModelTestOrgs": [],
   "chatModelLabUsers": [],
