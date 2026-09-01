@@ -16,10 +16,12 @@ export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-userbank-test}"
 
 _SHELL_BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-}"
 _SHELL_ENABLE_TUNNEL="${ENABLE_TUNNEL:-}"
+_SHELL_ENABLE_RAG="${ENABLE_RAG:-}"
 _SHELL_SKIP_INIT_LOGTO="${SKIP_INIT_LOGTO:-}"
 _SHELL_REBUILD_IMAGES="${REBUILD_IMAGES:-}"
 BUILD_FROM_SOURCE="${BUILD_FROM_SOURCE:-1}"
 ENABLE_TUNNEL="${ENABLE_TUNNEL:-auto}"
+ENABLE_RAG="${ENABLE_RAG:-auto}"
 SKIP_INIT_LOGTO="${SKIP_INIT_LOGTO:-0}"
 REBUILD_IMAGES="${REBUILD_IMAGES:-0}"
 
@@ -63,6 +65,18 @@ should_enable_tunnel() {
   esac
 }
 
+should_enable_rag() {
+  case "${ENABLE_RAG}" in
+    1|true|yes) return 0 ;;
+    0|false|no) return 1 ;;
+    auto) [[ "${RAG_SERVICE_URL:-}" == *"userbank-rag"* ]] ;;
+    *)
+      echo "Invalid ENABLE_RAG=$ENABLE_RAG (use auto, 1, or 0)" >&2
+      exit 1
+      ;;
+  esac
+}
+
 if ! command -v docker >/dev/null 2>&1; then
   echo "docker is not installed" >&2
   exit 1
@@ -86,6 +100,7 @@ load_env_file "$ENV_FILE"
 export ENV_FILE
 [[ -n "$_SHELL_BUILD_FROM_SOURCE" ]] && BUILD_FROM_SOURCE="$_SHELL_BUILD_FROM_SOURCE"
 [[ -n "$_SHELL_ENABLE_TUNNEL" ]] && ENABLE_TUNNEL="$_SHELL_ENABLE_TUNNEL"
+[[ -n "$_SHELL_ENABLE_RAG" ]] && ENABLE_RAG="$_SHELL_ENABLE_RAG"
 [[ -n "$_SHELL_SKIP_INIT_LOGTO" ]] && SKIP_INIT_LOGTO="$_SHELL_SKIP_INIT_LOGTO"
 [[ -n "$_SHELL_REBUILD_IMAGES" ]] && REBUILD_IMAGES="$_SHELL_REBUILD_IMAGES"
 : "${DEPLOY_PROFILE:=full}"
@@ -112,6 +127,9 @@ PROFILE_ARGS=(--profile full)
 if should_enable_tunnel; then
   PROFILE_ARGS+=(--profile tunnel)
 fi
+if should_enable_rag; then
+  PROFILE_ARGS+=(--profile rag)
+fi
 
 compose_args=(--env-file "$ENV_FILE" -f "$COMPOSE_FILE" -f "$OVERRIDE_FILE")
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
@@ -122,7 +140,7 @@ echo "Deploy: isolated test ECS"
 echo "  project: ${COMPOSE_PROJECT_NAME}"
 echo "  env:     ${ENV_FILE}"
 echo "  source:  ${PROJECT_DIR} @ $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-echo "  BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE ENABLE_TUNNEL=$ENABLE_TUNNEL"
+echo "  BUILD_FROM_SOURCE=$BUILD_FROM_SOURCE ENABLE_TUNNEL=$ENABLE_TUNNEL ENABLE_RAG=$ENABLE_RAG"
 
 if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_IMAGE_REF:-userbank/api:test}" "${WEB_IMAGE_REF:-userbank/web:test}" 2>/dev/null || true

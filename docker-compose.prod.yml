@@ -155,9 +155,13 @@ services:
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       LLM_API_URL: ${LLM_API_URL:-}
-      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.7-max}
+      TABLES_DIR: ${TABLES_DIR:-/data/tables}
     volumes:
       - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro
+      - rag_tables:${TABLES_DIR:-/data/tables}
     depends_on:
       qdrant:
         condition: service_healthy
@@ -223,3 +227,4 @@ volumes:
   postgres_data:
   postgres_logto_data:
   qdrant_data:
+  rag_tables:
