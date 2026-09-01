@@ -2,14 +2,6 @@ export const MARKET_CODES = ['JP', 'KR', 'CN', 'TW', 'TH'] as const;
 
 export type MarketCode = (typeof MARKET_CODES)[number];
 
-export const MARKET_FLAGS: Record<MarketCode, string> = {
-  JP: '🇯🇵',
-  KR: '🇰🇷',
-  CN: '🇨🇳',
-  TW: '🇹🇼',
-  TH: '🇹🇭',
-};
-
 export function isMarketCode(value: string): value is MarketCode {
   return (MARKET_CODES as readonly string[]).includes(value);
 }

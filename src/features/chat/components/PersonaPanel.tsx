@@ -8,7 +8,7 @@ import { personaDisplayDescription } from '@/features/persona/lib/persona-displa
 import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
-import { PersonaMarketFlags } from '@/features/persona/components/PersonaMarketFlags';
+import { PersonaMarketLabels } from '@/features/persona/components/PersonaMarketLabels';
 import { audienceStyleForPersona } from '@/lib/interview-style';
 import { parsePersonaMarkets } from '@/lib/markets';
 import { cn } from '@/lib/utils';
@@ -149,7 +149,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
                 {tag}
               </PersonaTag>
             ))}
-            <PersonaMarketFlags persona={persona} className="justify-start" />
+            <PersonaMarketLabels persona={persona} className="text-left" />
           </div>
         )}
 
