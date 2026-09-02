@@ -6,6 +6,7 @@ export const CHAT_MODELS = [
   'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
   'deepseek-v4-pro',
+  'deepseek-v4-flash',
   'qwen3.8-max',
   'glm-5.3',
   'kimi-k3',
