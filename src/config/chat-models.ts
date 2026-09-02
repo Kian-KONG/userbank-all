@@ -9,7 +9,9 @@ export const CHAT_MODELS = [
   'qwen3.8-max',
   'glm-5.3',
   'kimi-k3',
+  'gpt-5.6-sol',
   'gpt-5.6-terra',
+  'gpt-5.6-luna',
 ] as const;
 
 export type ChatModelId = (typeof CHAT_MODELS)[number];
