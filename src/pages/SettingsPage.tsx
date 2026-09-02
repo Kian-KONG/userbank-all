@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import {
   PageHeader,
   PageScrollArea,
@@ -7,9 +8,11 @@ import {
   SurfaceList,
   SurfaceListRow,
 } from '@/components/PageChrome';
-import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
+import { SettingsChangePasswordSection } from '@/features/settings/components/SettingsChangePasswordSection';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
+import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
 import { useAuthStore } from '@/stores/auth';
 import { useThemeStore } from '@/stores/theme';
 
@@ -37,6 +40,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const logout = useAuthStore((s) => s.logout);
   const colorMode = useThemeStore((s) => s.colorMode);
+  const canResetOrgPasswords = useCanResetOrgPasswords();
 
   const handleLogout = () => {
     logout();
@@ -72,6 +76,7 @@ export function SettingsPage() {
 
       <PageSection title={t('settings.sections.account')} className="mb-8" compact>
         <SurfaceList>
+          <SettingsChangePasswordSection />
           <button
             type="button"
             onClick={handleLogout}
@@ -87,6 +92,12 @@ export function SettingsPage() {
           </button>
         </SurfaceList>
       </PageSection>
+
+      {canResetOrgPasswords && (
+        <PageSection title={t('settings.sections.members')} className="mb-8" compact>
+          <SettingsOrgMembersSection />
+        </PageSection>
+      )}
     </PageScrollArea>
   );
 }

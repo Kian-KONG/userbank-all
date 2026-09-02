@@ -510,7 +510,8 @@
     "sections": {
       "preferences": "Preferences",
       "support": "Help & feedback",
-      "account": "Account"
+      "account": "Account",
+      "members": "Organization members"
     },
     "language": "Language",
     "theme": "Theme",
@@ -518,6 +519,27 @@
     "themeDark": "Dark mode",
     "logout": "Sign out",
     "logoutDesc": "Sign out of your account on this device.",
+    "password": {
+      "title": "Change password",
+      "description": "Update the password used to sign in with Logto.",
+      "current": "Current password",
+      "next": "New password",
+      "confirm": "Confirm new password",
+      "save": "Update password",
+      "saved": "Password updated.",
+      "mismatch": "New password and confirmation do not match.",
+      "error": "Unable to update password right now."
+    },
+    "members": {
+      "empty": "No members found.",
+      "loadError": "Unable to load organization members.",
+      "reset": "Reset password",
+      "resetTitle": "Reset password for {{name}}",
+      "newPassword": "New password",
+      "resetSave": "Set password",
+      "resetSaved": "Password reset.",
+      "resetError": "Unable to reset password right now."
+    },
     "feedback": {
       "title": "App feedback",
       "description": "Found a problem or have a suggestion? We will receive it by email.",

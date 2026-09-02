@@ -48,6 +48,11 @@ export function useCanAccessChatModelLab(): boolean {
   return useCanSwitchChatModel();
 }
 
+export function useCanResetOrgPasswords(): boolean {
+  const { data } = useOrgFeatures();
+  return data?.canResetOrgPasswords ?? false;
+}
+
 export function useAvailableChatModels(): readonly string[] {
   const { data } = useOrgFeatures();
   return data?.chatModels ?? [];

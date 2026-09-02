@@ -504,7 +504,8 @@
     "sections": {
       "preferences": "Einstellungen",
       "support": "Hilfe & Feedback",
-      "account": "Konto"
+      "account": "Konto",
+      "members": "Organisationsmitglieder"
     },
     "language": "Sprache",
     "theme": "Design",
@@ -512,6 +513,27 @@
     "themeDark": "Dunkelmodus",
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden.",
+    "password": {
+      "title": "Passwort ändern",
+      "description": "Aktualisieren Sie das Passwort für die Logto-Anmeldung.",
+      "current": "Aktuelles Passwort",
+      "next": "Neues Passwort",
+      "confirm": "Neues Passwort bestätigen",
+      "save": "Passwort aktualisieren",
+      "saved": "Passwort aktualisiert.",
+      "mismatch": "Neues Passwort und Bestätigung stimmen nicht überein.",
+      "error": "Passwort konnte gerade nicht aktualisiert werden."
+    },
+    "members": {
+      "empty": "Keine Mitglieder gefunden.",
+      "loadError": "Organisationsmitglieder konnten nicht geladen werden.",
+      "reset": "Passwort zurücksetzen",
+      "resetTitle": "Passwort für {{name}} zurücksetzen",
+      "newPassword": "Neues Passwort",
+      "resetSave": "Passwort setzen",
+      "resetSaved": "Passwort zurückgesetzt.",
+      "resetError": "Passwort konnte gerade nicht zurückgesetzt werden."
+    },
     "feedback": {
       "title": "App-Feedback",
       "description": "Problem gefunden oder Verbesserungsvorschlag? Wir erhalten Ihr Feedback per E-Mail.",

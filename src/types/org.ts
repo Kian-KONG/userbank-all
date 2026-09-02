@@ -17,6 +17,7 @@ export interface MeResponse {
   canEditSystemPrompt: boolean;
   canAccessChatModelLab: boolean;
   canSwitchChatModel: boolean;
+  canResetOrgPasswords?: boolean;
   chatModels: string[];
   defaultLlmApiUrl: string;
 }

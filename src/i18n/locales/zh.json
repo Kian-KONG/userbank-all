@@ -510,7 +510,8 @@
     "sections": {
       "preferences": "偏好设置",
       "support": "帮助与反馈",
-      "account": "账户"
+      "account": "账户",
+      "members": "组织成员"
     },
     "language": "语言",
     "theme": "主题",
@@ -518,6 +519,27 @@
     "themeDark": "深色模式",
     "logout": "退出登录",
     "logoutDesc": "在此设备上退出当前账户。",
+    "password": {
+      "title": "更改密码",
+      "description": "更新用于 Logto 登录的密码。",
+      "current": "当前密码",
+      "next": "新密码",
+      "confirm": "确认新密码",
+      "save": "更新密码",
+      "saved": "密码已更新。",
+      "mismatch": "两次输入的新密码不一致。",
+      "error": "暂时无法更新密码。"
+    },
+    "members": {
+      "empty": "未找到成员。",
+      "loadError": "无法加载组织成员。",
+      "reset": "重置密码",
+      "resetTitle": "重置 {{name}} 的密码",
+      "newPassword": "新密码",
+      "resetSave": "设置密码",
+      "resetSaved": "密码已重置。",
+      "resetError": "暂时无法重置密码。"
+    },
     "feedback": {
       "title": "应用反馈",
       "description": "遇到问题或有改进建议？填写后我们会通过邮件收到你的反馈。",
