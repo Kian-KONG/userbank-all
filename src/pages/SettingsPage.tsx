@@ -63,12 +63,6 @@ export function SettingsPage() {
         </SurfaceList>
       </PageSection>
 
-      <PageSection title={t('settings.sections.support')} className="mb-8" compact>
-        <SurfaceList>
-          <SettingsFeedbackSection />
-        </SurfaceList>
-      </PageSection>
-
       <PageSection title={t('settings.sections.account')} className="mb-8" compact>
         <SurfaceList>
           <SettingsChangePasswordSection />
@@ -85,6 +79,12 @@ export function SettingsPage() {
               <p className="text-xs text-muted-foreground">{t('settings.logoutDesc')}</p>
             </div>
           </button>
+        </SurfaceList>
+      </PageSection>
+
+      <PageSection title={t('settings.sections.support')} className="mb-8" compact>
+        <SurfaceList>
+          <SettingsFeedbackSection />
         </SurfaceList>
       </PageSection>
 
