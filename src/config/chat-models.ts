@@ -1,15 +1,15 @@
 import { env } from './env.js';
 
-export const DEFAULT_CHAT_MODEL = 'gemini-3.5-flash';
+export const DEFAULT_CHAT_MODEL = 'gemini-3.7-flash';
 
 export const CHAT_MODELS = [
-  'gemini-3.5-flash',
+  'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
   'deepseek-v4-pro',
-  'qwen3.7-max',
-  'glm-5.2',
-  'kimi-k2.6',
-  'gpt-5.5',
+  'qwen3.8-max',
+  'glm-5.3',
+  'kimi-k3',
+  'gpt-5.6-terra',
 ] as const;
 
 export type ChatModelId = (typeof CHAT_MODELS)[number];

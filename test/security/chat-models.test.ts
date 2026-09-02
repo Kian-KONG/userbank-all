@@ -27,7 +27,7 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   const expectedDefault = env.LLM_MODEL || DEFAULT_CHAT_MODEL;
   assert.equal(resolveChatModel(undefined), expectedDefault);
   assert.equal(resolveChatModel('not-a-model'), expectedDefault);
-  assert.equal(resolveChatModel('qwen3.7-max'), 'qwen3.7-max');
+  assert.equal(resolveChatModel('qwen3.8-max'), 'qwen3.8-max');
 });
 
 test('isValidCustomLlmApiUrl accepts https and local http', () => {
@@ -37,16 +37,16 @@ test('isValidCustomLlmApiUrl accepts https and local http', () => {
 });
 
 test('resolveChatLlmRequest allows allowlisted models for non-lab orgs', () => {
-  const result = resolveChatLlmRequest({ model: 'qwen3.7-max' }, false);
+  const result = resolveChatLlmRequest({ model: 'qwen3.8-max' }, false);
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.config.model, 'qwen3.7-max');
+    assert.equal(result.config.model, 'qwen3.8-max');
   }
 });
 
 test('resolveChatLlmRequest rejects custom endpoints for non-lab orgs', () => {
   const result = resolveChatLlmRequest({
-    model: 'qwen3.7-max',
+    model: 'qwen3.8-max',
     llmApiUrl: 'https://example.com/v1/chat/completions',
   }, false);
   assert.equal(result.ok, false);
@@ -57,13 +57,13 @@ test('resolveChatLlmRequest rejects custom endpoints for non-lab orgs', () => {
 
 test('resolveChatLlmRequest accepts lab overrides', () => {
   const result = resolveChatLlmRequest({
-    model: 'qwen3.7-max',
+    model: 'qwen3.8-max',
     llmApiUrl: 'https://example.com/v1/chat/completions',
     llmApiKey: 'test-key',
   }, true);
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.config.model, 'qwen3.7-max');
+    assert.equal(result.config.model, 'qwen3.8-max');
     assert.equal(result.config.apiUrl, 'https://example.com/v1/chat/completions');
     assert.equal(result.config.apiKey, 'test-key');
   }
