@@ -57,11 +57,6 @@ export function UserPage() {
     .slice(0, 2)
     .toUpperCase();
 
-  const handleLogout = () => {
-    logout();
-    window.location.assign('/');
-  };
-
   return (
     <main className="mx-auto h-full max-w-[640px] overflow-y-auto px-4 py-6 scrollbar-none">
       <div className="mb-8 flex items-center gap-4">
@@ -119,7 +114,7 @@ export function UserPage() {
       <UserSection title={t('user.sections.account')}>
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={logout}
           className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">

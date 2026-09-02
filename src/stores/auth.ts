@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { getApiBaseUrl } from '@/constants';
-import { API_ENDPOINTS } from '@/constants';
+import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
+import { runSignOutFn } from './run-sign-out-fn';
 
 export interface UserProfile {
   sub: string | null;
@@ -14,6 +14,7 @@ interface AuthState {
   token: string | null;
   organizationId: string | null;
   isAuthenticated: boolean;
+  isSigningOut: boolean;
   profile: UserProfile | null;
   signOutFn: (() => void) | null;
   setSession: (token: string | null, organizationId?: string | null) => void;
@@ -37,23 +38,31 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
   organizationId: null,
   isAuthenticated: false,
+  isSigningOut: false,
   profile: null,
   signOutFn: null,
   setSession: (token, organizationId = null) => set({
     token,
     organizationId: token ? organizationId : null,
     isAuthenticated: !!token,
-    ...(token ? {} : { profile: null }),
+    ...(token ? { isSigningOut: false } : { profile: null }),
   }),
   setProfile: (profile) => set({ profile }),
   setSignOutFn: (fn) => set({ signOutFn: fn }),
   logout: () => {
     const { token, signOutFn } = get();
+    set({
+      token: null,
+      organizationId: null,
+      isAuthenticated: false,
+      isSigningOut: true,
+      profile: null,
+      signOutFn: null,
+    });
     if (token) {
       void revokeBackendToken(token);
     }
-    if (signOutFn) signOutFn();
-    set({ token: null, organizationId: null, isAuthenticated: false, profile: null, signOutFn: null });
+    runSignOutFn(signOutFn);
   },
 }));
 

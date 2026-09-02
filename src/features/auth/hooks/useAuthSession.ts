@@ -35,7 +35,7 @@ export function useAuthSession() {
     getIdTokenClaims,
     error,
   } = useLogto();
-  const { setSession, setSignOutFn, isAuthenticated: storeAuthed } = useAuthStore();
+  const { setSession, setSignOutFn, isAuthenticated: storeAuthed, isSigningOut } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [tokenError, setTokenError] = useState(false);
@@ -74,8 +74,8 @@ export function useAuthSession() {
     setSession(token, organizationId ?? null);
     setTokenError(false);
     setTokenFailReason(null);
-    setSignOutFn(() => () => {
-      signOut(getPostLogoutRedirectUri());
+    setSignOutFn(() => {
+      void signOut(getPostLogoutRedirectUri());
     });
     void loadProfile();
 
@@ -108,10 +108,11 @@ export function useAuthSession() {
   }, [getAccessToken, getIdTokenClaims, handleToken]);
 
   useEffect(() => {
+    if (isSigningOut) return;
     if (isAuthenticated && !storeAuthed) {
       requestAccessToken();
     }
-  }, [isAuthenticated, requestAccessToken, storeAuthed]);
+  }, [isAuthenticated, isSigningOut, requestAccessToken, storeAuthed]);
 
   useEffect(() => {
     if (isAuthenticated && storeAuthed && isCallbackRoute) {
@@ -146,7 +147,7 @@ export function useAuthSession() {
     startFreshSignIn,
   ]);
 
-  const stage: AuthStage = isLoading
+  const stage: AuthStage = isSigningOut || isLoading
     ? 'loading'
     : error
       ? 'error'

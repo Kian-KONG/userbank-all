@@ -54,7 +54,7 @@ export function useDevAuthSession() {
       email: session.email,
       picture: null,
     });
-    setSignOutFn(() => () => {
+    setSignOutFn(() => {
       clearDevAuthSession();
     });
     setStage('ready');

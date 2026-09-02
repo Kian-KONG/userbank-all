@@ -42,11 +42,6 @@ export function SettingsPage() {
   const colorMode = useThemeStore((s) => s.colorMode);
   const canResetOrgPasswords = useCanResetOrgPasswords();
 
-  const handleLogout = () => {
-    logout();
-    window.location.assign('/');
-  };
-
   return (
     <PageScrollArea className="h-full py-6">
       <PageHeader
@@ -79,7 +74,7 @@ export function SettingsPage() {
           <SettingsChangePasswordSection />
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={logout}
             className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
