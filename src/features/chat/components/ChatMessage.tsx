@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
@@ -30,6 +31,14 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
   const { t } = useTranslation();
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
+  const citations = message.citations ?? [];
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [activeCite, setActiveCite] = useState<number | null>(null);
+
+  const selectCite = useCallback((index: number) => {
+    setSourcesOpen(true);
+    setActiveCite(index);
+  }, []);
 
   return (
     <article
@@ -72,12 +81,25 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
               : 'bg-message-ai text-foreground',
           )}
         >
-          {message.content && <ChatMessageContent content={message.content} />}
+          {message.content && (
+            <ChatMessageContent
+              content={message.content}
+              citationCount={citations.length}
+              activeCiteIndex={activeCite}
+              onCiteClick={selectCite}
+            />
+          )}
           {isStreaming && (
             <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
           )}
-          {message.citations && message.citations.length > 0 && (
-            <CitationsList citations={message.citations} />
+          {citations.length > 0 && (
+            <CitationsList
+              citations={citations}
+              open={sourcesOpen}
+              activeIndex={activeCite}
+              onOpenChange={setSourcesOpen}
+              onSelect={selectCite}
+            />
           )}
           {message.usage && message.usage.total_tokens > 0 && (
             <Badge variant="secondary" className="mt-2 text-xs normal-case">

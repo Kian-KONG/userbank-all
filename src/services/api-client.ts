@@ -4,7 +4,7 @@ import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } fro
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import { createHttpError } from '@/lib/errors';
 import { mapPersona, mapConversation } from './adapters';
-import { parseChatSSE } from './sse-parser';
+import { parseChatSSE, type SSEChunkHandler, type SSEMetaHandler } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -34,8 +34,9 @@ class ApiClient {
 
   async chat(
     body: ChatRequest,
-    onChunk?: (chunk: string) => void,
+    onChunk?: SSEChunkHandler,
     signal?: AbortSignal,
+    onMeta?: SSEMetaHandler,
   ): Promise<ChatResponse> {
     const payload: Record<string, unknown> = {
       messages: body.messages,
@@ -60,7 +61,12 @@ class ApiClient {
 
     await this.ensureOk(res, 'Unable to send your message right now.');
 
-    const { answer, conversationId, title, citations, usage, personaResults } = await parseChatSSE(res, onChunk, signal);
+    const { answer, conversationId, title, citations, usage, personaResults } = await parseChatSSE(
+      res,
+      onChunk,
+      signal,
+      onMeta,
+    );
 
     return { answer, citations, usage, conversationId, title, personaResults };
   }

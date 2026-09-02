@@ -141,6 +141,7 @@
     "ai": "AI",
     "tokens": "Tokens",
     "sources": "Sources",
+    "citeSource": "Source {{n}}: {{title}}",
     "newChat": "New Chat",
     "history": "Chat History",
     "chatsTitle": "Chats",

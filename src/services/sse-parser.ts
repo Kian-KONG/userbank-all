@@ -21,10 +21,15 @@ export interface SSEChunkHandler {
   (chunk: string, personaId?: string): void;
 }
 
+export interface SSEMetaHandler {
+  (meta: { personaId?: string; citations?: Citation[] }): void;
+}
+
 export async function parseChatSSE(
   response: Response,
   onChunk?: SSEChunkHandler,
   signal?: AbortSignal,
+  onMeta?: SSEMetaHandler,
 ): Promise<SSEChatResult> {
   if (!response.body) {
     throw createError('The server returned an empty response.', {
@@ -70,6 +75,10 @@ export async function parseChatSSE(
             }
             if (typeof parsed.personaId === 'string' && parsed.personaId) {
               currentPersonaId = parsed.personaId;
+            }
+            if (Array.isArray(parsed.citations) && parsed.citations.length > 0) {
+              const pid = typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId;
+              onMeta?.({ personaId: pid, citations: parsed.citations });
             }
             break;
           case 'persona_done': {

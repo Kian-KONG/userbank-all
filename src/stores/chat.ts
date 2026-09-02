@@ -195,6 +195,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
               }));
             },
             signal,
+            (meta) => {
+              if (ac.signal.aborted) return;
+              if (!meta.citations || meta.citations.length === 0) return;
+              const targetId = meta.personaId
+                ? assistantIdByPersona.get(meta.personaId)
+                : assistantMsgs[assistantMsgs.length - 1]?.id;
+              if (!targetId) return;
+              set((s) => ({
+                messages: s.messages.map((m) =>
+                  m.id === targetId ? { ...m, citations: meta.citations } : m,
+                ),
+              }));
+            },
           ),
         ac.signal,
       );

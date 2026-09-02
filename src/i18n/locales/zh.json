@@ -141,6 +141,7 @@
     "ai": "AI",
     "tokens": "Token",
     "sources": "来源",
+    "citeSource": "来源 {{n}}：{{title}}",
     "newChat": "新对话",
     "history": "聊天历史",
     "chatsTitle": "聊天",

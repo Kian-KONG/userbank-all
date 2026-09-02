@@ -97,6 +97,17 @@ function buildExportHtml(input: ChatPdfExportInput): string {
           </div>
           <div style="max-width:88%;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.55;${bubbleStyle}">
             ${contentToHtml(message.content)}
+            ${!isUser && message.citations && message.citations.length > 0
+              ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid ${isUser ? 'rgba(255,255,255,0.25)' : '#e5e7eb'};">
+                  <div style="font-size:10px;font-weight:600;color:${isUser ? theme.text : '#6b7280'};margin-bottom:6px;">Sources</div>
+                  ${message.citations.map((citation, i) => `
+                    <div style="font-size:11px;line-height:1.4;margin-bottom:4px;color:${isUser ? theme.text : '#374151'};">
+                      <span style="font-weight:600;">${i + 1}.</span> ${escapeHtml(citation.title)}
+                      ${citation.snippet ? `<div style="font-size:10px;color:${isUser ? 'rgba(255,255,255,0.8)' : '#6b7280'};">${escapeHtml(citation.snippet)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </div>`
+              : ''}
           </div>
         </section>
       `;
