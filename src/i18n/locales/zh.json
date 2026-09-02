@@ -37,6 +37,8 @@
     "loading": "加载中...",
     "saving": "保存中...",
     "cancel": "取消",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
     "close": "关闭",
     "selectAll": "全选",
     "errorBoundary": {

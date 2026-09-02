@@ -37,6 +37,8 @@
     "loading": "Loading...",
     "saving": "Saving...",
     "cancel": "Cancel",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "close": "Close",
     "selectAll": "Select All",
     "errorBoundary": {

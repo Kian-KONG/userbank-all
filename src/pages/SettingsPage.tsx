@@ -10,7 +10,6 @@ import {
 } from '@/components/PageChrome';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
-import { SettingsChangePasswordSection } from '@/features/settings/components/SettingsChangePasswordSection';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
 import { useAuthStore } from '@/stores/auth';
@@ -65,7 +64,6 @@ export function SettingsPage() {
 
       <PageSection title={t('settings.sections.account')} className="mb-8" compact>
         <SurfaceList>
-          <SettingsChangePasswordSection />
           <button
             type="button"
             onClick={logout}

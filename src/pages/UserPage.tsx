@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
 import { useCanAccessChatModelLab, useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
+import { ChangePasswordSection } from '@/features/user/components/ChangePasswordSection';
 import { useAuthStore } from '@/stores/auth';
 
 function UserSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -112,6 +113,7 @@ export function UserPage() {
       )}
 
       <UserSection title={t('user.sections.account')}>
+        <ChangePasswordSection />
         <button
           type="button"
           onClick={logout}
