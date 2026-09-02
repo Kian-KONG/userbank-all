@@ -508,7 +508,7 @@
   },
   "settings": {
     "pageTitle": "Settings",
-    "subtitle": "Manage preferences and your account.",
+    "subtitle": "Manage preferences.",
     "sections": {
       "preferences": "Preferences",
       "support": "Help & feedback",

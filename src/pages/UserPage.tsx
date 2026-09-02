@@ -1,6 +1,7 @@
 import { Building2, Bot, ChevronRight, LogOut, Mail, User, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { CenteredPage } from '@/components/PageChrome';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
 import { useCanAccessChatModelLab, useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
@@ -59,7 +60,7 @@ export function UserPage() {
     .toUpperCase();
 
   return (
-    <main className="mx-auto h-full max-w-[640px] overflow-y-auto px-4 py-6 scrollbar-none">
+    <CenteredPage>
       <div className="mb-8 flex items-center gap-4">
         <Avatar className="h-16 w-16 border-2 border-white shadow-sm">
           <AvatarImage src={avatarSrc} alt={displayName} />
@@ -128,6 +129,6 @@ export function UserPage() {
           </div>
         </button>
       </UserSection>
-    </main>
+    </CenteredPage>
   );
 }

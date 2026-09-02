@@ -502,7 +502,7 @@
   },
   "settings": {
     "pageTitle": "Einstellungen",
-    "subtitle": "Einstellungen und Konto verwalten.",
+    "subtitle": "Einstellungen verwalten.",
     "sections": {
       "preferences": "Einstellungen",
       "support": "Hilfe & Feedback",

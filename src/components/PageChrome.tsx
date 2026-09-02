@@ -23,6 +23,14 @@ export function PageScrollArea({
   );
 }
 
+export function CenteredPage({ children }: { children: ReactNode }) {
+  return (
+    <main className="mx-auto h-full max-w-[640px] overflow-y-auto px-4 py-6 scrollbar-none">
+      {children}
+    </main>
+  );
+}
+
 export function PageTitle({
   children,
   className,

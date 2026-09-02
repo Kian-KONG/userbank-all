@@ -1,4 +1,3 @@
-import { Bell } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -39,13 +38,6 @@ export function AppTopBar({ personas = [] }: Props) {
         </div>
 
         <div className="flex shrink-0 items-center gap-3 pt-1">
-          <button
-            type="button"
-            className="h-9 w-9 inline-flex items-center justify-center rounded-full text-muted-foreground hover:bg-sidebar-hover transition-colors"
-            aria-label={t('app.notifications')}
-          >
-            <Bell className="h-[18px] w-[18px]" />
-          </button>
           <button
             type="button"
             onClick={() => navigate(ROUTES.USER)}

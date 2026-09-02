@@ -1,9 +1,8 @@
-import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import {
+  CenteredPage,
   PageHeader,
-  PageScrollArea,
   PageSection,
   SurfaceList,
   SurfaceListRow,
@@ -12,7 +11,6 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
-import { useAuthStore } from '@/stores/auth';
 import { useThemeStore } from '@/stores/theme';
 
 function SettingsStaticRow({
@@ -37,12 +35,11 @@ function SettingsStaticRow({
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const logout = useAuthStore((s) => s.logout);
   const colorMode = useThemeStore((s) => s.colorMode);
   const canResetOrgPasswords = useCanResetOrgPasswords();
 
   return (
-    <PageScrollArea className="h-full py-6">
+    <CenteredPage>
       <PageHeader
         title={t('settings.pageTitle')}
         subtitle={t('settings.subtitle')}
@@ -62,24 +59,6 @@ export function SettingsPage() {
         </SurfaceList>
       </PageSection>
 
-      <PageSection title={t('settings.sections.account')} className="mb-8" compact>
-        <SurfaceList>
-          <button
-            type="button"
-            onClick={logout}
-            className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
-              <LogOut className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">{t('settings.logout')}</p>
-              <p className="text-xs text-muted-foreground">{t('settings.logoutDesc')}</p>
-            </div>
-          </button>
-        </SurfaceList>
-      </PageSection>
-
       <PageSection title={t('settings.sections.support')} className="mb-8" compact>
         <SurfaceList>
           <SettingsFeedbackSection />
@@ -91,6 +70,6 @@ export function SettingsPage() {
           <SettingsOrgMembersSection />
         </PageSection>
       )}
-    </PageScrollArea>
+    </CenteredPage>
   );
 }

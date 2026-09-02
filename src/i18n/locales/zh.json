@@ -508,7 +508,7 @@
   },
   "settings": {
     "pageTitle": "设置",
-    "subtitle": "管理偏好与账户。",
+    "subtitle": "管理偏好设置。",
     "sections": {
       "preferences": "偏好设置",
       "support": "帮助与反馈",
