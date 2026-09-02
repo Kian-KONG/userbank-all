@@ -60,5 +60,6 @@
   },
   "chatModelTestOrgs": [],
   "chatModelLabUsers": [],
+  "passwordAdmins": ["prian6in9pnr", "8kwovp00wuwu"],
   "knowledgeWriterUsers": ["prian6in9pnr", "8kwovp00wuwu"]
 }

@@ -11,6 +11,7 @@ import { productRoutes } from './modules/product/product.routes.js';
 import { avatarRoutes } from './modules/avatar/avatar.routes.js';
 import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
 import { meRoutes } from './modules/auth/me.routes.js';
+import { passwordRoutes } from './modules/auth/password.routes.js';
 import { signoutRoutes } from './modules/auth/signout.routes.js';
 import { contactRoutes } from './modules/contact/contact.routes.js';
 import { knowledgeDocumentRoutes } from './modules/knowledge/document.routes.js';
@@ -54,6 +55,7 @@ export async function buildApp() {
   await app.register(devAuthRoutes);
   await app.register(signoutRoutes);
   await app.register(meRoutes);
+  await app.register(passwordRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);
   await app.register(contactRoutes);

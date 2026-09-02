@@ -248,6 +248,89 @@ SQL
   fi
 fi
 
+M2M_APP_ID="${LOGTO_M2M_APP_ID:-userbank-m2m}"
+M2M_APP_NAME="${LOGTO_M2M_APP_NAME:-UserBank Management API}"
+M2M_CREATED=false
+M2M_SECRET=""
+
+echo "  - Creating Management API M2M application..."
+MGMT_ROLE_ID="$(run_psql_query "
+SELECT r.id
+FROM roles r
+JOIN roles_scopes rs ON rs.role_id = r.id AND rs.tenant_id = r.tenant_id
+JOIN scopes s ON s.id = rs.scope_id AND s.tenant_id = r.tenant_id
+JOIN resources res ON res.id = s.resource_id
+WHERE r.tenant_id = '$TENANT_ID'
+  AND r.type = 'MachineToMachine'
+  AND res.indicator = 'https://default.logto.app/api'
+  AND s.name = 'all'
+LIMIT 1;
+")"
+if [[ -z "${MGMT_ROLE_ID:-}" ]]; then
+  MGMT_ROLE_ID="$(run_psql_query "
+SELECT r.id
+FROM roles r
+JOIN roles_scopes rs ON rs.role_id = r.id AND rs.tenant_id = r.tenant_id
+JOIN scopes s ON s.id = rs.scope_id AND s.tenant_id = r.tenant_id
+JOIN resources res ON res.id = s.resource_id
+WHERE r.tenant_id = '$TENANT_ID'
+  AND res.indicator = 'https://default.logto.app/api'
+  AND s.name = 'all'
+LIMIT 1;
+")"
+fi
+if run_psql_query "SELECT 1 FROM applications WHERE tenant_id = '$TENANT_ID' AND id = '$M2M_APP_ID'" | grep -q 1; then
+  echo "    M2M app already exists: $M2M_APP_ID"
+else
+  M2M_SECRET="$(generate_secret)"
+  INSERTED="$(run_psql_script <<SQL
+INSERT INTO applications (
+  tenant_id, id, name, type, secret, description,
+  oidc_client_metadata, custom_client_metadata, custom_data,
+  is_third_party, created_at
+)
+VALUES (
+  '$TENANT_ID', '$M2M_APP_ID', '$M2M_APP_NAME', 'MachineToMachine'::application_type, '$M2M_SECRET',
+  'UserBank backend Management API client',
+  '{}'::jsonb,
+  '{}'::jsonb,
+  '{}'::jsonb,
+  false,
+  now()
+)
+RETURNING 'inserted';
+SQL
+)"
+  if [[ "${INSERTED:-}" != "inserted" ]]; then
+    echo "    Failed to create M2M app: $M2M_APP_ID" >&2
+    exit 1
+  fi
+  run_psql_script <<SQL
+INSERT INTO application_secrets (tenant_id, application_id, name, value)
+SELECT '$TENANT_ID', '$M2M_APP_ID', 'default', '$M2M_SECRET'
+WHERE NOT EXISTS (
+  SELECT 1 FROM application_secrets
+  WHERE application_id = '$M2M_APP_ID' AND name = 'default'
+);
+SQL
+  M2M_CREATED=true
+  echo "    Created M2M app: $M2M_APP_ID"
+fi
+
+if [[ -n "${MGMT_ROLE_ID:-}" ]]; then
+  run_psql_exec <<SQL
+INSERT INTO applications_roles (tenant_id, id, application_id, role_id)
+SELECT '$TENANT_ID', replace(gen_random_uuid()::text, '-', ''), '$M2M_APP_ID', '$MGMT_ROLE_ID'
+WHERE NOT EXISTS (
+  SELECT 1 FROM applications_roles
+  WHERE tenant_id = '$TENANT_ID' AND application_id = '$M2M_APP_ID' AND role_id = '$MGMT_ROLE_ID'
+);
+SQL
+  echo "    Assigned Management API role to $M2M_APP_ID"
+else
+  echo "    Warning: could not find Logto Management API role; assign it in Admin Console."
+fi
+
 echo ""
 echo "── Configuration ────────────────────────────────────"
 echo ""
@@ -257,9 +340,16 @@ echo "  VITE_LOGTO_RESOURCE=$RESOURCE_INDICATOR"
 echo ""
 echo "Backend (.env):"
 echo "  LOGTO_AUDIENCE=$RESOURCE_INDICATOR"
+echo "  LOGTO_M2M_APP_ID=$M2M_APP_ID"
+echo "  LOGTO_MANAGEMENT_ENDPOINT=http://localhost:3001"
 echo ""
 if [[ "$APP_CREATED" == true && "$APP_TYPE" != "SPA" && "$APP_TYPE" != "Native" ]]; then
   echo "Application secret (store in a password manager; not needed by the SPA):"
   echo "  $APP_SECRET"
+  echo ""
+fi
+if [[ "$M2M_CREATED" == true ]]; then
+  echo "Management API M2M secret (store in backend LOGTO_M2M_APP_SECRET):"
+  echo "  $M2M_SECRET"
   echo ""
 fi

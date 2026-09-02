@@ -65,6 +65,7 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
       CORS_ORIGIN: "*"
       LOGTO_ENDPOINT: http://logto:3001
+      LOGTO_MANAGEMENT_ENDPOINT: ${LOGTO_MANAGEMENT_ENDPOINT:-http://logto:3001}
       LOGTO_ISSUER: http://localhost:8080/logto/oidc
       LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
       KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}

@@ -35,6 +35,7 @@ function loadSecretFromFile(key: string): void {
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
   'LOGTO_APP_SECRET',
+  'LOGTO_M2M_APP_SECRET',
 ].forEach(loadSecretFromFile);
 
 // Pre-load Bosch AIGC key resolution so LLM_API_KEY can default to the unified key.
@@ -82,6 +83,14 @@ const envSchema = z.object({
   LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_APP_ID: z.string().default(''),
   LOGTO_APP_SECRET: z.string().default(''),
+  /** Internal Logto Management API base (OSS core, default port 3001). */
+  LOGTO_MANAGEMENT_ENDPOINT: z.string().default('http://logto:3001'),
+  /** Built-in OSS Management API resource indicator. */
+  LOGTO_MANAGEMENT_RESOURCE: z.string().default('https://default.logto.app/api'),
+  LOGTO_M2M_APP_ID: z.string().default(''),
+  LOGTO_M2M_APP_SECRET: z.string().default(''),
+  // Comma-separated Logto user `sub` ids allowed to reset org member passwords.
+  LOGTO_PASSWORD_ADMIN_USER_IDS: z.string().default(''),
   LOGTO_ISSUER: z.string().optional(),
   LOGTO_AUDIENCE: z.string().optional(),
   LOGTO_JWKS_TIMEOUT_MS: z.coerce.number().default(10_000),

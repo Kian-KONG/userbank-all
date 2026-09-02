@@ -7,6 +7,7 @@ import {
   canWriteKnowledge,
   isKnowledgeWriter,
   isChatModelLabEnabled,
+  isPasswordAdminEnabled,
   loadSeedManifest,
   resolveOrgProfileForOrgAsync,
 } from '../../plugins/db/seed-manifest.js';
@@ -23,6 +24,7 @@ export async function meRoutes(app: FastifyInstance) {
 
     // Model Lab is user-scoped (manifest chatModelLabUsers / env); not org-default.
     const canAccessChatModelLab = await isChatModelLabEnabled(user.sub, user.accessMode);
+    const canResetOrgPasswords = await isPasswordAdminEnabled(user.sub, user.accessMode);
 
     const canManageOrgKnowledge = isKnowledgeWriter(profile, user.sub, manifest);
 
@@ -47,6 +49,7 @@ export async function meRoutes(app: FastifyInstance) {
       },
       canEditSystemPrompt: user.accessMode === 'all',
       canAccessChatModelLab,
+      canResetOrgPasswords,
       canSwitchChatModel: canAccessChatModelLab,
       chatModels: [...CHAT_MODELS],
       defaultLlmApiUrl: env.LLM_API_URL,

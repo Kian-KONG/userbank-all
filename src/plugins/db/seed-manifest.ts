@@ -59,6 +59,8 @@ type SeedManifestFile = {
   chatModelLabUsers?: string[];
   /** Logto user `sub` ids allowed to upload/manage knowledge (any org). */
   knowledgeWriterUsers?: string[];
+  /** Logto user `sub` ids allowed to reset org member passwords (any org). */
+  passwordAdmins?: string[];
   /** Unified org capability profiles (new). */
   orgProfileTemplates?: Record<string, OrgProfileTemplate>;
   orgProfiles?: Record<string, OrgProfileEntry>;
@@ -206,6 +208,48 @@ export async function isChatModelLabEnabled(
 ): Promise<boolean> {
   const manifest = await loadSeedManifest();
   return hasChatModelLabAccess(userSub, accessMode, manifest);
+}
+
+function getPasswordAdminUserOverrides(): Set<string> {
+  const raw = process.env.LOGTO_PASSWORD_ADMIN_USER_IDS
+    ?? env.LOGTO_PASSWORD_ADMIN_USER_IDS
+    ?? '';
+  return new Set(
+    raw.split(',')
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+}
+
+function getPasswordAdminUserIds(manifest?: SeedManifestFile | null): Set<string> {
+  const ids = new Set(
+    (manifest?.passwordAdmins ?? [])
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  for (const id of getPasswordAdminUserOverrides()) {
+    ids.add(id);
+  }
+  return ids;
+}
+
+export function hasPasswordAdminAccess(
+  userSub: string,
+  accessMode: OrganizationAccessMode = 'fixed',
+  manifest?: SeedManifestFile | null,
+): boolean {
+  if (accessMode === 'all') return true;
+  const id = userSub?.trim();
+  if (!id) return false;
+  return getPasswordAdminUserIds(manifest).has(id);
+}
+
+export async function isPasswordAdminEnabled(
+  userSub: string,
+  accessMode: OrganizationAccessMode = 'fixed',
+): Promise<boolean> {
+  const manifest = await loadSeedManifest();
+  return hasPasswordAdminAccess(userSub, accessMode, manifest);
 }
 
 /** @deprecated Use hasChatModelLabAccess */
