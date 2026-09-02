@@ -7,7 +7,9 @@ export const CHAT_MODELS = [
   'qwen3.8-max',
   'glm-5.3',
   'kimi-k3',
+  'gpt-5.6-sol',
   'gpt-5.6-terra',
+  'gpt-5.6-luna',
 ] as const;
 
 export type ChatModelId = (typeof CHAT_MODELS)[number];
@@ -19,7 +21,9 @@ export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
   'qwen3.8-max': 'Qwen 3.8 Max',
   'glm-5.3': 'GLM 5.3',
   'kimi-k3': 'Kimi K3',
+  'gpt-5.6-sol': 'GPT-5.6 Sol',
   'gpt-5.6-terra': 'GPT-5.6 Terra',
+  'gpt-5.6-luna': 'GPT-5.6 Luna',
 };
 
 const COMPOSER_MODEL_KEY = 'chatComposerModelByOrg';
