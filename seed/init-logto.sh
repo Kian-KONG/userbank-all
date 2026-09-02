@@ -320,7 +320,7 @@ fi
 if [[ -n "${MGMT_ROLE_ID:-}" ]]; then
   run_psql_exec <<SQL
 INSERT INTO applications_roles (tenant_id, id, application_id, role_id)
-SELECT '$TENANT_ID', replace(gen_random_uuid()::text, '-', ''), '$M2M_APP_ID', '$MGMT_ROLE_ID'
+SELECT '$TENANT_ID', substr(replace(gen_random_uuid()::text, '-', ''), 1, 21), '$M2M_APP_ID', '$MGMT_ROLE_ID'
 WHERE NOT EXISTS (
   SELECT 1 FROM applications_roles
   WHERE tenant_id = '$TENANT_ID' AND application_id = '$M2M_APP_ID' AND role_id = '$MGMT_ROLE_ID'
