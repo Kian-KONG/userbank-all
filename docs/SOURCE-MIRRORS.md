@@ -159,7 +159,7 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 |---|---|
 | 文档解析（persona 上传） | 进程内 JS（`unpdf` / `mammoth`），无外部服务 |
 | Bosch AIGC Embedding | `https://aigc.bosch.com.cn/llmservice/api/v2/embeddings` |
-| Bosch AIGC Reranker | `https://aigc.bosch.com.cn/llmservice/api/rerank` |
+| Bosch AIGC Reranker | `https://aigc.bosch.com.cn/llmservice/api/v1/rerank` |
 | Bosch AIGC LLM | `https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions` |
 
 ## 快速配置

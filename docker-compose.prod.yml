@@ -158,6 +158,8 @@ services:
       EMBED_MAX_BATCH_SIZE: ${EMBED_MAX_BATCH_SIZE:-16}
       RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
       RERANKER_N_THREADS: ${RERANKER_N_THREADS:-10}
+      RERANKER_API_URL: ${RERANKER_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/rerank}
+      RERANKER_MODEL: ${RERANKER_MODEL:-qwen3-rerank}
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       LLM_API_URL: ${LLM_API_URL:-}
