@@ -104,6 +104,7 @@ export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
         personaId,
         personaIndex: index,
         personaTotal: personaIds.length,
+        citations,
       })}\n\n`);
 
       try {

@@ -156,6 +156,9 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
   let systemContent = `${identityPrefix}${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, and <conversation_history> as needed. Numbers in <survey_table> are authoritative; do not invent percentages.\n\n${ctx.formatted}`;
+  if (ragChunks && ragChunks.length > 0) {
+    systemContent += '\n\nWhen a sentence is grounded in a <knowledge_base> <chunk>, append [n] using that chunk\'s index attribute. Do not invent n. Omit [n] when the sentence is not from a chunk.';
+  }
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }

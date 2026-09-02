@@ -83,7 +83,7 @@ export function formatRAGSection(chunks: string[], docTitle?: string): string {
   const attrs: Record<string, string> = { source: 'retrieval' };
   if (docTitle) attrs.title = docTitle;
   return wrapSection('knowledge_base', attrs,
-    chunks.map((c, i) => wrapSection('chunk', { index: String(i) }, `  ${c.trim()}`)).join('\n'));
+    chunks.map((c, i) => wrapSection('chunk', { index: String(i + 1) }, `  ${c.trim()}`)).join('\n'));
 }
 
 export function formatSurveyTableSection(tableXml: string): string {
