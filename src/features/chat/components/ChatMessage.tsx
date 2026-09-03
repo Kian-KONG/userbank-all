@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChatMessage as ChatMessageType } from '@/types/chat';
+import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 import { CitationsList } from './CitationsList';
@@ -17,6 +16,7 @@ interface Props {
   isStreaming?: boolean;
   streamDuration?: number;
   showSpeakerName?: boolean;
+  onOpenSources?: (citations: Citation[], citation?: Citation) => void;
 }
 
 /** 不超过聊天主区域 80%（且上限 640px）；AI 行需为头像留出空间 */
@@ -27,18 +27,19 @@ const BUBBLE_WRAPPER_USER = 'min-w-0 max-w-[min(80%,640px)]';
 const BUBBLE_WRAPPER_ASSISTANT =
   'min-w-0 max-w-[min(80%,calc(100%-3.25rem),640px)]';
 
-export function ChatMessage({ message, persona, audience, isStreaming, streamDuration, showSpeakerName }: Props) {
+export function ChatMessage({
+  message,
+  persona,
+  audience,
+  isStreaming,
+  streamDuration,
+  showSpeakerName,
+  onOpenSources,
+}: Props) {
   const { t } = useTranslation();
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
   const citations = message.citations ?? [];
-  const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [activeCite, setActiveCite] = useState<number | null>(null);
-
-  const selectCite = useCallback((index: number) => {
-    setSourcesOpen(true);
-    setActiveCite(index);
-  }, []);
 
   return (
     <article
@@ -81,24 +82,14 @@ export function ChatMessage({ message, persona, audience, isStreaming, streamDur
               : 'bg-message-ai text-foreground',
           )}
         >
-          {message.content && (
-            <ChatMessageContent
-              content={message.content}
-              citationCount={citations.length}
-              activeCiteIndex={activeCite}
-              onCiteClick={selectCite}
-            />
-          )}
+          {message.content && <ChatMessageContent content={message.content} />}
           {isStreaming && (
             <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
           )}
           {citations.length > 0 && (
             <CitationsList
               citations={citations}
-              open={sourcesOpen}
-              activeIndex={activeCite}
-              onOpenChange={setSourcesOpen}
-              onSelect={selectCite}
+              onOpen={(citation) => onOpenSources?.(citations, citation)}
             />
           )}
           {message.usage && message.usage.total_tokens > 0 && (

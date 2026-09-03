@@ -12,11 +12,12 @@ import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
+import { SourcePreviewPanel, sourceGroupKey } from './SourcePreviewPanel';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { CHAT_INSET_CLASS, PageTitle } from '@/components/PageChrome';
 import { cn } from '@/lib/utils';
-import type { Conversation } from '@/types/chat';
+import type { Citation, Conversation } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -63,6 +64,10 @@ export function ChatContainer({
   const [copied, setCopied] = useState(false);
   const [distilling, setDistilling] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
+  const [sourcePreview, setSourcePreview] = useState<{
+    citations: Citation[];
+    activeKey: string;
+  } | null>(null);
 
   const personaMap = useMemo(() => {
     const map = new Map<string, Persona>();
@@ -149,6 +154,21 @@ export function ChatContainer({
     }
   }, [loadingConversation, messages.length]);
 
+  useEffect(() => {
+    setSourcePreview(null);
+  }, [activeConversationId, conversationId]);
+
+  const openSources = (citations: Citation[], citation?: Citation) => {
+    if (citations.length === 0) return;
+    const activeKey = sourceGroupKey(citation ?? citations[0]);
+    setSourcePreview((prev) => {
+      if (prev && prev.citations === citations && prev.activeKey === activeKey) {
+        return null;
+      }
+      return { citations, activeKey };
+    });
+  };
+
   const handleSend = (content: string) => {
     setStreamDuration(0);
     setMeasuredMsgId(null);
@@ -224,10 +244,11 @@ export function ChatContainer({
 
   return (
     <div
-      className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
+      className="relative flex min-h-0 min-w-0 flex-1 bg-background"
       data-interview-style={interviewStyle}
     >
-      <header className={cn('relative shrink-0 pt-5 pb-3', CHAT_INSET_CLASS)}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className={cn('relative shrink-0 pt-5 pb-3', CHAT_INSET_CLASS)}>
         <div className="flex items-start justify-between gap-4">
           {chatTitle ? (
             <PageTitle
@@ -312,6 +333,7 @@ export function ChatContainer({
                 isStreaming={isStreamingMsg}
                 streamDuration={duration}
                 showSpeakerName={isGroupMode && msg.role === 'assistant'}
+                onOpenSources={openSources}
               />
             );
           })}
@@ -338,6 +360,17 @@ export function ChatContainer({
         disabled={isBusy || !canChat}
         placeholder={canChat ? undefined : t('chat.selectPersonaToChat')}
       />
+      </div>
+      {sourcePreview && (
+        <SourcePreviewPanel
+          citations={sourcePreview.citations}
+          activeKey={sourcePreview.activeKey}
+          onSelect={(key) =>
+            setSourcePreview((prev) => (prev ? { ...prev, activeKey: key } : prev))
+          }
+          onClose={() => setSourcePreview(null)}
+        />
+      )}
     </div>
   );
 }
