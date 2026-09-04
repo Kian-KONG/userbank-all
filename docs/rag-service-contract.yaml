@@ -208,6 +208,9 @@ components:
         filename:
           type: string
           nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
 
     IndexChunkResponse:
       type: object
@@ -234,6 +237,9 @@ components:
           items:
             type: number
           nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
 
     IndexBatchRequest:
       type: object

@@ -21,7 +21,7 @@ export function classifyChatDependencyError(err: unknown): ChatDependencyErrorBo
   const cause = errorMessage(err);
   const lower = cause.toLowerCase();
 
-  if (lower.includes('llm api') || lower.includes('llm request timeout') || lower.includes('llm response')) {
+  if (lower.includes('llm api') || lower.includes('llm request timeout') || lower.includes('llm first token') || lower.includes('llm response')) {
     return {
       dependency: 'llm',
       error: 'LLM service is unavailable. Check LLM_API_URL, API key, and model name.',

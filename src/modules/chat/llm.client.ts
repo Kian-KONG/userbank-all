@@ -1,6 +1,10 @@
 import { env } from '../../config/env.js';
 import type { ChatMessage, LLMMessage, LLMResponse, LLMJsonOptions, LLMStreamResult } from './types.js';
 
+const LLM_STREAM_TIMEOUT_MS = 120_000;
+const LLM_FIRST_TOKEN_TIMEOUT_MS = 40_000;
+const LLM_STREAM_ATTEMPTS = 2;
+
 interface LLMChunk {
   choices: {
     delta: { content?: string };
@@ -59,6 +63,13 @@ export async function completeJson(
   return response.json() as Promise<LLMResponse>;
 }
 
+function isRetryableStreamError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'AbortError') return true;
+  const message = err instanceof Error ? err.message : String(err);
+  const lower = message.toLowerCase();
+  return lower.includes('timeout') || lower.includes('aborted') || lower.includes('abort');
+}
+
 export function streamChat(
   apiUrl: string,
   apiKey: string,
@@ -67,96 +78,123 @@ export function streamChat(
   options?: { temperature?: number },
 ): LLMStreamResult {
   const abortController = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
-    abortController.abort(new Error('LLM request timeout after 120s'));
-  }, 120_000);
-
+  let attemptAbort: AbortController | null = null;
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
-
   let collectedUsage: LLMStreamResult['usage'] = null;
 
   function finalize() {
     if (cleanup) return;
     cleanup = true;
-    if (timer) { clearTimeout(timer); timer = null; }
     try { reader?.releaseLock(); } catch { /* already released */ }
   }
 
   const stream = new ReadableStream<string>({
     async start(controller) {
+      const overallTimer = setTimeout(() => {
+        abortController.abort(new Error('LLM request timeout after 120s'));
+      }, LLM_STREAM_TIMEOUT_MS);
+
+      let emitted = false;
       try {
-        const response = await fetch(apiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            model,
-            messages,
-            stream: true,
-            ...(options?.temperature != null ? { temperature: options.temperature } : {}),
-          }),
-          signal: abortController.signal,
-        });
+        for (let attempt = 0; attempt < LLM_STREAM_ATTEMPTS; attempt++) {
+          if (cleanup || abortController.signal.aborted) break;
+          attemptAbort = new AbortController();
+          const combined = AbortSignal.any([abortController.signal, attemptAbort.signal]);
+          const firstTokenTimer = setTimeout(() => {
+            attemptAbort?.abort(new Error('LLM first token timeout after 40s'));
+          }, LLM_FIRST_TOKEN_TIMEOUT_MS);
 
-        if (!response.ok) {
-          const text = await response.text();
-          controller.error(new Error(`LLM API error: ${response.status} ${text}`));
-          return;
-        }
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+              },
+              body: JSON.stringify({
+                model,
+                messages,
+                stream: true,
+                ...(options?.temperature != null ? { temperature: options.temperature } : {}),
+              }),
+              signal: combined,
+            });
 
-        if (!response.body) {
-          controller.error(new Error('LLM response body is null'));
-          return;
-        }
-
-        reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed || !trimmed.startsWith('data:')) continue;
-            const jsonStr = trimmed.slice(5).trim();
-            if (jsonStr === '[DONE]') {
-              controller.close();
-              return;
+            if (!response.ok) {
+              const text = await response.text();
+              throw new Error(`LLM API error: ${response.status} ${text}`);
             }
 
-            try {
-              const parsed = JSON.parse(jsonStr) as LLMChunk;
-              if (parsed.usage) {
-                (collectedUsage as LLMStreamResult['usage'] | null) = parsed.usage;
+            if (!response.body) {
+              throw new Error('LLM response body is null');
+            }
+
+            reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() || '';
+
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed || !trimmed.startsWith('data:')) continue;
+                const jsonStr = trimmed.slice(5).trim();
+                if (jsonStr === '[DONE]') {
+                  controller.close();
+                  return;
+                }
+
+                try {
+                  const parsed = JSON.parse(jsonStr) as LLMChunk;
+                  if (parsed.usage) {
+                    (collectedUsage as LLMStreamResult['usage'] | null) = parsed.usage;
+                  }
+                  const content = parsed.choices?.[0]?.delta?.content;
+                  if (content) {
+                    emitted = true;
+                    clearTimeout(firstTokenTimer);
+                    controller.enqueue(content);
+                  }
+                } catch {
+                  // skip unparseable lines
+                }
               }
-              const content = parsed.choices?.[0]?.delta?.content;
-              if (content) controller.enqueue(content);
-            } catch {
-              // skip unparseable lines
             }
+
+            controller.close();
+            return;
+          } catch (err) {
+            try { reader?.cancel(); } catch { /* ignore */ }
+            reader = null;
+            if (
+              !emitted
+              && attempt + 1 < LLM_STREAM_ATTEMPTS
+              && !cleanup
+              && isRetryableStreamError(err)
+            ) {
+              continue;
+            }
+            controller.error(err instanceof Error ? err : new Error(String(err)));
+            return;
+          } finally {
+            clearTimeout(firstTokenTimer);
           }
         }
-
-        controller.close();
-      } catch (err) {
-        if (!cleanup) {
-          controller.error(err instanceof Error ? err : new Error(String(err)));
-        }
       } finally {
+        clearTimeout(overallTimer);
         finalize();
       }
     },
     cancel() {
       abortController.abort(new Error('Stream cancelled by consumer'));
+      attemptAbort?.abort(new Error('Stream cancelled by consumer'));
       finalize();
     },
   });
@@ -165,6 +203,7 @@ export function streamChat(
     stream,
     abort: () => {
       abortController.abort(new Error('Stream aborted'));
+      attemptAbort?.abort(new Error('Stream aborted'));
       finalize();
     },
     usage: collectedUsage,

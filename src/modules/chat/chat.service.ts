@@ -236,8 +236,12 @@ function wrapStreamWithMemory(
 
 function isSurveyChunk(chunk: RagChunk): boolean {
   const meta = chunk.metadata ?? {};
-  return meta.chunk_type === 'excel_catalog' || meta.sheet_kind === 'crosstab';
+  if (meta.chunk_type === 'excel_catalog' || meta.sheet_kind === 'crosstab') return true;
+  const text = chunk.text.trim();
+  return text.startsWith('Survey catalog |') || meta.chunk_type === 'excel_crosstab';
 }
+
+export { isSurveyChunk };
 
 function uniqueQuestions(chunks: RagChunk[]): string[] {
   const seen = new Set<string>();
