@@ -15,6 +15,7 @@ class IndexChunkRequest(BaseModel):
     chunk_id: str | None = None
     vector: list[float] | None = None
     filename: str | None = None
+    metadata: dict | None = None
 
 
 class IndexChunkResponse(BaseModel):
@@ -27,6 +28,7 @@ class BatchChunkItem(BaseModel):
     page_number: int
     text: str
     vector: list[float] | None = None
+    metadata: dict | None = None
 
 
 class BatchIndexRequest(BaseModel):

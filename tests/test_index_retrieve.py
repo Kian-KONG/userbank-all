@@ -65,6 +65,7 @@ def test_batch_index_success(client, mock_services):
                 "page_number": 2,
                 "text": "second chunk",
                 "vector": FAKE_VECTOR,
+                "metadata": {"chunk_type": "excel_catalog", "sheet_kind": "crosstab"},
             },
         ],
     }
@@ -77,6 +78,8 @@ def test_batch_index_success(client, mock_services):
     assert data["chunk_ids"] == ["c1", "c2"]
     assert qdrant.upsert.call_count == 2
     assert embedding.embed.await_count == 1
+    second = qdrant.upsert.call_args_list[1].kwargs
+    assert second["metadata"] == {"chunk_type": "excel_catalog", "sheet_kind": "crosstab"}
 
 
 def test_batch_index_requires_chunks(client):

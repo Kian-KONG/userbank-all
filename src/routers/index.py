@@ -58,6 +58,7 @@ async def _index_single_chunk(
         vector=vector,
         chunk_id=body.chunk_id,
         filename=body.filename,
+        metadata=body.metadata,
     )
 
 
@@ -111,6 +112,7 @@ async def index_batch(
                     chunk_id=item.chunk_id,
                     vector=item.vector,
                     filename=body.filename,
+                    metadata=item.metadata,
                 ),
                 settings=settings,
                 qdrant=qdrant,
