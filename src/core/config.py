@@ -30,8 +30,8 @@ class Settings(BaseSettings):
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""
     llm_model: str = "gemini-3.5-flash"
-    llm_sql_model: str = "qwen3.7-max"
-    qwen_vision_model: str = "qwen3.7-plus"
+    llm_sql_model: str = "qwen3.8-max"
+    qwen_vision_model: str = "qwen3.8-max"
     vision_request_timeout_ms: int = 300_000
     tables_dir: str = "./data/tables"
     table_query_timeout_ms: int = 15_000

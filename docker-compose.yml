@@ -26,6 +26,8 @@ services:
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       LLM_API_URL: ${LLM_API_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen3.8-max}
     depends_on:
       - qdrant
     volumes:
