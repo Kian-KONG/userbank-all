@@ -526,6 +526,7 @@
       "save": "Passwort aktualisieren",
       "saved": "Passwort aktualisiert.",
       "mismatch": "Neues Passwort und Bestätigung stimmen nicht überein.",
+      "hint": "Mindestens 8 Zeichen. Vermeiden Sie häufige Passwörter, Wiederholungen (aaaa), Folgen (abc / 1234) sowie Name oder Benutzername.",
       "error": "Passwort konnte gerade nicht aktualisiert werden."
     },
     "members": {
@@ -534,6 +535,7 @@
       "reset": "Passwort zurücksetzen",
       "resetTitle": "Passwort für {{name}} zurücksetzen",
       "newPassword": "Neues Passwort",
+      "hint": "Mindestens 8 Zeichen. Vermeiden Sie häufige Passwörter, Wiederholungen (aaaa), Folgen (abc / 1234) sowie Name oder Benutzername des Mitglieds.",
       "resetSave": "Passwort setzen",
       "resetSaved": "Passwort zurückgesetzt.",
       "resetError": "Passwort konnte gerade nicht zurückgesetzt werden."

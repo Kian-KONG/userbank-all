@@ -532,6 +532,7 @@
       "save": "Update password",
       "saved": "Password updated.",
       "mismatch": "New password and confirmation do not match.",
+      "hint": "Use at least 8 characters. Avoid common passwords, repeated characters (aaaa), sequential characters (abc / 1234), and your name or username.",
       "error": "Unable to update password right now."
     },
     "members": {
@@ -540,6 +541,7 @@
       "reset": "Reset password",
       "resetTitle": "Reset password for {{name}}",
       "newPassword": "New password",
+      "hint": "Use at least 8 characters. Avoid common passwords, repeated characters (aaaa), sequential characters (abc / 1234), and the member’s name or username.",
       "resetSave": "Set password",
       "resetSaved": "Password reset.",
       "resetError": "Unable to reset password right now."

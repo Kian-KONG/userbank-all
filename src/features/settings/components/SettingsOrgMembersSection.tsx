@@ -90,6 +90,7 @@ export function SettingsOrgMembersSection() {
               minLength={8}
               required
             />
+            <p className="text-xs text-muted-foreground">{t('settings.members.hint')}</p>
           </label>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">

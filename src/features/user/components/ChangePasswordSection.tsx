@@ -78,6 +78,7 @@ export function ChangePasswordSection() {
               minLength={8}
               required
             />
+            <p className="text-xs text-muted-foreground">{t('settings.password.hint')}</p>
           </label>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium">{t('settings.password.confirm')}</span>
