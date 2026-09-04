@@ -1,4 +1,5 @@
 from src.core.config import Settings
+from src.services.api_reranker import ApiRerankerError, rerank_uses_api, rerank_via_api
 from src.services.llama_cpp_reranker import LlamaCppRerankerError, rerank_async
 
 
@@ -31,14 +32,17 @@ class RerankerService:
         model: str | None = None,
         top_n: int | None = None,
     ) -> list[dict]:
-        del model  # logical name only; GGUF path comes from settings
+        del model  # API model name comes from settings; GGUF path is fallback only
         texts = [_document_text(doc) for doc in documents]
         if not texts:
             return []
 
         try:
-            scores = await rerank_async(self._settings, query, texts)
-        except LlamaCppRerankerError as exc:
+            if rerank_uses_api(self._settings):
+                scores = await rerank_via_api(self._settings, query, texts, top_n)
+            else:
+                scores = await rerank_async(self._settings, query, texts)
+        except (LlamaCppRerankerError, ApiRerankerError) as exc:
             raise RerankerError(502, str(exc)) from exc
 
         results = [

@@ -30,18 +30,18 @@ Startup refuses any other filename (no BF16 / Q6_K / F16).
 
 Download: `./scripts/download-embed-model.sh modelscope`
 
-## Reranker (production)
+## Reranker (production / UAT)
 
-**Backend:** `llama-cpp-python` + Voodisss GGUF (not Bosch API)  
-`Qwen3-Reranker-0.6B.Q8_0.gguf` (~639 MB).
+**Backend:** Bosch AIGC `POST /api/v1/rerank` with model `qwen3-rerank`.  
+Local Voodisss GGUF is fallback only when `RERANKER_API_URL` or the API key is empty.
 
 | Env | Default | Notes |
 |-----|---------|--------|
-| `RERANKER_MODEL_PATH` | `…/Qwen3-Reranker-0.6B.Q8_0.gguf` | Must be the Voodisss conversion (RANK + cls head). |
-| `RERANKER_N_THREADS` | `10` | Use 10–12 on a 12-core CPU. |
-
-Download (manual, not part of prep by default):  
-`./scripts/download-rerank-model.sh hf-mirror`
+| `RERANKER_API_URL` | `https://aigc.bosch.com.cn/llmservice/api/v1/rerank` | Used when URL + key are both set. |
+| `RERANKER_API_KEY` | empty | Falls back to `LLM_API_KEY` / `EMBEDDING_API_KEY`. |
+| `RERANKER_MODEL` | `qwen3-rerank` | Bosch model id (not the GGUF `:0.6b` name). |
+| `SEARCH_SCORE_THRESHOLD` | `0.3` | Cosine floor on `dense_score`. BM25-only hits are kept. |
+| `SEARCH_RERANK_SCORE_THRESHOLD` | `0` | Rerank 0–1 floor. Keep 0 until API scores are calibrated. |
 
 ## Main endpoints
 

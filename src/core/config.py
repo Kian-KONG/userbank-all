@@ -17,12 +17,14 @@ class Settings(BaseSettings):
         "Given a web search query, retrieve relevant passages that answer the query"
     )
 
-    # llama_cpp + Voodisss Qwen3-Reranker-0.6B.Q8_0.gguf (~639MB). Not Bosch API.
+    # Bosch AIGC rerank API when URL + key are set (prod/UAT). GGUF is laptop fallback.
+    reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
+    reranker_api_key: str = ""
     reranker_model_path: str = "~/models/Qwen3-Reranker-0.6B.Q8_0.gguf"
     reranker_n_threads: int = 10
     reranker_n_ctx: int = 8192
     reranker_n_gpu_layers: int = -1
-    reranker_model: str = "qwen3-reranker:0.6b"
+    reranker_model: str = "qwen3-rerank"
     qwen3_rerank_instruction: str = (
         "Given a web search query, retrieve relevant passages that answer the query"
     )
@@ -46,7 +48,10 @@ class Settings(BaseSettings):
     search_top_k: int = 10
     search_rerank_enabled: bool = True
     search_rerank_top_k: int = 5
+    # Cosine floor applied to dense_score (hybrid keeps BM25-only hits with no dense_score).
     search_score_threshold: float = 0.3
+    # Rerank 0–1 floor. Default 0 = off until Bosch qwen3-rerank scores are calibrated.
+    search_rerank_score_threshold: float = 0.0
 
     host: str = "0.0.0.0"
     port: int = 8760

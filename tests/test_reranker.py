@@ -58,3 +58,33 @@ async def test_reranker_service_maps_backend_errors():
         with pytest.raises(RerankerError) as exc:
             await service.rerank("q", ["a"])
     assert exc.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_reranker_service_uses_bosch_api_when_url_and_key_are_set():
+    settings = Mock(
+        reranker_api_url="https://aigc.bosch.com.cn/llmservice/api/v1/rerank",
+        reranker_api_key="secret",
+        llm_api_key="",
+        embedding_api_key="",
+        reranker_model="qwen3-rerank",
+        reranker_model_path="/tmp/missing.gguf",
+    )
+    service = RerankerService(settings)
+    with patch(
+        "src.services.reranker.rerank_via_api",
+        new_callable=AsyncMock,
+        return_value=[0.2, 0.8],
+    ) as api:
+        with patch(
+            "src.services.reranker.rerank_async",
+            new_callable=AsyncMock,
+        ) as gguf:
+            results = await service.rerank("q", ["a", "b"])
+
+    api.assert_awaited_once()
+    gguf.assert_not_awaited()
+    assert results == [
+        {"index": 1, "relevance_score": 0.8},
+        {"index": 0, "relevance_score": 0.2},
+    ]
