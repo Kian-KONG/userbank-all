@@ -65,6 +65,11 @@ const envSchema = z.object({
   /** Empty = RAG disabled (chat is LLM-only). Set to userbank-rag base URL to enable retrieve. */
   RAG_SERVICE_URL: z.string().default(''),
   RAG_INTERNAL_SECRET: z.string().default(''),
+  /** Rewrite follow-ups into a standalone retrieve query before calling userbank-rag. */
+  RAG_QUERY_REWRITE_ENABLED: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  /** Extra retrieve paraphrases; default off. Requires rewrite to produce paraphrases. */
+  RAG_MULTI_QUERY_ENABLED: z.string().default('false').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  RAG_MULTI_QUERY_COUNT: z.coerce.number().int().min(2).max(5).default(3),
   /** Shared secret for local/SSH pre-embedded vector import (`x-survey-import-secret`). */
   SURVEY_IMPORT_SECRET: z.string().default(''),
   /** When false (default), HTTP knowledge upload is disabled; SSH → userbank-rag instead. */

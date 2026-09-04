@@ -203,6 +203,7 @@ async function handleChat(
           stream: result.stream,
           abort: result.abort,
           citations: result.citations,
+          evidence: result.evidence,
           usage: result.usage as Record<string, unknown> | null,
         };
       },

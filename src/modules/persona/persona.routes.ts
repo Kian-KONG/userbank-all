@@ -41,7 +41,7 @@ const personaBodySchema = {
         conversationCount: { type: 'number' },
         detailProfile: { type: 'string' },
         // Common (B2C + B2B)
-        gender: { type: 'string', enum: ['male', 'female'] },
+        gender: { type: 'string', enum: ['male', 'female', 'unisex'] },
         age: { type: 'number' },
         location: { type: 'string' },
         familyInfo: { type: 'string' },

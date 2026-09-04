@@ -8,7 +8,7 @@ export const personas = pgTable('personas', {
   model: text('model').default('gemini-3.5-flash'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
-  traits: jsonb('traits').$type<{ identity?: string; age?: number; gender?: 'male' | 'female'; location?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
+  traits: jsonb('traits').$type<{ identity?: string; age?: number; gender?: 'male' | 'female' | 'unisex'; location?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),
   context: jsonb('context').$type<{ newsQuery?: string; aliases?: string[]; topics?: string[]; locale?: string }>().default({}),
   newsEnabled: boolean('news_enabled').notNull().default(false),
   source: text('source').default('user'),

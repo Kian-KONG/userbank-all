@@ -6,6 +6,7 @@ import { getMessages } from './context.js';
 import { retrieveMemories, type RelevantMemory } from './memory.js';
 import type { ChatMessage } from './types.js';
 import { CONTEXT_LIMIT, estimateTokens } from '../../utils/index.js';
+import type { RagEvidence } from './rag-grounding.js';
 
 export interface StructuredContext {
   formatted: string;
@@ -32,6 +33,8 @@ export interface BuildStructuredContextOptions {
   conversationId?: string;
   incomingMessages: ChatMessage[];
   ragChunks?: string[];
+  ragEvidence?: RagEvidence;
+  ragAttempted?: boolean;
   nativeRAGChunks?: NativeRAGChunk[];
   personaPrompt?: string;
   personaNames?: Record<string, string>;
@@ -78,10 +81,22 @@ export function formatMemorySection(memories: RelevantMemory[]): string {
 
 // ─── RAG context section ───
 
-export function formatRAGSection(chunks: string[], docTitle?: string): string {
-  if (chunks.length === 0) return '';
+export function formatRAGSection(
+  chunks: string[],
+  options?: { docTitle?: string; evidence?: RagEvidence },
+): string {
+  const evidence = options?.evidence;
   const attrs: Record<string, string> = { source: 'retrieval' };
-  if (docTitle) attrs.title = docTitle;
+  if (options?.docTitle) attrs.title = options.docTitle;
+  if (evidence) attrs.evidence = evidence;
+  if (chunks.length === 0) {
+    if (!evidence) return '';
+    return wrapSection(
+      'knowledge_base',
+      attrs,
+      '  No retrieved passages passed the evidence gate.',
+    );
+  }
   return wrapSection('knowledge_base', attrs,
     chunks.map((c, i) => wrapSection('chunk', { index: String(i + 1) }, `  ${c.trim()}`)).join('\n'));
 }
@@ -179,7 +194,16 @@ export function formatConversationSection(history: ContextHistoryMessage[]): str
 // ─── Master context assembler ───
 
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
-  const { conversationId, ragChunks, nativeRAGChunks, personaPrompt, personaNames, surveyTable } = options;
+  const {
+    conversationId,
+    ragChunks,
+    ragEvidence,
+    ragAttempted,
+    nativeRAGChunks,
+    personaPrompt,
+    personaNames,
+    surveyTable,
+  } = options;
   const sections: string[] = [];
   let totalTokens = 0;
   let truncated = false;
@@ -209,8 +233,8 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
       totalTokens += estimateTokens(section);
       if (included < total) truncated = true;
     }
-  } else if (ragChunks && ragChunks.length > 0) {
-    const section = formatRAGSection(ragChunks);
+  } else if ((ragChunks && ragChunks.length > 0) || ragAttempted) {
+    const section = formatRAGSection(ragChunks ?? [], { evidence: ragEvidence });
     const t = estimateTokens(section);
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
   }

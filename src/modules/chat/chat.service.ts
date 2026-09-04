@@ -1,12 +1,25 @@
+import { env } from '../../config/env.js';
 import { complete } from './llm.client.js';
 import { saveMessage, type ChatCitation } from './context.js';
 import { buildStructuredContext } from './context-builder.js';
 import { runSkill } from '../skills/registry.js';
 import { getPersonaDocumentsContent } from '../persona/persona-document.service.js';
 import { getReplyStyle } from './reply-styles.service.js';
-import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk } from '../rag/rag.client.js';
+import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk, type RagRetrieveResult } from '../rag/rag.client.js';
 import { formatSurveyTable } from './context-builder.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
+import {
+  attachEvidenceToCitations,
+  classifyRagEvidence,
+  knowledgePromptForEvidence,
+  type RagEvidence,
+} from './rag-grounding.js';
+import {
+  mergeRetrieveResults,
+  planRetrievalQuery,
+  uniqueRetrieveQueries,
+  type RewriteDecision,
+} from './query-rewrite.js';
 
 // ─── Citation type ──────────────────────────────────────────────────
 
@@ -16,6 +29,7 @@ export type { ChatCitation } from './context.js';
 
 export interface AnswerResult extends LLMStreamResult {
   citations: ChatCitation[];
+  evidence?: RagEvidence;
 }
 
 // ─── Options ────────────────────────────────────────────────────────
@@ -44,6 +58,33 @@ function extractQuestion(messages: ChatMessage[]): string {
   if (!lastUser) return '';
   if (typeof lastUser.content === 'string') return lastUser.content;
   return (lastUser.content as TextContent[])?.find(c => c.type === 'text')?.text ?? '';
+}
+
+async function retrieveWithQueries(
+  plan: RewriteDecision,
+  groupId: string,
+  topK: number,
+): Promise<RagRetrieveResult> {
+  const queries = uniqueRetrieveQueries(
+    plan,
+    env.RAG_MULTI_QUERY_ENABLED,
+    env.RAG_MULTI_QUERY_COUNT,
+  );
+  const settled = await Promise.allSettled(
+    queries.map((query) => ragRetrieve({ query, groupId, topK })),
+  );
+  const ok: RagRetrieveResult[] = [];
+  for (const row of settled) {
+    if (row.status === 'fulfilled') {
+      ok.push(row.value);
+      continue;
+    }
+    console.warn('RAG retrieve query failed; continuing with remaining queries:', row.reason);
+  }
+  if (ok.length === 0) {
+    throw new Error('RAG retrieve failed for all queries');
+  }
+  return mergeRetrieveResults(ok, topK);
 }
 
 export async function answer(options: ChatOptions): Promise<AnswerResult> {
@@ -89,48 +130,68 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   let ragChunks: string[] | undefined;
   let citations: ChatCitation[] = [];
   let surveyTable: string | undefined;
+  let evidence: RagEvidence | undefined;
+  const ragConfigured = isRagServiceConfigured();
 
-  if (isRagServiceConfigured()) {
+  if (ragConfigured) {
+    let retrieveEvidence: RagEvidence = 'abstain';
     try {
-      const result = await ragRetrieve({
-        query: question,
-        groupId,
-        topK: 8,
+      const plan = await planRetrievalQuery({
+        question,
+        messages: newMessages,
+        rewriteEnabled: env.RAG_QUERY_REWRITE_ENABLED,
       });
-      if (result.chunks.length > 0) {
-        ragChunks = result.chunks.map((c) => c.text);
-        citations = result.citations.map((c) => ({
-          id: c.id,
-          title: c.title,
-          snippet: c.snippet,
-        }));
-        const surveyHits = result.chunks.filter(isSurveyChunk);
-        if (surveyHits.length > 0) {
-          try {
-            const questions = uniqueQuestions(surveyHits);
-            const documentIds = uniqueDocumentIds(surveyHits);
-            const table = await ragQueryTable({
-              groupId,
-              query: question,
-              documentIds: documentIds.length > 0 ? documentIds : undefined,
-              questions,
-            });
-            surveyTable = formatSurveyTable(table);
-            if (table.sql) {
-              citations.push({
-                id: documentIds[0] || 'survey-table',
-                title: 'Survey table',
-                snippet: table.sql.slice(0, 200),
+      if (plan.retrieve) {
+        const result = await retrieveWithQueries(plan, groupId, 8);
+        retrieveEvidence = result.evidence;
+        if (result.chunks.length > 0) {
+          ragChunks = result.chunks.map((c) => c.text);
+          citations = result.citations.map((c) => ({
+            id: c.id,
+            title: c.title,
+            snippet: c.snippet,
+            score: c.score,
+          }));
+          const surveyHits = result.chunks.filter(isSurveyChunk);
+          if (surveyHits.length > 0) {
+            try {
+              const questions = uniqueQuestions(surveyHits);
+              const documentIds = uniqueDocumentIds(surveyHits);
+              const table = await ragQueryTable({
+                groupId,
+                query: plan.query,
+                documentIds: documentIds.length > 0 ? documentIds : undefined,
+                questions,
               });
+              surveyTable = formatSurveyTable(table);
+              if (table.sql) {
+                citations.push({
+                  id: documentIds[0] || 'survey-table',
+                  title: 'Survey table',
+                  snippet: table.sql.slice(0, 200),
+                });
+              }
+            } catch (err) {
+              console.warn('Survey table query failed; continuing with retrieved chunks:', err);
             }
-          } catch (err) {
-            console.warn('Survey table query failed; continuing with retrieved chunks:', err);
           }
         }
       }
     } catch (err) {
       console.warn('RAG retrieve failed; continuing without knowledge context:', err);
+      retrieveEvidence = 'abstain';
     }
+
+    evidence = classifyRagEvidence({
+      chunkCount: ragChunks?.length ?? 0,
+      hasSurveyTable: Boolean(surveyTable),
+      retrieveEvidence,
+    });
+    if (evidence === 'abstain') {
+      ragChunks = undefined;
+      citations = [];
+    }
+    citations = attachEvidenceToCitations(citations, evidence);
   }
 
   // 3. Build structured context (recent memories + optional RAG)
@@ -138,6 +199,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     conversationId,
     incomingMessages: newMessages,
     ragChunks,
+    ragEvidence: evidence,
+    ragAttempted: ragConfigured,
     personaPrompt: personaSystemPrompt,
     personaNames,
     surveyTable,
@@ -155,7 +218,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const identityPrefix = personaName
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
-  let systemContent = `${identityPrefix}${stylePrompt}\n\nThe following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, and <conversation_history> as needed. Numbers in <survey_table> are authoritative; do not invent percentages.\n\n${ctx.formatted}`;
+  const grounding = evidence ? `${knowledgePromptForEvidence(evidence)}\n\n` : '';
+  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, and <conversation_history> as needed. Numbers in <survey_table> are authoritative; do not invent percentages.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }
@@ -178,6 +242,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
       abort: llmResult.abort,
       get usage() { return llmResult.usage; },
       citations,
+      evidence,
     };
   }
 
@@ -188,6 +253,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     abort: result.abort,
     get usage() { return llmResult.usage; },
     citations,
+    evidence,
   };
 }
 

@@ -69,7 +69,7 @@ Follow these steps precisely:
 1. Analyze the user's input to understand the target audience characteristics, industry context, and business environment.
 2. Generate a realistic persona representing the target group segment. Fill EVERY field below; none may be left empty, null, or "N/A":
     - name: If the Target Audience specifies a person, identify and use the real name; else, randomly create a realistic but uncommon full name (first and last) appropriate for the location
-    - gender: The gender identity, exactly "male" or "female", appropriate for the target group
+    - gender: The gender identity, exactly "male", "female", or "unisex", appropriate for the target group
     - age: Numerical age (integer)
     - location: City, state/province/region (if applicable), and country
     - familyInfo: Marital status (Single/Married/Divorced/Widowed/Separated) and children
@@ -97,7 +97,7 @@ Follow these steps precisely:
 1. Analyze the user's input to identify key characteristics of the target audience. Pay attention to demographics, psychographics, behavioral patterns, and implied needs or pain points.
 2. Generate a realistic persona representing the target group segment. Fill EVERY field below; none may be left empty, null, or "N/A":
     - name: If the Target Audience specifies a person, identify and use the real name; else, randomly create a realistic but uncommon full name (first and last) appropriate for the location
-    - gender: The gender identity, exactly "male" or "female", appropriate for the target group
+    - gender: The gender identity, exactly "male", "female", or "unisex", appropriate for the target group
     - age: Numerical age (integer)
     - location: City, state/province/region (if applicable), and country
     - familyInfo: Marital status (Single/Married/Divorced/Widowed/Separated) and children

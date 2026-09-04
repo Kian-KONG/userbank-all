@@ -8,6 +8,8 @@ export interface ChatCitation {
   snippet: string;
   chunkIndex?: number;
   url?: string;
+  score?: number;
+  evidence?: 'grounded' | 'low_evidence' | 'abstain';
 }
 
 export type ConversationMode = 'single' | 'group';

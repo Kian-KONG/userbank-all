@@ -5,12 +5,17 @@ const TIMEOUT_RETRIEVE_MS = 60_000;
 const TIMEOUT_READY_MS = 10_000;
 const TIMEOUT_INDEX_MS = 300_000;
 
+export type RagEvidence = 'grounded' | 'low_evidence' | 'abstain';
+
 export interface RagChunk {
   chunkId: string;
   documentId: string;
   pageNumber: number;
   text: string;
   score: number;
+  denseScore?: number;
+  scoreKind?: string;
+  reranked?: boolean;
   filename?: string;
   metadata?: Record<string, unknown>;
 }
@@ -19,6 +24,7 @@ export interface RagCitation {
   id: string;
   title: string;
   snippet: string;
+  score?: number;
 }
 
 export interface RagRetrieveInput {
@@ -33,6 +39,8 @@ export interface RagRetrieveInput {
 export interface RagRetrieveResult {
   chunks: RagChunk[];
   citations: RagCitation[];
+  evidence: RagEvidence;
+  reranked: boolean;
 }
 
 export function isRagServiceConfigured(): boolean {
@@ -78,13 +86,24 @@ async function ragPost<T>(path: string, body: unknown, timeoutMs: number): Promi
   }
 }
 
+function parseEvidence(value: unknown): RagEvidence | null {
+  if (value === 'grounded' || value === 'low_evidence' || value === 'abstain') {
+    return value;
+  }
+  return null;
+}
+
 function mapRetrieveChunk(raw: Record<string, unknown>): RagChunk {
+  const dense = raw.dense_score ?? raw.denseScore;
   return {
     chunkId: String(raw.chunk_id ?? raw.chunkId ?? ''),
     documentId: String(raw.document_id ?? raw.documentId ?? ''),
     pageNumber: Number(raw.page_number ?? raw.pageNumber ?? 0),
     text: String(raw.text ?? ''),
     score: Number(raw.score ?? 0),
+    denseScore: dense == null || dense === '' ? undefined : Number(dense),
+    scoreKind: raw.score_kind != null ? String(raw.score_kind) : undefined,
+    reranked: Boolean(raw.reranked),
     filename: raw.filename != null ? String(raw.filename) : undefined,
     metadata: (raw.metadata as Record<string, unknown> | undefined) ?? undefined,
   };
@@ -107,6 +126,8 @@ export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveR
   const data = await ragPost<{
     chunks?: string[] | Array<Record<string, unknown>>;
     citations?: Array<Record<string, unknown>>;
+    evidence?: string;
+    reranked?: boolean;
   }>('/api/v1/retrieve', body, TIMEOUT_RETRIEVE_MS);
 
   const citationRows = data.citations ?? [];
@@ -131,7 +152,12 @@ export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveR
       id: chunk.documentId || chunk.chunkId,
       title: chunk.filename ?? chunk.documentId ?? chunk.chunkId,
       snippet: chunk.text.slice(0, 200),
+      score: chunk.score,
     })),
+    evidence: parseEvidence(data.evidence) ?? (ragChunks.length === 0
+      ? 'abstain'
+      : ragChunks.length === 1 ? 'low_evidence' : 'grounded'),
+    reranked: Boolean(data.reranked),
   };
 }
 

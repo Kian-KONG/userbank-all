@@ -230,19 +230,34 @@ Multi-turn conversation with RAG context. Response is **SSE stream**.
 | messages[].content | string | yes | Message text |
 | personaId | string | no | Persona ID to inject system prompt |
 
-The last `user` message is used for RAG retrieval (embed → cosine + BM25 → rerank → LLM).
+The last `user` message is rewritten into a standalone retrieve query (`RAG_QUERY_REWRITE_ENABLED`, default on). Multi-query paraphrases stay off (`RAG_MULTI_QUERY_ENABLED=false`). Retrieve path: rewrite → optional multi-query merge → embed → cosine + BM25 → optional rerank → evidence gate → LLM. Rewrite failure falls back to the original question and still cannot bypass the evidence gate.
 
 **SSE Response:**
 
 ```
-data: {"chunk":"Flow"}
+event: meta
+data: {"personaId":"...","citations":[{"id":"...","title":"...","snippet":"...","score":0.81,"evidence":"grounded"}],"evidence":"grounded"}
 
-data: {"chunk":" duration"}
+data: {"chunk":"Flow","personaId":"..."}
 
-data: {"chunk":" curves..."}
+event: persona_done
+data: {"personaId":"...","citations":[...],"evidence":"grounded","usage":{}}
+
+event: result
+data: {"conversationId":"..."}
 
 data: [DONE]
 ```
+
+`evidence` is a retrieval-system label, not model self-reported confidence:
+
+| Value | Meaning |
+|-------|---------|
+| `grounded` | Two or more passages (or a survey table) survived the score gate |
+| `low_evidence` | A single surviving passage |
+| `abstain` | Empty retrieve, cosine floor dropped all dense hits, or retrieve failed. The model is instructed to say it does not know rather than invent document facts. |
+
+Rerank score threshold (`SEARCH_RERANK_SCORE_THRESHOLD`) stays at `0` until scores are calibrated. Cosine floor is `SEARCH_SCORE_THRESHOLD` (default `0.3`) on `dense_score`.
 
 Error event:
 ```

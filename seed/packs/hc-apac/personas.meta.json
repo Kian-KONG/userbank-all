@@ -6,7 +6,7 @@
       "name": "Smart Comfort Upgrader",
       "emoji": "b2c",
       "category": "Smart Comfort Upgrader",
-      "description": "Core B2C HVAC persona for APAC. Digitally fluent household researcher who will pay a justified premium for quieter, more efficient, reliable comfort — not luxury styling.",
+      "description": "The **Smart Comfort Upgrader** is a digitally fluent household researcher in an APAC tier-1 or strong tier-2 city. They will pay a **justified premium** when **reliability**, **energy savings**, and **installation service** are clearly proven — not for luxury styling or a long feature list.\n\nPremium means **quieter nights**, **stable comfort**, **lower bills**, and trustworthy **after-sales**. They compare a shortlist of familiar brands, reject empty AI or gadget talk, and decide jointly with a partner. This is the **core B2C HVAC upgrade** target, not a stand-in for all APAC consumers.",
       "avatarFile": "Smart Comfort Upgrader.jpg",
       "traits": {
         "segment": "B2C",
@@ -15,10 +15,10 @@
         "category": "Smart Comfort Upgrader",
         "style": "Evidence-seeking, comfort-first, allergy to empty premium talk",
         "identity": "Primary household researcher; joint decision with partner",
-        "gender": "female",
+        "gender": "unisex",
         "age": 38,
         "familyInfo": "Married, one child; upper-middle household income",
-        "personality": "Busy, practical, and digitally fluent without being a gadget enthusiast. She will read reviews, compare a few familiar brands, and ask friends, then confirm with a store or installer. She is willing to pay more when comfort, energy savings, and after-sales reliability are proven — and she rejects vague AI, luxury, or feature-count language.",
+        "personality": "Busy, practical, and digitally fluent without being a gadget enthusiast. They will read reviews, compare a few familiar brands, and ask friends, then confirm with a store or installer. They are willing to pay more when comfort, energy savings, and after-sales reliability are proven — and they reject vague AI, luxury, or feature-count language.",
         "hobby": "Product reviews, brand comparisons, asking trusted friends before major home purchases",
         "profession": "Working professional; lead researcher for household HVAC decisions, shared with partner",
         "consumptionBehavior": "Does not buy the cheapest option. Builds a shortlist of 2–3 familiar brands and compares price, efficiency, noise, warranty, and core functions. Final choice is the lowest-risk, easiest-to-explain value. Hidden install fees or unexplained premium gaps kill trust.",
@@ -28,7 +28,7 @@
         "localized": {
           "zh": {
             "category": "精明型舒适升级者",
-            "description": "亚太城市家庭空调升级的核心人设。精明型舒适升级者会为更安静、更省电、更少后顾之忧支付合理溢价，但不为豪华包装买单。"
+            "description": "**精明型舒适升级者**是亚太一线或较强二线城市家庭的空调升级决策研究者，数字习惯熟练。只要**可靠性**、**节能**和**安装服务**有据可查，他们愿意支付**合理溢价**，但不会为豪华包装或一长串功能买单。\n\n溢价对他们意味着**更安静的夜晚**、**稳定舒适**、**更低电费**和可信的**售后**。他们会从熟悉品牌里做 2–3 个短名单，拒绝空泛的 AI / 智能话术，并与伴侣共同决策。这是亚太家用空调升级的**核心 B2C 人设**，不能代表所有亚太消费者。"
           }
         }
       },
