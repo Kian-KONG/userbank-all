@@ -143,6 +143,11 @@
     "sources": "来源",
     "openSource": "打开原文",
     "sourceEmpty": "这条来源没有可预览的内容。",
+    "evidence": {
+      "grounded": "有检索证据",
+      "low_evidence": "检索证据偏少",
+      "abstain": "知识库未命中，避免编造"
+    },
     "newChat": "新对话",
     "history": "聊天历史",
     "chatsTitle": "聊天",
@@ -185,7 +190,8 @@
     },
     "personaMeta": {
       "male": "男",
-      "female": "女"
+      "female": "女",
+      "unisex": "中性"
     },
     "nav": {
       "label": "聊天导航",
@@ -299,6 +305,7 @@
       "selectPlaceholder": "请选择…",
       "genderMale": "男",
       "genderFemale": "女",
+      "genderUnisex": "中性",
       "recomposePrompt": "根据字段重新生成",
       "systemPromptAutoHint": "根据上方字段自动生成。可手动编辑覆盖，或点击重新生成。"
     },

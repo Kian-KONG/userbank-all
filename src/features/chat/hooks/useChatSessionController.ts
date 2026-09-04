@@ -35,6 +35,7 @@ function toChatMessages(messages: Awaited<ReturnType<typeof fetchConversationMes
       content: message.content,
       personaId: message.personaId ?? undefined,
       citations: message.citations ?? undefined,
+      evidence: message.citations?.find((c) => c.evidence)?.evidence,
       timestamp: new Date(message.createdAt).getTime(),
     }));
 }

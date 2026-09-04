@@ -197,14 +197,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
             signal,
             (meta) => {
               if (ac.signal.aborted) return;
-              if (!meta.citations || meta.citations.length === 0) return;
+              if ((!meta.citations || meta.citations.length === 0) && !meta.evidence) return;
               const targetId = meta.personaId
                 ? assistantIdByPersona.get(meta.personaId)
                 : assistantMsgs[assistantMsgs.length - 1]?.id;
               if (!targetId) return;
               set((s) => ({
                 messages: s.messages.map((m) =>
-                  m.id === targetId ? { ...m, citations: meta.citations } : m,
+                  m.id === targetId
+                    ? {
+                      ...m,
+                      ...(meta.citations && meta.citations.length > 0 ? { citations: meta.citations } : {}),
+                      ...(meta.evidence ? { evidence: meta.evidence } : {}),
+                    }
+                    : m,
                 ),
               }));
             },
@@ -228,6 +234,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           return {
             ...m,
             citations: result.citations.length > 0 ? result.citations : res.citations,
+            evidence: result.evidence ?? res.evidence ?? m.evidence,
             usage: result.usage.total_tokens > 0 ? result.usage : res.usage,
           };
         }),

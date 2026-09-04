@@ -1,9 +1,10 @@
-import type { Citation, Usage } from '../types/chat';
+import type { Citation, RagEvidence, Usage } from '../types/chat';
 import { createError } from '@/lib/errors';
 
 export interface SSEPersonaResult {
   personaId: string;
   citations: Citation[];
+  evidence?: RagEvidence;
   usage: Usage;
   answer: string;
 }
@@ -13,6 +14,7 @@ export interface SSEChatResult {
   conversationId?: string;
   title?: string;
   citations: Citation[];
+  evidence?: RagEvidence;
   usage: Usage;
   personaResults: SSEPersonaResult[];
 }
@@ -22,7 +24,7 @@ export interface SSEChunkHandler {
 }
 
 export interface SSEMetaHandler {
-  (meta: { personaId?: string; citations?: Citation[] }): void;
+  (meta: { personaId?: string; citations?: Citation[]; evidence?: RagEvidence }): void;
 }
 
 export async function parseChatSSE(
@@ -42,6 +44,7 @@ export async function parseChatSSE(
   let conversationId: string | undefined;
   let title: string | undefined;
   let citations: Citation[] = [];
+  let evidence: RagEvidence | undefined;
   let usage: Usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   let errorMessage: string | undefined;
   let currentPersonaId: string | undefined;
@@ -76,9 +79,14 @@ export async function parseChatSSE(
             if (typeof parsed.personaId === 'string' && parsed.personaId) {
               currentPersonaId = parsed.personaId;
             }
-            if (Array.isArray(parsed.citations) && parsed.citations.length > 0) {
+            if (Array.isArray(parsed.citations) || parsed.evidence) {
               const pid = typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId;
-              onMeta?.({ personaId: pid, citations: parsed.citations });
+              if (parsed.evidence) evidence = parsed.evidence;
+              onMeta?.({
+                personaId: pid,
+                citations: Array.isArray(parsed.citations) ? parsed.citations : undefined,
+                evidence: parsed.evidence,
+              });
             }
             break;
           case 'persona_done': {
@@ -87,6 +95,7 @@ export async function parseChatSSE(
               personaResults.push({
                 personaId: pid,
                 citations: parsed.citations ?? [],
+                evidence: parsed.evidence,
                 usage: parsed.usage ?? { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
                 answer: personaAnswers.get(pid) ?? '',
               });
@@ -95,6 +104,7 @@ export async function parseChatSSE(
           }
           case 'result':
             if (parsed.citations) citations = parsed.citations;
+            if (parsed.evidence) evidence = parsed.evidence;
             if (parsed.usage) usage = parsed.usage;
             if (typeof parsed.conversationId === 'string' && parsed.conversationId) {
               conversationId = parsed.conversationId;
@@ -153,5 +163,5 @@ export async function parseChatSSE(
     throw createError(errorMessage, { code: 'server', retriable: true });
   }
 
-  return { answer, conversationId, title, citations, usage, personaResults };
+  return { answer, conversationId, title, citations, evidence, usage, personaResults };
 }

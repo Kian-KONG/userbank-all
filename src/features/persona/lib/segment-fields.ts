@@ -84,7 +84,13 @@ export function mapProfileToFields(
     }
     if (field.key === 'gender') {
       const g = normalizeKey(String(raw));
-      traits.gender = g.startsWith('f') ? 'female' : 'male';
+      if (g.startsWith('u') || g.includes('unisex') || g.includes('neutral')) {
+        traits.gender = 'unisex';
+      } else if (g.startsWith('f')) {
+        traits.gender = 'female';
+      } else if (g.startsWith('m')) {
+        traits.gender = 'male';
+      }
       continue;
     }
     if (field.key === 'age') {

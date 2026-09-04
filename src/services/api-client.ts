@@ -61,14 +61,14 @@ class ApiClient {
 
     await this.ensureOk(res, 'Unable to send your message right now.');
 
-    const { answer, conversationId, title, citations, usage, personaResults } = await parseChatSSE(
+    const { answer, conversationId, title, citations, evidence, usage, personaResults } = await parseChatSSE(
       res,
       onChunk,
       signal,
       onMeta,
     );
 
-    return { answer, citations, usage, conversationId, title, personaResults };
+    return { answer, citations, evidence, usage, conversationId, title, personaResults };
   }
 
   // ─── Personas ─────────────────────────────────────────────────

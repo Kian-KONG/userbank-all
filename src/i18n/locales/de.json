@@ -143,6 +143,11 @@
     "sources": "Quellen",
     "openSource": "Quelle öffnen",
     "sourceEmpty": "Diese Quelle hat keine Vorschau.",
+    "evidence": {
+      "grounded": "Belege aus der Wissensbasis",
+      "low_evidence": "Nur dünne Belege",
+      "abstain": "Kein Treffer — keine erfundenen Fakten"
+    },
     "newChat": "Neuer Chat",
     "history": "Chat-Verlauf",
     "chatsTitle": "Chats",
@@ -185,7 +190,8 @@
     },
     "personaMeta": {
       "male": "Männlich",
-      "female": "Weiblich"
+      "female": "Weiblich",
+      "unisex": "Unisex"
     },
     "nav": {
       "label": "Chat-Navigation",
@@ -299,6 +305,7 @@
       "selectPlaceholder": "Auswählen...",
       "genderMale": "Männlich",
       "genderFemale": "Weiblich",
+      "genderUnisex": "Unisex",
       "recomposePrompt": "Aus Feldern neu erstellen",
       "systemPromptAutoHint": "Automatisch aus den Feldern oben erstellt. Bearbeiten zum Überschreiben; neu erstellen zum Regenerieren."
     },

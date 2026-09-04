@@ -143,6 +143,11 @@
     "sources": "Sources",
     "openSource": "Open source",
     "sourceEmpty": "This source has no preview content.",
+    "evidence": {
+      "grounded": "Retrieved evidence",
+      "low_evidence": "Thin retrieved evidence",
+      "abstain": "No knowledge hit — will not invent facts"
+    },
     "newChat": "New Chat",
     "history": "Chat History",
     "chatsTitle": "Chats",
@@ -185,7 +190,8 @@
     },
     "personaMeta": {
       "male": "Male",
-      "female": "Female"
+      "female": "Female",
+      "unisex": "Unisex"
     },
     "nav": {
       "label": "Chat navigation",
@@ -299,6 +305,7 @@
       "selectPlaceholder": "Select...",
       "genderMale": "Male",
       "genderFemale": "Female",
+      "genderUnisex": "Unisex",
       "recomposePrompt": "Recompose from fields",
       "systemPromptAutoHint": "Auto-composed from the fields above. Edit to override; recompose to regenerate."
     },

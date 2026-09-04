@@ -126,7 +126,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
       if (field.key === 'name') continue;
       const raw = (traitValues[field.key] ?? '').trim();
       if (field.key === 'gender') {
-        traits.gender = raw === 'female' ? 'female' : raw === 'male' ? 'male' : undefined;
+        traits.gender = raw === 'female' ? 'female' : raw === 'male' ? 'male' : raw === 'unisex' ? 'unisex' : undefined;
       } else if (field.key === 'age') {
         const num = parseInt(raw.replace(/[^0-9]/g, ''), 10);
         traits.age = Number.isNaN(num) ? undefined : num;
@@ -421,6 +421,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
                         <option value="">{t('persona.form.selectPlaceholder')}</option>
                         <option value="male">{t('persona.form.genderMale')}</option>
                         <option value="female">{t('persona.form.genderFemale')}</option>
+                        <option value="unisex">{t('persona.form.genderUnisex')}</option>
                       </select>
                     ) : field.type === 'textarea' ? (
                       <textarea

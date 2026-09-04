@@ -92,6 +92,11 @@ export function ChatMessage({
               onOpen={(citation) => onOpenSources?.(citations, citation)}
             />
           )}
+          {message.evidence && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t(`chat.evidence.${message.evidence}`)}
+            </p>
+          )}
           {message.usage && message.usage.total_tokens > 0 && (
             <Badge variant="secondary" className="mt-2 text-xs normal-case">
               {t('chat.tokens')}: {message.usage.total_tokens}

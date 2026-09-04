@@ -11,7 +11,7 @@ export interface PersonaTraits {
   detailProfile?: string;
 
   // Common fields (B2C and B2B)
-  gender?: 'male' | 'female';
+  gender?: 'male' | 'female' | 'unisex';
   age?: number;
   location?: string;
   /** HVAC / interview markets this persona covers (ISO-like codes, not nationality). */

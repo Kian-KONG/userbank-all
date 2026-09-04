@@ -51,12 +51,14 @@ export interface PersonaChatResult {
   personaId: string;
   answer: string;
   citations: Citation[];
+  evidence?: RagEvidence;
   usage: Usage;
 }
 
 export interface ChatResponse {
   answer: string;
   citations: Citation[];
+  evidence?: RagEvidence;
   usage: Usage;
   conversationId?: string;
   title?: string;
@@ -69,7 +71,11 @@ export interface Citation {
   snippet: string;
   chunkIndex?: number;
   url?: string;
+  score?: number;
+  evidence?: RagEvidence;
 }
+
+export type RagEvidence = 'grounded' | 'low_evidence' | 'abstain';
 
 export interface Usage {
   prompt_tokens: number;
@@ -87,6 +93,7 @@ export interface ChatMessage {
   content: string;
   personaId?: string;
   citations?: Citation[];
+  evidence?: RagEvidence;
   usage?: Usage;
   timestamp: number;
 }

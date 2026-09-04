@@ -1,14 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { Copy, Link, Sparkles } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
-import { apiClient } from '@/services/api-client';
-import { personaClient } from '@/services/persona-client';
 import { copyToClipboard } from '@/lib/copy';
-import { getErrorMessage } from '@/lib/errors';
-import { queryClient } from '@/lib/query-client';
-import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
@@ -41,7 +35,6 @@ export function ChatContainer({
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const error = useChatStore((s) => s.error);
@@ -62,7 +55,6 @@ export function ChatContainer({
   const [streamDuration, setStreamDuration] = useState(0);
   const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [distilling, setDistilling] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
   const [sourcePreview, setSourcePreview] = useState<{
     citations: Citation[];
@@ -200,40 +192,6 @@ export function ChatContainer({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleShare = async () => {
-    if (!conversationId) return;
-    try {
-      const share = await apiClient.shareConversation(conversationId);
-      const didCopy = await copyToClipboard(`${window.location.origin}${share.url}`);
-      if (!didCopy) {
-        setUiError('The share link was created, but copying it failed.');
-        return;
-      }
-
-      setUiError(null);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (e) {
-      setUiError(getErrorMessage(e, 'Unable to share this conversation right now.'));
-    }
-  };
-
-  const handleDistill = async () => {
-    if (!conversationId || messages.length === 0 || distilling) return;
-
-    setDistilling(true);
-    setUiError(null);
-    try {
-      const result = await personaClient.distillFromConversation({ conversationId });
-      await queryClient.invalidateQueries({ queryKey: getOrgQueryKeys().personas });
-      navigate(`/persona/management/${result.personaId}`);
-    } catch (e) {
-      setUiError(getErrorMessage(e, t('chat.distill.error')));
-    } finally {
-      setDistilling(false);
-    }
-  };
-
   const activeSelectedPersonaIds = useMemo(
     () => selectedPersonaIds.filter((id) => personaMap.has(id)),
     [selectedPersonaIds, personaMap],
@@ -264,31 +222,12 @@ export function ChatContainer({
           <div className="hidden lg:flex items-center gap-1 shrink-0 -mt-1 absolute right-4 lg:right-8 top-5">
             <button
               type="button"
-              onClick={handleDistill}
-              disabled={!conversationId || messages.length === 0 || distilling || isBusy}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover transition-colors disabled:opacity-30"
-              aria-label={t('chat.distill.action')}
-              title={t('chat.distill.action')}
-            >
-              <Sparkles className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
               onClick={handleCopy}
               disabled={messages.length === 0}
               className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover transition-colors disabled:opacity-30"
               aria-label={t('chat.copy')}
             >
               <Copy className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleShare}
-              disabled={!conversationId}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-hover transition-colors disabled:opacity-30"
-              aria-label={t('chat.share')}
-            >
-              <Link className="h-4 w-4" />
             </button>
             {copied && (
               <span className="text-xs text-primary font-medium">{t('chat.copied')}</span>

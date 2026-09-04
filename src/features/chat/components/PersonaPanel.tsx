@@ -9,6 +9,7 @@ import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuer
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { PersonaMarketLabels } from '@/features/persona/components/PersonaMarketLabels';
+import { Markdown } from '@/components/Markdown';
 import { audienceStyleForPersona } from '@/lib/interview-style';
 import { parsePersonaMarkets } from '@/lib/markets';
 import { cn } from '@/lib/utils';
@@ -77,7 +78,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   // Disabled queries stay isPending forever in TanStack Query — only show loading while fetching.
   const newsLoading = newsEnabled && newsQuery.isFetching;
   const newsError = newsEnabled && newsQuery.error ? t('persona.news.loadError') : null;
-  const description = personaDisplayDescription(persona, i18n.language);
+  const description = personaDisplayDescription(persona, i18n.language, '', { keepMarkdown: true });
 
   const metaTags = useMemo(() => {
     const tags: string[] = [];
@@ -88,21 +89,12 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
       tags.push(t('chat.personaMeta.male'));
     } else if (traits?.gender === 'female') {
       tags.push(t('chat.personaMeta.female'));
+    } else if (traits?.gender === 'unisex') {
+      tags.push(t('chat.personaMeta.unisex'));
     }
     return tags;
   }, [traits, t]);
   const hasMarkets = parsePersonaMarkets(traits?.markets).length > 0;
-
-  const hashtagTags = useMemo(() => {
-    const fromTraits = [
-      ...(traits?.expertise ?? []),
-      ...(persona.context?.topics ?? []),
-    ].slice(0, 6);
-    if (fromTraits.length > 0) {
-      return fromTraits.map((tag) => (tag.startsWith('#') ? tag : `#${tag.replace(/\s+/g, '')}`));
-    }
-    return [`#${persona.name.replace(/\s+/g, '')}`, '#Innovation', '#Leadership'];
-  }, [traits, persona]);
 
   const theyKnowItems = useMemo(() => {
     const indexed = knowledgeDocuments.filter(
@@ -157,7 +149,15 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
           <section className="mt-5">
             <h3 className="mb-2 text-sm font-bold">{t('chat.personaPanel.personaDescription')}</h3>
             <div className="text-sm leading-relaxed text-foreground/90">
-              {description && <p>{description}</p>}
+              {description && (
+                <Markdown
+                  content={description}
+                  components={{
+                    p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+                  }}
+                />
+              )}
               {traits?.style && (
                 <p className={cn(description && 'mt-3', 'italic text-muted-foreground')}>
                   &ldquo;{traits.style}&rdquo;
@@ -166,21 +166,6 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
             </div>
           </section>
         )}
-
-        <section className="mt-4">
-          <h3 className="mb-2 text-sm font-bold">{t('chat.personaPanel.highlightTags')}</h3>
-          <div className="flex min-w-0 flex-wrap gap-1.5">
-          {hashtagTags.map((tag) => (
-            <PersonaTag
-              key={tag}
-              className="font-medium"
-              audience={personaAudience}
-            >
-              {tag}
-            </PersonaTag>
-          ))}
-          </div>
-        </section>
 
         <section className="mt-6">
           <h3 className="text-sm font-bold mb-1">{t('chat.theyKnow.title')}</h3>
