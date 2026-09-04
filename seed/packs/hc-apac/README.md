@@ -19,4 +19,6 @@ Avatars live under `seed/assets/persona-avatars/packs/hc-apac/`. This pack has n
 
 1. Edit `persona-docs/<id>/profile.md` and/or fields in `personas.meta.json`.
 2. Regenerate JSON: `npm run seed:personas -- --pack hc-apac`
-3. Re-seed the org (restart with `LOGTO_SEED_ORG_IDS=zaofo1ku2q5w` or trigger org re-seed).
+3. Re-seed the org (restart with `LOGTO_SEED_ORG_IDS` set to the target org, or trigger org re-seed).
+   - UAT: `zaofo1ku2q5w`
+   - Production: `fc1mfa903ayh`
