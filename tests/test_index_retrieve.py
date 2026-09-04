@@ -106,6 +106,8 @@ def test_retrieve_success(client, mock_services):
     assert len(data["citations"]) == 1
     assert data["citations"][0]["chunk_id"] == "c1"
     assert data["citations"][0]["filename"] == "report.pdf"
+    assert data["evidence"] == "low_evidence"
+    assert data["citations"][0]["dense_score"] == 0.9
     embedding.embed.assert_awaited_once()
     qdrant.hybrid_search.assert_called_once()
     search_kwargs = qdrant.hybrid_search.call_args.kwargs

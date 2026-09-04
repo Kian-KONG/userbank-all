@@ -29,9 +29,14 @@ class Citation(BaseModel):
     filename: str | None = None
     text: str
     score: float = 0.0
+    dense_score: float | None = None
+    score_kind: str = "rrf"
+    reranked: bool = False
     metadata: dict | None = None
 
 
 class RetrieveResponse(BaseModel):
     chunks: list[str]
     citations: list[Citation]
+    evidence: str = "abstain"
+    reranked: bool = False

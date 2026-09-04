@@ -13,6 +13,7 @@ from src.schemas.retrieve import RetrieveRequest, RetrieveResponse, Citation
 from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
+from src.services.evidence import classify_evidence
 from src.services.hybrid_search import hybrid_search
 
 router = APIRouter(
@@ -64,6 +65,9 @@ async def retrieve(
                 filename=r.get("filename"),
                 text=r.get("text", ""),
                 score=r.get("score", 0.0),
+                dense_score=r.get("dense_score"),
+                score_kind=r.get("score_kind") or "rrf",
+                reranked=bool(r.get("reranked")),
                 metadata=r.get("metadata") or None,
             )
             for r in results
@@ -71,6 +75,8 @@ async def retrieve(
         return RetrieveResponse(
             chunks=[c.text for c in citations],
             citations=citations,
+            evidence=classify_evidence(results),
+            reranked=any(bool(r.get("reranked")) for r in results),
         )
     except BadRequestError:
         raise

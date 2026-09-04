@@ -1,5 +1,7 @@
 import logging
 
+from src.services.evidence import classify_evidence
+
 logger = logging.getLogger(__name__)
 
 HYBRID_CANDIDATE_K = 20
@@ -14,6 +16,33 @@ def resolve_document_ids(
     if document_id:
         return [document_id]
     return None
+
+
+def _attach_dense_scores(results: list[dict], dense_by_id: dict[str, float], score_kind: str) -> None:
+    for row in results:
+        chunk_id = row.get("chunk_id")
+        if "dense_score" not in row:
+            row["dense_score"] = dense_by_id.get(chunk_id) if chunk_id else None
+        row["score_kind"] = score_kind
+        row.setdefault("reranked", False)
+
+
+def _apply_dense_threshold(results: list[dict], threshold: float) -> list[dict]:
+    if threshold <= 0:
+        return results
+    kept: list[dict] = []
+    for row in results:
+        dense = row.get("dense_score")
+        # BM25-only hits have no dense_score; keep lexical matches.
+        if dense is None or dense >= threshold:
+            kept.append(row)
+    return kept
+
+
+def _apply_rerank_threshold(results: list[dict], threshold: float) -> list[dict]:
+    if threshold <= 0:
+        return results
+    return [row for row in results if row.get("score", 0) >= threshold]
 
 
 async def hybrid_search(
@@ -40,6 +69,20 @@ async def hybrid_search(
     final_top_k = top_k or settings.search_top_k
     use_hybrid = hybrid_enabled if hybrid_enabled is not None else True
     candidate_k = HYBRID_CANDIDATE_K
+    dense_kwargs = {
+        "group_id": group_id,
+        "vector": vector,
+        "top_k": candidate_k,
+        "document_id": document_id if not document_ids else None,
+        "document_ids": document_ids,
+    }
+
+    dense_results = qdrant.search(**dense_kwargs)
+    dense_by_id = {
+        row["chunk_id"]: row["score"]
+        for row in dense_results
+        if row.get("chunk_id") is not None
+    }
 
     if use_hybrid:
         results = qdrant.hybrid_search(
@@ -50,24 +93,20 @@ async def hybrid_search(
             document_id=document_id if not document_ids else None,
             document_ids=document_ids,
         )
-        # RRF fusion scores are rank-based (~0.01–0.5), not cosine similarity.
-        # Never apply search_score_threshold here — it is cosine-scaled.
+        _attach_dense_scores(results, dense_by_id, "rrf")
     else:
-        results = qdrant.search(
-            group_id=group_id,
-            vector=vector,
-            top_k=candidate_k,
-            document_id=document_id if not document_ids else None,
-            document_ids=document_ids,
-        )
-        if settings.search_score_threshold > 0:
-            results = [
-                r for r in results if r["score"] >= settings.search_score_threshold
-            ]
+        results = dense_results
+        for row in results:
+            row["dense_score"] = row.get("score")
+        _attach_dense_scores(results, dense_by_id, "cosine")
+
+    # Cosine gate uses dense_score, never RRF rank fusion scores.
+    results = _apply_dense_threshold(results, settings.search_score_threshold)
 
     do_rerank = (
         rerank_enabled if rerank_enabled is not None else settings.search_rerank_enabled
     )
+    rerank_threshold = getattr(settings, "search_rerank_score_threshold", 0.0) or 0.0
 
     if do_rerank and results:
         rerank_docs = [{"text": r["text"]} for r in results]
@@ -80,8 +119,11 @@ async def hybrid_search(
                         score = item.get("relevance_score") or item.get("score")
                         if score is not None:
                             results[idx]["score"] = score
+                            results[idx]["score_kind"] = "rerank"
+                            results[idx]["reranked"] = True
                 results.sort(key=lambda r: r["score"], reverse=True)
                 results = results[: settings.search_rerank_top_k]
+                results = _apply_rerank_threshold(results, rerank_threshold)
         except Exception as exc:
             logger.warning("Rerank failed, returning Qdrant-ranked results: %s", exc)
 
@@ -89,5 +131,8 @@ async def hybrid_search(
         results = results[:final_top_k]
     elif len(results) > final_top_k:
         results = results[:final_top_k]
+
+    for row in results:
+        row.setdefault("evidence", classify_evidence(results))
 
     return results
