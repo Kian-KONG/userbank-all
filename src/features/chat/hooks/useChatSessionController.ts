@@ -343,9 +343,13 @@ export function useChatSessionController() {
     );
 
     shouldAutoLoadLatestRef.current = false;
-    if (!latest || loadedConversationIdRef.current === latest.id) return;
+    if (latest) {
+      if (loadedConversationIdRef.current === latest.id) return;
+      void loadConversationSession(latest.id).catch(() => undefined);
+      return;
+    }
 
-    void loadConversationSession(latest.id).catch(() => undefined);
+    startDraftConversation(urlIds, style);
   }, [
     chatConversationId,
     chatMessages.length,
@@ -357,6 +361,7 @@ export function useChatSessionController() {
     loadingConversation,
     personas,
     searchParams,
+    startDraftConversation,
   ]);
 
   useEffect(() => {
@@ -398,6 +403,7 @@ export function useChatSessionController() {
 
     const style = segmentToInterviewStyle(personas.find((p) => p.id === id)?.traits?.segment);
     if (style) setInterviewStyle(style);
+    shouldAutoLoadLatestRef.current = true;
 
     navigate(`${ROUTES.PERSONA_CHAT}?persona=${id}`, { replace: true });
   };
