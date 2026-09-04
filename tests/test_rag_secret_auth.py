@@ -61,6 +61,11 @@ def secret_client(mock_services):
             "/api/v1/vision/describe-pages",
             {"pages": [{"page_number": 1, "image_base64": "aGVsbG8="}]},
         ),
+        (
+            "post",
+            "/api/v1/tables/ingest",
+            {"group_id": "g1", "document_id": "doc 1", "rows": [{"question": "q"}]},
+        ),
     ],
 )
 def test_rag_secret_required_for_unprotected_routers(

@@ -64,6 +64,7 @@ async def retrieve(
                 filename=r.get("filename"),
                 text=r.get("text", ""),
                 score=r.get("score", 0.0),
+                metadata=r.get("metadata") or None,
             )
             for r in results
         ]

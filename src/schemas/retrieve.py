@@ -29,6 +29,7 @@ class Citation(BaseModel):
     filename: str | None = None
     text: str
     score: float = 0.0
+    metadata: dict | None = None
 
 
 class RetrieveResponse(BaseModel):

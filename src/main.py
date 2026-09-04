@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from src.core.config import settings
 from src.core.dependencies import get_embedding, get_qdrant, get_reranker
 from src.core.exceptions import AppError, app_error_handler, http_error_handler
-from src.routers import embed, rerank, index, search, retrieve, vision
+from src.routers import embed, rerank, index, search, retrieve, vision, tables
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ app.include_router(index.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
 app.include_router(retrieve.router, prefix="/api/v1")
 app.include_router(vision.router, prefix="/api/v1")
+app.include_router(tables.router, prefix="/api/v1")
 
 
 @app.get("/health")
