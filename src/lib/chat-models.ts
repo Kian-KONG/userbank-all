@@ -5,6 +5,7 @@ export const CHAT_MODELS = [
   'gemini-3.5-flash-lite',
   'deepseek-v4-pro',
   'deepseek-v4-flash',
+  'qwen3.8-flash',
   'qwen3.8-max',
   'glm-5.3',
   'kimi-k3',
@@ -20,6 +21,7 @@ export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
   'deepseek-v4-pro': 'DeepSeek V4 Pro',
   'deepseek-v4-flash': 'DeepSeek V4 Flash',
+  'qwen3.8-flash': 'Qwen 3.8 Flash',
   'qwen3.8-max': 'Qwen 3.8 Max',
   'glm-5.3': 'GLM 5.3',
   'kimi-k3': 'Kimi K3',
@@ -34,8 +36,16 @@ export function isAllowedChatModel(model: string, allowedModels: readonly string
   return allowedModels.includes(model) && CHAT_MODELS.includes(model as ChatModelId);
 }
 
+const CHAT_MODEL_ALIASES: Record<string, ChatModelId> = {
+  'qwen3.7-flash': 'qwen3.8-flash',
+};
+
 export function isChatModelId(model: string): model is ChatModelId {
   return CHAT_MODELS.includes(model as ChatModelId);
+}
+
+export function canonicalizeChatModel(model: string): string {
+  return CHAT_MODEL_ALIASES[model] ?? model;
 }
 
 export function chatModelLabel(model: string): string {
@@ -58,7 +68,9 @@ function readComposerMap(): Record<string, string> {
 export function readComposerChatModel(orgId: string | null | undefined): ChatModelId {
   if (!orgId) return DEFAULT_CHAT_MODEL;
   const stored = readComposerMap()[orgId];
-  return stored && isChatModelId(stored) ? stored : DEFAULT_CHAT_MODEL;
+  if (!stored) return DEFAULT_CHAT_MODEL;
+  const canonical = canonicalizeChatModel(stored);
+  return isChatModelId(canonical) ? canonical : DEFAULT_CHAT_MODEL;
 }
 
 export function persistComposerChatModel(orgId: string, model: ChatModelId): void {

@@ -1,6 +1,7 @@
 import {
   CHAT_MODELS,
   DEFAULT_CHAT_MODEL,
+  canonicalizeChatModel,
   type ChatModelId,
 } from '@/lib/chat-models';
 
@@ -39,9 +40,12 @@ function normalizeLabConfig(
   const fallback = createDefaultLabConfig(defaultApiUrl);
   if (!stored) return fallback;
   return {
-    model: CHAT_MODELS.includes(stored.model as ChatModelId)
-      ? (stored.model as ChatModelId)
-      : fallback.model,
+    model: (() => {
+      const model = stored.model ? canonicalizeChatModel(stored.model) : '';
+      return CHAT_MODELS.includes(model as ChatModelId)
+        ? (model as ChatModelId)
+        : fallback.model;
+    })(),
     apiUrl: typeof stored.apiUrl === 'string' ? stored.apiUrl : fallback.apiUrl,
     apiKey: typeof stored.apiKey === 'string' ? stored.apiKey : '',
   };
@@ -53,7 +57,7 @@ function readLegacyModel(orgId: string): ChatModelId | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
-    const model = (parsed as Record<string, string>)[orgId];
+    const model = canonicalizeChatModel((parsed as Record<string, string>)[orgId] ?? '');
     return CHAT_MODELS.includes(model as ChatModelId) ? (model as ChatModelId) : null;
   } catch {
     return null;
