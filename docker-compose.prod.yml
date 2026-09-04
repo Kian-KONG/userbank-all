@@ -29,6 +29,7 @@ x-app: &app-base
     DATABASE_SSL: ${DATABASE_SSL:-false}
     DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
 
+    # JWKS/revoke use in-cluster Logto; JWT iss stays LOGTO_ISSUER (public).
     LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
     LOGTO_MANAGEMENT_ENDPOINT: ${LOGTO_MANAGEMENT_ENDPOINT:-http://logto:3001}
     LOGTO_MANAGEMENT_RESOURCE: ${LOGTO_MANAGEMENT_RESOURCE:-https://default.logto.app/api}
@@ -165,7 +166,8 @@ services:
       LLM_API_URL: ${LLM_API_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}
       LLM_MODEL: ${LLM_MODEL:-}
-      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.7-max}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen3.8-max}
       TABLES_DIR: ${TABLES_DIR:-/data/tables}
     volumes:
       - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro

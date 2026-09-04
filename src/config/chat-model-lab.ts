@@ -1,5 +1,5 @@
 import { env } from './env.js';
-import { isValidChatModel, resolveChatModel } from './chat-models.js';
+import { canonicalizeChatModel, isValidChatModel, resolveChatModel } from './chat-models.js';
 
 export interface ResolvedChatLlmConfig {
   model: string;
@@ -28,7 +28,9 @@ export function resolveChatLlmRequest(
   body: Record<string, unknown>,
   canAccessLab: boolean,
 ): ChatLlmResolveResult {
-  const requestedModel = typeof body.model === 'string' ? body.model.trim() : undefined;
+  const requestedModel = typeof body.model === 'string'
+    ? canonicalizeChatModel(body.model.trim())
+    : undefined;
   const requestedUrl = typeof body.llmApiUrl === 'string' ? body.llmApiUrl.trim() : '';
   const requestedKey = typeof body.llmApiKey === 'string' ? body.llmApiKey.trim() : '';
   const hasCustomEndpoint = Boolean(requestedUrl || requestedKey);

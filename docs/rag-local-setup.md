@@ -53,6 +53,8 @@ RAG_INTERNAL_SECRET=<same-as-rag-container>
 # EMBED_MODEL_HOST_PATH=./models
 # EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B-Q8_0.gguf
 # RERANKER_MODEL_PATH=/models/Qwen3-Reranker-0.6B.Q8_0.gguf
+# LLM_SQL_MODEL=qwen3.8-max
+# QWEN_VISION_MODEL=qwen3.8-max
 ```
 
 Deploy:

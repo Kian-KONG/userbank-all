@@ -98,6 +98,8 @@ services:
       HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       LLM_API_URL: ${LLM_API_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen3.8-max}
     volumes:
       - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro
     depends_on:

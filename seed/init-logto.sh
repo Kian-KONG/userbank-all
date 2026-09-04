@@ -331,6 +331,27 @@ else
   echo "    Warning: could not find Logto Management API role; assign it in Admin Console."
 fi
 
+echo "  - Disabling HIBP (pwned) password check..."
+UPDATED="$(run_psql_query "
+UPDATE sign_in_experiences
+SET password_policy = jsonb_set(
+  COALESCE(password_policy, '{}'::jsonb),
+  '{rejects,pwned}',
+  'false'::jsonb,
+  true
+)
+WHERE tenant_id IN ('default', 'admin')
+  AND COALESCE(password_policy #>> '{rejects,pwned}', 'true') <> 'false'
+RETURNING tenant_id;
+")"
+if [[ -n "${UPDATED:-}" ]]; then
+  echo "$UPDATED" | while read -r tenant; do
+    [[ -n "$tenant" ]] && echo "    Set rejects.pwned=false for tenant: $tenant"
+  done
+else
+  echo "    rejects.pwned already false (default + admin)."
+fi
+
 echo ""
 echo "── Configuration ────────────────────────────────────"
 echo ""

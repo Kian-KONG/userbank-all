@@ -8,6 +8,8 @@ services:
       args:
         NODE_IMAGE_REF: ${NODE_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/node:24.11.1-bookworm-slim}
         APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        GIT_SHA: ${APP_GIT_SHA:-${GIT_SHA:-unknown}}
+        BUILD_TIME: ${APP_BUILD_TIME:-${BUILD_TIME:-unknown}}
     image: ${APP_IMAGE_REF:-userbank/api:local}
 
   web:

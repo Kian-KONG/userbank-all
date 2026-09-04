@@ -146,6 +146,16 @@ if [[ "$REBUILD_IMAGES" == "1" && "$BUILD_FROM_SOURCE" == "1" ]]; then
   docker rmi "${APP_IMAGE_REF:-userbank/api:test}" "${WEB_IMAGE_REF:-userbank/web:test}" 2>/dev/null || true
 fi
 
+if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
+  if git rev-parse HEAD >/dev/null 2>&1; then
+    export APP_GIT_SHA="$(git rev-parse HEAD)"
+  else
+    export APP_GIT_SHA="unknown"
+  fi
+  export APP_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Build metadata: git=${APP_GIT_SHA} time=${APP_BUILD_TIME}"
+fi
+
 up_args=(-d --force-recreate)
 if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
   up_args+=(--build)

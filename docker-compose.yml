@@ -109,6 +109,10 @@ services:
       RERANKER_MODEL: ${RERANKER_MODEL:-qwen3-rerank}
       RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
       VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen3.8-max}
     volumes:
       - ${EMBED_MODEL_HOST_PATH:-../models}:/models:ro
     depends_on:

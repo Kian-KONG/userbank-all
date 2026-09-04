@@ -28,6 +28,8 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel(undefined), expectedDefault);
   assert.equal(resolveChatModel('not-a-model'), expectedDefault);
   assert.equal(resolveChatModel('qwen3.8-max'), 'qwen3.8-max');
+  assert.equal(resolveChatModel('qwen3.8-flash'), 'qwen3.8-flash');
+  assert.equal(resolveChatModel('qwen3.7-flash'), 'qwen3.8-flash');
 });
 
 test('isValidCustomLlmApiUrl accepts https and local http', () => {
@@ -41,6 +43,14 @@ test('resolveChatLlmRequest allows allowlisted models for non-lab orgs', () => {
   assert.equal(result.ok, true);
   if (result.ok) {
     assert.equal(result.config.model, 'qwen3.8-max');
+  }
+});
+
+test('resolveChatLlmRequest maps qwen3.7-flash to qwen3.8-flash', () => {
+  const result = resolveChatLlmRequest({ model: 'qwen3.7-flash' }, false);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.config.model, 'qwen3.8-flash');
   }
 });
 

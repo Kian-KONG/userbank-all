@@ -43,6 +43,7 @@
   "orgProfiles": {
     "local-dev": { "profile": "local-dev-default" },
     "36301gqrzxt4": { "pack": "default", "label": "Demo" },
+    "99lc4kxpv7e0": { "pack": "default", "label": "Production default" },
     "local-dev-eb": { "profile": "local-dev-eb" },
     "pqwpdg7esb4c": { "profile": "eb-trial" },
     "h1qqr3lc7om7": { "profile": "eb-test" },
@@ -53,6 +54,7 @@
   "orgPacks": {
     "local-dev": "default",
     "36301gqrzxt4": "default",
+    "99lc4kxpv7e0": "default",
     "local-dev-eb": "eb",
     "pqwpdg7esb4c": "eb",
     "h1qqr3lc7om7": "eb",
