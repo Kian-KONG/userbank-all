@@ -67,7 +67,7 @@ export async function changeOwnPassword(input: {
     if (!matches) {
       throw new PasswordChangeError('Current password is incorrect.', 400);
     }
-    const policy = await checkPasswordPolicy(newPassword);
+    const policy = await checkPasswordPolicy(newPassword, input.userId);
     if (!policy.ok) {
       throw new PasswordChangeError(policy.message, 400);
     }
@@ -106,7 +106,7 @@ export async function resetOrgMemberPassword(input: {
     if (!belongs) {
       throw new PasswordChangeError('That user is not in this organization.', 404);
     }
-    const policy = await checkPasswordPolicy(newPassword);
+    const policy = await checkPasswordPolicy(newPassword, input.targetUserId);
     if (!policy.ok) {
       throw new PasswordChangeError(policy.message, 400);
     }

@@ -1,4 +1,5 @@
 import { env } from '../../config/env.js';
+import { formatLogtoErrorBody } from './password-policy-message.js';
 
 export class LogtoManagementError extends Error {
   constructor(
@@ -43,21 +44,20 @@ function sanitizeLogtoMessage(raw: string): string {
   return trimmed.length > 180 ? `${trimmed.slice(0, 177)}...` : trimmed;
 }
 
-async function parseErrorMessage(response: Response): Promise<string> {
-  const text = await response.text().catch(() => '');
-  if (!text) return `Logto request failed (${response.status})`;
+function parseLogtoErrorText(text: string, status: number): string {
+  if (!text) return `Logto request failed (${status})`;
   try {
-    const parsed = JSON.parse(text) as Record<string, unknown>;
-    for (const key of ['message', 'error', 'error_description']) {
-      const value = parsed[key];
-      if (typeof value === 'string' && value.trim()) {
-        return sanitizeLogtoMessage(value);
-      }
-    }
+    const formatted = formatLogtoErrorBody(JSON.parse(text) as unknown);
+    if (formatted) return formatted;
   } catch {
     // Use raw text below.
   }
   return sanitizeLogtoMessage(text);
+}
+
+async function parseErrorMessage(response: Response): Promise<string> {
+  const text = await response.text().catch(() => '');
+  return parseLogtoErrorText(text, response.status);
 }
 
 async function getAccessToken(): Promise<string> {
@@ -129,10 +129,13 @@ export async function verifyUserPassword(userId: string, password: string): Prom
   throw new LogtoManagementError(await parseErrorMessage(response), response.status >= 500 ? 502 : 400);
 }
 
-export async function checkPasswordPolicy(password: string): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function checkPasswordPolicy(
+  password: string,
+  userId?: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const response = await managementFetch('/api/sign-in-exp/default/check-password', {
     method: 'POST',
-    body: JSON.stringify({ password }),
+    body: JSON.stringify(userId ? { password, userId } : { password }),
   });
   if (response.ok || response.status === 204) return { ok: true };
   // Logto 1.29 may not expose this route; do not block password updates.
