@@ -42,6 +42,7 @@ export interface ConversationMessage {
   content: string;
   personaId?: string | null;
   citations?: Citation[] | null;
+  evidence?: RagEvidence;
   createdAt: string;
 }
 

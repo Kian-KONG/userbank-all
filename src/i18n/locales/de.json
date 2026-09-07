@@ -143,6 +143,7 @@
     "sources": "Quellen",
     "openSource": "Quelle öffnen",
     "sourceEmpty": "Diese Quelle hat keine Vorschau.",
+    "sourceScore": "Relevanz {{score}}",
     "evidence": {
       "grounded": "Belege aus der Wissensbasis",
       "low_evidence": "Nur dünne Belege",
@@ -178,12 +179,11 @@
       "groupInterview": "Gruppeninterview"
     },
     "personaPanel": {
-      "personaDescription": "Persona-Beschreibung",
-      "highlightTags": "Highlight Tags"
+      "personaDescription": "Persona-Beschreibung"
     },
     "theyKnow": {
       "title": "Sie wissen",
-      "caption": "Diese Organisationsdateien werden verwendet, wenn du mit dieser Persona chattest.",
+      "caption": "Organisationswissen für diesen Workspace, genutzt bei der Suche — nicht die privaten Dateien dieser Persona.",
       "empty": "Noch keine Organisationsdateien indexiert.",
       "mock1": "Branchentrends und Wettbewerbslandschaft",
       "mock2": "Kundenbedürfnisse in der Unternehmensmobilität"

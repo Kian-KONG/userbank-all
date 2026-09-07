@@ -118,14 +118,24 @@ export function SourcePreviewPanel({ citations, activeKey, onSelect, onClose }: 
             </a>
           )}
           <div className="mt-3 flex flex-col gap-3">
-            {active.items.map((item, i) => (
-              <p
-                key={item.id || `${active.key}-${i}`}
-                className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground"
-              >
-                {item.snippet || t('chat.sourceEmpty')}
-              </p>
-            ))}
+            {active.items.map((item, i) => {
+              const score =
+                typeof item.score === 'number' && Number.isFinite(item.score)
+                  ? item.score.toFixed(2)
+                  : null;
+              return (
+                <div key={item.id || `${active.key}-${i}`}>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                    {item.snippet || t('chat.sourceEmpty')}
+                  </p>
+                  {score && (
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground/80">
+                      {t('chat.sourceScore', { score })}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </aside>

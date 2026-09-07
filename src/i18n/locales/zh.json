@@ -143,6 +143,7 @@
     "sources": "来源",
     "openSource": "打开原文",
     "sourceEmpty": "这条来源没有可预览的内容。",
+    "sourceScore": "相关度 {{score}}",
     "evidence": {
       "grounded": "有检索证据",
       "low_evidence": "检索证据偏少",
@@ -178,12 +179,11 @@
       "groupInterview": "群组访谈"
     },
     "personaPanel": {
-      "personaDescription": "人物描述",
-      "highlightTags": "Highlight Tags"
+      "personaDescription": "人物描述"
     },
     "theyKnow": {
       "title": "他们了解",
-      "caption": "聊天时会使用这些组织知识文件。",
+      "caption": "本工作空间检索所用的组织知识文件，并非该人物的私有资料。",
       "empty": "暂无已索引的组织知识文件。",
       "mock1": "行业趋势与竞争格局",
       "mock2": "企业出行领域的客户痛点"

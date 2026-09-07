@@ -143,6 +143,7 @@
     "sources": "Sources",
     "openSource": "Open source",
     "sourceEmpty": "This source has no preview content.",
+    "sourceScore": "Relevance {{score}}",
     "evidence": {
       "grounded": "Retrieved evidence",
       "low_evidence": "Thin retrieved evidence",
@@ -178,12 +179,11 @@
       "groupInterview": "Group interview"
     },
     "personaPanel": {
-      "personaDescription": "Persona Description",
-      "highlightTags": "Highlight Tags"
+      "personaDescription": "Persona Description"
     },
     "theyKnow": {
       "title": "They Know",
-      "caption": "These organization files are used when you chat with this persona.",
+      "caption": "Organization knowledge files used in retrieval for this workspace — not this persona’s private files.",
       "empty": "No organization files indexed yet.",
       "mock1": "Industry trends and competitive landscape",
       "mock2": "Customer pain points in enterprise mobility"
