@@ -11,8 +11,8 @@ VECTOR_DIM = 1024
 FAKE_VECTOR = [0.1] * VECTOR_DIM
 
 
-def _hit(chunk_id: str, score: float, text: str = "hello world") -> dict:
-    return {
+def _hit(chunk_id: str, score: float, text: str = "hello world", **extra) -> dict:
+    row = {
         "chunk_id": chunk_id,
         "document_id": "doc-1",
         "page_number": 1,
@@ -21,6 +21,8 @@ def _hit(chunk_id: str, score: float, text: str = "hello world") -> dict:
         "score": score,
         "metadata": {},
     }
+    row.update(extra)
+    return row
 
 
 @pytest.fixture
@@ -30,7 +32,7 @@ def settings():
         search_rerank_enabled=True,
         search_rerank_top_k=3,
         search_score_threshold=0.3,
-        search_rerank_score_threshold=0.0,
+        search_rerank_score_threshold=0.3,
     )
 
 
@@ -51,8 +53,32 @@ def mock_deps():
 
 def test_classify_evidence_labels():
     assert classify_evidence([]) == "abstain"
-    assert classify_evidence([_hit("c1", 0.9)]) == "low_evidence"
-    assert classify_evidence([_hit("c1", 0.9), _hit("c2", 0.8)]) == "grounded"
+    assert classify_evidence([_hit("c1", 0.9, reranked=True)]) == "low_evidence"
+    assert classify_evidence(
+        [
+            _hit("c1", 0.35, reranked=True),
+            _hit("c2", 0.32, reranked=True),
+        ]
+    ) == "low_evidence"
+    assert classify_evidence(
+        [
+            _hit("c1", 0.81, reranked=True),
+            _hit("c2", 0.72, reranked=True),
+        ]
+    ) == "grounded"
+    # RRF score must not count as quality.
+    assert classify_evidence(
+        [
+            _hit("c1", 0.9, score_kind="rrf"),
+            _hit("c2", 0.8, score_kind="rrf"),
+        ]
+    ) == "low_evidence"
+    assert classify_evidence(
+        [
+            _hit("c1", 0.04, dense_score=0.81, score_kind="rrf"),
+            _hit("c2", 0.03, dense_score=0.72, score_kind="rrf"),
+        ]
+    ) == "grounded"
 
 
 @pytest.mark.asyncio
@@ -102,8 +128,9 @@ async def test_dense_threshold_drops_low_cosine_hybrid_hits(settings, mock_deps)
 
 
 @pytest.mark.asyncio
-async def test_bm25_only_hits_survive_without_dense_score(settings, mock_deps):
+async def test_bm25_only_hits_survive_when_rerank_accepts(settings, mock_deps):
     qdrant, embedding, reranker = mock_deps
+    reranker.rerank = AsyncMock(return_value=[{"index": 0, "relevance_score": 0.85}])
     qdrant.hybrid_search.return_value = [_hit("lexical", 0.04)]
     qdrant.search.return_value = [_hit("unrelated", 0.9)]
 
@@ -118,10 +145,31 @@ async def test_bm25_only_hits_survive_without_dense_score(settings, mock_deps):
 
     assert [row["chunk_id"] for row in results] == ["lexical"]
     assert results[0]["dense_score"] is None
+    assert results[0]["score"] == 0.85
+    assert results[0]["reranked"] is True
 
 
 @pytest.mark.asyncio
-async def test_rerank_threshold_stays_off_at_zero(settings, mock_deps):
+async def test_bm25_only_hits_dropped_when_rerank_fails(settings, mock_deps):
+    qdrant, embedding, reranker = mock_deps
+    qdrant.hybrid_search.return_value = [_hit("lexical", 0.04), _hit("dense", 0.2)]
+    qdrant.search.return_value = [_hit("dense", 0.8)]
+
+    results = await hybrid_search(
+        "hello",
+        "g1",
+        settings,
+        qdrant,
+        embedding,
+        reranker,
+    )
+
+    assert [row["chunk_id"] for row in results] == ["dense"]
+    assert results[0]["dense_score"] == 0.8
+
+
+@pytest.mark.asyncio
+async def test_rerank_default_threshold_drops_low_relevance(settings, mock_deps):
     qdrant, embedding, reranker = mock_deps
     reranker.rerank = AsyncMock(
         return_value=[
@@ -141,7 +189,8 @@ async def test_rerank_threshold_stays_off_at_zero(settings, mock_deps):
         reranker,
     )
 
-    assert [row["chunk_id"] for row in results] == ["b", "a"]
+    assert [row["chunk_id"] for row in results] == ["b"]
+    assert results[0]["score"] == 0.91
     assert results[0]["score_kind"] == "rerank"
     assert results[0]["reranked"] is True
 

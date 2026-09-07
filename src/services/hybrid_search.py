@@ -33,16 +33,25 @@ def _apply_dense_threshold(results: list[dict], threshold: float) -> list[dict]:
     kept: list[dict] = []
     for row in results:
         dense = row.get("dense_score")
-        # BM25-only hits have no dense_score; keep lexical matches.
+        # BM25-only hits have no dense_score; keep them as rerank candidates.
         if dense is None or dense >= threshold:
             kept.append(row)
     return kept
 
 
+def _drop_unvalidated_lexical(results: list[dict]) -> list[dict]:
+    """Drop BM25-only hits that cannot be validated without a rerank score."""
+    return [row for row in results if row.get("dense_score") is not None]
+
+
 def _apply_rerank_threshold(results: list[dict], threshold: float) -> list[dict]:
     if threshold <= 0:
         return results
-    return [row for row in results if row.get("score", 0) >= threshold]
+    return [
+        row
+        for row in results
+        if row.get("reranked") and (row.get("score") or 0) >= threshold
+    ]
 
 
 async def hybrid_search(
@@ -124,10 +133,14 @@ async def hybrid_search(
                 results.sort(key=lambda r: r["score"], reverse=True)
                 results = results[: settings.search_rerank_top_k]
                 results = _apply_rerank_threshold(results, rerank_threshold)
+            else:
+                results = _drop_unvalidated_lexical(results)
         except Exception as exc:
             logger.warning("Rerank failed, returning Qdrant-ranked results: %s", exc)
+            results = _drop_unvalidated_lexical(results)
 
     if not do_rerank:
+        results = _drop_unvalidated_lexical(results)
         results = results[:final_top_k]
     elif len(results) > final_top_k:
         results = results[:final_top_k]

@@ -48,10 +48,11 @@ class Settings(BaseSettings):
     search_top_k: int = 10
     search_rerank_enabled: bool = True
     search_rerank_top_k: int = 5
-    # Cosine floor applied to dense_score (hybrid keeps BM25-only hits with no dense_score).
+    # Cosine floor on dense_score. BM25-only (no dense_score) stays as rerank
+    # candidates, then is dropped if rerank fails or is disabled.
     search_score_threshold: float = 0.3
-    # Rerank 0–1 floor. Default 0 = off until Bosch qwen3-rerank scores are calibrated.
-    search_rerank_score_threshold: float = 0.0
+    # Rerank 0–1 floor. Qwen3 0.0–0.3 = low relevance; filter those out.
+    search_rerank_score_threshold: float = 0.3
 
     host: str = "0.0.0.0"
     port: int = 8760

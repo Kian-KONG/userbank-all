@@ -40,8 +40,8 @@ Local Voodisss GGUF is fallback only when `RERANKER_API_URL` or the API key is e
 | `RERANKER_API_URL` | `https://aigc.bosch.com.cn/llmservice/api/v1/rerank` | Used when URL + key are both set. |
 | `RERANKER_API_KEY` | empty | Falls back to `LLM_API_KEY` / `EMBEDDING_API_KEY`. |
 | `RERANKER_MODEL` | `qwen3-rerank` | Bosch model id (not the GGUF `:0.6b` name). |
-| `SEARCH_SCORE_THRESHOLD` | `0.3` | Cosine floor on `dense_score`. BM25-only hits are kept. |
-| `SEARCH_RERANK_SCORE_THRESHOLD` | `0` | Rerank 0–1 floor. Keep 0 until API scores are calibrated. |
+| `SEARCH_SCORE_THRESHOLD` | `0.3` | Cosine floor on `dense_score`. BM25-only hits stay as rerank candidates, then drop if rerank fails. |
+| `SEARCH_RERANK_SCORE_THRESHOLD` | `0.3` | Rerank 0–1 floor. Qwen3 0.0–0.3 = low relevance; those hits are dropped. |
 
 ## Main endpoints
 
