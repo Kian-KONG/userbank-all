@@ -1,7 +1,7 @@
 import { completeJson as defaultCompleteJson } from './llm.client.js';
 import type { ChatMessage, LLMJsonOptions, LLMMessage, LLMResponse } from './types.js';
 import type { RagChunk, RagRetrieveResult } from '../rag/rag.client.js';
-import type { RagEvidence } from './rag-grounding.js';
+import { evidenceFromChunks, type RagEvidence } from './rag-grounding.js';
 
 const RRF_K = 60;
 const HISTORY_LIMIT = 6;
@@ -12,15 +12,24 @@ const MIN_STANDALONE_QUERY_CHARS = 16;
 const CHIT_CHAT = /^(hi|hello|hey|thanks|thank you|ok|okay|你好|您好|哈喽|谢谢|多谢|好的|嗯+)[\s!！。.?？]*$/i;
 const DEIXIS = /这|那|它|他|她|上面|刚才|这个|那个|这些|那些|\bthis\b|\bthat\b|\bthose\b|\bit\b|\bsame\b/i;
 
-const REWRITE_PROMPT = [
-  'You rewrite the latest user message into a standalone knowledge-base search query.',
-  'Resolve pronouns and ellipsis using only the provided conversation turns.',
-  'Do not add brands, markets, numbers, or facts that are not in the latest message or those turns.',
-  'If the latest message is a greeting, thanks, or small talk with no knowledge question, set retrieve=false.',
-  'If the latest message is already a complete search query, copy it into query.',
-  'paraphrases: up to 2 alternative phrasings of the same query; empty if retrieve=false. Do not invent new facets.',
-  'Return JSON only: {"retrieve":true,"query":"...","paraphrases":["..."]}',
-].join(' ');
+export function buildRewritePrompt(multiQueryEnabled: boolean): string {
+  const lines = [
+    'You rewrite the latest user message into a standalone knowledge-base search query.',
+    'Resolve pronouns and ellipsis using only the provided conversation turns.',
+    'Do not add brands, markets, numbers, or facts that are not in the latest message or those turns.',
+    'If the latest message is a greeting, thanks, or small talk with no knowledge question, set retrieve=false.',
+    'If the latest message is already a complete search query, copy it into query.',
+  ];
+  if (multiQueryEnabled) {
+    lines.push(
+      'paraphrases: up to 2 alternative phrasings of the same query; empty if retrieve=false. Do not invent new facets.',
+      'Return JSON only: {"retrieve":true,"query":"...","paraphrases":["..."]}',
+    );
+  } else {
+    lines.push('Return JSON only: {"retrieve":true,"query":"..."}');
+  }
+  return lines.join(' ');
+}
 
 export type RewriteSource = 'original' | 'rewrite' | 'skip' | 'chit_chat';
 
@@ -146,10 +155,9 @@ function chunkKey(chunk: RagChunk): string {
   return `${chunk.documentId}:${prefix}`;
 }
 
-function evidenceFromCount(count: number): RagEvidence {
-  if (count <= 0) return 'abstain';
-  if (count === 1) return 'low_evidence';
-  return 'grounded';
+function mergeEvidence(_results: RagRetrieveResult[], chunks: RagChunk[]): RagEvidence {
+  if (chunks.length === 0) return 'abstain';
+  return evidenceFromChunks(chunks);
 }
 
 function toCitations(chunks: RagChunk[]): RagRetrieveResult['citations'] {
@@ -187,7 +195,7 @@ export function mergeRetrieveResults(results: RagRetrieveResult[], topK: number)
   return {
     chunks,
     citations: toCitations(chunks),
-    evidence: evidenceFromCount(chunks.length),
+    evidence: mergeEvidence(results, chunks),
     reranked,
   };
 }
@@ -226,6 +234,7 @@ export async function planRetrievalQuery(input: {
   question: string;
   messages: ChatMessage[];
   rewriteEnabled: boolean;
+  multiQueryEnabled?: boolean;
   completeJson?: RewriteCompleter;
 }): Promise<RewriteDecision> {
   const question = input.question.trim();
@@ -245,7 +254,7 @@ export async function planRetrievalQuery(input: {
   const completeJson = input.completeJson ?? defaultCompleteJson;
   try {
     const data = await completeJson([
-      { role: 'system', content: REWRITE_PROMPT },
+      { role: 'system', content: buildRewritePrompt(Boolean(input.multiQueryEnabled)) },
       {
         role: 'user',
         content: `Conversation turns:\n${formatHistory(history)}\n\nLatest user message:\n${question}`,

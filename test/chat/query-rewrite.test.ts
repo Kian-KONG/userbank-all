@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { ChatMessage } from '../../src/modules/chat/types.js';
 import type { RagRetrieveResult } from '../../src/modules/rag/rag.client.js';
 import {
+  buildRewritePrompt,
   canSkipRewriteLlm,
   extractRewriteHistory,
   isChitChat,
@@ -114,13 +115,18 @@ describe('uniqueRetrieveQueries', () => {
   });
 });
 
-function hit(id: string, score: number, text = id): RagRetrieveResult['chunks'][number] {
+function hit(
+  id: string,
+  score: number,
+  extra: Partial<RagRetrieveResult['chunks'][number]> = {},
+): RagRetrieveResult['chunks'][number] {
   return {
     chunkId: id,
     documentId: `doc-${id}`,
     pageNumber: 1,
-    text,
+    text: extra.text ?? id,
     score,
+    ...extra,
   };
 }
 
@@ -152,6 +158,26 @@ describe('mergeRetrieveResults', () => {
     const one = retrieveResult([hit('a', 0.4), hit('b', 0.3), hit('c', 0.2)]);
     const merged = mergeRetrieveResults([one], 2);
     assert.deepEqual(merged.chunks.map((chunk) => chunk.chunkId), ['a', 'b']);
+    assert.equal(merged.evidence, 'low_evidence');
+  });
+
+  it('recomputes score-aware evidence when merging multiple results', () => {
+    const a = retrieveResult([
+      hit('a', 0.9, { denseScore: 0.4, scoreKind: 'rrf' }),
+      hit('b', 0.8, { denseScore: 0.3, scoreKind: 'rrf' }),
+    ], 'grounded');
+    const b = retrieveResult([
+      hit('c', 0.7, { denseScore: 0.2, scoreKind: 'rrf' }),
+    ], 'low_evidence');
+    const merged = mergeRetrieveResults([a, b], 3);
+    assert.equal(merged.evidence, 'low_evidence');
+  });
+
+  it('does not keep sidecar grounded when the merged result has no chunks', () => {
+    const empty = retrieveResult([], 'grounded');
+    const merged = mergeRetrieveResults([empty], 5);
+    assert.equal(merged.chunks.length, 0);
+    assert.equal(merged.evidence, 'abstain');
   });
 });
 
@@ -253,5 +279,55 @@ describe('planRetrievalQuery', () => {
     assert.equal(plan.retrieve, true);
     assert.equal(plan.query, '那这个呢');
     assert.equal(plan.source, 'original');
+  });
+
+  it('does not ask the rewrite LLM for paraphrases when multi-query is off', async () => {
+    let system = '';
+    await planRetrievalQuery({
+      question: '那这个呢',
+      messages: [
+        { role: 'user', content: 'Bosch 2024 NPS' },
+        { role: 'assistant', content: 'NPS was 42' },
+        { role: 'user', content: '那这个呢' },
+      ],
+      rewriteEnabled: true,
+      multiQueryEnabled: false,
+      completeJson: async (messages) => {
+        system = String(messages.find((m) => m.role === 'system')?.content ?? '');
+        return {
+          choices: [{
+            message: { content: '{"retrieve":true,"query":"Bosch 2024 NPS"}' },
+            finish_reason: 'stop',
+          }],
+        };
+      },
+    });
+    assert.doesNotMatch(system, /paraphrases/);
+    assert.equal(system.includes(buildRewritePrompt(false)), true);
+  });
+
+  it('asks for paraphrases only when multi-query is on', async () => {
+    let system = '';
+    await planRetrievalQuery({
+      question: '那这个呢',
+      messages: [
+        { role: 'user', content: 'Bosch 2024 NPS' },
+        { role: 'assistant', content: 'NPS was 42' },
+        { role: 'user', content: '那这个呢' },
+      ],
+      rewriteEnabled: true,
+      multiQueryEnabled: true,
+      completeJson: async (messages) => {
+        system = String(messages.find((m) => m.role === 'system')?.content ?? '');
+        return {
+          choices: [{
+            message: { content: '{"retrieve":true,"query":"Bosch 2024 NPS","paraphrases":["2024 Bosch NPS"]}' },
+            finish_reason: 'stop',
+          }],
+        };
+      },
+    });
+    assert.match(system, /paraphrases/);
+    assert.equal(system.includes(buildRewritePrompt(true)), true);
   });
 });

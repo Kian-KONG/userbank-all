@@ -57,7 +57,7 @@ RAG_INTERNAL_SECRET=<same-as-rag-container>
 # EMBED_MODEL_PATH=/models/Qwen3-Embedding-0.6B-Q8_0.gguf
 # RERANKER_MODEL_PATH=/models/Qwen3-Reranker-0.6B.Q8_0.gguf
 # SEARCH_SCORE_THRESHOLD=0.3
-# SEARCH_RERANK_SCORE_THRESHOLD=0
+# SEARCH_RERANK_SCORE_THRESHOLD=0.3
 # RAG_QUERY_REWRITE_ENABLED=true
 # RAG_MULTI_QUERY_ENABLED=false
 # LLM_SQL_MODEL=qwen3.8-max
@@ -82,4 +82,4 @@ curl -fsS http://127.0.0.1:8760/health/ready
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-`health/ready` is `degraded` if Qdrant, embedding, or rerank fail. Production/UAT rerank uses Bosch `qwen3-rerank` (`RERANKER_API_URL` + `LLM_API_KEY`). Local GGUF is only the fallback when the API key is empty. Leave `SEARCH_RERANK_SCORE_THRESHOLD=0` until API scores are calibrated.
+`health/ready` is `degraded` if Qdrant, embedding, or rerank fail. Production/UAT rerank uses Bosch `qwen3-rerank` (`RERANKER_API_URL` + `LLM_API_KEY`). Local GGUF is only the fallback when the API key is empty. Default `SEARCH_RERANK_SCORE_THRESHOLD` is `0.3`.

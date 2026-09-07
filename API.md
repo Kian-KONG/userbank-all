@@ -253,11 +253,11 @@ data: [DONE]
 
 | Value | Meaning |
 |-------|---------|
-| `grounded` | Two or more passages (or a survey table) survived the score gate |
-| `low_evidence` | A single surviving passage |
-| `abstain` | Empty retrieve, cosine floor dropped all dense hits, or retrieve failed. The model is instructed to say it does not know rather than invent document facts. |
+| `grounded` | ≥2 passages with max quality score ≥ 0.5, or a survey table that has rows |
+| `low_evidence` | 1 surviving passage, or ≥2 with max quality score < 0.5 |
+| `abstain` | Empty retrieve, cosine floor dropped all dense hits, or retrieve failed. The model is instructed to say it does not know rather than invent document facts. Empty survey tables do not count as grounded. |
 
-Rerank score threshold (`SEARCH_RERANK_SCORE_THRESHOLD`) stays at `0` until scores are calibrated. Cosine floor is `SEARCH_SCORE_THRESHOLD` (default `0.3`) on `dense_score`.
+Rerank score threshold (`SEARCH_RERANK_SCORE_THRESHOLD`) defaults to `0.3`. Cosine floor is `SEARCH_SCORE_THRESHOLD` (default `0.3`) on `dense_score`. Quality score is rerank `score` when reranked, otherwise `dense_score` (RRF is ignored).
 
 Error event:
 ```

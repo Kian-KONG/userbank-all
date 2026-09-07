@@ -2,14 +2,24 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyRagEvidence,
+  evidenceFromChunks,
   knowledgePromptForEvidence,
   KNOWLEDGE_GROUNDING_PROMPT,
 } from '../../src/modules/chat/rag-grounding.js';
 import { formatRAGSection } from '../../src/modules/chat/context-builder.js';
 
 describe('classifyRagEvidence', () => {
-  it('uses survey table as grounded even without chunks', () => {
+  it('uses a survey table with rows as grounded even without chunks', () => {
     assert.equal(classifyRagEvidence({ chunkCount: 0, hasSurveyTable: true }), 'grounded');
+  });
+
+  it('does not treat an empty survey table as grounded', () => {
+    assert.equal(classifyRagEvidence({ chunkCount: 0, hasSurveyTable: false }), 'abstain');
+    assert.equal(classifyRagEvidence({
+      chunkCount: 1,
+      hasSurveyTable: false,
+      chunks: [{ score: 0.9, denseScore: 0.9 }],
+    }), 'low_evidence');
   });
 
   it('empty retrieve is abstain even if sidecar label is missing', () => {
@@ -19,26 +29,70 @@ describe('classifyRagEvidence', () => {
     }), 'abstain');
   });
 
-  it('keeps sidecar low_evidence / grounded when chunks exist', () => {
+  it('classifies from chunk scores instead of a stale sidecar label', () => {
     assert.equal(classifyRagEvidence({
       chunkCount: 3,
       retrieveEvidence: 'low_evidence',
-    }), 'low_evidence');
+      chunks: [
+        { score: 0.9, reranked: true },
+        { score: 0.8, reranked: true },
+        { score: 0.7, reranked: true },
+      ],
+    }), 'grounded');
   });
 
-  it('falls back to chunk count', () => {
+  it('falls back to score-aware labels', () => {
     assert.equal(classifyRagEvidence({ chunkCount: 0 }), 'abstain');
-    assert.equal(classifyRagEvidence({ chunkCount: 1 }), 'low_evidence');
-    assert.equal(classifyRagEvidence({ chunkCount: 2 }), 'grounded');
+    assert.equal(classifyRagEvidence({
+      chunkCount: 1,
+      chunks: [{ score: 0.9, denseScore: 0.9 }],
+    }), 'low_evidence');
+    assert.equal(classifyRagEvidence({
+      chunkCount: 2,
+      chunks: [
+        { score: 0.9, denseScore: 0.4 },
+        { score: 0.8, denseScore: 0.3 },
+      ],
+    }), 'low_evidence');
+    assert.equal(classifyRagEvidence({
+      chunkCount: 2,
+      chunks: [
+        { score: 0.9, denseScore: 0.6 },
+        { score: 0.8, denseScore: 0.4 },
+      ],
+    }), 'grounded');
+    assert.equal(classifyRagEvidence({ chunkCount: 2 }), 'low_evidence');
+  });
+});
+
+describe('evidenceFromChunks', () => {
+  it('uses rerank score when reranked and ignores RRF', () => {
+    assert.equal(evidenceFromChunks([
+      { score: 0.9, scoreKind: 'rrf', denseScore: 0.2 },
+      { score: 0.8, scoreKind: 'rrf', denseScore: 0.1 },
+    ]), 'low_evidence');
+    assert.equal(evidenceFromChunks([
+      { score: 0.62, reranked: true, denseScore: 0.2 },
+      { score: 0.41, scoreKind: 'rerank', denseScore: 0.1 },
+    ]), 'grounded');
   });
 });
 
 describe('knowledgePromptForEvidence', () => {
-  it('always forbids inventing document facts', () => {
+  it('always forbids inventing document facts and numbers', () => {
     const prompt = knowledgePromptForEvidence('abstain');
     assert.match(prompt, /say you do not know/i);
     assert.match(prompt, /Do not invent/);
+    assert.match(prompt, /persona_knowledge/);
+    assert.match(prompt, /verbatim/);
+    assert.match(prompt, /percentage|price|date|sample size/i);
     assert.equal(prompt.includes(KNOWLEDGE_GROUNDING_PROMPT), true);
+  });
+
+  it('abstain extra withholds facts when persona_knowledge is empty', () => {
+    const prompt = knowledgePromptForEvidence('abstain');
+    assert.match(prompt, /no knowledge_base hits/i);
+    assert.match(prompt, /persona_knowledge.*> is also empty/i);
   });
 });
 

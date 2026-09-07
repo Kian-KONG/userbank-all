@@ -37,6 +37,7 @@ export interface MessageRow {
   content: string;
   personaId?: string | null;
   citations?: ChatCitation[] | null;
+  evidence?: string | null;
   createdAt: string;
 }
 
@@ -188,6 +189,7 @@ export async function saveMessage(
   content: string,
   citations?: ChatCitation[],
   personaId?: string | null,
+  evidence?: string | null,
 ): Promise<MessageRow> {
   const row: MessageRow = {
     id: randomUUID(),
@@ -196,6 +198,7 @@ export async function saveMessage(
     content,
     personaId: personaId ?? null,
     citations: citations && citations.length > 0 ? citations : null,
+    evidence: evidence ?? null,
     createdAt: new Date().toISOString(),
   };
   await db.insert(messages).values(row as any);

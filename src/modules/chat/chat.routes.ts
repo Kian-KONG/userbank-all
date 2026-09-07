@@ -223,7 +223,7 @@ async function handleChat(
           await saveMessage(conv.id, 'user', userContent);
           for (const r of results) {
             if (r.fullText.trim()) {
-              await saveMessage(conv.id, 'assistant', r.fullText, r.citations as any, r.personaId);
+              await saveMessage(conv.id, 'assistant', r.fullText, r.citations as any, r.personaId, r.evidence);
               runSkill('memory-extractor', {
                 conversationId: conv.id,
                 userMessage: userContent,

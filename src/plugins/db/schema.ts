@@ -88,6 +88,7 @@ export const messages = pgTable('messages', {
   content: text('content').notNull(),
   personaId: text('persona_id'),
   citations: jsonb('citations'),
+  evidence: text('evidence'),
   createdAt: text('created_at').notNull(),
 });
 

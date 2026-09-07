@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { env } from '../../config/env.js';
+import { evidenceFromChunks } from '../chat/rag-grounding.js';
 
 const TIMEOUT_RETRIEVE_MS = 60_000;
 const TIMEOUT_READY_MS = 10_000;
@@ -154,9 +155,7 @@ export async function ragRetrieve(input: RagRetrieveInput): Promise<RagRetrieveR
       snippet: chunk.text.slice(0, 200),
       score: chunk.score,
     })),
-    evidence: parseEvidence(data.evidence) ?? (ragChunks.length === 0
-      ? 'abstain'
-      : ragChunks.length === 1 ? 'low_evidence' : 'grounded'),
+    evidence: parseEvidence(data.evidence) ?? evidenceFromChunks(ragChunks),
     reranked: Boolean(data.reranked),
   };
 }

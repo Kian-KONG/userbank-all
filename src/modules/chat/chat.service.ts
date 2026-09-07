@@ -128,8 +128,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 2. Optional remote RAG via userbank-rag (softFail — never block chat)
   let ragChunks: string[] | undefined;
+  let retrievedChunks: RagChunk[] = [];
   let citations: ChatCitation[] = [];
   let surveyTable: string | undefined;
+  let hasSurveyTable = false;
   let evidence: RagEvidence | undefined;
   const ragConfigured = isRagServiceConfigured();
 
@@ -140,10 +142,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         question,
         messages: newMessages,
         rewriteEnabled: env.RAG_QUERY_REWRITE_ENABLED,
+        multiQueryEnabled: env.RAG_MULTI_QUERY_ENABLED,
       });
       if (plan.retrieve) {
-        const result = await retrieveWithQueries(plan, groupId, 8);
+        const result = await retrieveWithQueries(plan, groupId, 5);
         retrieveEvidence = result.evidence;
+        retrievedChunks = result.chunks;
         if (result.chunks.length > 0) {
           ragChunks = result.chunks.map((c) => c.text);
           citations = result.citations.map((c) => ({
@@ -163,6 +167,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
                 documentIds: documentIds.length > 0 ? documentIds : undefined,
                 questions,
               });
+              hasSurveyTable = table.rowCount > 0
+                || (table.columns.length > 0 && table.rows.length > 0);
               surveyTable = formatSurveyTable(table);
               if (table.sql) {
                 citations.push({
@@ -183,9 +189,10 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     }
 
     evidence = classifyRagEvidence({
-      chunkCount: ragChunks?.length ?? 0,
-      hasSurveyTable: Boolean(surveyTable),
+      chunkCount: retrievedChunks.length,
+      hasSurveyTable,
       retrieveEvidence,
+      chunks: retrievedChunks,
     });
     if (evidence === 'abstain') {
       ragChunks = undefined;
@@ -219,7 +226,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
   const grounding = evidence ? `${knowledgePromptForEvidence(evidence)}\n\n` : '';
-  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, and <conversation_history> as needed. Numbers in <survey_table> are authoritative; do not invent percentages.\n\n${ctx.formatted}`;
+  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, <persona_knowledge>, and <conversation_history> as needed. Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, or <persona_knowledge>; do not invent numbers.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }
@@ -246,7 +253,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     };
   }
 
-  const result = wrapStreamWithMemory(llmResult, conversationId, question, citations, personaId);
+  const result = wrapStreamWithMemory(llmResult, conversationId, question, citations, personaId, evidence);
 
   return {
     stream: result.stream,
@@ -263,6 +270,7 @@ function wrapStreamWithMemory(
   userQuestion: string,
   citations: ChatCitation[],
   personaId?: string,
+  evidence?: RagEvidence,
 ): LLMStreamResult {
   let fullResponse = '';
   const originalStream = llmResult.stream;
@@ -275,7 +283,7 @@ function wrapStreamWithMemory(
           const { done, value } = await reader.read();
           if (done) {
             if (fullResponse) {
-              await saveMessage(conversationId, 'assistant', fullResponse, citations, personaId);
+              await saveMessage(conversationId, 'assistant', fullResponse, citations, personaId, evidence);
               runSkill('memory-extractor', {
                 conversationId,
                 userMessage: userQuestion,

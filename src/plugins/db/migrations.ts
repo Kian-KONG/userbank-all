@@ -205,6 +205,7 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'single'`,
     `ALTER TABLE conversations ADD COLUMN IF NOT EXISTS style_id TEXT`,
     `ALTER TABLE messages ADD COLUMN IF NOT EXISTS persona_id TEXT`,
+    `ALTER TABLE messages ADD COLUMN IF NOT EXISTS evidence TEXT`,
     `CREATE TABLE IF NOT EXISTS conversation_personas (
       conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
       persona_id TEXT NOT NULL REFERENCES personas(id),
