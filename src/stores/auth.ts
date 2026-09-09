@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
+import { clearLogtoSignInSession, logtoConfig } from '@/features/auth/logto-config';
 import { runSignOutFn } from './run-sign-out-fn';
 
 export interface UserProfile {
@@ -62,6 +63,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (token) {
       void revokeBackendToken(token);
     }
+    clearLogtoSignInSession(logtoConfig.appId);
     runSignOutFn(signOutFn);
   },
 }));
