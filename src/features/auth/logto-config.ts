@@ -19,8 +19,8 @@ export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
   scopes: [UserScope.Email, UserScope.Organizations],
-  // Empty prompt skips the /consent hop. prompt=consent was bouncing the first
-  // login after logout back to www with session.not_found.
+  // Empty prompt skips /consent. Refresh tokens still require Logto
+  // custom_client_metadata.alwaysIssueRefreshToken=true on this SPA.
   prompt: [],
   ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
