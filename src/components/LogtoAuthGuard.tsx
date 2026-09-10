@@ -5,70 +5,29 @@ import { Outlet } from 'react-router-dom';
 import { AuthStatusScreen } from '@/features/auth/components/AuthStatusScreen';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { logtoConfig } from '@/features/auth/logto-config';
+import type { AuthView } from '@/features/auth/model/types';
 
 function InnerGuard() {
   const { t } = useTranslation();
-  const {
-    stage,
-    errorMessage,
-    tokenFailReason,
-    signIn,
-    retryAccessToken,
-    recoverFromTokenFailure,
-  } = useAuthSession();
+  const { stage, errorMessage, signIn } = useAuthSession();
 
-  if (stage === 'loading') {
-    return <AuthStatusScreen message={t('auth.loading')} loading />;
-  }
-
-  if (stage === 'redirecting') {
-    return <AuthStatusScreen message={t('auth.startingSignIn')} loading />;
-  }
-
-  if (stage === 'error') {
-    return (
+  const screens: Record<AuthView, ReactNode> = {
+    loading: <AuthStatusScreen message={t('auth.loading')} loading />,
+    redirecting: <AuthStatusScreen message={t('auth.startingSignIn')} loading />,
+    error: (
       <AuthStatusScreen
         title={t('auth.failedTitle')}
         message={errorMessage ?? t('auth.failedMessage')}
         actionLabel={t('auth.signInAgain')}
         onAction={signIn}
       />
-    );
-  }
+    ),
+    'signed-out': <AuthStatusScreen showLogo actionLabel={t('auth.signIn')} onAction={signIn} />,
+    callback: <AuthStatusScreen message={t('auth.completingSignIn')} loading />,
+    ready: <Outlet />,
+  };
 
-  if (stage === 'signed-out') {
-    return <AuthStatusScreen showLogo actionLabel={t('auth.signIn')} onAction={signIn} />;
-  }
-
-  if (stage === 'token') {
-    if (!tokenFailReason) {
-      return <AuthStatusScreen message={t('auth.gettingToken')} loading />;
-    }
-
-    const tokenMessage =
-      tokenFailReason === 'missing-organization'
-        ? t('auth.tokenMissingOrg')
-        : tokenFailReason === 'missing-resource'
-          ? t('auth.tokenMissingResource')
-          : t('auth.tokenUnavailable');
-    // Retry cannot fix a grant that never included the API resource scope.
-    // Sign out clears the stuck Logto session so Sign in can request scopes again.
-    const needsFreshSignIn =
-      tokenFailReason === 'token-unavailable' || tokenFailReason === 'missing-organization';
-    return (
-      <AuthStatusScreen
-        message={tokenMessage}
-        actionLabel={needsFreshSignIn ? t('auth.signInAgain') : t('auth.retry')}
-        onAction={needsFreshSignIn ? recoverFromTokenFailure : retryAccessToken}
-      />
-    );
-  }
-
-  if (stage === 'callback') {
-    return <AuthStatusScreen message={t('auth.completingSignIn')} loading />;
-  }
-
-  return <Outlet />;
+  return screens[stage];
 }
 
 export function LogtoRuntime({ children }: { children: ReactNode }) {

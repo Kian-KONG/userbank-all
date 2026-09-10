@@ -10,34 +10,43 @@ export type ApiTokenFailureReason =
   | 'token-unavailable';
 
 export type ApiTokenResult =
-  | { ok: true; token: string; organizationId: string }
+  | { ok: true; token: string; organizationId: string | null }
   | { ok: false; reason: ApiTokenFailureReason };
 
 export async function acquireApiAccessToken(
   getAccessToken: GetAccessToken,
   getIdTokenClaims: GetIdTokenClaims,
 ): Promise<ApiTokenResult> {
-  const organizationId = await resolveOrganizationId(getIdTokenClaims);
-  if (!organizationId) {
-    return { ok: false, reason: 'missing-organization' };
-  }
-
   if (!logtoResource) {
     return { ok: false, reason: 'missing-resource' };
   }
 
-  const token = await getOrgScopedAccessToken(getAccessToken, logtoResource, organizationId);
-  if (isJwt(token)) {
-    return { ok: true, token, organizationId };
+  const organizationId = await resolveOrganizationId(getIdTokenClaims);
+
+  if (organizationId) {
+    const orgToken = await getResourceAccessToken(getAccessToken, logtoResource, organizationId);
+    if (isJwt(orgToken)) {
+      return { ok: true, token: orgToken, organizationId };
+    }
   }
 
+  // Account login may not include org claims. A resource token is enough for
+  // the API; org is filled in after login from Management API / GET /me.
+  const resourceToken = await getResourceAccessToken(getAccessToken, logtoResource);
+  if (isJwt(resourceToken)) {
+    return { ok: true, token: resourceToken, organizationId };
+  }
+
+  if (!organizationId) {
+    return { ok: false, reason: 'missing-organization' };
+  }
   return { ok: false, reason: 'token-unavailable' };
 }
 
-async function getOrgScopedAccessToken(
+async function getResourceAccessToken(
   getAccessToken: GetAccessToken,
   resource: string,
-  organizationId: string,
+  organizationId?: string,
 ): Promise<string | undefined> {
   try {
     return await getAccessToken(resource, organizationId);

@@ -1,79 +1,95 @@
-import { create } from 'zustand';
-import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
-import { clearLogtoSignInSession, logtoConfig } from '@/features/auth/logto-config';
-import { runSignOutFn } from './run-sign-out-fn';
+import { store } from '@/app/store';
+import { useAppSelector } from '@/app/hooks';
+import {
+  organizationIdSet,
+  profileSet,
+  sessionApplied,
+  signedIn,
+  signingOutReset,
+} from '@/features/auth/model/auth-slice';
+import { logout } from '@/features/auth/model/auth-thunks';
+import type { UserProfile } from '@/features/auth/model/types';
 
-export interface UserProfile {
-  sub: string | null;
-  name: string | null;
-  username: string | null;
-  email: string | null;
-  picture: string | null;
-}
+export type { UserProfile };
 
-interface AuthState {
+const actions = {
+  setSession: (token: string | null, organizationId?: string | null) => {
+    store.dispatch(sessionApplied({ token, organizationId: organizationId ?? null }));
+  },
+  markSignedIn: () => {
+    store.dispatch(signedIn());
+  },
+  setOrganizationId: (organizationId: string | null) => {
+    store.dispatch(organizationIdSet(organizationId));
+  },
+  setProfile: (profile: UserProfile | null) => {
+    store.dispatch(profileSet(profile));
+  },
+  setSignOutFn: (_fn: (() => void) | null) => {
+    // Sign-out is bound through authGateway.endSession, not a store function.
+  },
+  resetSigningOut: () => {
+    store.dispatch(signingOutReset());
+  },
+  logout: () => {
+    void store.dispatch(logout());
+  },
+};
+
+export interface AuthStoreSnapshot {
   token: string | null;
   organizationId: string | null;
   isAuthenticated: boolean;
   isSigningOut: boolean;
   profile: UserProfile | null;
-  signOutFn: (() => void) | null;
-  setSession: (token: string | null, organizationId?: string | null) => void;
-  setProfile: (profile: UserProfile | null) => void;
-  setSignOutFn: (fn: (() => void) | null) => void;
-  resetSigningOut: () => void;
-  logout: () => void;
+  signOutFn: null;
+  setSession: typeof actions.setSession;
+  markSignedIn: typeof actions.markSignedIn;
+  setOrganizationId: typeof actions.setOrganizationId;
+  setProfile: typeof actions.setProfile;
+  setSignOutFn: typeof actions.setSignOutFn;
+  resetSigningOut: typeof actions.resetSigningOut;
+  logout: typeof actions.logout;
 }
 
-async function revokeBackendToken(token: string): Promise<void> {
-  try {
-    await fetch(`${getApiBaseUrl()}${API_ENDPOINTS.AUTH_SIGNOUT}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    // best-effort: network errors should not block local logout
-  }
+function snapshot(): AuthStoreSnapshot {
+  const auth = store.getState().auth;
+  return {
+    token: auth.apiToken,
+    organizationId: auth.organizationId,
+    isAuthenticated: auth.logtoPhase === 'authenticated' || auth.sessionPhase === 'active',
+    isSigningOut: auth.sessionPhase === 'signing-out',
+    profile: auth.profile,
+    signOutFn: null,
+    ...actions,
+  };
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  token: null,
-  organizationId: null,
-  isAuthenticated: false,
-  isSigningOut: false,
-  profile: null,
-  signOutFn: null,
-  setSession: (token, organizationId = null) => set({
-    token,
-    organizationId: token ? organizationId : null,
-    isAuthenticated: !!token,
-    ...(token ? { isSigningOut: false } : { profile: null }),
-  }),
-  setProfile: (profile) => set({ profile }),
-  setSignOutFn: (fn) => set({ signOutFn: fn }),
-  resetSigningOut: () => set({ isSigningOut: false }),
-  logout: () => {
-    const { token, signOutFn } = get();
-    set({
-      token: null,
-      organizationId: null,
-      isAuthenticated: false,
-      isSigningOut: true,
-      profile: null,
+function useAuthStoreImpl(selector?: (state: AuthStoreSnapshot) => unknown): unknown {
+  return useAppSelector((root) => {
+    const current: AuthStoreSnapshot = {
+      token: root.auth.apiToken,
+      organizationId: root.auth.organizationId,
+      isAuthenticated: root.auth.logtoPhase === 'authenticated' || root.auth.sessionPhase === 'active',
+      isSigningOut: root.auth.sessionPhase === 'signing-out',
+      profile: root.auth.profile,
       signOutFn: null,
-    });
-    if (token) {
-      void revokeBackendToken(token);
-    }
-    clearLogtoSignInSession(logtoConfig.appId);
-    runSignOutFn(signOutFn);
-  },
-}));
+      ...actions,
+    };
+    return selector ? selector(current) : current;
+  });
+}
+
+export const useAuthStore = Object.assign(useAuthStoreImpl, { getState: snapshot }) as {
+  (): AuthStoreSnapshot;
+  <T>(selector: (state: AuthStoreSnapshot) => T): T;
+  getState(): AuthStoreSnapshot;
+};
 
 export function getAuthToken(): string | null {
-  return useAuthStore.getState().token;
+  return store.getState().auth.apiToken;
 }
 
 export function getOrganizationId(): string | null {
-  return useAuthStore.getState().organizationId;
+  return store.getState().auth.organizationId;
 }

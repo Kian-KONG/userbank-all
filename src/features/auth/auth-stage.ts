@@ -1,11 +1,11 @@
-export type AuthStage =
-  | 'loading'
-  | 'redirecting'
-  | 'error'
-  | 'signed-out'
-  | 'token'
-  | 'callback'
-  | 'ready';
+import {
+  initialAuthState,
+  type AuthState,
+  type AuthView,
+} from './model/types';
+import { selectAuthViewFromState } from './model/select-auth-view';
+
+export type AuthStage = AuthView;
 
 export type ResolveAuthStageInput = {
   isSigningOut: boolean;
@@ -20,30 +20,21 @@ export type ResolveAuthStageInput = {
   staleSessionMs: number | null;
 };
 
-/**
- * One screen per login step. A persisted or live session always wins over a
- * transient SDK error — that is the "Authentication failed, refresh works" case.
- */
+export function authStateFromLegacyInput(input: ResolveAuthStageInput): AuthState {
+  return {
+    ...initialAuthState,
+    logtoPhase: input.isAuthenticated ? 'authenticated' : 'anonymous',
+    logtoError: input.hasError ? 'sdk' : null,
+    sessionPhase: input.isSigningOut ? 'signing-out' : input.storeAuthed ? 'active' : 'idle',
+    signInPhase: input.signInStarted ? 'redirecting' : 'idle',
+    routeKind: input.isCallbackRoute ? 'callback' : 'app',
+    hasCallbackParams: input.hasCallbackParams,
+    hasPersistedSession: input.hasPersistedSession,
+    staleStartedAt: input.staleSessionMs === null ? null : 0,
+    nowMs: input.staleSessionMs ?? 0,
+  };
+}
+
 export function resolveAuthStage(input: ResolveAuthStageInput): AuthStage {
-  const hasSession =
-    input.hasPersistedSession || input.isAuthenticated || input.storeAuthed;
-
-  if (input.isSigningOut) return 'loading';
-
-  if (hasSession) {
-    if (!input.isAuthenticated) {
-      if (input.hasError && input.staleSessionMs !== null && input.staleSessionMs >= 15000) {
-        return 'error';
-      }
-      return 'loading';
-    }
-    if (input.tokenError || !input.storeAuthed) return 'token';
-    if (input.isCallbackRoute) return 'callback';
-    return 'ready';
-  }
-
-  if (input.signInStarted) return 'redirecting';
-  if (input.hasCallbackParams && !input.hasError) return 'callback';
-  if (input.hasError) return 'error';
-  return 'signed-out';
+  return selectAuthViewFromState(authStateFromLegacyInput(input));
 }

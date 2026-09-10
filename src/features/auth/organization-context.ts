@@ -133,19 +133,15 @@ export function pickFixedOrganizationId(
   primaryOrgId: string | null,
   claimOrgIds: string[] = [],
 ): string | null {
-  if (organizationBinding === 'env' && logtoOrganizationId) {
-    // Single-BU deployment: token claims must include the configured org.
-    if (primaryOrgId && primaryOrgId !== logtoOrganizationId) {
-      return null;
-    }
-    if (claimOrgIds.length > 0 && !claimOrgIds.includes(logtoOrganizationId)) {
-      return null;
-    }
-    return logtoOrganizationId;
+  // After login: org is display/API context, never a sign-in gate.
+  // Prefer the ID token; env id is only a fallback if claims are empty.
+  if (primaryOrgId) {
+    return primaryOrgId;
   }
-
-  // Shared frontend: each BU is a separate Logto org; resolve the user's primary org.
-  return primaryOrgId;
+  if (claimOrgIds.length > 0) {
+    return claimOrgIds[0];
+  }
+  return logtoOrganizationId || null;
 }
 
 export async function resolveOrganizationContext(
@@ -172,7 +168,7 @@ export async function resolveOrganizationContext(
       organizationBinding,
       error: error instanceof Error ? error.message : String(error),
     });
-    return organizationBinding === 'env' && logtoOrganizationId
+    return logtoOrganizationId
       ? buildFixedOrganizationContext(logtoOrganizationId)
       : null;
   }

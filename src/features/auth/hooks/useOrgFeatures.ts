@@ -1,16 +1,26 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { meClient } from '@/services/me-client';
 import { useAuthStore } from '@/stores/auth';
 
 export function useOrgFeatures() {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const setOrganizationId = useAuthStore((state) => state.setOrganizationId);
 
-  return useQuery({
-    queryKey: ['org-features', organizationId] as const,
+  const query = useQuery({
+    queryKey: ['org-features'] as const,
     queryFn: () => meClient.getMe(),
-    enabled: Boolean(organizationId),
+    enabled: isAuthenticated,
     staleTime: 30 * 1000,
   });
+
+  useEffect(() => {
+    if (query.data?.orgId) {
+      setOrganizationId(query.data.orgId);
+    }
+  }, [query.data?.orgId, setOrganizationId]);
+
+  return query;
 }
 
 export function useCanUploadFiles(): boolean {

@@ -16,19 +16,18 @@ export const logtoOrganizationId = import.meta.env.VITE_LOGTO_ORGANIZATION_ID?.t
 /** env = one frontend build per BU; token = one shared frontend, org from Logto claims. */
 export const organizationBinding: 'env' | 'token' = logtoOrganizationId ? 'env' : 'token';
 
-/** Backend routes always call requireOrgId today. */
-export const requiresOrganizationContext = true;
+/** Org is resolved after login for display / API token; it does not gate sign-in. */
+export const requiresOrganizationContext = false;
 /** Reserved: set true only for a future platform BU that can switch/read all orgs. */
 export const organizationSwitchingEnabled = false;
 
 export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
-  scopes: [UserScope.Email, UserScope.Organizations, logtoApiScope],
-  // Empty prompt skips interactive resource consent. Organization resource
-  // still auto-hops through GET /consent (new interaction uid). Resume cookies
-  // must stay Path=/oidc/auth/<uid>. Refresh tokens need Logto
-  // custom_client_metadata.alwaysIssueRefreshToken=true on this SPA.
+  // Email + API resource only. Do not add UserScope.Organizations: the SDK
+  // then injects urn:logto:resource:organizations as a second resource, and
+  // GET /consent mints a new uid that 400s against leftover resume cookies.
+  scopes: [UserScope.Email, logtoApiScope],
   prompt: [],
   ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
@@ -102,8 +101,8 @@ export function getLogtoConfigIssues(): string[] {
   if (!logtoResource) {
     issues.push('VITE_LOGTO_RESOURCE is required for backend API access');
   }
-  if (requiresOrganizationContext && organizationBinding === 'token') {
-    issues.push('Shared-frontend mode: each user must belong to exactly one Logto organization');
+  if (organizationBinding === 'token') {
+    issues.push('Org is read from the ID token after login; it is not part of sign-in');
   }
 
   return issues;
