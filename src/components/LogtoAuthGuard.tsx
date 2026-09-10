@@ -1,6 +1,7 @@
 import { LogtoProvider } from '@logto/react';
-import { Outlet } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Outlet } from 'react-router-dom';
 import { AuthStatusScreen } from '@/features/auth/components/AuthStatusScreen';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 import { logtoConfig } from '@/features/auth/logto-config';
@@ -11,6 +12,10 @@ function InnerGuard() {
 
   if (stage === 'loading') {
     return <AuthStatusScreen message={t('auth.loading')} loading />;
+  }
+
+  if (stage === 'redirecting') {
+    return <AuthStatusScreen message={t('auth.startingSignIn')} loading />;
   }
 
   if (stage === 'error') {
@@ -29,14 +34,16 @@ function InnerGuard() {
   }
 
   if (stage === 'token') {
+    if (!tokenFailReason) {
+      return <AuthStatusScreen message={t('auth.gettingToken')} loading />;
+    }
+
     const tokenMessage =
       tokenFailReason === 'missing-organization'
         ? t('auth.tokenMissingOrg')
         : tokenFailReason === 'missing-resource'
           ? t('auth.tokenMissingResource')
-          : tokenFailReason === 'token-unavailable'
-            ? t('auth.tokenUnavailable')
-            : t('auth.gettingToken');
+          : t('auth.tokenUnavailable');
     return (
       <AuthStatusScreen
         message={tokenMessage}
@@ -53,10 +60,14 @@ function InnerGuard() {
   return <Outlet />;
 }
 
-export function LogtoAuthGuard() {
+export function LogtoRuntime({ children }: { children: ReactNode }) {
   return (
-    <LogtoProvider config={logtoConfig}>
-      <InnerGuard />
+    <LogtoProvider config={logtoConfig} unstable_enableCache>
+      {children}
     </LogtoProvider>
   );
+}
+
+export function LogtoAuthGuard() {
+  return <InnerGuard />;
 }

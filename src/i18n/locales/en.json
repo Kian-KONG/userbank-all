@@ -73,6 +73,7 @@
     "tokenMissingResource": "VITE_LOGTO_RESOURCE is missing, so an API token cannot be issued.",
     "tokenUnavailable": "Could not get an organization access token. Sign out and sign in again.",
     "retry": "Retry",
+    "startingSignIn": "Redirecting to sign in",
     "completingSignIn": "Completing sign in",
     "devSigningIn": "Signing in with local dev credentials...",
     "devFailedMessage": "Could not reach the local dev login endpoint. Ensure the API has DEV_AUTH_ENABLED=true."

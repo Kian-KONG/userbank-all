@@ -1,10 +1,10 @@
 import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthGuard, AuthRuntime } from '@/components/AuthGuard';
 import { ROUTES } from '@/constants';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
-const AuthGuard = lazy(async () => ({ default: (await import('./components/AuthGuard')).AuthGuard }));
 const Layout = lazy(async () => ({ default: (await import('./components/Layout')).Layout }));
 const PersonaSectionLayout = lazy(async () => ({ default: (await import('./components/PersonaSectionLayout')).PersonaSectionLayout }));
 const PersonaLandingPage = lazy(async () => ({ default: (await import('./pages/PersonaLandingPage')).PersonaLandingPage }));
@@ -35,10 +35,16 @@ function RouteFallback() {
   );
 }
 
+function HomeRedirect() {
+  const location = useLocation();
+  return <Navigate to={`${ROUTES.PERSONA}${location.search}${location.hash}`} replace />;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <AuthRuntime>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/callback" element={<AuthGuard />} />
@@ -80,10 +86,11 @@ export default function App() {
             </Route>
           </Route>
           <Route path="/share/:shareId" element={<SharePage />} />
-          <Route path="/" element={<Navigate to={ROUTES.PERSONA} replace />} />
-          <Route path="*" element={<Navigate to={ROUTES.PERSONA} replace />} />
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="*" element={<HomeRedirect />} />
         </Routes>
         </Suspense>
+        </AuthRuntime>
       </BrowserRouter>
     </ErrorBoundary>
   );

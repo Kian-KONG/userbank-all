@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useHandleSignInCallback, useLogto } from '@logto/react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/constants';
 import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
+import { resolveAuthStage, type AuthStage } from '@/features/auth/auth-stage';
 import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
   clearLogtoSignInSession,
@@ -11,19 +13,17 @@ import {
   stripReauthQuery,
   warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
-import { ROUTES } from '@/constants';
+import {
+  hasInFlightLogtoSignIn,
+  hasPersistedLogtoIdToken,
+  isLogtoCallbackLocation,
+} from '@/features/auth/logto-session';
 import { useAuthStore, type UserProfile } from '@/stores/auth';
+
+export type { AuthStage };
 
 /** Survives React StrictMode remount; resets on full page load from nginx 302. */
 let reauthKickoff = false;
-
-export type AuthStage =
-  | 'loading'
-  | 'error'
-  | 'signed-out'
-  | 'token'
-  | 'callback'
-  | 'ready';
 
 export function useAuthSession() {
   const {
@@ -40,13 +40,22 @@ export function useAuthSession() {
   const location = useLocation();
   const [tokenError, setTokenError] = useState(false);
   const [tokenFailReason, setTokenFailReason] = useState<string | null>(null);
-  const isCallbackRoute = location.pathname === '/callback';
+  const [signInStarted, setSignInStarted] = useState(false);
+  const isCallbackRoute = isLogtoCallbackLocation(location.pathname, location.search);
+  const hasPersistedSession = hasPersistedLogtoIdToken(logtoConfig.appId);
+  const hasInFlightSignIn = hasInFlightLogtoSignIn(logtoConfig.appId);
 
   useHandleSignInCallback();
 
   useEffect(() => {
     warnOnLogtoConfigIssues();
   }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      setSignInStarted(false);
+    }
+  }, [isAuthenticated]);
 
   useEffect(() => {
     setTokenRefresher(async () => {
@@ -121,12 +130,13 @@ export function useAuthSession() {
   }, [isAuthenticated, isCallbackRoute, navigate, storeAuthed]);
 
   const startFreshSignIn = useCallback(() => {
+    setSignInStarted(true);
     clearLogtoSignInSession(logtoConfig.appId);
     void signIn(getRedirectUri());
   }, [signIn]);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isCallbackRoute) return;
 
     const { nextSearch, shouldReauth } = stripReauthQuery(location.search);
     if (!shouldReauth) return;
@@ -139,7 +149,7 @@ export function useAuthSession() {
     startFreshSignIn();
   }, [
     isAuthenticated,
-    isLoading,
+    isCallbackRoute,
     location.hash,
     location.pathname,
     location.search,
@@ -147,17 +157,18 @@ export function useAuthSession() {
     startFreshSignIn,
   ]);
 
-  const stage: AuthStage = isSigningOut || isLoading
-    ? 'loading'
-    : error
-      ? 'error'
-      : !isAuthenticated
-        ? 'signed-out'
-        : tokenError || !storeAuthed
-          ? 'token'
-          : isCallbackRoute
-            ? 'callback'
-            : 'ready';
+  const stage: AuthStage = resolveAuthStage({
+    isSigningOut,
+    isLoading,
+    hasError: Boolean(error),
+    isAuthenticated,
+    storeAuthed,
+    tokenError,
+    isCallbackRoute,
+    hasPersistedSession,
+    hasInFlightSignIn,
+    signInStarted,
+  });
 
   return {
     stage,

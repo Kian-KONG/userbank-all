@@ -73,6 +73,7 @@
     "tokenMissingResource": "前端未配置 API Resource，无法获取访问令牌。",
     "tokenUnavailable": "无法获取组织访问令牌。请退出登录后重新登录。",
     "retry": "重试",
+    "startingSignIn": "正在跳转到登录",
     "completingSignIn": "正在完成登录",
     "devSigningIn": "正在使用本地开发账号登录...",
     "devFailedMessage": "无法连接本地开发登录接口，请确认后端已启用 DEV_AUTH_ENABLED。"
