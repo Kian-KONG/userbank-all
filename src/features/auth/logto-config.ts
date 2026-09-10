@@ -61,6 +61,7 @@ export function clearLogtoPersistedTokens(
   appId: string,
   local: Pick<Storage, 'removeItem'> | undefined = getLocalStorage(),
   session: Pick<Storage, 'removeItem'> | undefined = getSessionStorage(),
+  options?: { keepSignInSession?: boolean },
 ): void {
   if (!appId) return;
   for (const storage of [local, session]) {
@@ -68,8 +69,10 @@ export function clearLogtoPersistedTokens(
     storage.removeItem(`logto:${appId}:idToken`);
     storage.removeItem(`logto:${appId}:refreshToken`);
     storage.removeItem(`logto:${appId}:accessToken`);
-    storage.removeItem(`logto:${appId}:signInSession`);
-    storage.removeItem(`logto:${appId}`);
+    if (!options?.keepSignInSession) {
+      storage.removeItem(`logto:${appId}:signInSession`);
+      storage.removeItem(`logto:${appId}`);
+    }
   }
 }
 

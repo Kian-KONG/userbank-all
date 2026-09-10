@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHandleSignInCallback, useLogto } from '@logto/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
@@ -23,6 +23,10 @@ import {
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
 } from '@/features/auth/logto-session';
+import {
+  shouldAcquireApiToken,
+  shouldRecoverStolenOidcCallback,
+} from '@/features/auth/oidc-callback-gate';
 import { buildLogtoEndSessionUrl } from '@/features/auth/logto-sign-out';
 import { useAuthStore, type UserProfile } from '@/stores/auth';
 
@@ -52,8 +56,12 @@ export function useAuthSession() {
   const isCallbackRoute = isLogtoCallbackLocation(location.pathname, location.search);
   const hasCallbackParams = hasOidcCallbackParams(location.search);
   const hasPersistedSession = hasPersistedLogtoIdToken(logtoConfig.appId);
+  const signInCallbackCompletedRef = useRef(false);
 
-  useHandleSignInCallback();
+  useHandleSignInCallback(() => {
+    signInCallbackCompletedRef.current = true;
+    navigate(ROUTES.PERSONA, { replace: true });
+  });
 
   useEffect(() => {
     warnOnLogtoConfigIssues();
@@ -127,11 +135,7 @@ export function useAuthSession() {
       })();
     });
     void loadProfile();
-
-    if (isCallbackRoute || hasCallbackParams) {
-      navigate(ROUTES.PERSONA, { replace: true });
-    }
-  }, [clearAllTokens, getIdToken, hasCallbackParams, isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn]);
+  }, [clearAllTokens, getIdToken, loadProfile, setSession, setSignOutFn]);
 
   const requestAccessToken = useCallback(() => {
     const run = async () => {
@@ -161,11 +165,56 @@ export function useAuthSession() {
   }, [getAccessToken, getIdTokenClaims, getOrganizationToken, handleToken]);
 
   useEffect(() => {
-    if (isSigningOut) return;
-    if (isAuthenticated && !storeAuthed) {
-      requestAccessToken();
+    if (!shouldAcquireApiToken({
+      isSigningOut,
+      isLoading,
+      isAuthenticated,
+      storeAuthed,
+      hasCallbackParams,
+    })) {
+      return;
     }
-  }, [isAuthenticated, isSigningOut, requestAccessToken, storeAuthed]);
+    requestAccessToken();
+  }, [
+    hasCallbackParams,
+    isAuthenticated,
+    isLoading,
+    isSigningOut,
+    requestAccessToken,
+    storeAuthed,
+  ]);
+
+  useEffect(() => {
+    if (!shouldRecoverStolenOidcCallback({
+      hasCallbackParams,
+      isAuthenticated,
+      isLoading,
+      callbackCompleted: signInCallbackCompletedRef.current,
+    })) {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        await clearAllTokens();
+      } catch {
+        // storage wipe below still lets handleSignInCallback run
+      }
+      clearLogtoPersistedTokens(logtoConfig.appId, undefined, undefined, {
+        keepSignInSession: true,
+      });
+      if (!cancelled) {
+        window.location.replace(
+          `${window.location.pathname}${window.location.search}${window.location.hash}`,
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clearAllTokens, hasCallbackParams, isAuthenticated, isLoading]);
 
   useEffect(() => {
     if (isAuthenticated && storeAuthed && isCallbackRoute) {
