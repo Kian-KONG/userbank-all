@@ -27,8 +27,10 @@ export type ResolveAuthStageInput = {
 export function resolveAuthStage(input: ResolveAuthStageInput): AuthStage {
   const restoringSession =
     input.hasPersistedSession || input.isAuthenticated || input.storeAuthed;
-  const finishingSignIn =
-    input.signInStarted || input.hasInFlightSignIn || input.isCallbackRoute;
+  // Only this click (`signInStarted`) or /callback. Leftover PKCE in
+  // sessionStorage used to keep "Redirecting to sign in" forever after a
+  // bounced /sign-in — the spinner has no second signIn() call.
+  const finishingSignIn = input.signInStarted || input.isCallbackRoute;
 
   if (input.isSigningOut) return 'loading';
   if (input.hasError) return 'error';

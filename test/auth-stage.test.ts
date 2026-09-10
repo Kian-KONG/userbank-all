@@ -23,8 +23,15 @@ test('clicking Sign in shows redirecting before PKCE is written', () => {
   assert.equal(resolveAuthStage({ ...idle, isLoading: true, signInStarted: true }), 'redirecting');
 });
 
-test('in-flight PKCE without callback URL still shows redirecting', () => {
-  assert.equal(resolveAuthStage({ ...idle, hasInFlightSignIn: true }), 'redirecting');
+test('stale PKCE on the landing page shows Sign in, not a stuck spinner', () => {
+  assert.equal(resolveAuthStage({ ...idle, hasInFlightSignIn: true }), 'signed-out');
+});
+
+test('clicking Sign in still shows redirecting even with leftover PKCE', () => {
+  assert.equal(
+    resolveAuthStage({ ...idle, hasInFlightSignIn: true, signInStarted: true }),
+    'redirecting',
+  );
 });
 
 test('Logto callback stays on completing, never Sign in', () => {

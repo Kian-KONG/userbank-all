@@ -10,6 +10,7 @@ import {
   getPostLogoutRedirectUri,
   getRedirectUri,
   logtoConfig,
+  prefetchLogtoDiscovery,
   stripReauthQuery,
   warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
@@ -49,6 +50,7 @@ export function useAuthSession() {
 
   useEffect(() => {
     warnOnLogtoConfigIssues();
+    prefetchLogtoDiscovery();
   }, []);
 
   useEffect(() => {

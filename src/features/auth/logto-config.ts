@@ -77,6 +77,13 @@ export function getLogtoConfigIssues(): string[] {
   return issues;
 }
 
+/** Warm HTTP cache so Sign in does not wait on discovery. Safe to call often. */
+export function prefetchLogtoDiscovery(): void {
+  const endpoint = String(logtoConfig.endpoint ?? '').replace(/\/$/, '');
+  if (!endpoint.startsWith('http')) return;
+  void fetch(`${endpoint}/oidc/.well-known/openid-configuration`).catch(() => undefined);
+}
+
 export function warnOnLogtoConfigIssues(): void {
   if (!import.meta.env.DEV) return;
 
