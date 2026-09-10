@@ -6,6 +6,7 @@ import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
 import { resolveAuthStage, type AuthStage } from '@/features/auth/auth-stage';
 import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
+  clearLogtoPersistedTokens,
   clearLogtoSignInSession,
   getPostLogoutRedirectUri,
   getRedirectUri,
@@ -169,6 +170,42 @@ export function useAuthSession() {
     void signIn(getRedirectUri());
   }, [isAuthenticated, signIn]);
 
+  /**
+   * Token stage can fail with a live Logto session but no API grant (missing
+   * resource scope). Retry cannot fix that — clear tokens and RP logout so the
+   * user gets a real Sign in page and a fresh authorize with current scopes.
+   */
+  const recoverFromTokenFailure = useCallback(() => {
+    void (async () => {
+      let idToken: string | undefined;
+      try {
+        idToken = (await getIdToken()) ?? undefined;
+      } catch {
+        idToken = undefined;
+      }
+      try {
+        await clearAllTokens();
+      } catch {
+        // fall through to manual storage wipe
+      }
+      clearLogtoPersistedTokens(logtoConfig.appId);
+      clearLogtoSignInSession(logtoConfig.appId);
+      setSession(null);
+      setTokenError(false);
+      setTokenFailReason(null);
+      signInInFlight = false;
+      setSignInStarted(false);
+      window.location.assign(
+        buildLogtoEndSessionUrl({
+          endpoint: String(logtoConfig.endpoint ?? ''),
+          appId: logtoConfig.appId,
+          postLogoutRedirectUri: getPostLogoutRedirectUri(),
+          idToken,
+        }),
+      );
+    })();
+  }, [clearAllTokens, getIdToken, setSession]);
+
   useEffect(() => {
     const { nextSearch, shouldReauth } = stripReauthQuery(location.search);
     if (!shouldReauth) return;
@@ -214,6 +251,7 @@ export function useAuthSession() {
     tokenFailReason,
     signIn: startSignIn,
     retryAccessToken: requestAccessToken,
+    recoverFromTokenFailure,
   };
 }
 

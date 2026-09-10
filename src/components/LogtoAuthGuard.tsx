@@ -8,7 +8,14 @@ import { logtoConfig } from '@/features/auth/logto-config';
 
 function InnerGuard() {
   const { t } = useTranslation();
-  const { stage, errorMessage, tokenFailReason, signIn, retryAccessToken } = useAuthSession();
+  const {
+    stage,
+    errorMessage,
+    tokenFailReason,
+    signIn,
+    retryAccessToken,
+    recoverFromTokenFailure,
+  } = useAuthSession();
 
   if (stage === 'loading') {
     return <AuthStatusScreen message={t('auth.loading')} loading />;
@@ -44,11 +51,15 @@ function InnerGuard() {
         : tokenFailReason === 'missing-resource'
           ? t('auth.tokenMissingResource')
           : t('auth.tokenUnavailable');
+    // Retry cannot fix a grant that never included the API resource scope.
+    // Sign out clears the stuck Logto session so Sign in can request scopes again.
+    const needsFreshSignIn =
+      tokenFailReason === 'token-unavailable' || tokenFailReason === 'missing-organization';
     return (
       <AuthStatusScreen
         message={tokenMessage}
-        actionLabel={t('auth.retry')}
-        onAction={retryAccessToken}
+        actionLabel={needsFreshSignIn ? t('auth.signInAgain') : t('auth.retry')}
+        onAction={needsFreshSignIn ? recoverFromTokenFailure : retryAccessToken}
       />
     );
   }

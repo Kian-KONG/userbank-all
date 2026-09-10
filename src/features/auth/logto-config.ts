@@ -2,6 +2,12 @@ import { UserScope, type LogtoConfig } from '@logto/react';
 
 export const logtoResource = import.meta.env.VITE_LOGTO_RESOURCE?.trim();
 /**
+ * Permission name on the Logto API resource. Must match the `scopes.name` row
+ * (`all` on UserBank API). Without this, first-party auto-consent never puts the
+ * API resource on the OIDC grant, and getAccessToken(resource, orgId) 400s.
+ */
+export const logtoApiScope = 'all';
+/**
  * Optional fixed BU org for single-BU deployments.
  * Leave unset when multiple BUs share one frontend — org is taken from the user token.
  */
@@ -18,7 +24,7 @@ export const organizationSwitchingEnabled = false;
 export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
-  scopes: [UserScope.Email, UserScope.Organizations],
+  scopes: [UserScope.Email, UserScope.Organizations, logtoApiScope],
   // Empty prompt skips interactive resource consent. Organization resource
   // still auto-hops through GET /consent (new interaction uid). Resume cookies
   // must stay Path=/oidc/auth/<uid>. Refresh tokens need Logto
@@ -45,6 +51,34 @@ export function clearLogtoSignInSession(
   if (!appId || !storage) return;
   storage.removeItem(`logto:${appId}:signInSession`);
   storage.removeItem(`logto:${appId}`);
+}
+
+/**
+ * Wipe Logto SPA tokens from browser storage when SDK clearAllTokens is unavailable
+ * (e.g. stuck on token stage before signOutFn was registered).
+ */
+export function clearLogtoPersistedTokens(
+  appId: string,
+  local: Pick<Storage, 'removeItem'> | undefined = getLocalStorage(),
+  session: Pick<Storage, 'removeItem'> | undefined = getSessionStorage(),
+): void {
+  if (!appId) return;
+  for (const storage of [local, session]) {
+    if (!storage) continue;
+    storage.removeItem(`logto:${appId}:idToken`);
+    storage.removeItem(`logto:${appId}:refreshToken`);
+    storage.removeItem(`logto:${appId}:accessToken`);
+    storage.removeItem(`logto:${appId}:signInSession`);
+    storage.removeItem(`logto:${appId}`);
+  }
+}
+
+function getLocalStorage(): Pick<Storage, 'removeItem'> | undefined {
+  try {
+    return localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 function getSessionStorage(): Pick<Storage, 'removeItem'> | undefined {
