@@ -6,13 +6,17 @@ import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
 import { resolveAuthStage, type AuthStage } from '@/features/auth/auth-stage';
 import { setTokenRefresher } from '@/features/auth/fetch-with-auth';
 import {
+  clearLogtoSignInSession,
   getPostLogoutRedirectUri,
   getRedirectUri,
   logtoConfig,
   prefetchLogtoDiscovery,
-  stripReauthQuery,
   warnOnLogtoConfigIssues,
 } from '@/features/auth/logto-config';
+import {
+  shouldRestartSignInAfterResumeFailure,
+  stripReauthQuery,
+} from '@/features/auth/logto-reauth';
 import {
   hasOidcCallbackParams,
   hasPersistedLogtoIdToken,
@@ -149,7 +153,26 @@ export function useAuthSession() {
 
     const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${location.hash}`;
     navigate(nextUrl, { replace: true });
-  }, [location.hash, location.pathname, location.search, navigate]);
+
+    if (!shouldRestartSignInAfterResumeFailure({
+      shouldReauth,
+      isAuthenticated,
+      isSigningOut,
+    })) {
+      return;
+    }
+
+    clearLogtoSignInSession(logtoConfig.appId);
+    startSignIn();
+  }, [
+    isAuthenticated,
+    isSigningOut,
+    location.hash,
+    location.pathname,
+    location.search,
+    navigate,
+    startSignIn,
+  ]);
 
   const stage: AuthStage = resolveAuthStage({
     isSigningOut,

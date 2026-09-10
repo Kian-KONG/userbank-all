@@ -19,14 +19,19 @@ export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
   scopes: [UserScope.Email, UserScope.Organizations],
-  // Empty prompt skips /consent. Refresh tokens still require Logto
+  // Empty prompt skips interactive resource consent. Organization resource
+  // still auto-hops through GET /consent (new interaction uid). Resume cookies
+  // must stay Path=/oidc/auth/<uid>. Refresh tokens need Logto
   // custom_client_metadata.alwaysIssueRefreshToken=true on this SPA.
   prompt: [],
   ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
 
-/** Nginx sends this after an auth-domain OIDC resume 400 so the SPA can restart login. */
-export const reauthQueryParam = 'reauth';
+export {
+  reauthQueryParam,
+  shouldRestartSignInAfterResumeFailure,
+  stripReauthQuery,
+} from './logto-reauth';
 
 export function getRedirectUri() {
   return import.meta.env.VITE_LOGTO_REDIRECT ?? `${window.location.origin}/callback`;
@@ -40,16 +45,6 @@ export function clearLogtoSignInSession(
   if (!appId || !storage) return;
   storage.removeItem(`logto:${appId}:signInSession`);
   storage.removeItem(`logto:${appId}`);
-}
-
-export function stripReauthQuery(search: string): { nextSearch: string; shouldReauth: boolean } {
-  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  const shouldReauth = params.get(reauthQueryParam) === '1';
-  if (!shouldReauth) {
-    return { nextSearch: search.startsWith('?') ? search.slice(1) : search, shouldReauth: false };
-  }
-  params.delete(reauthQueryParam);
-  return { nextSearch: params.toString(), shouldReauth: true };
 }
 
 function getSessionStorage(): Pick<Storage, 'removeItem'> | undefined {
