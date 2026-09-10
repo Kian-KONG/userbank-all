@@ -2,12 +2,12 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyOptions } from 'jose';
 import { env } from '../../config/env.js';
 import { AuthServiceUnavailableError, InvalidTokenError } from './auth-errors.js';
 import { createDevAuthAdapter, isDevIssuedToken } from './dev-auth-adapter.js';
-import { extractOrgIdFromPayload, isAcceptableAccessTokenAudience, type LogtoOrgClaims } from './logto-org-claims.js';
+import { extractOrgIdFromPayload, type LogtoOrgClaims } from './logto-org-claims.js';
 import type { LogtoUser } from './logto.js';
 import { userFromLogtoClaims } from './user-from-claims.js';
 
 export { AuthServiceUnavailableError, InvalidTokenError } from './auth-errors.js';
-export { extractOrgIdFromPayload, isAcceptableAccessTokenAudience } from './logto-org-claims.js';
+export { extractOrgIdFromPayload } from './logto-org-claims.js';
 
 interface LogtoAuthAdapter {
   verifyToken(token: string): Promise<LogtoUser>;
@@ -58,21 +58,6 @@ class JwtLogtoAuthAdapter implements LogtoAuthAdapter {
       const { payload } = await jwtVerify(token, this.getJwks(), options);
       return userFromLogtoClaims(payload as LogtoOrgClaims);
     } catch (error) {
-      if (audience && isAudienceClaimError(error)) {
-        try {
-          const { payload } = await jwtVerify(token, this.getJwks(), { issuer });
-          if (!isAcceptableAccessTokenAudience(payload.aud, audience)) {
-            throw new InvalidTokenError('Invalid or expired JWT token');
-          }
-          return userFromLogtoClaims(payload as LogtoOrgClaims);
-        } catch (fallbackError) {
-          if (fallbackError instanceof InvalidTokenError) throw fallbackError;
-          if (isLikelyNetworkError(fallbackError)) {
-            throw new AuthServiceUnavailableError('Logto JWKS endpoint unreachable');
-          }
-          throw new InvalidTokenError('Invalid or expired JWT token');
-        }
-      }
       if (isLikelyNetworkError(error)) {
         throw new AuthServiceUnavailableError('Logto JWKS endpoint unreachable');
       }
@@ -146,15 +131,6 @@ export function createAuthAdapter(): LogtoAuthAdapter {
 /** @deprecated Use createAuthAdapter */
 export function createLogtoAuthAdapter(): LogtoAuthAdapter {
   return createAuthAdapter();
-}
-
-function isAudienceClaimError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  const record = error as { code?: unknown; claim?: unknown; message?: unknown };
-  if (record.code === 'ERR_JWT_CLAIM_VALIDATION_FAILED' && record.claim === 'aud') {
-    return true;
-  }
-  return typeof record.message === 'string' && /unexpected "aud" claim|"aud" claim/i.test(record.message);
 }
 
 function isLikelyNetworkError(error: unknown): boolean {

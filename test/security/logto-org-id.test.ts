@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractOrgIdFromPayload, isAcceptableAccessTokenAudience } from '../../src/modules/auth/logto-org-claims.js';
+import { extractOrgIdFromPayload } from '../../src/modules/auth/logto-org-claims.js';
 
 test('extractOrgIdFromPayload reads organization_id claim', () => {
   assert.equal(
@@ -43,20 +43,4 @@ test('extractOrgIdFromPayload returns null when no org context exists', () => {
     extractOrgIdFromPayload({ sub: 'u1', aud: 'https://api.example.com' }),
     null,
   );
-});
-
-test('extractOrgIdFromPayload reads organization_roles when organizations is missing', () => {
-  assert.equal(
-    extractOrgIdFromPayload({ sub: 'u1', organization_roles: ['rko7oeoqnt36:member'] }),
-    'rko7oeoqnt36',
-  );
-});
-
-test('isAcceptableAccessTokenAudience accepts API resource and org URN, not SPA client id', () => {
-  const api = 'https://www.userbank.tech/api';
-  assert.equal(isAcceptableAccessTokenAudience(api, api), true);
-  assert.equal(isAcceptableAccessTokenAudience(['urn:logto:organization:org-a', api], api), true);
-  assert.equal(isAcceptableAccessTokenAudience('urn:logto:organization:org-a', api), true);
-  assert.equal(isAcceptableAccessTokenAudience('userbank-web-prod', api), false);
-  assert.equal(isAcceptableAccessTokenAudience('https://other.example/api', api), false);
 });

@@ -15,7 +15,6 @@ export type LogtoOrgClaims = JWTPayload & {
   organizationId?: string;
   org_id?: string;
   orgId?: string;
-  organization_roles?: string[] | string;
 };
 
 /** Primary org id carried by a verified Logto token. */
@@ -56,33 +55,7 @@ export function extractOrgIdFromPayload(payload: LogtoOrgClaims): string | null 
     }
   }
 
-  const roleOrgId = extractOrgIdFromOrganizationRoles(payload.organization_roles);
-  if (roleOrgId) {
-    return roleOrgId;
-  }
-
   return extractOrgIdFromAudience(payload.aud);
-}
-
-/**
- * API resource tokens have aud = LOGTO_AUDIENCE.
- * Organization tokens have aud = urn:logto:organization:{orgId}.
- * ID tokens (aud = SPA client id) are not accepted.
- */
-export function isAcceptableAccessTokenAudience(
-  aud: JWTPayload['aud'],
-  expectedAudience?: string,
-): boolean {
-  const audiences = Array.isArray(aud) ? aud : aud ? [aud] : [];
-  if (expectedAudience && audiences.includes(expectedAudience)) {
-    return true;
-  }
-  return audiences.some((entry) => {
-    if (typeof entry !== 'string' || !entry.startsWith(LOGTO_ORG_AUD_PREFIX)) {
-      return false;
-    }
-    return entry.slice(LOGTO_ORG_AUD_PREFIX.length).trim().length > 0;
-  });
 }
 
 function extractOrgIdFromAudience(aud: JWTPayload['aud']): string | null {
@@ -97,28 +70,6 @@ function extractOrgIdFromAudience(aud: JWTPayload['aud']): string | null {
     }
   }
   return null;
-}
-
-function extractOrgIdFromOrganizationRoles(value: unknown): string | null {
-  if (typeof value === 'string') {
-    return orgIdFromRoleClaim(value);
-  }
-  if (!Array.isArray(value)) {
-    return null;
-  }
-  for (const entry of value) {
-    if (typeof entry !== 'string') continue;
-    const orgId = orgIdFromRoleClaim(entry);
-    if (orgId) return orgId;
-  }
-  return null;
-}
-
-function orgIdFromRoleClaim(value: string): string | null {
-  const separator = value.indexOf(':');
-  if (separator <= 0) return null;
-  const orgId = value.slice(0, separator).trim();
-  return orgId.length > 0 ? orgId : null;
 }
 
 function readStringClaim(payload: LogtoOrgClaims, key: keyof LogtoOrgClaims): string | null {
