@@ -36,7 +36,9 @@ export function hasOidcCallbackParams(search: string): boolean {
 }
 
 export function isLogtoCallbackLocation(pathname: string, search: string): boolean {
-  return pathname === '/callback' || hasOidcCallbackParams(search);
+  if (pathname === '/callback') return true;
+  if (pathname !== '/') return false;
+  return hasOidcCallbackParams(search);
 }
 
 function getLocalStorage(): Pick<Storage, 'getItem'> | undefined {

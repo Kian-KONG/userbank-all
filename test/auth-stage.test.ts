@@ -12,6 +12,7 @@ const idle: ResolveAuthStageInput = {
   hasCallbackParams: false,
   hasPersistedSession: false,
   signInStarted: false,
+  staleSessionMs: null,
 };
 
 test('cold start shows Sign in', () => {
@@ -78,6 +79,59 @@ test('persisted idToken restores without flashing Sign in or Authentication fail
   assert.equal(resolveAuthStage({ ...idle, hasPersistedSession: true }), 'loading');
   assert.equal(
     resolveAuthStage({ ...idle, hasPersistedSession: true, hasError: true }),
+    'loading',
+  );
+});
+
+test('stale persisted session with error past the timeout shows error, not loading', () => {
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasPersistedSession: true,
+      hasError: true,
+      staleSessionMs: 15000,
+    }),
+    'error',
+  );
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      storeAuthed: true,
+      hasError: true,
+      staleSessionMs: 20000,
+    }),
+    'error',
+  );
+});
+
+test('stale persisted session before the timeout stays loading', () => {
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasPersistedSession: true,
+      hasError: true,
+      staleSessionMs: 0,
+    }),
+    'loading',
+  );
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasPersistedSession: true,
+      hasError: true,
+      staleSessionMs: 14999,
+    }),
+    'loading',
+  );
+});
+
+test('stale persisted session without an SDK error stays loading', () => {
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasPersistedSession: true,
+      staleSessionMs: 30000,
+    }),
     'loading',
   );
 });

@@ -46,11 +46,13 @@ test('hasInFlightLogtoSignIn reads current and legacy session keys', () => {
   );
 });
 
-test('isLogtoCallbackLocation treats /callback and code+state as returning from Logto', () => {
+test('isLogtoCallbackLocation only accepts /callback or / with code+state', () => {
   assert.equal(isLogtoCallbackLocation('/callback', ''), true);
-  assert.equal(isLogtoCallbackLocation('/persona', '?code=abc&state=xyz'), true);
-  assert.equal(isLogtoCallbackLocation('/persona', '?code=abc'), false);
-  assert.equal(isLogtoCallbackLocation('/persona', ''), false);
+  assert.equal(isLogtoCallbackLocation('/callback', '?code=abc&state=xyz'), true);
+  assert.equal(isLogtoCallbackLocation('/', '?code=abc&state=xyz'), true);
+  assert.equal(isLogtoCallbackLocation('/persona', '?code=abc&state=xyz'), false);
+  assert.equal(isLogtoCallbackLocation('/', '?code=abc'), false);
+  assert.equal(isLogtoCallbackLocation('/', ''), false);
 });
 
 test('hasOidcCallbackParams requires both code and state', () => {

@@ -47,6 +47,7 @@ export function useAuthSession() {
   const [tokenError, setTokenError] = useState(false);
   const [tokenFailReason, setTokenFailReason] = useState<string | null>(null);
   const [signInStarted, setSignInStarted] = useState(false);
+  const [staleSessionMs, setStaleSessionMs] = useState<number | null>(null);
   const isCallbackRoute = isLogtoCallbackLocation(location.pathname, location.search);
   const hasCallbackParams = hasOidcCallbackParams(location.search);
   const hasPersistedSession = hasPersistedLogtoIdToken(logtoConfig.appId);
@@ -70,6 +71,31 @@ export function useAuthSession() {
       signInInFlight = false;
     }
   }, [error]);
+
+  useEffect(() => {
+    // Mirrors hasSession in auth-stage.ts: a persisted idToken, a live SDK
+    // session, or a store session that failed to re-authenticate.
+    const isStaleSession =
+      (hasPersistedSession || storeAuthed) && !isAuthenticated;
+    if (!isStaleSession) {
+      setStaleSessionMs(null);
+      return;
+    }
+    const startedAt = Date.now();
+    setStaleSessionMs(0);
+    const timer = window.setTimeout(() => {
+      setStaleSessionMs(Date.now() - startedAt);
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [hasPersistedSession, isAuthenticated, storeAuthed]);
+
+  useEffect(() => {
+    if (!isSigningOut) return;
+    const timer = window.setTimeout(() => {
+      useAuthStore.getState().resetSigningOut();
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [isSigningOut]);
 
   useEffect(() => {
     setTokenRefresher(async () => {
@@ -243,6 +269,7 @@ export function useAuthSession() {
     hasCallbackParams,
     hasPersistedSession,
     signInStarted,
+    staleSessionMs,
   });
 
   return {

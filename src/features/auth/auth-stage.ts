@@ -17,6 +17,7 @@ export type ResolveAuthStageInput = {
   hasCallbackParams: boolean;
   hasPersistedSession: boolean;
   signInStarted: boolean;
+  staleSessionMs: number | null;
 };
 
 /**
@@ -30,7 +31,12 @@ export function resolveAuthStage(input: ResolveAuthStageInput): AuthStage {
   if (input.isSigningOut) return 'loading';
 
   if (hasSession) {
-    if (!input.isAuthenticated) return 'loading';
+    if (!input.isAuthenticated) {
+      if (input.hasError && input.staleSessionMs !== null && input.staleSessionMs >= 15000) {
+        return 'error';
+      }
+      return 'loading';
+    }
     if (input.tokenError || !input.storeAuthed) return 'token';
     if (input.isCallbackRoute) return 'callback';
     return 'ready';

@@ -21,6 +21,7 @@ interface AuthState {
   setSession: (token: string | null, organizationId?: string | null) => void;
   setProfile: (profile: UserProfile | null) => void;
   setSignOutFn: (fn: (() => void) | null) => void;
+  resetSigningOut: () => void;
   logout: () => void;
 }
 
@@ -50,6 +51,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   }),
   setProfile: (profile) => set({ profile }),
   setSignOutFn: (fn) => set({ signOutFn: fn }),
+  resetSigningOut: () => set({ isSigningOut: false }),
   logout: () => {
     const { token, signOutFn } = get();
     set({

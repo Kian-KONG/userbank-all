@@ -38,6 +38,13 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
+# VITE_LOGTO_RESOURCE is required for backend API access (acquire-api-token
+# fails with missing-resource without it) and VITE_LOGTO_APP_ID must be set.
+# Build args cannot be made mandatory, so warn loudly instead of failing hard
+# (CI image builds that only smoke-test the SPA would break on a hard error).
+RUN if [ -z "$VITE_LOGTO_RESOURCE" ] || [ "$VITE_LOGTO_APP_ID" = "logto-app-id" ]; then \
+      echo "WARNING: Logto config incomplete — pass build args VITE_LOGTO_RESOURCE and VITE_LOGTO_APP_ID or login will hang at the token stage"; \
+    fi
 RUN npm run build
 
 ARG TARGETPLATFORM
