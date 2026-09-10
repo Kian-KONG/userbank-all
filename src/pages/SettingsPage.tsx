@@ -10,6 +10,7 @@ import {
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
+import { SettingsLogoutSection } from '@/features/settings/components/SettingsLogoutSection';
 import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
 import { useThemeStore } from '@/stores/theme';
 
@@ -70,6 +71,12 @@ export function SettingsPage() {
           <SettingsOrgMembersSection />
         </PageSection>
       )}
+
+      <PageSection title={t('settings.sections.account')} compact>
+        <SurfaceList>
+          <SettingsLogoutSection />
+        </SurfaceList>
+      </PageSection>
     </CenteredPage>
   );
 }

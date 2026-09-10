@@ -1,4 +1,4 @@
-import { Building2, Bot, ChevronRight, LogOut, Mail, User, type LucideIcon } from 'lucide-react';
+import { Building2, Bot, ChevronRight, Mail, User, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CenteredPage } from '@/components/PageChrome';
@@ -45,7 +45,6 @@ function InfoRow({
 
 export function UserPage() {
   const { t } = useTranslation();
-  const logout = useAuthStore((s) => s.logout);
   const profile = useAuthStore((s) => s.profile);
   const storeOrgId = useAuthStore((s) => s.organizationId);
   const { data } = useOrgFeatures();
@@ -115,19 +114,6 @@ export function UserPage() {
 
       <UserSection title={t('user.sections.account')}>
         <ChangePasswordSection />
-        <button
-          type="button"
-          onClick={logout}
-          className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
-            <LogOut className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium text-foreground">{t('user.logout')}</p>
-            <p className="text-xs text-muted-foreground">{t('user.logoutDesc')}</p>
-          </div>
-        </button>
       </UserSection>
     </CenteredPage>
   );
