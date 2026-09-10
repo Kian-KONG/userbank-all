@@ -253,6 +253,53 @@ SQL
   fi
 fi
 
+echo "  - Creating organization API scope and member role..."
+# SPA calls getAccessToken(resource, organizationId). Logto only puts the API
+# resource on the OIDC grant when the user has a non-empty resource scope;
+# empty grants are stripped, and the follow-up org token request then 400s.
+run_psql_exec <<SQL
+INSERT INTO scopes (tenant_id, id, resource_id, name, description)
+SELECT '$TENANT_ID', 'userbank-api-all', '$RESOURCE_ID', 'all', 'Full access to UserBank API'
+WHERE EXISTS (
+  SELECT 1 FROM resources WHERE tenant_id = '$TENANT_ID' AND id = '$RESOURCE_ID'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM scopes
+  WHERE tenant_id = '$TENANT_ID' AND resource_id = '$RESOURCE_ID' AND name = 'all'
+);
+
+INSERT INTO organization_roles (tenant_id, id, name, description, type)
+SELECT '$TENANT_ID', 'member', 'member', 'Default organization member', 'User'::role_type
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization_roles WHERE tenant_id = '$TENANT_ID' AND name = 'member'
+);
+
+INSERT INTO organization_role_resource_scope_relations (tenant_id, organization_role_id, scope_id)
+SELECT '$TENANT_ID', r.id, s.id
+FROM organization_roles r
+JOIN scopes s ON s.tenant_id = r.tenant_id
+JOIN resources res ON res.id = s.resource_id AND res.tenant_id = s.tenant_id
+WHERE r.tenant_id = '$TENANT_ID' AND r.name = 'member'
+  AND s.name = 'all' AND res.id = '$RESOURCE_ID'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO organization_role_user_relations (tenant_id, organization_id, organization_role_id, user_id)
+SELECT ur.tenant_id, ur.organization_id, r.id, ur.user_id
+FROM organization_user_relations ur
+JOIN organization_roles r ON r.tenant_id = ur.tenant_id AND r.name = 'member'
+WHERE ur.tenant_id = '$TENANT_ID'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO organization_jit_roles (tenant_id, organization_id, organization_role_id)
+SELECT o.tenant_id, o.id, r.id
+FROM organizations o
+JOIN organization_roles r ON r.tenant_id = o.tenant_id AND r.name = 'member'
+WHERE o.tenant_id = '$TENANT_ID'
+ON CONFLICT DO NOTHING;
+SQL
+echo "    Ensured API scope 'all' + org role 'member' (assigned to current members, JIT for new ones)."
+echo "    SPA must request scope 'all' (userbank-web logtoApiScope) or org API tokens will 400."
+
 M2M_APP_ID="${LOGTO_M2M_APP_ID:-userbank-m2m}"
 M2M_APP_NAME="${LOGTO_M2M_APP_NAME:-UserBank Management API}"
 M2M_CREATED=false
