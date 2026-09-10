@@ -30,13 +30,7 @@ export function resolveAuthStage(input: ResolveAuthStageInput): AuthStage {
   if (input.isSigningOut) return 'loading';
 
   if (hasSession) {
-    if (!input.isAuthenticated) {
-      // Persisted idToken + a failed callback must not spin forever.
-      if (input.hasError && (input.hasCallbackParams || input.isCallbackRoute)) {
-        return 'error';
-      }
-      return 'loading';
-    }
+    if (!input.isAuthenticated) return 'loading';
     if (input.tokenError || !input.storeAuthed) return 'token';
     if (input.isCallbackRoute) return 'callback';
     return 'ready';

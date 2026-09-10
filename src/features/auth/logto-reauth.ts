@@ -5,16 +5,8 @@ export function shouldRestartSignInAfterResumeFailure(input: {
   shouldReauth: boolean;
   isAuthenticated: boolean;
   isSigningOut: boolean;
-  hasPersistedSession?: boolean;
-  isLogtoLoading?: boolean;
 }): boolean {
-  return (
-    input.shouldReauth
-    && !input.isAuthenticated
-    && !input.isSigningOut
-    && !input.hasPersistedSession
-    && !input.isLogtoLoading
-  );
+  return input.shouldReauth && !input.isAuthenticated && !input.isSigningOut;
 }
 
 export function stripReauthQuery(search: string): { nextSearch: string; shouldReauth: boolean } {

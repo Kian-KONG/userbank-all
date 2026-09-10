@@ -46,24 +46,3 @@ test('resume 400 restarts Sign in only when logged out', () => {
     false,
   );
 });
-
-test('resume 400 does not restart Sign in while a persisted session is restoring', () => {
-  assert.equal(
-    shouldRestartSignInAfterResumeFailure({
-      shouldReauth: true,
-      isAuthenticated: false,
-      isSigningOut: false,
-      hasPersistedSession: true,
-    }),
-    false,
-  );
-  assert.equal(
-    shouldRestartSignInAfterResumeFailure({
-      shouldReauth: true,
-      isAuthenticated: false,
-      isSigningOut: false,
-      isLogtoLoading: true,
-    }),
-    false,
-  );
-});

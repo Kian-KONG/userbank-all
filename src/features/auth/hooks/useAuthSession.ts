@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useHandleSignInCallback, useLogto } from '@logto/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
@@ -23,10 +23,6 @@ import {
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
 } from '@/features/auth/logto-session';
-import {
-  shouldAcquireApiToken,
-  shouldRecoverStolenOidcCallback,
-} from '@/features/auth/oidc-callback-gate';
 import { buildLogtoEndSessionUrl } from '@/features/auth/logto-sign-out';
 import { useAuthStore, type UserProfile } from '@/stores/auth';
 
@@ -38,10 +34,8 @@ let signInInFlight = false;
 export function useAuthSession() {
   const {
     isAuthenticated,
-    isLoading,
     signIn,
     getAccessToken,
-    getOrganizationToken,
     getIdToken,
     getIdTokenClaims,
     clearAllTokens,
@@ -56,12 +50,8 @@ export function useAuthSession() {
   const isCallbackRoute = isLogtoCallbackLocation(location.pathname, location.search);
   const hasCallbackParams = hasOidcCallbackParams(location.search);
   const hasPersistedSession = hasPersistedLogtoIdToken(logtoConfig.appId);
-  const signInCallbackCompletedRef = useRef(false);
 
-  useHandleSignInCallback(() => {
-    signInCallbackCompletedRef.current = true;
-    navigate(ROUTES.PERSONA, { replace: true });
-  });
+  useHandleSignInCallback();
 
   useEffect(() => {
     warnOnLogtoConfigIssues();
@@ -83,11 +73,7 @@ export function useAuthSession() {
 
   useEffect(() => {
     setTokenRefresher(async () => {
-      const result = await acquireApiAccessToken(
-        getAccessToken,
-        getIdTokenClaims,
-        getOrganizationToken,
-      );
+      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
       if (!result.ok) {
         return null;
       }
@@ -96,7 +82,7 @@ export function useAuthSession() {
     });
 
     return () => setTokenRefresher(null);
-  }, [getAccessToken, getIdTokenClaims, getOrganizationToken, setSession]);
+  }, [getAccessToken, getIdTokenClaims, setSession]);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -135,18 +121,18 @@ export function useAuthSession() {
       })();
     });
     void loadProfile();
-  }, [clearAllTokens, getIdToken, loadProfile, setSession, setSignOutFn]);
+
+    if (isCallbackRoute) {
+      navigate(ROUTES.PERSONA, { replace: true });
+    }
+  }, [clearAllTokens, getIdToken, isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn]);
 
   const requestAccessToken = useCallback(() => {
     const run = async () => {
       setTokenError(false);
       setTokenFailReason(null);
 
-      const result = await acquireApiAccessToken(
-        getAccessToken,
-        getIdTokenClaims,
-        getOrganizationToken,
-      );
+      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
       authDebug('api access token result', result);
 
       if (result.ok) {
@@ -162,59 +148,14 @@ export function useAuthSession() {
       setTokenFailReason('token-unavailable');
       setTokenError(true);
     });
-  }, [getAccessToken, getIdTokenClaims, getOrganizationToken, handleToken]);
+  }, [getAccessToken, getIdTokenClaims, handleToken]);
 
   useEffect(() => {
-    if (!shouldAcquireApiToken({
-      isSigningOut,
-      isLoading,
-      isAuthenticated,
-      storeAuthed,
-      hasCallbackParams,
-    })) {
-      return;
+    if (isSigningOut) return;
+    if (isAuthenticated && !storeAuthed) {
+      requestAccessToken();
     }
-    requestAccessToken();
-  }, [
-    hasCallbackParams,
-    isAuthenticated,
-    isLoading,
-    isSigningOut,
-    requestAccessToken,
-    storeAuthed,
-  ]);
-
-  useEffect(() => {
-    if (!shouldRecoverStolenOidcCallback({
-      hasCallbackParams,
-      isAuthenticated,
-      isLoading,
-      callbackCompleted: signInCallbackCompletedRef.current,
-    })) {
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      try {
-        await clearAllTokens();
-      } catch {
-        // storage wipe below still lets handleSignInCallback run
-      }
-      clearLogtoPersistedTokens(logtoConfig.appId, undefined, undefined, {
-        keepSignInSession: true,
-      });
-      if (!cancelled) {
-        window.location.replace(
-          `${window.location.pathname}${window.location.search}${window.location.hash}`,
-        );
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [clearAllTokens, hasCallbackParams, isAuthenticated, isLoading]);
+  }, [isAuthenticated, isSigningOut, requestAccessToken, storeAuthed]);
 
   useEffect(() => {
     if (isAuthenticated && storeAuthed && isCallbackRoute) {
@@ -224,12 +165,10 @@ export function useAuthSession() {
 
   const startSignIn = useCallback(() => {
     if (signInInFlight || isAuthenticated) return;
-    if (isLoading && hasPersistedSession) return;
-    if (hasCallbackParams) return;
     signInInFlight = true;
     setSignInStarted(true);
     void signIn(getRedirectUri());
-  }, [hasCallbackParams, hasPersistedSession, isAuthenticated, isLoading, signIn]);
+  }, [isAuthenticated, signIn]);
 
   /**
    * Token stage can fail with a live Logto session but no API grant (missing
@@ -268,12 +207,6 @@ export function useAuthSession() {
   }, [clearAllTokens, getIdToken, setSession]);
 
   useEffect(() => {
-    if (hasCallbackParams && location.pathname !== '/callback') {
-      navigate(`/callback${location.search}${location.hash}`, { replace: true });
-    }
-  }, [hasCallbackParams, location.hash, location.pathname, location.search, navigate]);
-
-  useEffect(() => {
     const { nextSearch, shouldReauth } = stripReauthQuery(location.search);
     if (!shouldReauth) return;
 
@@ -284,8 +217,6 @@ export function useAuthSession() {
       shouldReauth,
       isAuthenticated,
       isSigningOut,
-      hasPersistedSession,
-      isLogtoLoading: isLoading,
     })) {
       return;
     }
@@ -293,9 +224,7 @@ export function useAuthSession() {
     clearLogtoSignInSession(logtoConfig.appId);
     startSignIn();
   }, [
-    hasPersistedSession,
     isAuthenticated,
-    isLoading,
     isSigningOut,
     location.hash,
     location.pathname,

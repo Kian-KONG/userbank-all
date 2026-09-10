@@ -73,7 +73,7 @@ function InnerGuard() {
 
 export function LogtoRuntime({ children }: { children: ReactNode }) {
   return (
-    <LogtoProvider config={logtoConfig}>
+    <LogtoProvider config={logtoConfig} unstable_enableCache>
       {children}
     </LogtoProvider>
   );

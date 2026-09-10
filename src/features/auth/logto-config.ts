@@ -24,7 +24,7 @@ export const organizationSwitchingEnabled = false;
 export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
-  scopes: [UserScope.Email, UserScope.Organizations, UserScope.OrganizationRoles, logtoApiScope],
+  scopes: [UserScope.Email, UserScope.Organizations, logtoApiScope],
   // Empty prompt skips interactive resource consent. Organization resource
   // still auto-hops through GET /consent (new interaction uid). Resume cookies
   // must stay Path=/oidc/auth/<uid>. Refresh tokens need Logto
@@ -61,7 +61,6 @@ export function clearLogtoPersistedTokens(
   appId: string,
   local: Pick<Storage, 'removeItem'> | undefined = getLocalStorage(),
   session: Pick<Storage, 'removeItem'> | undefined = getSessionStorage(),
-  options?: { keepSignInSession?: boolean },
 ): void {
   if (!appId) return;
   for (const storage of [local, session]) {
@@ -69,10 +68,8 @@ export function clearLogtoPersistedTokens(
     storage.removeItem(`logto:${appId}:idToken`);
     storage.removeItem(`logto:${appId}:refreshToken`);
     storage.removeItem(`logto:${appId}:accessToken`);
-    if (!options?.keepSignInSession) {
-      storage.removeItem(`logto:${appId}:signInSession`);
-      storage.removeItem(`logto:${appId}`);
-    }
+    storage.removeItem(`logto:${appId}:signInSession`);
+    storage.removeItem(`logto:${appId}`);
   }
 }
 
