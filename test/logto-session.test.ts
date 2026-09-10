@@ -5,6 +5,7 @@ import {
   hasOidcCallbackParams,
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
+  isLogtoCallbackPath,
   logtoItemKey,
 } from '../src/features/auth/logto-session.ts';
 
@@ -48,6 +49,8 @@ test('hasInFlightLogtoSignIn reads current and legacy session keys', () => {
 
 test('isLogtoCallbackLocation treats /callback and code+state as returning from Logto', () => {
   assert.equal(isLogtoCallbackLocation('/callback', ''), true);
+  assert.equal(isLogtoCallbackPath('/callback/'), true);
+  assert.equal(isLogtoCallbackLocation('/callback/', ''), true);
   assert.equal(isLogtoCallbackLocation('/persona', '?code=abc&state=xyz'), true);
   assert.equal(isLogtoCallbackLocation('/persona', '?code=abc'), false);
   assert.equal(isLogtoCallbackLocation('/persona', ''), false);

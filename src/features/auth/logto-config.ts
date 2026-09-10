@@ -24,7 +24,7 @@ export const organizationSwitchingEnabled = false;
 export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
   appId: import.meta.env.VITE_LOGTO_APP_ID ?? 'logto-app-id',
-  scopes: [UserScope.Email, UserScope.Organizations, logtoApiScope],
+  scopes: [UserScope.Email, UserScope.Organizations, UserScope.OrganizationRoles, logtoApiScope],
   // Empty prompt skips interactive resource consent. Organization resource
   // still auto-hops through GET /consent (new interaction uid). Resume cookies
   // must stay Path=/oidc/auth/<uid>. Refresh tokens need Logto

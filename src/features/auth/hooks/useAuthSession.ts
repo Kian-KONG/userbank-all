@@ -34,8 +34,10 @@ let signInInFlight = false;
 export function useAuthSession() {
   const {
     isAuthenticated,
+    isLoading,
     signIn,
     getAccessToken,
+    getOrganizationToken,
     getIdToken,
     getIdTokenClaims,
     clearAllTokens,
@@ -73,7 +75,11 @@ export function useAuthSession() {
 
   useEffect(() => {
     setTokenRefresher(async () => {
-      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
+      const result = await acquireApiAccessToken(
+        getAccessToken,
+        getIdTokenClaims,
+        getOrganizationToken,
+      );
       if (!result.ok) {
         return null;
       }
@@ -82,7 +88,7 @@ export function useAuthSession() {
     });
 
     return () => setTokenRefresher(null);
-  }, [getAccessToken, getIdTokenClaims, setSession]);
+  }, [getAccessToken, getIdTokenClaims, getOrganizationToken, setSession]);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -122,17 +128,21 @@ export function useAuthSession() {
     });
     void loadProfile();
 
-    if (isCallbackRoute) {
+    if (isCallbackRoute || hasCallbackParams) {
       navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [clearAllTokens, getIdToken, isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn]);
+  }, [clearAllTokens, getIdToken, hasCallbackParams, isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn]);
 
   const requestAccessToken = useCallback(() => {
     const run = async () => {
       setTokenError(false);
       setTokenFailReason(null);
 
-      const result = await acquireApiAccessToken(getAccessToken, getIdTokenClaims);
+      const result = await acquireApiAccessToken(
+        getAccessToken,
+        getIdTokenClaims,
+        getOrganizationToken,
+      );
       authDebug('api access token result', result);
 
       if (result.ok) {
@@ -148,7 +158,7 @@ export function useAuthSession() {
       setTokenFailReason('token-unavailable');
       setTokenError(true);
     });
-  }, [getAccessToken, getIdTokenClaims, handleToken]);
+  }, [getAccessToken, getIdTokenClaims, getOrganizationToken, handleToken]);
 
   useEffect(() => {
     if (isSigningOut) return;
@@ -165,10 +175,12 @@ export function useAuthSession() {
 
   const startSignIn = useCallback(() => {
     if (signInInFlight || isAuthenticated) return;
+    if (isLoading && hasPersistedSession) return;
+    if (hasCallbackParams) return;
     signInInFlight = true;
     setSignInStarted(true);
     void signIn(getRedirectUri());
-  }, [isAuthenticated, signIn]);
+  }, [hasCallbackParams, hasPersistedSession, isAuthenticated, isLoading, signIn]);
 
   /**
    * Token stage can fail with a live Logto session but no API grant (missing
@@ -207,6 +219,12 @@ export function useAuthSession() {
   }, [clearAllTokens, getIdToken, setSession]);
 
   useEffect(() => {
+    if (hasCallbackParams && location.pathname !== '/callback') {
+      navigate(`/callback${location.search}${location.hash}`, { replace: true });
+    }
+  }, [hasCallbackParams, location.hash, location.pathname, location.search, navigate]);
+
+  useEffect(() => {
     const { nextSearch, shouldReauth } = stripReauthQuery(location.search);
     if (!shouldReauth) return;
 
@@ -217,6 +235,8 @@ export function useAuthSession() {
       shouldReauth,
       isAuthenticated,
       isSigningOut,
+      hasPersistedSession,
+      isLogtoLoading: isLoading,
     })) {
       return;
     }
@@ -224,7 +244,9 @@ export function useAuthSession() {
     clearLogtoSignInSession(logtoConfig.appId);
     startSignIn();
   }, [
+    hasPersistedSession,
     isAuthenticated,
+    isLoading,
     isSigningOut,
     location.hash,
     location.pathname,

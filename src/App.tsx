@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthGuard, AuthRuntime } from '@/components/AuthGuard';
 import { ROUTES } from '@/constants';
+import { hasOidcCallbackParams, isLogtoCallbackPath } from '@/features/auth/logto-session';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 const Layout = lazy(async () => ({ default: (await import('./components/Layout')).Layout }));
@@ -37,6 +38,9 @@ function RouteFallback() {
 
 function HomeRedirect() {
   const location = useLocation();
+  if (hasOidcCallbackParams(location.search) || isLogtoCallbackPath(location.pathname)) {
+    return <Navigate to={`/callback${location.search}${location.hash}`} replace />;
+  }
   return <Navigate to={`${ROUTES.PERSONA}${location.search}${location.hash}`} replace />;
 }
 

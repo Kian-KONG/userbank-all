@@ -74,6 +74,19 @@ test('SDK error is ignored when idToken already exists (refresh would succeed)',
   );
 });
 
+test('callback error with a leftover idToken shows Authentication failed, not infinite loading', () => {
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasPersistedSession: true,
+      hasError: true,
+      isCallbackRoute: true,
+      hasCallbackParams: true,
+    }),
+    'error',
+  );
+});
+
 test('persisted idToken restores without flashing Sign in or Authentication failed', () => {
   assert.equal(resolveAuthStage({ ...idle, hasPersistedSession: true }), 'loading');
   assert.equal(

@@ -35,8 +35,19 @@ export function hasOidcCallbackParams(search: string): boolean {
   return params.has('code') && params.has('state');
 }
 
+export function normalizePathname(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
+
+export function isLogtoCallbackPath(pathname: string): boolean {
+  return normalizePathname(pathname) === '/callback';
+}
+
 export function isLogtoCallbackLocation(pathname: string, search: string): boolean {
-  return pathname === '/callback' || hasOidcCallbackParams(search);
+  return isLogtoCallbackPath(pathname) || hasOidcCallbackParams(search);
 }
 
 function getLocalStorage(): Pick<Storage, 'getItem'> | undefined {
