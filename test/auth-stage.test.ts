@@ -4,68 +4,91 @@ import { resolveAuthStage, type ResolveAuthStageInput } from '../src/features/au
 
 const idle: ResolveAuthStageInput = {
   isSigningOut: false,
-  isLoading: false,
   hasError: false,
   isAuthenticated: false,
   storeAuthed: false,
   tokenError: false,
   isCallbackRoute: false,
+  hasCallbackParams: false,
   hasPersistedSession: false,
-  hasInFlightSignIn: false,
   signInStarted: false,
 };
 
-test('cold start shows Sign in even while Logto reports isLoading', () => {
-  assert.equal(resolveAuthStage({ ...idle, isLoading: true }), 'signed-out');
+test('cold start shows Sign in', () => {
+  assert.equal(resolveAuthStage(idle), 'signed-out');
 });
 
-test('clicking Sign in shows redirecting before PKCE is written', () => {
-  assert.equal(resolveAuthStage({ ...idle, isLoading: true, signInStarted: true }), 'redirecting');
+test('clicking Sign in shows redirecting before the browser leaves', () => {
+  assert.equal(resolveAuthStage({ ...idle, signInStarted: true }), 'redirecting');
 });
 
-test('stale PKCE on the landing page shows Sign in, not a stuck spinner', () => {
-  assert.equal(resolveAuthStage({ ...idle, hasInFlightSignIn: true }), 'signed-out');
-});
-
-test('clicking Sign in still shows redirecting even with leftover PKCE', () => {
+test('Logto callback with code stays on completing, never Sign in', () => {
   assert.equal(
-    resolveAuthStage({ ...idle, hasInFlightSignIn: true, signInStarted: true }),
-    'redirecting',
-  );
-});
-
-test('Logto callback stays on completing, never Sign in', () => {
-  assert.equal(
-    resolveAuthStage({ ...idle, isLoading: false, isCallbackRoute: true, hasInFlightSignIn: true }),
-    'callback',
-  );
-  assert.equal(
-    resolveAuthStage({ ...idle, isLoading: true, isCallbackRoute: true }),
+    resolveAuthStage({
+      ...idle,
+      isCallbackRoute: true,
+      hasCallbackParams: true,
+    }),
     'callback',
   );
 });
 
-test('orphan callback without PKCE returns to Sign in after Logto idle', () => {
+test('empty /callback without OIDC params is Sign in', () => {
+  assert.equal(resolveAuthStage({ ...idle, isCallbackRoute: true }), 'signed-out');
+});
+
+test('callback token error without a session shows Authentication failed', () => {
   assert.equal(
-    resolveAuthStage({ ...idle, isCallbackRoute: true, isLoading: false }),
-    'signed-out',
+    resolveAuthStage({
+      ...idle,
+      isCallbackRoute: true,
+      hasCallbackParams: true,
+      hasError: true,
+    }),
+    'error',
   );
 });
 
-test('persisted idToken restores without flashing Sign in', () => {
+test('SDK error is ignored when idToken already exists (refresh would succeed)', () => {
   assert.equal(
-    resolveAuthStage({ ...idle, isLoading: true, hasPersistedSession: true }),
+    resolveAuthStage({
+      ...idle,
+      hasError: true,
+      isAuthenticated: true,
+      hasPersistedSession: true,
+      storeAuthed: true,
+      isCallbackRoute: true,
+      hasCallbackParams: true,
+    }),
+    'callback',
+  );
+  assert.equal(
+    resolveAuthStage({
+      ...idle,
+      hasError: true,
+      isAuthenticated: true,
+      hasPersistedSession: true,
+      storeAuthed: true,
+    }),
+    'ready',
+  );
+});
+
+test('persisted idToken restores without flashing Sign in or Authentication failed', () => {
+  assert.equal(resolveAuthStage({ ...idle, hasPersistedSession: true }), 'loading');
+  assert.equal(
+    resolveAuthStage({ ...idle, hasPersistedSession: true, hasError: true }),
     'loading',
   );
 });
 
-test('authenticated without API token shows token stage, not loading', () => {
+test('authenticated without API token shows token stage, not error', () => {
   assert.equal(
     resolveAuthStage({
       ...idle,
-      isLoading: true,
       isAuthenticated: true,
       hasPersistedSession: true,
+      hasError: true,
     }),
     'token',
   );
@@ -83,7 +106,7 @@ test('ready only after Logto and API token are both present', () => {
   );
 });
 
-test('sign-out and SDK errors take priority', () => {
-  assert.equal(resolveAuthStage({ ...idle, isSigningOut: true, isLoading: true }), 'loading');
-  assert.equal(resolveAuthStage({ ...idle, hasError: true, isCallbackRoute: true }), 'error');
+test('sign-out takes priority; SDK errors only matter without a session', () => {
+  assert.equal(resolveAuthStage({ ...idle, isSigningOut: true }), 'loading');
+  assert.equal(resolveAuthStage({ ...idle, hasError: true }), 'error');
 });

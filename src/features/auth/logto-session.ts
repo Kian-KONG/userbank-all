@@ -30,10 +30,13 @@ export function hasInFlightLogtoSignIn(
   }
 }
 
-export function isLogtoCallbackLocation(pathname: string, search: string): boolean {
-  if (pathname === '/callback') return true;
+export function hasOidcCallbackParams(search: string): boolean {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   return params.has('code') && params.has('state');
+}
+
+export function isLogtoCallbackLocation(pathname: string, search: string): boolean {
+  return pathname === '/callback' || hasOidcCallbackParams(search);
 }
 
 function getLocalStorage(): Pick<Storage, 'getItem'> | undefined {

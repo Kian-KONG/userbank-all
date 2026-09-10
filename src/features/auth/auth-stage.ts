@@ -9,48 +9,35 @@ export type AuthStage =
 
 export type ResolveAuthStageInput = {
   isSigningOut: boolean;
-  isLoading: boolean;
   hasError: boolean;
   isAuthenticated: boolean;
   storeAuthed: boolean;
   tokenError: boolean;
   isCallbackRoute: boolean;
+  hasCallbackParams: boolean;
   hasPersistedSession: boolean;
-  hasInFlightSignIn: boolean;
   signInStarted: boolean;
 };
 
 /**
- * Map Logto + app session flags to a screen. Do not use Logto `isLoading` to
- * hide the Sign in button when there is no persisted session and no in-flight login.
+ * One screen per login step. A persisted or live session always wins over a
+ * transient SDK error — that is the "Authentication failed, refresh works" case.
  */
 export function resolveAuthStage(input: ResolveAuthStageInput): AuthStage {
-  const restoringSession =
+  const hasSession =
     input.hasPersistedSession || input.isAuthenticated || input.storeAuthed;
-  // Only this click (`signInStarted`) or /callback. Leftover PKCE in
-  // sessionStorage used to keep "Redirecting to sign in" forever after a
-  // bounced /sign-in — the spinner has no second signIn() call.
-  const finishingSignIn = input.signInStarted || input.isCallbackRoute;
 
   if (input.isSigningOut) return 'loading';
-  if (input.hasError) return 'error';
 
-  if (finishingSignIn && !input.isAuthenticated) {
-    const orphanCallback =
-      input.isCallbackRoute &&
-      !input.isLoading &&
-      !input.hasInFlightSignIn &&
-      !input.signInStarted;
-
-    if (orphanCallback) return 'signed-out';
+  if (hasSession) {
+    if (!input.isAuthenticated) return 'loading';
+    if (input.tokenError || !input.storeAuthed) return 'token';
     if (input.isCallbackRoute) return 'callback';
-    return 'redirecting';
+    return 'ready';
   }
 
-  if (!restoringSession) return 'signed-out';
-  if (input.isLoading && !input.isAuthenticated) return 'loading';
-  if (!input.isAuthenticated) return 'signed-out';
-  if (input.tokenError || !input.storeAuthed) return 'token';
-  if (input.isCallbackRoute) return 'callback';
-  return 'ready';
+  if (input.signInStarted) return 'redirecting';
+  if (input.hasCallbackParams && !input.hasError) return 'callback';
+  if (input.hasError) return 'error';
+  return 'signed-out';
 }

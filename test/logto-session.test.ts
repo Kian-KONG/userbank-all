@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   hasInFlightLogtoSignIn,
+  hasOidcCallbackParams,
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
   logtoItemKey,
@@ -50,4 +51,11 @@ test('isLogtoCallbackLocation treats /callback and code+state as returning from 
   assert.equal(isLogtoCallbackLocation('/persona', '?code=abc&state=xyz'), true);
   assert.equal(isLogtoCallbackLocation('/persona', '?code=abc'), false);
   assert.equal(isLogtoCallbackLocation('/persona', ''), false);
+});
+
+test('hasOidcCallbackParams requires both code and state', () => {
+  assert.equal(hasOidcCallbackParams('?code=abc&state=xyz'), true);
+  assert.equal(hasOidcCallbackParams('code=abc&state=xyz'), true);
+  assert.equal(hasOidcCallbackParams('?code=abc'), false);
+  assert.equal(hasOidcCallbackParams(''), false);
 });
