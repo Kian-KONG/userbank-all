@@ -162,8 +162,9 @@ SET
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
   ),
-  custom_client_metadata = jsonb_build_object(
-    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')
+  custom_client_metadata = COALESCE(custom_client_metadata, '{}'::jsonb) || jsonb_build_object(
+    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN'),
+    'alwaysIssueRefreshToken', true
   )
 WHERE tenant_id = '$TENANT_ID' AND id = '$APP_ID';
 SQL
@@ -179,8 +180,9 @@ SET
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
   ),
-  custom_client_metadata = jsonb_build_object(
-    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')
+  custom_client_metadata = COALESCE(custom_client_metadata, '{}'::jsonb) || jsonb_build_object(
+    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN'),
+    'alwaysIssueRefreshToken', true
   )
 WHERE id = '$APP_ID';
 SQL
@@ -199,7 +201,10 @@ VALUES (
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
   ),
-  jsonb_build_object('corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN')),
+  jsonb_build_object(
+    'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN'),
+    'alwaysIssueRefreshToken', true
+  ),
   '{}'::jsonb,
   false,
   now()
