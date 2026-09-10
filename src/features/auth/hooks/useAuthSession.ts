@@ -22,6 +22,7 @@ import {
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
 } from '@/features/auth/logto-session';
+import { buildLogtoEndSessionUrl } from '@/features/auth/logto-sign-out';
 import { useAuthStore, type UserProfile } from '@/stores/auth';
 
 export type { AuthStage };
@@ -33,9 +34,10 @@ export function useAuthSession() {
   const {
     isAuthenticated,
     signIn,
-    signOut,
     getAccessToken,
+    getIdToken,
     getIdTokenClaims,
+    clearAllTokens,
     error,
   } = useLogto();
   const { setSession, setSignOutFn, isAuthenticated: storeAuthed, isSigningOut } = useAuthStore();
@@ -95,14 +97,34 @@ export function useAuthSession() {
     setTokenError(false);
     setTokenFailReason(null);
     setSignOutFn(() => {
-      void signOut(getPostLogoutRedirectUri());
+      void (async () => {
+        let idToken: string | undefined;
+        try {
+          idToken = (await getIdToken()) ?? undefined;
+        } catch {
+          idToken = undefined;
+        }
+        try {
+          await clearAllTokens();
+        } catch {
+          // still send the browser to Logto end-session
+        }
+        window.location.assign(
+          buildLogtoEndSessionUrl({
+            endpoint: String(logtoConfig.endpoint ?? ''),
+            appId: logtoConfig.appId,
+            postLogoutRedirectUri: getPostLogoutRedirectUri(),
+            idToken,
+          }),
+        );
+      })();
     });
     void loadProfile();
 
     if (isCallbackRoute) {
       navigate(ROUTES.PERSONA, { replace: true });
     }
-  }, [isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn, signOut]);
+  }, [clearAllTokens, getIdToken, isCallbackRoute, loadProfile, navigate, setSession, setSignOutFn]);
 
   const requestAccessToken = useCallback(() => {
     const run = async () => {
