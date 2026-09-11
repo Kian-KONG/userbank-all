@@ -41,11 +41,9 @@ export async function meRoutes(app: FastifyInstance) {
     // route access separately from upload controls.
     const canAccessKnowledgeLibrary = true;
 
-    const logtoOrgs = await loadLogtoOrganizations(user.sub, request.log);
-    const organizations = decorateOrganizationNames(logtoOrgs, manifest);
     let orgName = pickOrgDisplayName({
       seedLabel: profile.label,
-      logtoName: organizations.find((item) => item.id === user.orgId)?.name,
+      logtoName: null,
     });
     if (!orgName) {
       orgName = await loadLogtoOrganizationName(user.orgId, request.log);
@@ -72,7 +70,15 @@ export async function meRoutes(app: FastifyInstance) {
       chatModels: [...CHAT_MODELS],
       defaultLlmApiUrl: env.LLM_API_URL,
       orgName,
-      organizations,
+    });
+  });
+
+  app.get('/me/organizations', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const manifest = await loadSeedManifest();
+    const logtoOrgs = await loadLogtoOrganizations(user.sub, request.log);
+    return reply.send({
+      organizations: decorateOrganizationNames(logtoOrgs, manifest),
     });
   });
 }
