@@ -128,11 +128,6 @@ export function createAuthAdapter(): LogtoAuthAdapter {
   return new DevAwareAuthAdapter(logtoAdapter);
 }
 
-/** @deprecated Use createAuthAdapter */
-export function createLogtoAuthAdapter(): LogtoAuthAdapter {
-  return createAuthAdapter();
-}
-
 function isLikelyNetworkError(error: unknown): boolean {
   // jose wraps network errors — check by code or by traversing cause chain
   const messages: string[] = [];
