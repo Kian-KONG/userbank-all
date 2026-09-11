@@ -156,6 +156,16 @@ export function organizationDisplayName(
   return trimmed;
 }
 
+export function namedOrganizations(list: readonly OrgMembership[]): OrgMembership[] {
+  const named: OrgMembership[] = [];
+  for (const item of list) {
+    const name = organizationDisplayName(item.name, item.id);
+    if (!name) continue;
+    named.push({ id: item.id, name });
+  }
+  return named;
+}
+
 function extractObjectId(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;

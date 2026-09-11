@@ -1,27 +1,77 @@
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useAppSelector } from '@/app/hooks';
-import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
-import { organizationDisplayName } from '@/features/auth/org-membership';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { store } from '@/app/store';
+import {
+  selectAvailableOrganizations,
+  selectOrganizationId,
+  selectProfile,
+} from '@/features/auth/model/auth-selectors';
+import { organizationsSet } from '@/features/auth/model/auth-slice';
+import { mergeOrganizationOptions, organizationDisplayName } from '@/features/auth/org-membership';
+import { persistOrgList, readPersistedOrgList } from '@/features/auth/org-list-storage';
 import { meClient } from '@/services/me-client';
 
-export function useOrgFeatures() {
-  const organizationId = useAppSelector(selectOrganizationId);
+function useHydrateOrgList() {
+  const sub = useAppSelector(selectProfile)?.sub ?? null;
+  const dispatch = useAppDispatch();
+  const persisted = readPersistedOrgList(sub);
 
-  return useQuery({
+  useQuery({
+    queryKey: ['user-org-list', sub] as const,
+    queryFn: async () => {
+      const list = await meClient.listOrganizations();
+      persistOrgList(sub, list);
+      const current = store.getState().auth.availableOrganizations;
+      const merged = mergeOrganizationOptions(current, list, null, null);
+      dispatch(organizationsSet(merged));
+      return list;
+    },
+    enabled: Boolean(sub) && persisted.length === 0,
+    initialData: persisted.length > 0 ? persisted : undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function useOrgFeatures() {
+  useHydrateOrgList();
+  const organizationId = useAppSelector(selectOrganizationId);
+  const sub = useAppSelector(selectProfile)?.sub ?? null;
+  const dispatch = useAppDispatch();
+
+  const query = useQuery({
     queryKey: ['org-features', organizationId] as const,
     queryFn: () => meClient.getMe(),
     enabled: Boolean(organizationId),
-    staleTime: 30 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
+
+  useEffect(() => {
+    const data = query.data;
+    if (!data?.orgId) return;
+    const current = store.getState().auth.availableOrganizations;
+    const merged = mergeOrganizationOptions(current, [], data.orgId, data.orgName);
+    if (JSON.stringify(merged) !== JSON.stringify(current)) {
+      dispatch(organizationsSet(merged));
+    }
+    if (readPersistedOrgList(sub).length > 0) {
+      persistOrgList(sub, merged);
+    }
+  }, [dispatch, query.data, sub]);
+
+  return query;
 }
 
 export function useWorkspaceTitle(): string {
   const { t } = useTranslation();
   const organizationId = useAppSelector(selectOrganizationId);
+  const memberships = useAppSelector(selectAvailableOrganizations);
   const { data } = useOrgFeatures();
   const orgName = organizationDisplayName(
-    data?.orgName || data?.organizations?.find((item) => item.id === organizationId)?.name,
+    memberships.find((item) => item.id === organizationId)?.name
+      || (data?.orgId === organizationId ? data.orgName : null),
     organizationId,
   );
   return orgName

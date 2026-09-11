@@ -4,6 +4,7 @@ import {
   extractOrgMemberships,
   extractPrimaryOrgIdFromClaims,
   mergeOrganizationOptions,
+  namedOrganizations,
   organizationDisplayName,
   pickOrganizationId,
 } from '../src/features/auth/org-membership.ts';
@@ -135,4 +136,15 @@ test('organizationDisplayName never returns a raw org id', () => {
   assert.equal(organizationDisplayName('zaofo1ku2q5w', 'zaofo1ku2q5w'), null);
   assert.equal(organizationDisplayName(null, 'zaofo1ku2q5w'), null);
   assert.equal(organizationDisplayName('  '), null);
+});
+
+test('namedOrganizations keeps display names and drops ids', () => {
+  assert.deepEqual(
+    namedOrganizations([
+      { id: 'org-a', name: 'Alpha' },
+      { id: 'org-b', name: null },
+      { id: 'org-c', name: 'org-c' },
+    ]),
+    [{ id: 'org-a', name: 'Alpha' }],
+  );
 });

@@ -2,7 +2,8 @@ import { createAsyncThunk } from '@reduxjs/toolkit';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
 import { clearLogtoSignInSession, logtoConfig, organizationBinding } from '@/features/auth/logto-config';
-import { extractOrgMemberships } from '@/features/auth/org-membership';
+import { extractOrgMemberships, mergeOrganizationOptions } from '@/features/auth/org-membership';
+import { readPersistedOrgList } from '@/features/auth/org-list-storage';
 import { persistSelectedOrganization } from '@/features/auth/selected-org-storage';
 import { queryClient } from '@/lib/query-client';
 import { chatReset } from '@/features/chat/model/chat-slice';
@@ -107,8 +108,14 @@ export const loadProfile = createAsyncThunk(
     }
     try {
       const claims = await gateway.getIdTokenClaims();
-      dispatch(profileSet(profileFromClaims(claims)));
-      dispatch(organizationsSet(extractOrgMemberships(claims)));
+      const profile = profileFromClaims(claims);
+      dispatch(profileSet(profile));
+      dispatch(organizationsSet(mergeOrganizationOptions(
+        extractOrgMemberships(claims),
+        readPersistedOrgList(profile.sub),
+        null,
+        null,
+      )));
     } catch {
       dispatch(profileSet(null));
       dispatch(organizationsSet([]));
@@ -131,7 +138,9 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
     const sub = auth.profile?.sub;
     persistSelectedOrganization(sub, orgId);
     dispatch(chatReset());
-    queryClient.clear();
+    queryClient.removeQueries({
+      predicate: (query) => query.queryKey[0] !== 'user-org-list',
+    });
 
     try {
       const token = await dispatch(hydrateApiToken({ force: true })).unwrap();

@@ -19,6 +19,15 @@ export const meClient = {
     return res.json();
   },
 
+  async listOrganizations(): Promise<Array<{ id: string; name: string | null }>> {
+    const res = await fetchWithAuth(`${getApiBaseUrl()}/me/organizations`);
+    if (!res.ok) {
+      throw await createHttpError(res, 'Failed to load organizations.');
+    }
+    const body = await res.json() as { organizations?: Array<{ id: string; name: string | null }> };
+    return Array.isArray(body.organizations) ? body.organizations : [];
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     const res = await fetchWithAuth(`${getApiBaseUrl()}/me/password`, {
       method: 'POST',
