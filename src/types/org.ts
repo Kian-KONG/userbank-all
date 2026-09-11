@@ -4,8 +4,10 @@ export interface OrgFeatures {
 
 export interface MeResponse {
   orgId: string;
-  /** Human-readable org label from seed manifest, e.g. "HC APAC". */
+  /** Human-readable org label from seed manifest or Logto, e.g. "HC APAC". */
   orgName?: string | null;
+  /** Logto memberships with display names when Management API is available. */
+  organizations?: Array<{ id: string; name: string | null }>;
   canUploadFiles: boolean;
   /** Raw org open-upload flag (ignores writer allowlist). */
   orgFileUploadEnabled?: boolean;

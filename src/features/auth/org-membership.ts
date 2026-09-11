@@ -116,6 +116,35 @@ export function pickOrganizationId(input: {
   return input.membershipIds[0] ?? input.primaryOrgId;
 }
 
+export function mergeOrganizationOptions(
+  memberships: readonly OrgMembership[],
+  fromApi: readonly OrgMembership[],
+  currentId: string | null,
+  currentName: string | null | undefined,
+): OrgMembership[] {
+  const names = new Map<string, string>();
+  const rememberName = (id: string, name: string | null | undefined) => {
+    const trimmed = name?.trim();
+    if (id && trimmed) names.set(id, trimmed);
+  };
+  for (const item of memberships) rememberName(item.id, item.name);
+  for (const item of fromApi) rememberName(item.id, item.name);
+  if (currentId) rememberName(currentId, currentName);
+
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const push = (id: string | null | undefined) => {
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+  for (const item of fromApi) push(item.id);
+  for (const item of memberships) push(item.id);
+  push(currentId);
+
+  return ids.map((id) => ({ id, name: names.get(id) ?? null }));
+}
+
 function extractObjectId(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;

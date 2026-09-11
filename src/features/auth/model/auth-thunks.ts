@@ -126,9 +126,6 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
     if (!orgId || orgId === auth.organizationId) {
       return false;
     }
-    if (!auth.availableOrganizations.some((item) => item.id === orgId)) {
-      return false;
-    }
 
     const previousOrgId = auth.organizationId;
     const sub = auth.profile?.sub;

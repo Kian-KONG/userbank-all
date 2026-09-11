@@ -17,8 +17,11 @@ export function useOrgFeatures() {
 
 export function useWorkspaceTitle(): string {
   const { t } = useTranslation();
+  const organizationId = useAppSelector(selectOrganizationId);
   const { data } = useOrgFeatures();
-  const orgName = data?.orgName?.trim() || null;
+  const orgName = data?.orgName?.trim()
+    || data?.organizations?.find((item) => item.id === organizationId)?.name?.trim()
+    || null;
   return orgName
     ? t('app.workspace', { org: orgName })
     : t('app.workspaceBare');

@@ -10,6 +10,7 @@ import {
   selectOrganizationId,
 } from '@/features/auth/model/auth-selectors';
 import { switchOrganization } from '@/features/auth/model/auth-thunks';
+import { mergeOrganizationOptions } from '@/features/auth/org-membership';
 
 export function OrganizationSwitcher() {
   const { t } = useTranslation();
@@ -22,18 +23,9 @@ export function OrganizationSwitcher() {
 
   const orgId = data?.orgId ?? storeOrgId ?? null;
   const switching = apiTokenPhase === 'hydrating';
-  const canSwitch = organizationBinding !== 'env' && memberships.length > 1;
-
-  const options = memberships.some((item) => item.id === orgId) || !orgId
-    ? memberships
-    : [{ id: orgId, name: data?.orgName?.trim() || null }, ...memberships];
-
-  const labelFor = (id: string, name: string | null) => {
-    if (id === orgId && data?.orgName?.trim()) {
-      return data.orgName.trim();
-    }
-    return name?.trim() || id;
-  };
+  const namedFromMe = data?.organizations ?? [];
+  const options = mergeOrganizationOptions(memberships, namedFromMe, orgId, data?.orgName);
+  const canSwitch = organizationBinding !== 'env' && options.length > 1;
 
   useEffect(() => {
     setFailed(false);
@@ -48,7 +40,10 @@ export function OrganizationSwitcher() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">{t('user.currentOrg')}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {data?.orgName?.trim() || orgId || t('user.unavailable')}
+            {data?.orgName?.trim()
+              || options.find((item) => item.id === orgId)?.name?.trim()
+              || orgId
+              || t('user.unavailable')}
           </p>
         </div>
       </div>
@@ -89,7 +84,7 @@ export function OrganizationSwitcher() {
         >
           {options.map((org) => (
             <option key={org.id} value={org.id}>
-              {labelFor(org.id, org.name)}
+              {org.name?.trim() || org.id}
             </option>
           ))}
         </select>

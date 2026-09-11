@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   extractOrgMemberships,
   extractPrimaryOrgIdFromClaims,
+  mergeOrganizationOptions,
   pickOrganizationId,
 } from '../src/features/auth/org-membership.ts';
 
@@ -113,4 +114,17 @@ test('pickOrganizationId pins the env org and rejects membership outside that BU
     }),
     'org-env',
   );
+});
+
+test('mergeOrganizationOptions overlays API names onto claim ids', () => {
+  const merged = mergeOrganizationOptions(
+    [{ id: 'org-a', name: null }, { id: 'org-b', name: null }],
+    [{ id: 'org-a', name: 'Alpha' }, { id: 'org-b', name: 'Beta' }],
+    'org-a',
+    'Alpha from /me',
+  );
+  assert.deepEqual(merged, [
+    { id: 'org-a', name: 'Alpha from /me' },
+    { id: 'org-b', name: 'Beta' },
+  ]);
 });
