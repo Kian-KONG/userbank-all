@@ -18,6 +18,11 @@ export interface LogtoOrgUser {
   name?: string | null;
 }
 
+export interface LogtoOrganization {
+  id: string;
+  name: string | null;
+}
+
 interface TokenCache {
   token: string;
   expiresAt: number;
@@ -183,16 +188,52 @@ export async function listOrganizationUsers(orgId: string): Promise<LogtoOrgUser
   return users;
 }
 
-export async function isOrganizationMember(orgId: string, userId: string): Promise<boolean> {
+export function parseLogtoOrganizations(body: unknown): LogtoOrganization[] {
+  const rows = Array.isArray(body)
+    ? body
+    : body && typeof body === 'object' && Array.isArray((body as { data?: unknown }).data)
+      ? (body as { data: unknown[] }).data
+      : [];
+
+  const organizations: LogtoOrganization[] = [];
+  for (const entry of rows) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    const id = typeof record.id === 'string' ? record.id.trim() : '';
+    if (!id) continue;
+    const name = typeof record.name === 'string' && record.name.trim()
+      ? record.name.trim()
+      : null;
+    organizations.push({ id, name });
+  }
+  return organizations;
+}
+
+export async function listUserOrganizations(userId: string): Promise<LogtoOrganization[]> {
   const response = await managementFetch(
     `/api/users/${encodeURIComponent(userId)}/organizations`,
   );
-  if (response.status === 404) return false;
+  if (response.status === 404) return [];
   if (!response.ok) {
     throw new LogtoManagementError(await parseErrorMessage(response), response.status >= 500 ? 502 : 400);
   }
-  const orgs = await response.json() as Array<{ id?: string }>;
-  if (!Array.isArray(orgs)) return false;
+  return parseLogtoOrganizations(await response.json());
+}
+
+export async function getOrganization(orgId: string): Promise<LogtoOrganization | null> {
+  const response = await managementFetch(
+    `/api/organizations/${encodeURIComponent(orgId)}`,
+  );
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new LogtoManagementError(await parseErrorMessage(response), response.status >= 500 ? 502 : 400);
+  }
+  const parsed = parseLogtoOrganizations([await response.json()]);
+  return parsed[0] ?? null;
+}
+
+export async function isOrganizationMember(orgId: string, userId: string): Promise<boolean> {
+  const orgs = await listUserOrganizations(userId);
   return orgs.some((org) => org.id === orgId);
 }
 

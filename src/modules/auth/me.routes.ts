@@ -9,8 +9,16 @@ import {
   isChatModelLabEnabled,
   isPasswordAdminEnabled,
   loadSeedManifest,
+  resolveOrgProfileForOrg,
   resolveOrgProfileForOrgAsync,
 } from '../../plugins/db/seed-manifest.js';
+import {
+  getOrganization,
+  isLogtoManagementConfigured,
+  listUserOrganizations,
+  type LogtoOrganization,
+} from './logto-management.js';
+import { pickOrgDisplayName } from './org-display-name.js';
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/me', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -33,6 +41,16 @@ export async function meRoutes(app: FastifyInstance) {
     // route access separately from upload controls.
     const canAccessKnowledgeLibrary = true;
 
+    const logtoOrgs = await loadLogtoOrganizations(user.sub, request.log);
+    const organizations = decorateOrganizationNames(logtoOrgs, manifest);
+    let orgName = pickOrgDisplayName({
+      seedLabel: profile.label,
+      logtoName: organizations.find((item) => item.id === user.orgId)?.name,
+    });
+    if (!orgName) {
+      orgName = await loadLogtoOrganizationName(user.orgId, request.log);
+    }
+
     return reply.send({
       orgId: user.orgId,
       canUploadFiles: env.KNOWLEDGE_UPLOAD_ENABLED
@@ -53,7 +71,48 @@ export async function meRoutes(app: FastifyInstance) {
       canSwitchChatModel: canAccessChatModelLab,
       chatModels: [...CHAT_MODELS],
       defaultLlmApiUrl: env.LLM_API_URL,
-      orgName: profile.label ?? null,
+      orgName,
+      organizations,
     });
   });
+}
+
+async function loadLogtoOrganizations(
+  userId: string,
+  log: { warn: (payload: unknown, msg: string) => void },
+): Promise<LogtoOrganization[]> {
+  if (!isLogtoManagementConfigured()) return [];
+  try {
+    return await listUserOrganizations(userId);
+  } catch (error) {
+    log.warn({ err: error }, 'failed to load Logto organization names');
+    return [];
+  }
+}
+
+async function loadLogtoOrganizationName(
+  orgId: string,
+  log: { warn: (payload: unknown, msg: string) => void },
+): Promise<string | null> {
+  if (!isLogtoManagementConfigured()) return null;
+  try {
+    const org = await getOrganization(orgId);
+    return org?.name?.trim() || null;
+  } catch (error) {
+    log.warn({ err: error, orgId }, 'failed to load Logto organization name');
+    return null;
+  }
+}
+
+function decorateOrganizationNames(
+  logtoOrgs: LogtoOrganization[],
+  manifest: Awaited<ReturnType<typeof loadSeedManifest>>,
+): Array<{ id: string; name: string | null }> {
+  return logtoOrgs.map((org) => ({
+    id: org.id,
+    name: pickOrgDisplayName({
+      seedLabel: resolveOrgProfileForOrg(org.id, manifest).label,
+      logtoName: org.name,
+    }),
+  }));
 }
