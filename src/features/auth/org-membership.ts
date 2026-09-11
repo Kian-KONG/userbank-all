@@ -145,6 +145,17 @@ export function mergeOrganizationOptions(
   return ids.map((id) => ({ id, name: names.get(id) ?? null }));
 }
 
+/** Visible org label. Never returns the raw Logto org id. */
+export function organizationDisplayName(
+  name: string | null | undefined,
+  orgId?: string | null,
+): string | null {
+  const trimmed = name?.trim() || null;
+  if (!trimmed) return null;
+  if (orgId && trimmed === orgId) return null;
+  return trimmed;
+}
+
 function extractObjectId(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;

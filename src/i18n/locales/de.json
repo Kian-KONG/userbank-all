@@ -18,6 +18,7 @@
     "switchingOrg": "Organisation wird gewechselt…",
     "switchOrgHint": "Personas, Chats und Wissen gehören zur ausgewählten Organisation.",
     "switchOrgFailed": "Organisation konnte nicht gewechselt werden. Bitte erneut versuchen.",
+    "unnamedOrg": "Unbenannte Organisation",
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden."
   },

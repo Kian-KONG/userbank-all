@@ -18,6 +18,7 @@
     "switchingOrg": "Switching organization…",
     "switchOrgHint": "Personas, chats, and knowledge belong to the selected organization.",
     "switchOrgFailed": "Could not switch organization. Try again.",
+    "unnamedOrg": "Unnamed organization",
     "logout": "Sign out",
     "logoutDesc": "Sign out of your account on this device."
   },

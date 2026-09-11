@@ -18,6 +18,7 @@
     "switchingOrg": "正在切换组织…",
     "switchOrgHint": "人格、对话和知识库都属于当前选中的组织。",
     "switchOrgFailed": "切换组织失败，请重试。",
+    "unnamedOrg": "未命名组织",
     "logout": "退出登录",
     "logoutDesc": "在此设备上退出当前账户。"
   },

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAppSelector } from '@/app/hooks';
 import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
+import { organizationDisplayName } from '@/features/auth/org-membership';
 import { meClient } from '@/services/me-client';
 
 export function useOrgFeatures() {
@@ -19,9 +20,10 @@ export function useWorkspaceTitle(): string {
   const { t } = useTranslation();
   const organizationId = useAppSelector(selectOrganizationId);
   const { data } = useOrgFeatures();
-  const orgName = data?.orgName?.trim()
-    || data?.organizations?.find((item) => item.id === organizationId)?.name?.trim()
-    || null;
+  const orgName = organizationDisplayName(
+    data?.orgName || data?.organizations?.find((item) => item.id === organizationId)?.name,
+    organizationId,
+  );
   return orgName
     ? t('app.workspace', { org: orgName })
     : t('app.workspaceBare');

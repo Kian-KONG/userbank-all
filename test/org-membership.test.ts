@@ -4,6 +4,7 @@ import {
   extractOrgMemberships,
   extractPrimaryOrgIdFromClaims,
   mergeOrganizationOptions,
+  organizationDisplayName,
   pickOrganizationId,
 } from '../src/features/auth/org-membership.ts';
 
@@ -127,4 +128,11 @@ test('mergeOrganizationOptions overlays API names onto claim ids', () => {
     { id: 'org-a', name: 'Alpha from /me' },
     { id: 'org-b', name: 'Beta' },
   ]);
+});
+
+test('organizationDisplayName never returns a raw org id', () => {
+  assert.equal(organizationDisplayName('HC APAC', 'zaofo1ku2q5w'), 'HC APAC');
+  assert.equal(organizationDisplayName('zaofo1ku2q5w', 'zaofo1ku2q5w'), null);
+  assert.equal(organizationDisplayName(null, 'zaofo1ku2q5w'), null);
+  assert.equal(organizationDisplayName('  '), null);
 });
