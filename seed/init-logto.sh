@@ -162,7 +162,7 @@ SET
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
   ),
-  custom_client_metadata = COALESCE(custom_client_metadata, '{}'::jsonb) || jsonb_build_object(
+  custom_client_metadata = jsonb_build_object(
     'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN'),
     'alwaysIssueRefreshToken', true
   )
@@ -180,7 +180,7 @@ SET
     'redirectUris', jsonb_build_array('$REDIRECT_URI'),
     'postLogoutRedirectUris', jsonb_build_array('$POST_LOGOUT_URI')
   ),
-  custom_client_metadata = COALESCE(custom_client_metadata, '{}'::jsonb) || jsonb_build_object(
+  custom_client_metadata = jsonb_build_object(
     'corsAllowedOrigins', jsonb_build_array('$CORS_ORIGIN'),
     'alwaysIssueRefreshToken', true
   )
@@ -299,6 +299,17 @@ ON CONFLICT DO NOTHING;
 SQL
 echo "    Ensured API scope 'all' + org role 'member' (assigned to current members, JIT for new ones)."
 echo "    SPA must request scope 'all' (userbank-web logtoApiScope) or org API tokens will 400."
+
+# Unknown-session URL must stay empty. Pointing it at the SPA (www) makes
+# Firefox's 303-before-Set-Cookie follow bounce into a second OIDC start.
+# Do not merge SPA custom_client_metadata: rotateRefreshToken leftover in
+# localStorage 400s the authorization_code grant after cookie-only logout.
+echo "  - Pinning SPA metadata and unknown-session redirect..."
+run_psql_exec <<SQL
+UPDATE sign_in_experiences
+SET unknown_session_redirect_url = NULL
+WHERE unknown_session_redirect_url IS NOT NULL;
+SQL
 
 M2M_APP_ID="${LOGTO_M2M_APP_ID:-userbank-m2m}"
 M2M_APP_NAME="${LOGTO_M2M_APP_NAME:-UserBank Management API}"
