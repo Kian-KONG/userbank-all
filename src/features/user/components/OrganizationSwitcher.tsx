@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { organizationBinding } from '@/features/auth/logto-config';
@@ -22,7 +23,10 @@ export function OrganizationSwitcher() {
   const { data } = useOrgFeatures();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [menuBox, setMenuBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const orgId = data?.orgId ?? storeOrgId ?? null;
   const switching = apiTokenPhase === 'hydrating';
@@ -45,9 +49,11 @@ export function OrganizationSwitcher() {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
+      const target = event.target as Node;
+      if (containerRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
       }
+      setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -57,6 +63,35 @@ export function OrganizationSwitcher() {
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuBox(null);
+      return;
+    }
+    const update = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const gutter = 8;
+      const spaceBelow = window.innerHeight - rect.bottom - gutter;
+      const spaceAbove = rect.top - gutter;
+      const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const maxHeight = Math.min(256, Math.max(120, openUp ? spaceAbove : spaceBelow));
+      setMenuBox({
+        top: openUp ? rect.top - maxHeight - 4 : rect.bottom + 4,
+        left: rect.left,
+        width: rect.width,
+        maxHeight,
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
     };
   }, [open]);
 
@@ -88,6 +123,7 @@ export function OrganizationSwitcher() {
         {canSwitch ? (
           <div ref={containerRef} className="relative">
             <button
+              ref={buttonRef}
               type="button"
               onClick={() => setOpen((value) => !value)}
               disabled={switching}
@@ -111,10 +147,17 @@ export function OrganizationSwitcher() {
                 )}
               />
             </button>
-            {open && (
+            {open && menuBox && createPortal(
               <div
+                ref={menuRef}
                 role="listbox"
-                className="absolute top-full left-0 right-0 z-50 mt-1 max-h-64 overflow-y-auto rounded-md border border-border bg-card py-1 shadow-lg"
+                style={{
+                  top: menuBox.top,
+                  left: menuBox.left,
+                  width: menuBox.width,
+                  maxHeight: menuBox.maxHeight,
+                }}
+                className="fixed z-[100] overflow-y-auto rounded-md border border-border bg-card py-1 shadow-lg"
               >
                 {options.map((org) => {
                   const label = organizationDisplayName(org.name, org.id);
@@ -131,11 +174,12 @@ export function OrganizationSwitcher() {
                         org.id === orgId ? 'bg-sidebar-active font-medium text-foreground' : 'text-muted-foreground',
                       )}
                     >
-                      <span className="truncate">{label}</span>
+                      <span className="whitespace-normal break-words">{label}</span>
                     </button>
                   );
                 })}
-              </div>
+              </div>,
+              document.body,
             )}
           </div>
         ) : currentName ? (
