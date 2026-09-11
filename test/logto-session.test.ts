@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  hasInFlightLogtoSignIn,
   hasOidcCallbackParams,
   hasPersistedLogtoIdToken,
   isLogtoCallbackLocation,
@@ -26,22 +25,6 @@ test('hasPersistedLogtoIdToken only looks at idToken', () => {
   assert.equal(hasPersistedLogtoIdToken(appId, memoryStorage()), false);
   assert.equal(
     hasPersistedLogtoIdToken(appId, memoryStorage({ [logtoItemKey(appId, 'idToken')]: 'jwt' })),
-    true,
-  );
-});
-
-test('hasInFlightLogtoSignIn reads current and legacy session keys', () => {
-  const appId = 'app-1';
-  assert.equal(hasInFlightLogtoSignIn(appId, memoryStorage()), false);
-  assert.equal(
-    hasInFlightLogtoSignIn(
-      appId,
-      memoryStorage({ [logtoItemKey(appId, 'signInSession')]: '{"state":"x"}' }),
-    ),
-    true,
-  );
-  assert.equal(
-    hasInFlightLogtoSignIn(appId, memoryStorage({ [`logto:${appId}`]: '{"state":"x"}' })),
     true,
   );
 });

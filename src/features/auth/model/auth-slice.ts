@@ -80,9 +80,6 @@ export const authSlice = createSlice({
       state.sessionPhase = 'active';
       state.organizationId = action.payload.organizationId ?? state.organizationId;
     },
-    organizationIdSet: (state, action: PayloadAction<string | null>) => {
-      state.organizationId = action.payload;
-    },
     profileSet: (state, action: PayloadAction<UserProfile | null>) => {
       state.profile = action.payload;
     },
@@ -136,7 +133,6 @@ export const {
   signInReleased,
   signedIn,
   sessionApplied,
-  organizationIdSet,
   profileSet,
   apiTokenHydrateStarted,
   apiTokenHydrateSucceeded,

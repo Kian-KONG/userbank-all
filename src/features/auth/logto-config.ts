@@ -18,8 +18,6 @@ export const organizationBinding: 'env' | 'token' = logtoOrganizationId ? 'env' 
 
 /** Backend routes always call requireOrgId today. */
 export const requiresOrganizationContext = true;
-/** Reserved: set true only for a future platform BU that can switch/read all orgs. */
-export const organizationSwitchingEnabled = false;
 
 export const logtoConfig: LogtoConfig = {
   endpoint: import.meta.env.VITE_LOGTO_ENDPOINT ?? 'http://localhost:3001',
@@ -33,12 +31,6 @@ export const logtoConfig: LogtoConfig = {
   ...(logtoResource ? { resources: [logtoResource] } : {}),
 };
 
-export {
-  reauthQueryParam,
-  shouldRestartSignInAfterResumeFailure,
-  stripReauthQuery,
-} from './logto-reauth';
-
 export function getRedirectUri() {
   return import.meta.env.VITE_LOGTO_REDIRECT ?? `${window.location.origin}/callback`;
 }
@@ -51,34 +43,6 @@ export function clearLogtoSignInSession(
   if (!appId || !storage) return;
   storage.removeItem(`logto:${appId}:signInSession`);
   storage.removeItem(`logto:${appId}`);
-}
-
-/**
- * Wipe Logto SPA tokens from browser storage when SDK clearAllTokens is unavailable
- * (e.g. stuck on token stage before signOutFn was registered).
- */
-export function clearLogtoPersistedTokens(
-  appId: string,
-  local: Pick<Storage, 'removeItem'> | undefined = getLocalStorage(),
-  session: Pick<Storage, 'removeItem'> | undefined = getSessionStorage(),
-): void {
-  if (!appId) return;
-  for (const storage of [local, session]) {
-    if (!storage) continue;
-    storage.removeItem(`logto:${appId}:idToken`);
-    storage.removeItem(`logto:${appId}:refreshToken`);
-    storage.removeItem(`logto:${appId}:accessToken`);
-    storage.removeItem(`logto:${appId}:signInSession`);
-    storage.removeItem(`logto:${appId}`);
-  }
-}
-
-function getLocalStorage(): Pick<Storage, 'removeItem'> | undefined {
-  try {
-    return localStorage;
-  } catch {
-    return undefined;
-  }
 }
 
 function getSessionStorage(): Pick<Storage, 'removeItem'> | undefined {

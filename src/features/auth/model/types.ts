@@ -13,8 +13,6 @@ export type AuthView =
   | 'callback'
   | 'ready';
 
-export type AuthStage = AuthView;
-
 export type AuthSessionKind =
   | 'signing-out'
   | 'awaiting-token'

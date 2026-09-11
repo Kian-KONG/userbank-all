@@ -19,7 +19,6 @@ import {
 import { bindAuthGateway } from '@/features/auth/model/logto-gateway';
 import { decideReauth } from '@/features/auth/model/select-reauth';
 import { hydrateApiToken, logout } from '@/features/auth/model/auth-thunks';
-import type { AuthStage } from '@/features/auth/model/types';
 import {
   clearLogtoSignInSession,
   getPostLogoutRedirectUri,
@@ -35,8 +34,6 @@ import {
   isLogtoCallbackLocation,
 } from '@/features/auth/logto-session';
 import { buildLogtoEndSessionUrl } from '@/features/auth/logto-sign-out';
-
-export type { AuthStage };
 
 export function useAuthSession() {
   const {

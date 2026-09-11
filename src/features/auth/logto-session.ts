@@ -16,20 +16,6 @@ export function hasPersistedLogtoIdToken(
   }
 }
 
-export function hasInFlightLogtoSignIn(
-  appId: string,
-  storage: Pick<Storage, 'getItem'> | undefined = getSessionStorage(),
-): boolean {
-  if (!appId || !storage) return false;
-  try {
-    return Boolean(
-      storage.getItem(logtoItemKey(appId, 'signInSession')) ?? storage.getItem(`logto:${appId}`),
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function hasOidcCallbackParams(search: string): boolean {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   return params.has('code') && params.has('state');
@@ -44,14 +30,6 @@ export function isLogtoCallbackLocation(pathname: string, search: string): boole
 function getLocalStorage(): Pick<Storage, 'getItem'> | undefined {
   try {
     return localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-function getSessionStorage(): Pick<Storage, 'getItem'> | undefined {
-  try {
-    return sessionStorage;
   } catch {
     return undefined;
   }

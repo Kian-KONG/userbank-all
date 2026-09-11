@@ -6,9 +6,9 @@ const LOGTO_ORG_AUD_PREFIX = 'urn:logto:organization:';
  * fixed — one BU deployment, no org switching in the UI.
  * all   — reserved for a future platform BU that may switch/read across orgs.
  */
-export type OrganizationAccessMode = 'fixed' | 'all';
+type OrganizationAccessMode = 'fixed' | 'all';
 
-export interface OrganizationContext {
+interface OrganizationContext {
   orgId: string;
   accessMode: OrganizationAccessMode;
   /**
@@ -18,15 +18,7 @@ export interface OrganizationContext {
   availableOrgIds: readonly string[];
 }
 
-export interface OrganizationContextResolver {
-  resolveOrganizationContext: () => Promise<OrganizationContext | null>;
-  /**
-   * Reserved: no-op today. Future super-org UI will call this after org selection.
-   */
-  switchOrganization?: (orgId: string) => Promise<void>;
-}
-
-export function extractOrgIdsFromClaims(claims: unknown): string[] {
+function extractOrgIdsFromClaims(claims: unknown): string[] {
   if (!claims || typeof claims !== 'object') {
     return [];
   }
@@ -74,7 +66,7 @@ export function extractOrgIdsFromClaims(claims: unknown): string[] {
   return [...new Set(ids)];
 }
 
-export function buildFixedOrganizationContext(orgId: string): OrganizationContext {
+function buildFixedOrganizationContext(orgId: string): OrganizationContext {
   return {
     orgId,
     accessMode: 'fixed',
@@ -86,7 +78,7 @@ export function buildFixedOrganizationContext(orgId: string): OrganizationContex
  * Mirrors backend extractOrgIdFromPayload: prefer explicit organization_id,
  * then organization_data / organizations, then Logto org token aud.
  */
-export function extractPrimaryOrgIdFromClaims(claims: unknown): string | null {
+function extractPrimaryOrgIdFromClaims(claims: unknown): string | null {
   if (!claims || typeof claims !== 'object') {
     return null;
   }
@@ -129,7 +121,7 @@ export function extractPrimaryOrgIdFromClaims(claims: unknown): string | null {
   return extractOrgIdFromAudience(record.aud);
 }
 
-export function pickFixedOrganizationId(
+function pickFixedOrganizationId(
   primaryOrgId: string | null,
   claimOrgIds: string[] = [],
 ): string | null {
@@ -176,17 +168,6 @@ export async function resolveOrganizationContext(
       ? buildFixedOrganizationContext(logtoOrganizationId)
       : null;
   }
-}
-
-export function createOrganizationContextResolver(
-  getIdTokenClaims: () => Promise<unknown>,
-): OrganizationContextResolver {
-  return {
-    resolveOrganizationContext: () => resolveOrganizationContext(getIdTokenClaims),
-    switchOrganization: async () => {
-      // Reserved for a future platform BU with cross-org access.
-    },
-  };
 }
 
 function extractObjectId(value: unknown): string | null {

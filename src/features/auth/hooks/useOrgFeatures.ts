@@ -14,25 +14,9 @@ export function useOrgFeatures() {
   });
 }
 
-export function useCanUploadFiles(): boolean {
-  const { data } = useOrgFeatures();
-  return data?.canUploadFiles ?? false;
-}
-
 export function useCanManageOrgKnowledge(): boolean {
   const { data } = useOrgFeatures();
   return data?.canManageOrgKnowledge ?? false;
-}
-
-/** Org profile `fileUpload` flag (informational; writes require knowledge writer role). */
-export function useOrgFileUploadEnabled(): boolean {
-  const { data } = useOrgFeatures();
-  return data?.orgFileUploadEnabled ?? false;
-}
-
-export function useCanAccessKnowledgeLibrary(): boolean {
-  const { data } = useOrgFeatures();
-  return data?.canAccessKnowledgeLibrary ?? data?.features?.knowledgeLibrary ?? true;
 }
 
 export function useCanEditSystemPrompt(): boolean {
@@ -40,13 +24,9 @@ export function useCanEditSystemPrompt(): boolean {
   return data?.canEditSystemPrompt ?? false;
 }
 
-export function useCanSwitchChatModel(): boolean {
+export function useCanAccessChatModelLab(): boolean {
   const { data } = useOrgFeatures();
   return data?.canAccessChatModelLab ?? data?.canSwitchChatModel ?? false;
-}
-
-export function useCanAccessChatModelLab(): boolean {
-  return useCanSwitchChatModel();
 }
 
 export function useCanResetOrgPasswords(): boolean {
