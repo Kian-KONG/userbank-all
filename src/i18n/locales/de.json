@@ -14,6 +14,10 @@
     "username": "Benutzername",
     "email": "E-Mail",
     "currentOrg": "Aktuelle Organisation",
+    "switchOrg": "Organisation wechseln",
+    "switchingOrg": "Organisation wird gewechselt…",
+    "switchOrgHint": "Personas, Chats und Wissen gehören zur ausgewählten Organisation.",
+    "switchOrgFailed": "Organisation konnte nicht gewechselt werden. Bitte erneut versuchen.",
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden."
   },

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useAppSelector } from '@/app/hooks';
 import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import { meClient } from '@/services/me-client';
@@ -12,6 +13,15 @@ export function useOrgFeatures() {
     enabled: Boolean(organizationId),
     staleTime: 30 * 1000,
   });
+}
+
+export function useWorkspaceTitle(): string {
+  const { t } = useTranslation();
+  const { data } = useOrgFeatures();
+  const orgName = data?.orgName?.trim() || null;
+  return orgName
+    ? t('app.workspace', { org: orgName })
+    : t('app.workspaceBare');
 }
 
 export function useCanManageOrgKnowledge(): boolean {

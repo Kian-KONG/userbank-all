@@ -1,7 +1,11 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
-import { clearLogtoSignInSession, logtoConfig } from '@/features/auth/logto-config';
+import { clearLogtoSignInSession, logtoConfig, organizationBinding } from '@/features/auth/logto-config';
+import { extractOrgMemberships } from '@/features/auth/org-membership';
+import { persistSelectedOrganization } from '@/features/auth/selected-org-storage';
+import { queryClient } from '@/lib/query-client';
+import { chatReset } from '@/features/chat/model/chat-slice';
 import { authGateway } from './logto-gateway';
 import { profileFromClaims } from './profile';
 import { isApiTokenExpiring } from './token-expiry';
@@ -10,6 +14,7 @@ import {
   apiTokenHydrateStarted,
   apiTokenHydrateSucceeded,
   logoutStarted,
+  organizationsSet,
   profileSet,
 } from './auth-slice';
 import type { AuthState } from './types';
@@ -53,6 +58,7 @@ export const hydrateApiToken = createAsyncThunk<string | null, { force: boolean 
           return null;
         }
         dispatch(apiTokenHydrateSucceeded(custom));
+        persistResolvedOrganization(readAuth(getState).profile?.sub, custom.organizationId);
         return custom.token;
       }
 
@@ -65,16 +71,30 @@ export const hydrateApiToken = createAsyncThunk<string | null, { force: boolean 
         token: result.token,
         organizationId: result.organizationId,
       }));
+      persistResolvedOrganization(readAuth(getState).profile?.sub, result.organizationId);
       return result.token;
     };
 
-    if (hydrateInFlight) {
+    if (!force && hydrateInFlight) {
       return hydrateInFlight;
     }
-    hydrateInFlight = run().finally(() => {
-      hydrateInFlight = null;
-    });
-    return hydrateInFlight;
+    if (force && hydrateInFlight) {
+      try {
+        await hydrateInFlight;
+      } catch {
+        // previous hydrate failed; still attempt force
+      }
+    }
+
+    const pending = run();
+    hydrateInFlight = pending;
+    try {
+      return await pending;
+    } finally {
+      if (hydrateInFlight === pending) {
+        hydrateInFlight = null;
+      }
+    }
   },
 );
 
@@ -88,8 +108,48 @@ export const loadProfile = createAsyncThunk(
     try {
       const claims = await gateway.getIdTokenClaims();
       dispatch(profileSet(profileFromClaims(claims)));
+      dispatch(organizationsSet(extractOrgMemberships(claims)));
     } catch {
       dispatch(profileSet(null));
+      dispatch(organizationsSet([]));
+    }
+  },
+);
+
+export const switchOrganization = createAsyncThunk<boolean, string>(
+  'auth/switchOrganization',
+  async (orgId, { getState, dispatch }) => {
+    const auth = readAuth(getState);
+    if (organizationBinding === 'env') {
+      return false;
+    }
+    if (!orgId || orgId === auth.organizationId) {
+      return false;
+    }
+    if (!auth.availableOrganizations.some((item) => item.id === orgId)) {
+      return false;
+    }
+
+    const previousOrgId = auth.organizationId;
+    const sub = auth.profile?.sub;
+    persistSelectedOrganization(sub, orgId);
+    dispatch(chatReset());
+    queryClient.clear();
+
+    try {
+      const token = await dispatch(hydrateApiToken({ force: true })).unwrap();
+      if (!token) {
+        if (previousOrgId) {
+          persistSelectedOrganization(sub, previousOrgId);
+        }
+        return false;
+      }
+      return true;
+    } catch {
+      if (previousOrgId) {
+        persistSelectedOrganization(sub, previousOrgId);
+      }
+      return false;
     }
   },
 );
@@ -106,3 +166,13 @@ export const logout = createAsyncThunk(
     await authGateway.current?.endSession();
   },
 );
+
+function persistResolvedOrganization(
+  sub: string | null | undefined,
+  organizationId: string | null | undefined,
+): void {
+  if (organizationBinding === 'env' || !organizationId) {
+    return;
+  }
+  persistSelectedOrganization(sub, organizationId);
+}

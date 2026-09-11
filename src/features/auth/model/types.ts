@@ -41,6 +41,11 @@ export interface UserProfile {
   picture: string | null;
 }
 
+export interface OrgMembership {
+  id: string;
+  name: string | null;
+}
+
 export interface AuthState {
   logtoPhase: LogtoPhase;
   logtoError: string | null;
@@ -50,6 +55,7 @@ export interface AuthState {
   apiToken: string | null;
   apiTokenFailReason: ApiTokenFailReason | null;
   organizationId: string | null;
+  availableOrganizations: OrgMembership[];
   profile: UserProfile | null;
   routeKind: RouteKind;
   hasCallbackParams: boolean;
@@ -71,6 +77,7 @@ export const initialAuthState: AuthState = {
   apiToken: null,
   apiTokenFailReason: null,
   organizationId: null,
+  availableOrganizations: [],
   profile: null,
   routeKind: 'app',
   hasCallbackParams: false,

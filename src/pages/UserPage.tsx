@@ -1,13 +1,14 @@
-import { Building2, Bot, ChevronRight, Mail, User, type LucideIcon } from 'lucide-react';
+import { Bot, ChevronRight, Mail, User, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CenteredPage } from '@/components/PageChrome';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
-import { useCanAccessChatModelLab, useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
+import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
 import { ChangePasswordSection } from '@/features/user/components/ChangePasswordSection';
+import { OrganizationSwitcher } from '@/features/user/components/OrganizationSwitcher';
 import { useAppSelector } from '@/app/hooks';
-import { selectOrganizationId, selectProfile } from '@/features/auth/model/auth-selectors';
+import { selectProfile } from '@/features/auth/model/auth-selectors';
 
 function UserSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -47,9 +48,6 @@ function InfoRow({
 export function UserPage() {
   const { t } = useTranslation();
   const profile = useAppSelector(selectProfile);
-  const storeOrgId = useAppSelector(selectOrganizationId);
-  const { data } = useOrgFeatures();
-  const orgId = data?.orgId ?? storeOrgId ?? null;
   const canAccessChatModelLab = useCanAccessChatModelLab();
 
   const displayName =
@@ -88,11 +86,7 @@ export function UserPage() {
       </UserSection>
 
       <UserSection title={t('user.sections.organization')}>
-        <InfoRow
-          icon={Building2}
-          title={t('user.currentOrg')}
-          value={data?.orgName?.trim() || orgId || t('user.unavailable')}
-        />
+        <OrganizationSwitcher />
       </UserSection>
 
       {canAccessChatModelLab && (

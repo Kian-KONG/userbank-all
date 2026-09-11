@@ -3,6 +3,7 @@ import {
   initialAuthState,
   type ApiTokenFailReason,
   type LogtoPhase,
+  type OrgMembership,
   type RouteKind,
   type UserProfile,
 } from './types';
@@ -72,6 +73,7 @@ export const authSlice = createSlice({
       if (!token) {
         state.apiTokenPhase = 'idle';
         state.organizationId = null;
+        state.availableOrganizations = [];
         state.sessionPhase = 'idle';
         state.profile = null;
         return;
@@ -82,6 +84,9 @@ export const authSlice = createSlice({
     },
     profileSet: (state, action: PayloadAction<UserProfile | null>) => {
       state.profile = action.payload;
+    },
+    organizationsSet: (state, action: PayloadAction<OrgMembership[]>) => {
+      state.availableOrganizations = action.payload;
     },
     apiTokenHydrateStarted: (state) => {
       state.apiTokenPhase = 'hydrating';
@@ -108,6 +113,7 @@ export const authSlice = createSlice({
       state.apiTokenPhase = 'idle';
       state.apiTokenFailReason = null;
       state.organizationId = null;
+      state.availableOrganizations = [];
       state.profile = null;
       state.signInPhase = 'idle';
       state.logtoPhase = 'anonymous';
@@ -134,6 +140,7 @@ export const {
   signedIn,
   sessionApplied,
   profileSet,
+  organizationsSet,
   apiTokenHydrateStarted,
   apiTokenHydrateSucceeded,
   apiTokenHydrateFailed,

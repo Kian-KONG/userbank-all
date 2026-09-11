@@ -67,7 +67,7 @@ export function getLogtoConfigIssues(): string[] {
     issues.push('VITE_LOGTO_RESOURCE is required for backend API access');
   }
   if (requiresOrganizationContext && organizationBinding === 'token') {
-    issues.push('Shared-frontend mode: each user must belong to exactly one Logto organization');
+    issues.push('Shared-frontend mode: each user must belong to at least one Logto organization');
   }
 
   return issues;

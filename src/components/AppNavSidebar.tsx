@@ -4,7 +4,7 @@ import { Bot, BookOpen, ChevronLeft, ChevronRight, Lightbulb, MessageSquare, Set
 import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
-import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
+import { useCanAccessChatModelLab, useWorkspaceTitle } from '@/features/auth/hooks/useOrgFeatures';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { selectSidebarCollapsed } from '@/features/sidebar/model/sidebar-selectors';
 import { toggleSidebar } from '@/features/sidebar/model/sidebar-slice';
@@ -50,6 +50,7 @@ export function AppNavSidebar() {
   const collapsed = useAppSelector(selectSidebarCollapsed);
   const toggle = () => dispatch(toggleSidebar());
   const canAccessChatModelLab = useCanAccessChatModelLab();
+  const workspaceTitle = useWorkspaceTitle();
 
   type NavItem = {
     to: string;
@@ -116,7 +117,7 @@ export function AppNavSidebar() {
         <div className={cn('flex items-center min-w-0 gap-2', collapsed && 'justify-center')}>
           <AppLogo className="h-9 w-9 shrink-0" />
           {!collapsed && (
-            <span className="truncate text-sm font-bold text-foreground">{t('app.title')}</span>
+            <span className="truncate text-sm font-bold text-foreground">{workspaceTitle}</span>
           )}
         </div>
         {!collapsed && (

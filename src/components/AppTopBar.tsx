@@ -5,7 +5,7 @@ import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
 import { PAGE_INSET_CLASS, PageTitle } from '@/components/PageChrome';
 import { cn } from '@/lib/utils';
 import { LandingQuickActions } from '@/features/persona/components/LandingQuickActions';
-import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
+import { useWorkspaceTitle } from '@/features/auth/hooks/useOrgFeatures';
 import { useAppSelector } from '@/app/hooks';
 import { selectProfile } from '@/features/auth/model/auth-selectors';
 import type { Persona } from '@/types/persona';
@@ -18,11 +18,7 @@ export function AppTopBar({ personas = [] }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const profile = useAppSelector(selectProfile);
-  const { data } = useOrgFeatures();
-  const orgName = data?.orgName?.trim() || null;
-  const workspaceTitle = orgName
-    ? t('app.workspace', { org: orgName })
-    : t('app.workspaceBare');
+  const workspaceTitle = useWorkspaceTitle();
   const avatarSrc = profile?.picture ?? APP_USER_AVATAR_SRC;
   const avatarFallback = (profile?.name ?? profile?.username ?? profile?.email ?? 'UB')
     .slice(0, 2)
