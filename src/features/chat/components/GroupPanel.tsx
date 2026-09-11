@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Users } from 'lucide-react';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
-import { useChatStore } from '@/stores/chat';
+import { useAppSelector } from '@/app/hooks';
+import { selectInterviewStyle } from '@/features/chat/model/chat-selectors';
 import { ChatOutputSection } from './ChatOutputSection';
 import { isOrgPersona, type Persona } from '@/types/persona';
 
@@ -14,7 +15,7 @@ interface Props {
 export function GroupPanel({ personas, activeConversationId }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const interviewStyle = useAppSelector(selectInterviewStyle);
 
   return (
     <div className="h-full flex flex-col bg-sidebar">

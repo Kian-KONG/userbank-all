@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Briefcase, ChevronDown, ChevronRight, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
-import { useChatStore } from '@/stores/chat';
+import { useAppSelector } from '@/app/hooks';
+import {
+  selectChatMessages,
+  selectConversationId,
+  selectDraftConversation,
+} from '@/features/chat/model/chat-selectors';
 import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConversationPreviewPrefetch';
 import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
 import { ErrorMessage } from '@/components/ErrorMessage';
@@ -98,9 +103,9 @@ export function ConversationList({
   loadingConversation,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const chatMessages = useChatStore((s) => s.messages);
-  const chatConversationId = useChatStore((s) => s.conversationId);
-  const draftConversation = useChatStore((s) => s.draftConversation);
+  const chatMessages = useAppSelector(selectChatMessages);
+  const chatConversationId = useAppSelector(selectConversationId);
+  const draftConversation = useAppSelector(selectDraftConversation);
   const [expandedTrackKey, setExpandedTrackKey] = useState<string | null>(null);
   const [pendingNewStyle, setPendingNewStyle] = useState<InterviewStyle | null>(null);
   const activeTrackRef = useRef<HTMLDivElement | null>(null);

@@ -1,14 +1,16 @@
 import { useMemo } from 'react';
+import { store } from '@/app/store';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import { createQueryKeys } from '@/lib/query-keys';
-import { useAuthStore } from '@/stores/auth';
 
-/** For non-React callers (zustand stores, imperative cache helpers). */
+/** For non-React callers (chat thunks, imperative cache helpers). */
 export function getOrgQueryKeys() {
-  return createQueryKeys(useAuthStore.getState().organizationId);
+  return createQueryKeys(store.getState().auth.organizationId);
 }
 
 export function useOrgQueryKeys() {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   return useMemo(() => createQueryKeys(organizationId), [organizationId]);
 }

@@ -1,4 +1,5 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
+import { chatReset } from '@/features/chat/model/chat-slice';
 import { STALE_SESSION_MS, SIGN_OUT_WATCHDOG_MS, type AuthState } from './types';
 import { classifyAuthSession } from './select-auth-view';
 import { logtoObserved, logoutStarted, signedIn, signingOutReset, staleClockElapsed } from './auth-slice';
@@ -41,6 +42,7 @@ authListener.startListening({
 authListener.startListening({
   actionCreator: logoutStarted,
   effect: async (_action, listenerApi) => {
+    listenerApi.dispatch(chatReset());
     const finished = await listenerApi.condition(
       (_next, state) => (state as AuthRoot).auth.sessionPhase !== 'signing-out',
       SIGN_OUT_WATCHDOG_MS,

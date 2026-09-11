@@ -1,15 +1,16 @@
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore } from '@/stores/auth';
+import { useAppDispatch } from '@/app/hooks';
+import { logout } from '@/features/auth/model/auth-thunks';
 
 export function SettingsLogoutSection() {
   const { t } = useTranslation();
-  const logout = useAuthStore((s) => s.logout);
+  const dispatch = useAppDispatch();
 
   return (
     <button
       type="button"
-      onClick={logout}
+      onClick={() => { void dispatch(logout()); }}
       className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50"
     >
       <div className="min-w-0 flex-1">

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import {
   CHAT_MODELS,
   chatModelLabel,
@@ -19,7 +20,7 @@ interface Props {
 
 export function ChatInput({ onSend, disabled, placeholder }: Props) {
   const { t } = useTranslation();
-  const orgId = useAuthStore((s) => s.organizationId);
+  const orgId = useAppSelector(selectOrganizationId);
   const [value, setValue] = useState('');
   const [model, setModel] = useState<ChatModelId>(() => readComposerChatModel(orgId));
   const [modelOpen, setModelOpen] = useState(false);

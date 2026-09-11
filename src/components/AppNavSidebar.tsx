@@ -5,7 +5,9 @@ import { AppLogo } from '@/components/AppLogo';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
 import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
-import { useSidebarStore } from '@/stores/sidebar';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { selectSidebarCollapsed } from '@/features/sidebar/model/sidebar-selectors';
+import { toggleSidebar } from '@/features/sidebar/model/sidebar-slice';
 
 function isHomePath(pathname: string): boolean {
   return pathname === ROUTES.PERSONA
@@ -44,7 +46,9 @@ function navItemClassName(collapsed: boolean, isActive: boolean): string {
 export function AppNavSidebar() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const { collapsed, toggle } = useSidebarStore();
+  const dispatch = useAppDispatch();
+  const collapsed = useAppSelector(selectSidebarCollapsed);
+  const toggle = () => dispatch(toggleSidebar());
   const canAccessChatModelLab = useCanAccessChatModelLab();
 
   type NavItem = {

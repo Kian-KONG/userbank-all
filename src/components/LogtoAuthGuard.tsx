@@ -9,7 +9,23 @@ import type { AuthView } from '@/features/auth/model/types';
 
 function InnerGuard() {
   const { t } = useTranslation();
-  const { stage, errorMessage, signIn } = useAuthSession();
+  const {
+    stage,
+    errorMessage,
+    tokenFailReason,
+    signIn,
+    retryAccessToken,
+    recoverFromTokenFailure,
+  } = useAuthSession();
+
+  const tokenMessage =
+    tokenFailReason === 'missing-organization'
+      ? t('auth.tokenMissingOrg')
+      : tokenFailReason === 'missing-resource'
+        ? t('auth.tokenMissingResource')
+        : t('auth.tokenUnavailable');
+  const needsFreshSignIn =
+    tokenFailReason === 'token-unavailable' || tokenFailReason === 'missing-organization';
 
   const screens: Record<AuthView, ReactNode> = {
     loading: <AuthStatusScreen message={t('auth.loading')} loading />,
@@ -23,6 +39,15 @@ function InnerGuard() {
       />
     ),
     'signed-out': <AuthStatusScreen showLogo actionLabel={t('auth.signIn')} onAction={signIn} />,
+    token: tokenFailReason
+      ? (
+        <AuthStatusScreen
+          message={tokenMessage}
+          actionLabel={needsFreshSignIn ? t('auth.signInAgain') : t('auth.retry')}
+          onAction={needsFreshSignIn ? recoverFromTokenFailure : retryAccessToken}
+        />
+      )
+      : <AuthStatusScreen message={t('auth.gettingToken')} loading />,
     callback: <AuthStatusScreen message={t('auth.completingSignIn')} loading />,
     ready: <Outlet />,
   };

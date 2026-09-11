@@ -32,8 +32,7 @@
     "react-redux": "^9.3.0",
     "react-router-dom": "^7.6.0",
     "remark-gfm": "^4.0.1",
-    "tailwind-merge": "^3.5.0",
-    "zustand": "^5.0.13"
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",

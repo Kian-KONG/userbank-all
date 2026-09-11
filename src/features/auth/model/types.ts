@@ -9,6 +9,7 @@ export type AuthView =
   | 'redirecting'
   | 'error'
   | 'signed-out'
+  | 'token'
   | 'callback'
   | 'ready';
 
@@ -16,6 +17,7 @@ export type AuthStage = AuthView;
 
 export type AuthSessionKind =
   | 'signing-out'
+  | 'awaiting-token'
   | 'live-callback'
   | 'live-app'
   | 'restoring-stale'

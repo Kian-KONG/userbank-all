@@ -1,7 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileText } from 'lucide-react';
-import { useChatStore } from '@/stores/chat';
+import { useAppSelector } from '@/app/hooks';
+import {
+  selectChatMessages,
+  selectChatStatus,
+  selectConversationId,
+  selectConversationTitle,
+  selectInterviewStyle,
+} from '@/features/chat/model/chat-selectors';
 import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
 import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { getErrorMessage } from '@/lib/errors';
@@ -29,11 +36,11 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function ChatOutputSection({ conversationId: conversationIdProp, audience }: Props) {
   const { t } = useTranslation();
-  const storeConversationId = useChatStore((s) => s.conversationId);
-  const conversationTitle = useChatStore((s) => s.conversationTitle);
-  const messages = useChatStore((s) => s.messages);
-  const status = useChatStore((s) => s.status);
-  const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const storeConversationId = useAppSelector(selectConversationId);
+  const conversationTitle = useAppSelector(selectConversationTitle);
+  const messages = useAppSelector(selectChatMessages);
+  const status = useAppSelector(selectChatStatus);
+  const interviewStyle = useAppSelector(selectInterviewStyle);
   const conversationsQuery = useConversationsQuery();
   const personasQuery = usePersonasQuery();
   const [exporting, setExporting] = useState(false);

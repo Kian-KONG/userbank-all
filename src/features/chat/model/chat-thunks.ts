@@ -1,0 +1,201 @@
+import { createAsyncThunk } from '@reduxjs/toolkit';
+import type { AuthState } from '@/features/auth/model/types';
+import { persistConversationStyle } from '@/lib/interview-style';
+import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
+import { queryClient } from '@/lib/query-client';
+import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
+import { apiClient } from '@/services/api-client';
+import { buildChatLlmPayload } from '@/lib/chat-model-lab';
+import { readComposerChatModel } from '@/lib/chat-models';
+import type { ChatMessage, Message } from '@/types/chat';
+import { beginChatStream, releaseChatStream } from './chat-runtime';
+import {
+  chatStreamAppend,
+  chatStreamFailed,
+  chatStreamMeta,
+  chatStreamPersona,
+  chatStreamStarted,
+  chatStreamSucceeded,
+  type ChatState,
+} from './chat-slice';
+
+type ChatRoot = { auth: AuthState; chat: ChatState };
+
+let nextId = 1;
+function makeId(): string {
+  return `msg-${nextId++}`;
+}
+
+async function withRetry<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal,
+  maxRetries = 2,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal.aborted) throw new DOMException('Request was cancelled.', 'AbortError');
+    try {
+      return await fn(signal);
+    } catch (e) {
+      const appError = normalizeError(e, 'Unable to complete the request.');
+      lastError = appError;
+      if (attempt < maxRetries && isRetriableError(appError)) {
+        await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
+        continue;
+      }
+      throw appError;
+    }
+  }
+  throw lastError;
+}
+
+export const sendMessage = createAsyncThunk(
+  'chat/sendMessage',
+  async (
+    input: { content: string; personaIds?: string[] },
+    { getState, dispatch },
+  ) => {
+    const { chat, auth } = getState() as ChatRoot;
+    if (chat.status === 'streaming') {
+      return;
+    }
+
+    const effectivePersonaIds = input.personaIds?.length
+      ? input.personaIds
+      : chat.selectedPersonaIds.length > 0
+        ? chat.selectedPersonaIds
+        : [];
+
+    if (effectivePersonaIds.length === 0) {
+      return;
+    }
+
+    const ac = beginChatStream();
+    const priorMessages = chat.messages;
+    const conversationId = chat.conversationId;
+    const interviewStyle = chat.interviewStyle;
+
+    const userMsg: ChatMessage = {
+      id: makeId(),
+      role: 'user',
+      content: input.content,
+      timestamp: Date.now(),
+    };
+
+    const assistantMsgs: ChatMessage[] = effectivePersonaIds.map((personaId) => ({
+      id: makeId(),
+      role: 'assistant' as const,
+      content: '',
+      personaId,
+      timestamp: Date.now(),
+    }));
+
+    const assistantIdByPersona = new Map(
+      assistantMsgs.map((m) => [m.personaId!, m.id]),
+    );
+
+    dispatch(chatStreamStarted({
+      userMsg,
+      assistantMsgs,
+      streamingPersonaId: effectivePersonaIds[0] ?? null,
+    }));
+
+    try {
+      const apiMessages: Message[] = [
+        ...priorMessages.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user' as const, content: input.content },
+      ];
+
+      const orgId = auth.organizationId;
+      const me = orgId
+        ? queryClient.getQueryData<{ canAccessChatModelLab?: boolean; canSwitchChatModel?: boolean }>(
+          ['org-features', orgId],
+        )
+        : undefined;
+      const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
+      const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
+      const llmPayload = {
+        model: readComposerChatModel(orgId),
+        ...(labPayload?.llmApiUrl ? { llmApiUrl: labPayload.llmApiUrl } : {}),
+        ...(labPayload?.llmApiKey ? { llmApiKey: labPayload.llmApiKey } : {}),
+      };
+
+      const res = await withRetry(
+        (signal) =>
+          apiClient.chat(
+            {
+              messages: apiMessages,
+              conversationId: conversationId ?? undefined,
+              personaIds: effectivePersonaIds,
+              styleId: interviewStyle,
+              ...llmPayload,
+            },
+            (chunk: string, personaId?: string) => {
+              if (ac.signal.aborted) return;
+              if (personaId) {
+                dispatch(chatStreamPersona(personaId));
+              }
+              const targetId = personaId
+                ? assistantIdByPersona.get(personaId)
+                : assistantMsgs[assistantMsgs.length - 1]?.id;
+              if (!targetId) return;
+              dispatch(chatStreamAppend({ targetId, chunk }));
+            },
+            signal,
+            (meta) => {
+              if (ac.signal.aborted) return;
+              if ((!meta.citations || meta.citations.length === 0) && !meta.evidence) return;
+              const targetId = meta.personaId
+                ? assistantIdByPersona.get(meta.personaId)
+                : assistantMsgs[assistantMsgs.length - 1]?.id;
+              if (!targetId) return;
+              dispatch(chatStreamMeta({
+                targetId,
+                citations: meta.citations,
+                evidence: meta.evidence,
+              }));
+            },
+          ),
+        ac.signal,
+      );
+
+      if (ac.signal.aborted) return;
+
+      const newConversationId = res.conversationId ?? conversationId;
+      const nextTitle = res.title?.trim()
+        || (getState() as ChatRoot).chat.conversationTitle;
+      const results: Record<string, {
+        citations: typeof res.citations;
+        evidence?: typeof res.evidence;
+        usage: typeof res.usage;
+      }> = {};
+      for (const result of res.personaResults ?? []) {
+        results[result.personaId] = {
+          citations: result.citations,
+          evidence: result.evidence,
+          usage: result.usage,
+        };
+      }
+
+      dispatch(chatStreamSucceeded({
+        conversationId: newConversationId,
+        title: nextTitle,
+        selectedPersonaIds: effectivePersonaIds,
+        results,
+        fallbackCitations: res.citations,
+        fallbackEvidence: res.evidence,
+        fallbackUsage: res.usage,
+      }));
+
+      if (newConversationId) {
+        persistConversationStyle(newConversationId, interviewStyle);
+        void queryClient.invalidateQueries({ queryKey: getOrgQueryKeys().conversations });
+      }
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      dispatch(chatStreamFailed(getErrorMessage(e, 'Unable to send your message right now.')));
+    } finally {
+      releaseChatStream(ac);
+    }
+  },
+);

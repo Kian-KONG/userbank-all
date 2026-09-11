@@ -1,7 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy } from 'lucide-react';
-import { useChatStore } from '@/stores/chat';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import {
+  selectChatError,
+  selectChatMessages,
+  selectChatStatus,
+  selectConversationId,
+  selectConversationTitle,
+  selectDraftConversation,
+  selectInterviewStyle,
+  selectSelectedPersonaIds,
+  selectStreamingMessageIds,
+} from '@/features/chat/model/chat-selectors';
+import { sendMessage } from '@/features/chat/model/chat-thunks';
 import { copyToClipboard } from '@/lib/copy';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
@@ -35,16 +47,16 @@ export function ChatContainer({
   loadingConversation,
 }: Props) {
   const { t } = useTranslation();
-  const messages = useChatStore((s) => s.messages);
-  const status = useChatStore((s) => s.status);
-  const error = useChatStore((s) => s.error);
-  const send = useChatStore((s) => s.send);
-  const selectedPersonaIds = useChatStore((s) => s.selectedPersonaIds);
-  const streamingMessageIds = useChatStore((s) => s.streamingMessageIds);
-  const conversationId = useChatStore((s) => s.conversationId);
-  const conversationTitle = useChatStore((s) => s.conversationTitle);
-  const draftConversation = useChatStore((s) => s.draftConversation);
-  const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const dispatch = useAppDispatch();
+  const messages = useAppSelector(selectChatMessages);
+  const status = useAppSelector(selectChatStatus);
+  const error = useAppSelector(selectChatError);
+  const selectedPersonaIds = useAppSelector(selectSelectedPersonaIds);
+  const streamingMessageIds = useAppSelector(selectStreamingMessageIds);
+  const conversationId = useAppSelector(selectConversationId);
+  const conversationTitle = useAppSelector(selectConversationTitle);
+  const draftConversation = useAppSelector(selectDraftConversation);
+  const interviewStyle = useAppSelector(selectInterviewStyle);
 
   const isStreaming = status === 'streaming';
   const isBusy = isStreaming || loadingConversation;
@@ -166,7 +178,7 @@ export function ChatContainer({
     setMeasuredMsgId(null);
     setUiError(null);
     if (!canChat) return;
-    send(content, activeSelectedPersonaIds);
+    void dispatch(sendMessage({ content, personaIds: activeSelectedPersonaIds }));
   };
 
   const handleCopy = async () => {

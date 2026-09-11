@@ -12,7 +12,8 @@ import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { SettingsLogoutSection } from '@/features/settings/components/SettingsLogoutSection';
 import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
-import { useThemeStore } from '@/stores/theme';
+import { useAppSelector } from '@/app/hooks';
+import { selectColorMode } from '@/features/theme/model/theme-selectors';
 
 function SettingsStaticRow({
   title,
@@ -36,7 +37,7 @@ function SettingsStaticRow({
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const colorMode = useThemeStore((s) => s.colorMode);
+  const colorMode = useAppSelector(selectColorMode);
   const canResetOrgPasswords = useCanResetOrgPasswords();
 
   return (

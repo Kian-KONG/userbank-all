@@ -13,7 +13,8 @@ import { Markdown } from '@/components/Markdown';
 import { audienceStyleForPersona } from '@/lib/interview-style';
 import { parsePersonaMarkets } from '@/lib/markets';
 import { cn } from '@/lib/utils';
-import { useChatStore } from '@/stores/chat';
+import { useAppSelector } from '@/app/hooks';
+import { selectInterviewStyle } from '@/features/chat/model/chat-selectors';
 import { isOrgPersona, type Persona } from '@/types/persona';
 import { ChatOutputSection } from './ChatOutputSection';
 
@@ -67,7 +68,7 @@ function OverflowHoverText({ text, className }: { text: string; className?: stri
 export function PersonaPanel({ persona, activeConversationId }: Props) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const interviewStyle = useChatStore((s) => s.interviewStyle);
+  const interviewStyle = useAppSelector(selectInterviewStyle);
   const personaAudience = audienceStyleForPersona(persona, interviewStyle);
   const traits = persona.traits;
   const knowledgeQuery = useAllKnowledgeDocuments();

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { knowledgeClient } from '@/services/knowledge-client';
 import { preferLatestDocumentByFilename } from '@/lib/knowledge-document';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import type { KnowledgeSourceType } from '@/types/knowledge';
 
 export function allKnowledgeDocumentsQueryKey(orgId: string | null) {
@@ -17,7 +18,7 @@ export function visibleKnowledgeDocumentsQueryKey(orgId: string | null) {
 }
 
 export function useAllKnowledgeDocuments() {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   return useQuery({
     queryKey: allKnowledgeDocumentsQueryKey(organizationId),
@@ -28,7 +29,7 @@ export function useAllKnowledgeDocuments() {
 }
 
 export function useVisibleKnowledgeDocuments() {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   return useQuery({
     queryKey: visibleKnowledgeDocumentsQueryKey(organizationId),
@@ -39,7 +40,7 @@ export function useVisibleKnowledgeDocuments() {
 }
 
 export function useKnowledgeDocuments(sourceType: KnowledgeSourceType) {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   return useQuery({
     queryKey: knowledgeDocumentsQueryKey(organizationId, sourceType),

@@ -6,7 +6,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
 import { useCanAccessChatModelLab, useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
 import { ChangePasswordSection } from '@/features/user/components/ChangePasswordSection';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId, selectProfile } from '@/features/auth/model/auth-selectors';
 
 function UserSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -45,8 +46,8 @@ function InfoRow({
 
 export function UserPage() {
   const { t } = useTranslation();
-  const profile = useAuthStore((s) => s.profile);
-  const storeOrgId = useAuthStore((s) => s.organizationId);
+  const profile = useAppSelector(selectProfile);
+  const storeOrgId = useAppSelector(selectOrganizationId);
   const { data } = useOrgFeatures();
   const orgId = data?.orgId ?? storeOrgId ?? null;
   const canAccessChatModelLab = useCanAccessChatModelLab();

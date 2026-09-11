@@ -5,7 +5,8 @@ import { Bot, ChevronLeft } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import {
   useAvailableChatModels,
   useOrgFeatures,
@@ -21,7 +22,7 @@ import { CHAT_MODELS, chatModelLabel, type ChatModelId } from '@/lib/chat-models
 
 export function ChatModelLabPage() {
   const { t } = useTranslation();
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
   const { data } = useOrgFeatures();
   const availableModels = useAvailableChatModels();
   const defaultApiUrl = data?.defaultLlmApiUrl ?? '';

@@ -7,6 +7,7 @@ import {
 
 export const AUTH_VIEW_BY_KIND: Record<AuthSessionKind, AuthView> = {
   'signing-out': 'loading',
+  'awaiting-token': 'token',
   'live-callback': 'callback',
   'live-app': 'ready',
   'restoring-stale': 'error',
@@ -16,6 +17,10 @@ export const AUTH_VIEW_BY_KIND: Record<AuthSessionKind, AuthView> = {
   'sdk-error': 'error',
   anonymous: 'signed-out',
 };
+
+export function hasOrgApiToken(state: AuthState): boolean {
+  return Boolean(state.apiToken) && state.apiTokenPhase === 'ready';
+}
 
 export function hasClientSession(state: AuthState): boolean {
   const flags = [
@@ -34,6 +39,9 @@ export function classifyAuthSession(state: AuthState): AuthSessionKind {
   if (hasClientSession(state)) {
     if (state.logtoPhase !== 'authenticated') {
       return isStaleRestoreExpired(state) ? 'restoring-stale' : 'restoring';
+    }
+    if (!hasOrgApiToken(state)) {
+      return 'awaiting-token';
     }
     return state.routeKind === 'callback' ? 'live-callback' : 'live-app';
   }

@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { knowledgeClient } from '@/services/knowledge-client';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import type { KnowledgeSourceType } from '@/types/knowledge';
 import { knowledgeDocumentsQueryKey } from './useKnowledgeDocuments';
 
 export function useKnowledgeDocumentMutations(sourceType: KnowledgeSourceType) {
   const queryClient = useQueryClient();
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, sourceType) });

@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { knowledgeClient } from '@/services/knowledge-client';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 
 export function knowledgeAuditEventsQueryKey(orgId: string | null) {
   return ['knowledge-audit-events', orgId] as const;
 }
 
 export function useKnowledgeAuditEvents() {
-  const organizationId = useAuthStore((state) => state.organizationId);
+  const organizationId = useAppSelector(selectOrganizationId);
 
   return useQuery({
     queryKey: knowledgeAuditEventsQueryKey(organizationId),

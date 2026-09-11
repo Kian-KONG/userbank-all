@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { store } from '@/app/store';
+import { useAppSelector } from '@/app/hooks';
 import { ROUTES } from '@/constants';
 import { devLogin } from '@/features/auth/dev-auth-client';
 import { warnOnDevAuthConfig } from '@/features/auth/dev-auth-config';
 import { bindAuthGateway } from '@/features/auth/model/logto-gateway';
+import { selectIsAuthenticated } from '@/features/auth/model/auth-selectors';
 import { profileSet, sessionApplied } from '@/features/auth/model/auth-slice';
 import {
   clearDevAuthSession,
@@ -13,7 +15,6 @@ import {
   writeDevAuthSession,
   type DevAuthSession,
 } from '@/features/auth/dev-auth-session';
-import { useAuthStore } from '@/stores/auth';
 
 export type DevAuthStage = 'loading' | 'error' | 'ready';
 
@@ -23,7 +24,7 @@ function sessionFromStore(): DevAuthSession | null {
     return cached;
   }
 
-  const { token, organizationId, profile } = useAuthStore.getState();
+  const { apiToken: token, organizationId, profile } = store.getState().auth;
   if (!token || !organizationId) {
     return null;
   }
@@ -51,7 +52,7 @@ function applyDevSessionToStore(session: DevAuthSession): void {
 }
 
 export function useDevAuthSession() {
-  const { isAuthenticated } = useAuthStore();
+  const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const navigate = useNavigate();
   const [stage, setStage] = useState<DevAuthStage>(isAuthenticated ? 'ready' : 'loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);

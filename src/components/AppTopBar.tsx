@@ -6,7 +6,8 @@ import { PAGE_INSET_CLASS, PageTitle } from '@/components/PageChrome';
 import { cn } from '@/lib/utils';
 import { LandingQuickActions } from '@/features/persona/components/LandingQuickActions';
 import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
-import { useAuthStore } from '@/stores/auth';
+import { useAppSelector } from '@/app/hooks';
+import { selectProfile } from '@/features/auth/model/auth-selectors';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
 export function AppTopBar({ personas = [] }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const profile = useAuthStore((s) => s.profile);
+  const profile = useAppSelector(selectProfile);
   const { data } = useOrgFeatures();
   const orgName = data?.orgName?.trim() || null;
   const workspaceTitle = orgName

@@ -8,7 +8,8 @@ import { getErrorMessage } from '@/lib/errors';
 import { INTERVIEW_THEME, type InterviewStyle } from '@/lib/interview-style';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
-import { useChatStore } from '@/stores/chat';
+import { useAppDispatch } from '@/app/hooks';
+import { startDraftConversation } from '@/features/chat/model/chat-slice';
 import type { Persona } from '@/types/persona';
 
 const ACTION_BTN =
@@ -61,7 +62,7 @@ export function LandingQuickActions({ personas }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const uploadCsvMutation = useUploadProductCsvMutation();
-  const startDraftConversation = useChatStore((s) => s.startDraftConversation);
+  const dispatch = useAppDispatch();
   const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -92,7 +93,7 @@ export function LandingQuickActions({ personas }: Props) {
 
   const handleChatConfirm = (personaIds: string[]) => {
     if (!pendingNewStyle || personaIds.length === 0) return;
-    startDraftConversation(personaIds, pendingNewStyle);
+    dispatch(startDraftConversation({ personaIds, style: pendingNewStyle }));
     setPendingNewStyle(null);
     navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(personaIds)}`);
   };

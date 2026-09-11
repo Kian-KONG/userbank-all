@@ -1,4 +1,5 @@
-import { useThemeStore } from '@/stores/theme';
+import { useAppSelector } from '@/app/hooks';
+import { selectIsDark } from '@/features/theme/model/theme-selectors';
 import { INTERVIEW_THEME, interviewThemeBg, type InterviewStyle } from '@/lib/interview-style';
 
 /**
@@ -6,7 +7,7 @@ import { INTERVIEW_THEME, interviewThemeBg, type InterviewStyle } from '@/lib/in
  * for the current color mode (light → soft, dark → softDark).
  */
 export function useInterviewTheme(style: InterviewStyle) {
-  const isDark = useThemeStore((s) => s.colorMode === 'dark');
+  const isDark = useAppSelector(selectIsDark);
   const theme = INTERVIEW_THEME[style];
   return {
     solid: theme.solid,

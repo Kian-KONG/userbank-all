@@ -136,7 +136,7 @@ test('stale persisted session without an SDK error stays loading', () => {
   );
 });
 
-test('authenticated Logto session enters the app without waiting for API token', () => {
+test('authenticated without API token shows token stage, not error', () => {
   assert.equal(
     resolveAuthStage({
       ...idle,
@@ -144,16 +144,16 @@ test('authenticated Logto session enters the app without waiting for API token',
       hasPersistedSession: true,
       hasError: true,
     }),
-    'ready',
+    'token',
   );
 });
 
-test('ready after Logto login even before API token / org hydrate', () => {
+test('ready only after Logto and API token are both present', () => {
   assert.equal(
     resolveAuthStage({
       ...idle,
       isAuthenticated: true,
-      storeAuthed: false,
+      storeAuthed: true,
       hasPersistedSession: true,
     }),
     'ready',
