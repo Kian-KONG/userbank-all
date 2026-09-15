@@ -1,3 +1,9 @@
+export const USER_ORG_LIST_QUERY_ROOT = 'user-org-list';
+
+export function userOrgListQueryKey(sub: string | null | undefined) {
+  return [USER_ORG_LIST_QUERY_ROOT, sub ?? null] as const;
+}
+
 export function createQueryKeys(organizationId: string | null) {
   const org = organizationId ?? 'anonymous';
 

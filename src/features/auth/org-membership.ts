@@ -145,6 +145,23 @@ export function mergeOrganizationOptions(
   return ids.map((id) => ({ id, name: names.get(id) ?? null }));
 }
 
+/**
+ * Management API memberships are the live source of truth.
+ * An empty fetch is treated as a miss (API down / not configured) so the
+ * ID-token cache is not wiped.
+ */
+export function applyFetchedOrgList(
+  current: readonly OrgMembership[],
+  fromApi: readonly OrgMembership[],
+): OrgMembership[] {
+  if (fromApi.length === 0) {
+    return current.map((item) => ({ id: item.id, name: item.name }));
+  }
+  return mergeOrganizationOptions(current, fromApi, null, null).filter((item) => (
+    fromApi.some((org) => org.id === item.id)
+  ));
+}
+
 /** Visible org label. Never returns the raw Logto org id. */
 export function organizationDisplayName(
   name: string | null | undefined,

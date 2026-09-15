@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { organizationBinding } from '@/features/auth/logto-config';
@@ -12,11 +13,13 @@ import {
 } from '@/features/auth/model/auth-selectors';
 import { switchOrganization } from '@/features/auth/model/auth-thunks';
 import { mergeOrganizationOptions, namedOrganizations, organizationDisplayName } from '@/features/auth/org-membership';
+import { USER_ORG_LIST_QUERY_ROOT } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
 export function OrganizationSwitcher() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const storeOrgId = useAppSelector(selectOrganizationId);
   const memberships = useAppSelector(selectAvailableOrganizations);
   const apiTokenPhase = useAppSelector(selectApiTokenPhase);
@@ -125,7 +128,15 @@ export function OrganizationSwitcher() {
             <button
               ref={buttonRef}
               type="button"
-              onClick={() => setOpen((value) => !value)}
+              onClick={() => {
+                setOpen((value) => {
+                  const next = !value;
+                  if (next) {
+                    void queryClient.invalidateQueries({ queryKey: [USER_ORG_LIST_QUERY_ROOT] });
+                  }
+                  return next;
+                });
+              }}
               disabled={switching}
               aria-haspopup="listbox"
               aria-expanded={open}

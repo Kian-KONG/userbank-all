@@ -1,8 +1,11 @@
 import { logtoOrganizationId, organizationBinding } from '@/features/auth/logto-config';
+import { readPersistedOrgList } from '@/features/auth/org-list-storage';
 import {
   extractOrgMemberships,
   extractPrimaryOrgIdFromClaims,
+  mergeOrganizationOptions,
   pickOrganizationId,
+  type OrgMembership,
 } from '@/features/auth/org-membership';
 import { readSelectedOrganization } from '@/features/auth/selected-org-storage';
 
@@ -27,14 +30,23 @@ export function organizationSwitchingAllowed(): boolean {
 
 export async function resolveOrganizationContext(
   getIdTokenClaims: () => Promise<unknown>,
+  extraMemberships: readonly OrgMembership[] = [],
 ): Promise<OrganizationContext | null> {
   try {
     const claims = await getIdTokenClaims();
-    const memberships = extractOrgMemberships(claims);
+    const claimMemberships = extractOrgMemberships(claims);
     const primaryOrgId = extractPrimaryOrgIdFromClaims(claims);
     const sub = claims && typeof claims === 'object'
       ? readString((claims as Record<string, unknown>).sub)
       : null;
+    const cachedMemberships = mergeOrganizationOptions(
+      extraMemberships,
+      readPersistedOrgList(sub),
+      null,
+      null,
+    );
+    // Live Logto memberships (Management API / Redux) beat a stale ID token.
+    const memberships = cachedMemberships.length > 0 ? cachedMemberships : claimMemberships;
     const preferredOrgId = organizationSwitchingAllowed()
       ? readSelectedOrganization(sub)
       : null;

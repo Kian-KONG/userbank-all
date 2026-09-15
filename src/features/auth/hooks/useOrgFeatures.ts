@@ -9,29 +9,29 @@ import {
   selectProfile,
 } from '@/features/auth/model/auth-selectors';
 import { organizationsSet } from '@/features/auth/model/auth-slice';
-import { mergeOrganizationOptions, organizationDisplayName } from '@/features/auth/org-membership';
+import { applyFetchedOrgList, mergeOrganizationOptions, organizationDisplayName } from '@/features/auth/org-membership';
 import { persistOrgList, readPersistedOrgList } from '@/features/auth/org-list-storage';
+import { userOrgListQueryKey } from '@/lib/query-keys';
 import { meClient } from '@/services/me-client';
 
 function useHydrateOrgList() {
   const sub = useAppSelector(selectProfile)?.sub ?? null;
   const dispatch = useAppDispatch();
-  const persisted = readPersistedOrgList(sub);
 
   useQuery({
-    queryKey: ['user-org-list', sub] as const,
+    queryKey: userOrgListQueryKey(sub),
     queryFn: async () => {
       const list = await meClient.listOrganizations();
-      persistOrgList(sub, list);
       const current = store.getState().auth.availableOrganizations;
-      const merged = mergeOrganizationOptions(current, list, null, null);
-      dispatch(organizationsSet(merged));
+      const next = applyFetchedOrgList(current, list);
+      persistOrgList(sub, next);
+      dispatch(organizationsSet(next));
       return list;
     },
-    enabled: Boolean(sub) && persisted.length === 0,
-    initialData: persisted.length > 0 ? persisted : undefined,
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
+    enabled: Boolean(sub),
+    staleTime: 30_000,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }
 

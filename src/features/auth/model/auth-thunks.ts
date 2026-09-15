@@ -6,6 +6,7 @@ import { extractOrgMemberships, mergeOrganizationOptions } from '@/features/auth
 import { readPersistedOrgList } from '@/features/auth/org-list-storage';
 import { persistSelectedOrganization } from '@/features/auth/selected-org-storage';
 import { queryClient } from '@/lib/query-client';
+import { USER_ORG_LIST_QUERY_ROOT } from '@/lib/query-keys';
 import { chatReset } from '@/features/chat/model/chat-slice';
 import { authGateway } from './logto-gateway';
 import { profileFromClaims } from './profile';
@@ -63,7 +64,11 @@ export const hydrateApiToken = createAsyncThunk<string | null, { force: boolean 
         return custom.token;
       }
 
-      const result = await acquireApiAccessToken(gateway.getAccessToken, gateway.getIdTokenClaims);
+      const result = await acquireApiAccessToken(
+        gateway.getAccessToken,
+        gateway.getIdTokenClaims,
+        readAuth(getState).availableOrganizations,
+      );
       if (!result.ok) {
         dispatch(apiTokenHydrateFailed(result.reason));
         return null;
@@ -139,8 +144,9 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
     persistSelectedOrganization(sub, orgId);
     dispatch(chatReset());
     queryClient.removeQueries({
-      predicate: (query) => query.queryKey[0] !== 'user-org-list',
+      predicate: (query) => query.queryKey[0] !== USER_ORG_LIST_QUERY_ROOT,
     });
+    void queryClient.invalidateQueries({ queryKey: [USER_ORG_LIST_QUERY_ROOT] });
 
     try {
       const token = await dispatch(hydrateApiToken({ force: true })).unwrap();

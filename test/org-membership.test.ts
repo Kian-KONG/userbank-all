@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyFetchedOrgList,
   extractOrgMemberships,
   extractPrimaryOrgIdFromClaims,
   mergeOrganizationOptions,
@@ -146,5 +147,41 @@ test('namedOrganizations keeps display names and drops ids', () => {
       { id: 'org-c', name: 'org-c' },
     ]),
     [{ id: 'org-a', name: 'Alpha' }],
+  );
+});
+
+test('applyFetchedOrgList adds Logto orgs and drops ones that left', () => {
+  assert.deepEqual(
+    applyFetchedOrgList(
+      [{ id: 'org-old', name: 'Old' }, { id: 'org-gone', name: 'Gone' }],
+      [{ id: 'org-old', name: 'Old' }, { id: 'org-new', name: 'BMC UXR-CN' }],
+    ),
+    [
+      { id: 'org-old', name: 'Old' },
+      { id: 'org-new', name: 'BMC UXR-CN' },
+    ],
+  );
+});
+
+test('applyFetchedOrgList keeps the cache when Management API returns nothing', () => {
+  const current = [{ id: 'org-old', name: 'Old' }];
+  assert.deepEqual(applyFetchedOrgList(current, []), current);
+});
+
+test('a preferred org from the live Logto list is selectable even if the ID token omitted it', () => {
+  const fromToken = extractOrgMemberships({ organizations: ['org-old'] });
+  const live = applyFetchedOrgList(fromToken, [
+    { id: 'org-old', name: 'Old' },
+    { id: 'org-new', name: 'BMC UXR-CN' },
+  ]);
+  assert.equal(
+    pickOrganizationId({
+      preferredOrgId: 'org-new',
+      primaryOrgId: 'org-old',
+      membershipIds: live.map((item) => item.id),
+      organizationBinding: 'token',
+      envOrganizationId: undefined,
+    }),
+    'org-new',
   );
 });

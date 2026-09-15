@@ -1,5 +1,6 @@
 import { logtoResource } from '@/features/auth/logto-config';
 import { resolveOrganizationId } from '@/features/auth/logto-org';
+import type { OrgMembership } from '@/features/auth/org-membership';
 
 type GetAccessToken = (resource?: string, organizationId?: string) => Promise<string | undefined>;
 type GetIdTokenClaims = () => Promise<unknown>;
@@ -16,8 +17,9 @@ export type ApiTokenResult =
 export async function acquireApiAccessToken(
   getAccessToken: GetAccessToken,
   getIdTokenClaims: GetIdTokenClaims,
+  extraMemberships: readonly OrgMembership[] = [],
 ): Promise<ApiTokenResult> {
-  const organizationId = await resolveOrganizationId(getIdTokenClaims);
+  const organizationId = await resolveOrganizationId(getIdTokenClaims, extraMemberships);
   if (!organizationId) {
     return { ok: false, reason: 'missing-organization' };
   }
