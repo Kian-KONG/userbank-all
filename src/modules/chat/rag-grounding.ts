@@ -11,16 +11,17 @@ export interface EvidenceScoreChunk {
 }
 
 export const KNOWLEDGE_GROUNDING_PROMPT = [
-  'Facts about documents, surveys, products, or numbers may only come from <knowledge_base>, <survey_table>, and <persona_knowledge> (persona uploaded files only).',
-  'If those sections are missing, marked evidence="abstain", or do not contain the answer, say you do not know.',
-  'Every number, percentage, price, date, sample size, or statistic must appear verbatim in those allowed sections. If it is not there, say you do not know. Do not paraphrase numbers.',
+  'Facts about organization documents, surveys, or the knowledge library may only come from <knowledge_base>, <survey_table>, and <persona_knowledge> (persona uploaded files only).',
+  'If those sections are missing, marked evidence="abstain", or do not contain the answer, do not invent document or survey facts; say you do not know those.',
+  'Public web facts in <tool_results> may be used. Cite the URL. Do not invent web facts that are not in <tool_results>.',
+  'Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, <persona_knowledge>, or <tool_results>. If it is not there, say you do not know. Do not paraphrase numbers.',
   'Do not invent percentages, quotes, document titles, or sources.',
   'You may still stay in character for greetings and identity using <persona> and <long_term_memory>; those are not sources for organization documents or survey facts.',
 ].join(' ');
 
 const EVIDENCE_EXTRA: Record<RagEvidence, string> = {
   abstain:
-    'This turn has no knowledge_base hits. If <persona_knowledge> is also empty, do not state document or survey facts or numbers; say you do not know.',
+    'This turn has no knowledge_base hits. Do not state document or survey facts or numbers from memory. If <tool_results> has web hits, answer from those public sources and cite URLs. If <tool_results> is also empty, say you do not know.',
   low_evidence:
     'Retrieved evidence is thin. Prefer a cautious answer and say when the documents do not clearly support a claim.',
   grounded:

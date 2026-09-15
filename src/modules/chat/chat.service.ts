@@ -218,6 +218,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         apiUrl: llmApiUrl,
         apiKey: llmApiKey,
         tools: webTools,
+        knowledgeMissed: evidence === 'abstain',
       });
       toolNotes = gathered.notes;
       if (gathered.citations.length > 0) {

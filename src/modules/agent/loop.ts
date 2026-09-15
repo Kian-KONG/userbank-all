@@ -16,6 +16,8 @@ export interface GatherToolContextOptions {
   apiKey?: string;
   tools?: AgentTool[];
   decide?: (messages: LLMMessage[]) => Promise<ToolDecision>;
+  /** RAG/survey returned nothing — prefer web_search for public facts. */
+  knowledgeMissed?: boolean;
 }
 
 export interface GatherToolContextResult {
@@ -55,7 +57,20 @@ export function parseToolDecision(raw: Record<string, unknown> | null): ToolDeci
   return { action: 'tool', name, args };
 }
 
-function buildDecidePrompt(tools: AgentTool[]): string {
+const GREETING_RE = /^(hi|hello|hey|yo|thanks|thank you|ok|okay|你好|您好|嗨|哈喽|谢谢|多谢)[\s!！。.?？]*$/i;
+
+export function shouldForceWebSearch(input: {
+  question: string;
+  knowledgeMissed: boolean;
+  webSearchCount: number;
+}): boolean {
+  if (!input.knowledgeMissed || input.webSearchCount > 0) return false;
+  const trimmed = input.question.trim();
+  if (trimmed.length < 2) return false;
+  return !GREETING_RE.test(trimmed);
+}
+
+function buildDecidePrompt(tools: AgentTool[], knowledgeMissed: boolean): string {
   const catalog = tools.map((tool) => `- ${tool.name}: ${tool.description}`).join('\n');
   const examples = tools.map((tool) => {
     if (tool.name === 'web_search') {
@@ -66,6 +81,18 @@ function buildDecidePrompt(tools: AgentTool[]): string {
     }
     return `{"action":"tool","name":"${tool.name}","args":{}}`;
   });
+  const miss = knowledgeMissed
+    ? [
+        'Internal document search returned no relevant hits for this question.',
+        'For current public facts, news, companies, products, or events, you MUST call web_search with a specific query.',
+        'Return {"action":"final"} only for greetings or questions that need no public facts.',
+      ].join('\n')
+    : [
+        'Call a tool only if you need information you do not already have.',
+        'Internal documents and survey tables are already retrieved — do not search the knowledge base again.',
+        'Use web_search only for current public facts, news, or product information that is not in the retrieved context.',
+        'If you are ready to answer as the persona, return {"action":"final"}.',
+      ].join('\n');
   return `You can optionally call tools before answering. Reply with JSON only, one of:
 ${examples.join('\n')}
 {"action":"final"}
@@ -73,11 +100,8 @@ ${examples.join('\n')}
 Available tools:
 ${catalog}
 
-Call a tool only if you need information you do not already have.
-Internal documents and survey tables are already retrieved — do not search the knowledge base again.
-Use web_search only for current public facts, news, or product information that is not in the retrieved context.
-Do not call the same tool with the same query twice.
-If you are ready to answer as the persona, return {"action":"final"}.`;
+${miss}
+Do not call the same tool with the same query twice.`;
 }
 
 async function defaultDecide(
@@ -113,9 +137,15 @@ export async function gatherToolContext(
   const seen = new Set<string>();
   let webSearches = 0;
 
+  const knowledgeMissed = Boolean(options.knowledgeMissed);
   const messages: LLMMessage[] = [
-    { role: 'system', content: buildDecidePrompt(tools) },
-    { role: 'user', content: options.question },
+    { role: 'system', content: buildDecidePrompt(tools, knowledgeMissed) },
+    {
+      role: 'user',
+      content: knowledgeMissed
+        ? `${options.question}\n\n(Internal knowledge search: no hits.)`
+        : options.question,
+    },
   ];
 
   const decide = options.decide
@@ -177,6 +207,31 @@ export async function gatherToolContext(
       role: 'user',
       content: `Tool ${tool.name} ${result.ok ? 'succeeded' : 'failed'}: ${result.summary}\n\n${result.detail}\n\nIf you have enough, return {"action":"final"}.`,
     });
+  }
+
+  const webTool = toolByName.get('web_search');
+  if (
+    webTool
+    && shouldForceWebSearch({
+      question: options.question,
+      knowledgeMissed,
+      webSearchCount: webSearches,
+    })
+  ) {
+    const args = { query: options.question.trim() };
+    options.onEvent?.({ type: 'start', name: webTool.name, args });
+    const result = await webTool.execute(args, ctx);
+    options.onEvent?.({
+      type: 'result',
+      name: webTool.name,
+      ok: result.ok,
+      summary: result.summary,
+      citations: result.citations,
+    });
+    if (result.ok) {
+      if (result.citations.length > 0) citations.push(...result.citations);
+      notes.push(`[${webTool.name}] ${result.summary}\n${result.detail}`);
+    }
   }
 
   return { notes: notes.join('\n\n'), citations };

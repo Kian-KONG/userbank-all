@@ -88,3 +88,54 @@ test('gatherToolContext skips web_search notes when Bing fails', async () => {
   assert.equal(result.notes, '');
   assert.equal(result.citations.length, 0);
 });
+
+test('gatherToolContext force-searches when knowledge missed and the model skips tools', async () => {
+  let query = '';
+  const tool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute(args) {
+      query = String(args.query);
+      return {
+        ok: true,
+        summary: `searched ${query}`,
+        detail: 'hit',
+        citations: [{ id: 'u1', title: 'Hit', snippet: 's', url: 'https://example.com' }],
+      };
+    },
+  };
+
+  const result = await gatherToolContext({
+    question: 'skynomad 澎程汽车',
+    groupId: 'org-1',
+    tools: [tool],
+    knowledgeMissed: true,
+    decide: async () => ({ action: 'final' }),
+  });
+
+  assert.equal(query, 'skynomad 澎程汽车');
+  assert.match(result.notes, /searched skynomad/);
+  assert.equal(result.citations[0]?.url, 'https://example.com');
+});
+
+test('gatherToolContext does not force-search greetings when knowledge missed', async () => {
+  let calls = 0;
+  const tool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute() {
+      calls += 1;
+      return { ok: true, summary: 'ok', detail: 'd', citations: [] };
+    },
+  };
+
+  await gatherToolContext({
+    question: '你好',
+    groupId: 'org-1',
+    tools: [tool],
+    knowledgeMissed: true,
+    decide: async () => ({ action: 'final' }),
+  });
+
+  assert.equal(calls, 0);
+});
