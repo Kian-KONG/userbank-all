@@ -9,9 +9,10 @@ export type ThinkingVariant = 'wait' | 'active';
 
 interface Props {
   variant: ThinkingVariant;
+  compressing?: boolean;
 }
 
-export function ThinkingLabel({ variant }: Props) {
+export function ThinkingLabel({ variant, compressing = false }: Props) {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
 
@@ -31,18 +32,23 @@ export function ThinkingLabel({ variant }: Props) {
     };
   }, []);
 
-  const isWait = variant === 'wait';
+  const isWait = variant === 'wait' && !compressing;
 
   return (
     <span
       className={cn(
-        'inline-flex items-center transition-[font-size,color,opacity] duration-300 ease-out',
-        isWait ? 'text-[15px] font-medium leading-none' : 'text-xs text-muted-foreground font-normal',
+        'thinking-label inline-flex items-center',
+        isWait && 'thinking-label--wait',
+        compressing && 'thinking-label--shrink',
+        variant === 'active' && !compressing && 'thinking-label--active',
       )}
       aria-live="polite"
     >
       <span
-        className={cn(isWait && 'thinking-phrase thinking-phrase--prominent')}
+        className={cn(
+          'thinking-label-text',
+          isWait && 'thinking-phrase thinking-phrase--prominent',
+        )}
         style={{ opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }}
       >
         {PHRASES[index]}

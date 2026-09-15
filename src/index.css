@@ -219,3 +219,100 @@
 .thought-status-enter {
   animation: thought-status-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* ─── Bubble push + thinking shrink ────────────────────────────── */
+
+.chat-reply-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.chat-bubble-push {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  transition: grid-template-rows 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-bubble-push--open,
+.chat-bubble-push--done {
+  grid-template-rows: 1fr;
+}
+
+.chat-bubble-push-inner {
+  overflow: hidden;
+}
+
+.chat-bubble-push--open .chat-bubble-push-inner > div {
+  animation: chat-bubble-rise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chat-bubble-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.thinking-status-row {
+  transform-origin: left center;
+  transition:
+    height 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.thinking-status-row--lift {
+  animation: thinking-status-lift 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes thinking-status-lift {
+  from {
+    transform: translateY(6px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.thinking-label--wait .thinking-label-text {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  color: hsl(var(--foreground));
+}
+
+.thinking-label--active .thinking-label-text {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.25;
+  color: hsl(var(--muted-foreground));
+}
+
+.thinking-label--shrink .thinking-label-text {
+  animation: thinking-label-shrink 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes thinking-label-shrink {
+  from {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1;
+    color: hsl(var(--foreground));
+    transform: translateY(4px) scale(1.04);
+    filter: brightness(1);
+  }
+  to {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.25;
+    color: hsl(var(--muted-foreground));
+    transform: translateY(0) scale(1);
+    filter: brightness(0.92);
+  }
+}

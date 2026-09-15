@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
@@ -58,18 +58,34 @@ export function ChatMessage({
   const otherTraces = (!isUser && isStreaming ? message.toolTraces : undefined)?.filter(
     (trace) => trace.name !== 'web_search',
   ) ?? [];
-  const showBubble = isUser || Boolean(message.content) || !isStreaming;
-  const waitCentered = !isUser && Boolean(isStreaming) && !message.content;
+  const hasContent = Boolean(message.content);
+  const showBubble = isUser || hasContent || !isStreaming;
+  const waitCentered = !isUser && Boolean(isStreaming) && !hasContent;
   const thinkingBesideAvatar = waitCentered && !showWebRow && otherTraces.length === 0;
   const showThinking = !isUser && Boolean(isStreaming);
   const showStatusRow = showThinking || showThought;
   const statusRef = useRef<HTMLDivElement>(null);
   const statusRectRef = useRef<DOMRect | null>(null);
   const wasBesideAvatarRef = useRef(thinkingBesideAvatar);
+  const bubbleOpenedRef = useRef(hasContent);
+  const [bubblePushing, setBubblePushing] = useState(false);
+  const [statusCompressing, setStatusCompressing] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!hasContent || bubbleOpenedRef.current || isUser) return;
+    bubbleOpenedRef.current = true;
+    setBubblePushing(true);
+    setStatusCompressing(true);
+    const timer = window.setTimeout(() => {
+      setBubblePushing(false);
+      setStatusCompressing(false);
+    }, 560);
+    return () => window.clearTimeout(timer);
+  }, [hasContent, isUser]);
 
   useLayoutEffect(() => {
     const el = statusRef.current;
-    if (!el) return;
+    if (!el || !statusCompressing) return;
     const last = el.getBoundingClientRect();
     const first = statusRectRef.current;
     statusRectRef.current = last;
@@ -84,11 +100,16 @@ export function ChatMessage({
         { transform: `translate(${dx}px, ${dy}px)` },
         { transform: 'translate(0, 0)' },
       ],
-      { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     );
-  }, [thinkingBesideAvatar]);
+  }, [statusCompressing, thinkingBesideAvatar]);
 
-  const statusKey = showThought ? 'done' : thinkingBesideAvatar ? 'wait' : 'active';
+  useLayoutEffect(() => {
+    const el = statusRef.current;
+    if (!el) return;
+    statusRectRef.current = el.getBoundingClientRect();
+    wasBesideAvatarRef.current = thinkingBesideAvatar;
+  });
 
   return (
     <article
@@ -117,107 +138,118 @@ export function ChatMessage({
           <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{persona.name}</p>
         )}
 
-        {(showStatusRow || (!thinkingBesideAvatar && (showWebRow || otherTraces.length > 0))) && (
-          <div className="w-full">
-            {showStatusRow && (
-              <div
-                ref={statusRef}
-                className={cn(
-                  thinkingBesideAvatar
-                    ? 'flex h-10 w-full items-center justify-start px-1'
-                    : STATUS_ROW_CLASS,
-                )}
-              >
-                <span
-                  key={statusKey}
-                  className="thought-status-enter inline-flex items-center"
+        <div className="chat-reply-stack w-full">
+          {(showStatusRow || (!thinkingBesideAvatar && (showWebRow || otherTraces.length > 0))) && (
+            <div className="w-full">
+              {showStatusRow && (
+                <div
+                  ref={statusRef}
+                  className={cn(
+                    'thinking-status-row',
+                    thinkingBesideAvatar
+                      ? 'flex h-10 w-full items-center justify-start px-1'
+                      : STATUS_ROW_CLASS,
+                    statusCompressing && 'thinking-status-row--lift',
+                  )}
                 >
                   {showThought ? (
-                    <span>
+                    <span key="thought-done" className="thought-status-enter">
                       {t('chat.thought')} · {streamDuration.toFixed(1)}s
                     </span>
                   ) : (
-                    <ThinkingLabel variant={thinkingBesideAvatar ? 'wait' : 'active'} />
-                  )}
-                </span>
-              </div>
-            )}
-
-            {!thinkingBesideAvatar && showWebRow && (
-              <div className="mb-1 px-1">
-                {webCount > 0 ? (
-                  <button
-                    type="button"
-                    className="max-w-full text-left hover:text-foreground"
-                    onClick={() => onOpenSources?.(web)}
-                  >
-                    <WebSearchLabel
-                      status={webRunning ? 'running' : 'done'}
-                      count={webCount}
-                      query={webTrace?.query}
+                    <ThinkingLabel
+                      variant={thinkingBesideAvatar ? 'wait' : 'active'}
+                      compressing={statusCompressing}
                     />
-                  </button>
-                ) : (
-                  <WebSearchLabel status="running" query={webTrace?.query} />
-                )}
-                {previewGroups.length > 0 && (
-                  <ul className="mt-1 flex flex-col gap-0.5">
-                    {previewGroups.map((group) => (
-                      <li
-                        key={group.key}
-                        className="truncate text-[11px] leading-snug text-muted-foreground/80"
-                      >
-                        {group.title}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {!thinkingBesideAvatar && otherTraces.length > 0 && (
-              <ul className="mb-1 flex flex-col gap-0.5 px-1">
-                {otherTraces.map((trace, index) => (
-                  <li key={`${trace.name}-${index}`}>
-                    <span className="text-xs text-muted-foreground">
-                      {trace.status === 'running'
-                        ? t('chat.tools.knowledgeSearching')
-                        : (trace.summary || t('chat.tools.knowledgeDone'))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+                  )}
+                </div>
+              )}
 
-        {showBubble && (
-          <div
-            className={cn(
-              BUBBLE_CLASS,
-              isUser
-                ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
-                : 'bg-message-ai text-foreground',
-              !isUser && isStreaming && message.content && 'animate-in fade-in slide-in-from-bottom-2 duration-500',
-            )}
-          >
-            {message.content && <ChatMessageContent content={message.content} />}
-            {isStreaming && (
-              <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
-            )}
-            {(knowledge.length > 0 || message.evidence) && (
-              <CitationsList
-                citations={citations}
-                evidence={message.evidence}
-                onOpen={(citation) => onOpenSources?.(knowledge, citation)}
-              />
-            )}
-            {message.usage && message.usage.total_tokens > 0 && (
-              <Badge variant="secondary" className="mt-2 text-xs normal-case">
-                {t('chat.tokens')}: {message.usage.total_tokens}
-              </Badge>
-            )}
-          </div>
-        )}
+              {!thinkingBesideAvatar && showWebRow && (
+                <div className="mb-1 px-1">
+                  {webCount > 0 ? (
+                    <button
+                      type="button"
+                      className="max-w-full text-left hover:text-foreground"
+                      onClick={() => onOpenSources?.(web)}
+                    >
+                      <WebSearchLabel
+                        status={webRunning ? 'running' : 'done'}
+                        count={webCount}
+                        query={webTrace?.query}
+                      />
+                    </button>
+                  ) : (
+                    <WebSearchLabel status="running" query={webTrace?.query} />
+                  )}
+                  {previewGroups.length > 0 && (
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {previewGroups.map((group) => (
+                        <li
+                          key={group.key}
+                          className="truncate text-[11px] leading-snug text-muted-foreground/80"
+                        >
+                          {group.title}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {!thinkingBesideAvatar && otherTraces.length > 0 && (
+                <ul className="mb-1 flex flex-col gap-0.5 px-1">
+                  {otherTraces.map((trace, index) => (
+                    <li key={`${trace.name}-${index}`}>
+                      <span className="text-xs text-muted-foreground">
+                        {trace.status === 'running'
+                          ? t('chat.tools.knowledgeSearching')
+                          : (trace.summary || t('chat.tools.knowledgeDone'))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {showBubble && (
+            <div
+              className={cn(
+                'chat-bubble-push',
+                bubblePushing && 'chat-bubble-push--open',
+                hasContent && !bubblePushing && 'chat-bubble-push--done',
+              )}
+            >
+              <div className="chat-bubble-push-inner min-h-0">
+                <div
+                  className={cn(
+                    BUBBLE_CLASS,
+                    isUser
+                      ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
+                      : 'bg-message-ai text-foreground',
+                  )}
+                >
+                  {message.content && <ChatMessageContent content={message.content} />}
+                  {isStreaming && (
+                    <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
+                  )}
+                  {(knowledge.length > 0 || message.evidence) && (
+                    <CitationsList
+                      citations={citations}
+                      evidence={message.evidence}
+                      onOpen={(citation) => onOpenSources?.(knowledge, citation)}
+                    />
+                  )}
+                  {message.usage && message.usage.total_tokens > 0 && (
+                    <Badge variant="secondary" className="mt-2 text-xs normal-case">
+                      {t('chat.tokens')}: {message.usage.total_tokens}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </article>
   );
