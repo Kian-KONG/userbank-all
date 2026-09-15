@@ -7,6 +7,8 @@ import { getPersonaDocumentsContent } from '../persona/persona-document.service.
 import { getReplyStyle } from './reply-styles.service.js';
 import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk, type RagRetrieveResult } from '../rag/rag.client.js';
 import { formatSurveyTable } from './context-builder.js';
+import { gatherToolContext, webSearchToolsForChat } from '../agent/register.js';
+import type { ToolEvent } from '../agent/types.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 import {
   attachEvidenceToCitations,
@@ -51,6 +53,7 @@ export interface ChatOptions {
   model?: string;
   llmApiUrl?: string;
   llmApiKey?: string;
+  onToolEvent?: (event: ToolEvent) => void;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -103,6 +106,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     llmApiUrl,
     llmApiKey,
     temperature,
+    onToolEvent,
   } = options;
   const question = extractQuestion(newMessages);
 
@@ -201,6 +205,29 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     citations = attachEvidenceToCitations(citations, evidence);
   }
 
+  // 2b. Optional Exa web search after RAG/survey — never replaces survey SQL.
+  let toolNotes = '';
+  const webTools = webSearchToolsForChat();
+  if (env.AGENT_TOOLS_ENABLED && webTools.length > 0) {
+    try {
+      const gathered = await gatherToolContext({
+        question,
+        groupId,
+        onEvent: onToolEvent,
+        model,
+        apiUrl: llmApiUrl,
+        apiKey: llmApiKey,
+        tools: webTools,
+      });
+      toolNotes = gathered.notes;
+      if (gathered.citations.length > 0) {
+        citations = [...citations, ...gathered.citations];
+      }
+    } catch (err) {
+      console.warn('Agent tools failed; continuing without web search:', err);
+    }
+  }
+
   // 3. Build structured context (recent memories + optional RAG)
   const ctx = await buildStructuredContext({
     conversationId,
@@ -226,9 +253,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
   const grounding = evidence ? `${knowledgePromptForEvidence(evidence)}\n\n` : '';
-  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, <persona_knowledge>, and <conversation_history> as needed. Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, or <persona_knowledge>; do not invent numbers.\n\n${ctx.formatted}`;
+  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, <persona_knowledge>, <tool_results>, and <conversation_history> as needed. Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, <persona_knowledge>, or <tool_results>; do not invent numbers.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
+  }
+  if (toolNotes) {
+    systemContent += `\n\n<tool_results>\nUse these tool results when answering. Cite URLs when you use web sources.\n${toolNotes}\n</tool_results>`;
   }
 
   const contextMessages: ChatMessage[] = [

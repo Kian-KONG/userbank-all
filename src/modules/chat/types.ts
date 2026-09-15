@@ -44,6 +44,8 @@ export interface LLMResponse {
 export interface LLMJsonOptions {
   prefix?: string;
   model?: string;
+  apiUrl?: string;
+  apiKey?: string;
   temperature?: number;
   maxTokens?: number;
   timeout?: number;

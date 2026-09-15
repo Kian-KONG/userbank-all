@@ -127,12 +127,19 @@ const envSchema = z.object({
 
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),
+  /** HTTP CONNECT proxy for Exa only (e.g. http://10.66.0.1:3128). Empty = direct. */
+  EXA_HTTPS_PROXY: z.string().default(''),
   TAVILY_API_KEY: z.string().default(''),
   TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
   NEWS_MONTHLY_PROVIDER_LIMIT: z.coerce.number().default(1000),
   NEWS_PROVIDER_SOFT_LIMIT: z.coerce.number().default(950),
   NEWS_DAILY_LIMIT: z.coerce.number().default(3),
   NEWS_REFRESH_SECRET: z.string().default(''),
+
+  /** When true, chat may call web_search after RAG/survey retrieve. Default off. */
+  AGENT_TOOLS_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  AGENT_MAX_TOOL_ITERS: z.coerce.number().int().min(1).max(8).default(3),
+  AGENT_MAX_WEB_SEARCHES: z.coerce.number().int().min(1).max(8).default(2),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),

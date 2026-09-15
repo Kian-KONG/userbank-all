@@ -56,6 +56,7 @@ export interface GroupSSEOptions {
     personaId: string,
     index: number,
     total: number,
+    emit: (event: string, data: Record<string, unknown>) => void,
   ) => Promise<{
     stream: ReadableStream<string>;
     abort: () => void;
@@ -98,7 +99,23 @@ export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
       if (destroyed) break;
 
       const personaId = personaIds[index];
-      const { stream, abort, citations, usage, evidence } = await generateForPersona(personaId, index, personaIds.length);
+      raw.write(`event: meta\ndata: ${JSON.stringify({
+        personaId,
+        personaIndex: index,
+        personaTotal: personaIds.length,
+      })}\n\n`);
+
+      const emit = (event: string, data: Record<string, unknown>) => {
+        if (destroyed) return;
+        raw.write(`event: ${event}\ndata: ${JSON.stringify({ personaId, ...data })}\n\n`);
+      };
+
+      const { stream, abort, citations, usage, evidence } = await generateForPersona(
+        personaId,
+        index,
+        personaIds.length,
+        emit,
+      );
       let fullText = '';
       let reader: ReadableStreamDefaultReader<string> | null = null;
 

@@ -178,7 +178,7 @@ async function handleChat(
       reply,
       personaIds: conversationPersonaIds,
       meta: isNewConversation ? undefined : { conversationId },
-      generateForPersona: async (personaId) => {
+      generateForPersona: async (personaId, _index, _total, emit) => {
         const persona = personaRecords.find((p) => p?.id === personaId);
         const result = await answer({
           conversationId: conversationId || undefined,
@@ -197,6 +197,18 @@ async function handleChat(
           llmApiUrl,
           llmApiKey,
           temperature: persona?.temperature,
+          onToolEvent: (event) => {
+            if (event.type === 'start') {
+              emit('tool_start', { name: event.name, args: event.args ?? {} });
+              return;
+            }
+            emit('tool_result', {
+              name: event.name,
+              ok: event.ok ?? false,
+              summary: event.summary ?? '',
+              citations: event.citations ?? [],
+            });
+          },
         });
 
         return {
