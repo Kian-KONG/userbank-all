@@ -39,11 +39,10 @@ export function mapSearxngResults(payload: unknown, limit: number): SearxngHit[]
 export async function searchSearxng(query: string, limit: number): Promise<SearxngHit[]> {
   const base = env.SEARXNG_URL.trim().replace(/\/$/, '');
   if (!base) return [];
-  const engines = env.SEARXNG_ENGINES.trim() || 'bing,duckduckgo';
   const url = new URL(`${base}/search`);
   url.searchParams.set('q', query);
   url.searchParams.set('format', 'json');
-  url.searchParams.set('engines', engines);
+  url.searchParams.set('engines', 'bing');
   url.searchParams.set('pageno', '1');
 
   const res = await fetch(url, {

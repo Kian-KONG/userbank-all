@@ -34,7 +34,7 @@ const webSearchTool: AgentTool = {
       if (results.length === 0) {
         return {
           ok: false,
-          summary: 'Web search returned no results',
+          summary: 'Web search skipped',
           detail: 'SearXNG returned no hits.',
           citations: [],
         } satisfies ToolExecuteResult;
@@ -50,7 +50,7 @@ const webSearchTool: AgentTool = {
       )).join('\n\n');
       return {
         ok: true,
-        summary: `Found ${results.length} web results via SearXNG`,
+        summary: `Found ${results.length} web results`,
         detail,
         citations,
       };
@@ -58,7 +58,7 @@ const webSearchTool: AgentTool = {
       const message = error instanceof Error ? error.message : String(error);
       return {
         ok: false,
-        summary: 'Web search returned no results',
+        summary: 'Web search skipped',
         detail: message,
         citations: [],
       };

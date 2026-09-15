@@ -64,3 +64,27 @@ test('gatherToolContext skips unknown tools and duplicate calls', async () => {
 
   assert.equal(calls, 1);
 });
+
+test('gatherToolContext skips web_search notes when Bing fails', async () => {
+  const failTool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute() {
+      return { ok: false, summary: 'Web search skipped', detail: 'bing down', citations: [] };
+    },
+  };
+  const decisions: ToolDecision[] = [
+    { action: 'tool', name: 'web_search', args: { query: 'bosch' } },
+    { action: 'final' },
+  ];
+
+  const result = await gatherToolContext({
+    question: 'latest bosch news',
+    groupId: 'org-1',
+    tools: [failTool],
+    decide: async () => decisions.shift() ?? { action: 'final' },
+  });
+
+  assert.equal(result.notes, '');
+  assert.equal(result.citations.length, 0);
+});

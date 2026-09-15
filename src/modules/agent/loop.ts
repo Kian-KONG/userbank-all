@@ -158,6 +158,15 @@ export async function gatherToolContext(
       citations: result.citations,
     });
 
+    if (!result.ok && tool.name === 'web_search') {
+      messages.push({ role: 'assistant', content: JSON.stringify(decision) });
+      messages.push({
+        role: 'user',
+        content: 'Web search is unavailable. Return {"action":"final"} and answer without web results. Do not call web_search again.',
+      });
+      continue;
+    }
+
     if (result.citations.length > 0) {
       citations.push(...result.citations);
     }

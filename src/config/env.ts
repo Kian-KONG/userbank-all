@@ -126,9 +126,8 @@ const envSchema = z.object({
   AGENT_TOOLS_ENABLED: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
   AGENT_MAX_TOOL_ITERS: z.coerce.number().int().min(1).max(8).default(3),
   AGENT_MAX_WEB_SEARCHES: z.coerce.number().int().min(1).max(8).default(2),
-  /** HK SearXNG JSON API (Bing + DuckDuckGo). */
+  /** HK SearXNG JSON API (Bing). */
   SEARXNG_URL: z.string().default('http://10.66.0.1:8888'),
-  SEARXNG_ENGINES: z.string().default('bing,duckduckgo'),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),
