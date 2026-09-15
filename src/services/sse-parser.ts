@@ -27,11 +27,23 @@ export interface SSEMetaHandler {
   (meta: { personaId?: string; citations?: Citation[]; evidence?: RagEvidence }): void;
 }
 
+export interface SSEToolEvent {
+  type: 'start' | 'result';
+  personaId?: string;
+  name: string;
+  args?: Record<string, unknown>;
+  ok?: boolean;
+  summary?: string;
+}
+
+export type SSEToolHandler = (event: SSEToolEvent) => void;
+
 export async function parseChatSSE(
   response: Response,
   onChunk?: SSEChunkHandler,
   signal?: AbortSignal,
   onMeta?: SSEMetaHandler,
+  onTool?: SSEToolHandler,
 ): Promise<SSEChatResult> {
   if (!response.body) {
     throw createError('The server returned an empty response.', {
@@ -102,6 +114,23 @@ export async function parseChatSSE(
             }
             break;
           }
+          case 'tool_start':
+            onTool?.({
+              type: 'start',
+              personaId: typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId,
+              name: typeof parsed.name === 'string' ? parsed.name : 'tool',
+              args: parsed.args && typeof parsed.args === 'object' ? parsed.args : undefined,
+            });
+            break;
+          case 'tool_result':
+            onTool?.({
+              type: 'result',
+              personaId: typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId,
+              name: typeof parsed.name === 'string' ? parsed.name : 'tool',
+              ok: parsed.ok !== false,
+              summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
+            });
+            break;
           case 'result':
             if (parsed.citations) citations = parsed.citations;
             if (parsed.evidence) evidence = parsed.evidence;

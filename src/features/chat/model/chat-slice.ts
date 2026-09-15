@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { InterviewStyle } from '@/lib/interview-style';
-import type { ChatMessage, ChatStatus, Citation, RagEvidence, Usage } from '@/types/chat';
+import type { ChatMessage, ChatStatus, Citation, RagEvidence, ToolTrace, Usage } from '@/types/chat';
 
 export interface DraftConversation {
   personaIds: string[];
@@ -152,6 +152,25 @@ export const chatSlice = createSlice({
         message.evidence = action.payload.evidence;
       }
     },
+    chatStreamTool: (
+      state,
+      action: PayloadAction<{ targetId: string; trace: ToolTrace }>,
+    ) => {
+      const message = state.messages.find((m) => m.id === action.payload.targetId);
+      if (!message) {
+        return;
+      }
+      const traces = message.toolTraces ?? [];
+      const runningIndex = traces.findIndex(
+        (trace) => trace.name === action.payload.trace.name && trace.status === 'running',
+      );
+      if (runningIndex >= 0) {
+        traces[runningIndex] = action.payload.trace;
+        message.toolTraces = traces;
+        return;
+      }
+      message.toolTraces = [...traces, action.payload.trace];
+    },
     chatStreamSucceeded: (
       state,
       action: PayloadAction<{
@@ -216,6 +235,7 @@ export const {
   chatStreamPersona,
   chatStreamAppend,
   chatStreamMeta,
+  chatStreamTool,
   chatStreamSucceeded,
   chatStreamFailed,
 } = chatSlice.actions;

@@ -237,6 +237,12 @@
     "interviewEmpty": "提出一个访谈问题。",
     "thought": "思考",
     "thinking": "思考中",
+    "tools": {
+      "webSearching": "正在搜索网页…",
+      "webDone": "网页搜索完成",
+      "knowledgeSearching": "正在搜索知识库…",
+      "knowledgeDone": "知识库搜索完成"
+    },
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",

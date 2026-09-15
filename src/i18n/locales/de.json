@@ -237,6 +237,12 @@
     "interviewEmpty": "Stelle eine Interview-Frage.",
     "thought": "Gedanke",
     "thinking": "Denken",
+    "tools": {
+      "webSearching": "Web wird durchsucht…",
+      "webDone": "Websuche abgeschlossen",
+      "knowledgeSearching": "Wissensdatenbank wird durchsucht…",
+      "knowledgeDone": "Wissenssuche abgeschlossen"
+    },
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",

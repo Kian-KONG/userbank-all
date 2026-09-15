@@ -237,6 +237,12 @@
     "interviewEmpty": "Ask an interview question.",
     "thought": "Thought",
     "thinking": "Thinking",
+    "tools": {
+      "webSearching": "Searching the web…",
+      "webDone": "Web search finished",
+      "knowledgeSearching": "Searching knowledge…",
+      "knowledgeDone": "Knowledge search finished"
+    },
     "interviewType": {
       "interview": "Interview",
       "b2b": "B2B Interview",

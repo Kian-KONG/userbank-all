@@ -84,6 +84,12 @@ export interface Usage {
   total_tokens: number;
 }
 
+export interface ToolTrace {
+  name: string;
+  status: 'running' | 'done' | 'error';
+  summary?: string;
+}
+
 // === UI state types ===
 
 export type ChatStatus = 'idle' | 'sending' | 'streaming' | 'error';
@@ -96,5 +102,6 @@ export interface ChatMessage {
   citations?: Citation[];
   evidence?: RagEvidence;
   usage?: Usage;
+  toolTraces?: ToolTrace[];
   timestamp: number;
 }

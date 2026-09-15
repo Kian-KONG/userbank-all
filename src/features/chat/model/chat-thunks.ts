@@ -16,6 +16,7 @@ import {
   chatStreamPersona,
   chatStreamStarted,
   chatStreamSucceeded,
+  chatStreamTool,
   type ChatState,
 } from './chat-slice';
 
@@ -153,6 +154,22 @@ export const sendMessage = createAsyncThunk(
                 targetId,
                 citations: meta.citations,
                 evidence: meta.evidence,
+              }));
+            },
+            (event) => {
+              if (ac.signal.aborted) return;
+              if (event.personaId) {
+                dispatch(chatStreamPersona(event.personaId));
+              }
+              const targetId = event.personaId
+                ? assistantIdByPersona.get(event.personaId)
+                : assistantMsgs[assistantMsgs.length - 1]?.id;
+              if (!targetId) return;
+              dispatch(chatStreamTool({
+                targetId,
+                trace: event.type === 'start'
+                  ? { name: event.name, status: 'running' }
+                  : { name: event.name, status: event.ok === false ? 'error' : 'done', summary: event.summary },
               }));
             },
           ),

@@ -4,7 +4,7 @@ import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } fro
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
 import { createHttpError } from '@/lib/errors';
 import { mapPersona, mapConversation } from './adapters';
-import { parseChatSSE, type SSEChunkHandler, type SSEMetaHandler } from './sse-parser';
+import { parseChatSSE, type SSEChunkHandler, type SSEMetaHandler, type SSEToolHandler } from './sse-parser';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -37,6 +37,7 @@ class ApiClient {
     onChunk?: SSEChunkHandler,
     signal?: AbortSignal,
     onMeta?: SSEMetaHandler,
+    onTool?: SSEToolHandler,
   ): Promise<ChatResponse> {
     const payload: Record<string, unknown> = {
       messages: body.messages,
@@ -66,6 +67,7 @@ class ApiClient {
       onChunk,
       signal,
       onMeta,
+      onTool,
     );
 
     return { answer, citations, evidence, usage, conversationId, title, personaResults };
