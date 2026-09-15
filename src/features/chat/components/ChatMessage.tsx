@@ -124,7 +124,7 @@ export function ChatMessage({
                 className={cn(
                   'px-1',
                   thinkingBesideAvatar
-                    ? 'flex h-10 w-full items-center justify-center'
+                    ? 'flex h-10 w-full items-center justify-start'
                     : 'mb-1 self-start',
                 )}
               >
