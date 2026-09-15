@@ -8,6 +8,7 @@ import { getReplyStyle } from './reply-styles.service.js';
 import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk, type RagRetrieveResult } from '../rag/rag.client.js';
 import { formatSurveyTable } from './context-builder.js';
 import { gatherToolContext, webSearchToolsForChat } from '../agent/register.js';
+import { shouldOfferWebSearch, webSearchIntent } from '../agent/web-search-intent.js';
 import type { ToolEvent } from '../agent/types.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 import {
@@ -208,7 +209,13 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   // 2b. Web search after RAG/survey — never replaces survey SQL.
   let toolNotes = '';
   const webTools = webSearchToolsForChat();
-  if (env.AGENT_TOOLS_ENABLED && webTools.length > 0) {
+  const knowledgeMissed = evidence !== 'grounded' && evidence !== 'low_evidence';
+  const searchIntent = webSearchIntent(question);
+  if (
+    env.AGENT_TOOLS_ENABLED
+    && webTools.length > 0
+    && shouldOfferWebSearch({ intent: searchIntent, knowledgeMissed })
+  ) {
     try {
       const gathered = await gatherToolContext({
         question,
@@ -218,7 +225,8 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         apiUrl: llmApiUrl,
         apiKey: llmApiKey,
         tools: webTools,
-        knowledgeMissed: evidence === 'abstain',
+        knowledgeMissed,
+        webSearchIntent: searchIntent,
       });
       toolNotes = gathered.notes;
       if (gathered.citations.length > 0) {

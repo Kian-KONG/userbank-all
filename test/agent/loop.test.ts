@@ -89,7 +89,7 @@ test('gatherToolContext skips web_search notes when Bing fails', async () => {
   assert.equal(result.citations.length, 0);
 });
 
-test('gatherToolContext force-searches when knowledge missed and the model skips tools', async () => {
+test('gatherToolContext force-searches likely public-fact questions when knowledge missed', async () => {
   let query = '';
   const tool: AgentTool = {
     name: 'web_search',
@@ -131,6 +131,50 @@ test('gatherToolContext does not force-search greetings when knowledge missed', 
 
   await gatherToolContext({
     question: '你好',
+    groupId: 'org-1',
+    tools: [tool],
+    knowledgeMissed: true,
+    decide: async () => ({ action: 'final' }),
+  });
+
+  assert.equal(calls, 0);
+});
+
+test('gatherToolContext does not force-search persona questions when knowledge missed', async () => {
+  let calls = 0;
+  const tool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute() {
+      calls += 1;
+      return { ok: true, summary: 'ok', detail: 'd', citations: [] };
+    },
+  };
+
+  await gatherToolContext({
+    question: '你是谁',
+    groupId: 'org-1',
+    tools: [tool],
+    knowledgeMissed: true,
+    decide: async () => ({ action: 'final' }),
+  });
+
+  assert.equal(calls, 0);
+});
+
+test('gatherToolContext does not force-search maybe questions when the model skips tools', async () => {
+  let calls = 0;
+  const tool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute() {
+      calls += 1;
+      return { ok: true, summary: 'ok', detail: 'd', citations: [] };
+    },
+  };
+
+  await gatherToolContext({
+    question: '澎程汽车怎么样',
     groupId: 'org-1',
     tools: [tool],
     knowledgeMissed: true,

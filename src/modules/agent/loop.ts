@@ -6,6 +6,7 @@ import { extractJsonObject } from './parse-json.js';
 import { listTools } from './registry.js';
 import { isWebSearchConfigured } from './search-web.js';
 import type { AgentTool, ToolContext, ToolDecision, ToolEvent } from './types.js';
+import { webSearchIntent, type WebSearchIntent } from './web-search-intent.js';
 
 export interface GatherToolContextOptions {
   question: string;
@@ -18,6 +19,8 @@ export interface GatherToolContextOptions {
   decide?: (messages: LLMMessage[]) => Promise<ToolDecision>;
   /** RAG/survey returned nothing — prefer web_search for public facts. */
   knowledgeMissed?: boolean;
+  /** Precomputed search intent; defaults to webSearchIntent(question). */
+  webSearchIntent?: WebSearchIntent;
 }
 
 export interface GatherToolContextResult {
@@ -57,20 +60,22 @@ export function parseToolDecision(raw: Record<string, unknown> | null): ToolDeci
   return { action: 'tool', name, args };
 }
 
-const GREETING_RE = /^(hi|hello|hey|yo|thanks|thank you|ok|okay|你好|您好|嗨|哈喽|谢谢|多谢)[\s!！。.?？]*$/i;
-
 export function shouldForceWebSearch(input: {
   question: string;
   knowledgeMissed: boolean;
   webSearchCount: number;
+  intent?: WebSearchIntent;
 }): boolean {
   if (!input.knowledgeMissed || input.webSearchCount > 0) return false;
-  const trimmed = input.question.trim();
-  if (trimmed.length < 2) return false;
-  return !GREETING_RE.test(trimmed);
+  const intent = input.intent ?? webSearchIntent(input.question);
+  return intent === 'likely';
 }
 
-function buildDecidePrompt(tools: AgentTool[], knowledgeMissed: boolean): string {
+function buildDecidePrompt(
+  tools: AgentTool[],
+  knowledgeMissed: boolean,
+  intent: WebSearchIntent,
+): string {
   const catalog = tools.map((tool) => `- ${tool.name}: ${tool.description}`).join('\n');
   const examples = tools.map((tool) => {
     if (tool.name === 'web_search') {
@@ -82,11 +87,19 @@ function buildDecidePrompt(tools: AgentTool[], knowledgeMissed: boolean): string
     return `{"action":"tool","name":"${tool.name}","args":{}}`;
   });
   const miss = knowledgeMissed
-    ? [
-        'Internal document search returned no relevant hits for this question.',
-        'For current public facts, news, companies, products, or events, you MUST call web_search with a specific query.',
-        'Return {"action":"final"} only for greetings or questions that need no public facts.',
-      ].join('\n')
+    ? (intent === 'likely'
+      ? [
+          'Internal document search returned no relevant hits for this question.',
+          'The question looks like it needs current public facts (news, products, prices, or named launches).',
+          'You MUST call web_search with a specific query.',
+          'Return {"action":"final"} only for greetings.',
+        ].join('\n')
+      : [
+          'Internal document search returned no relevant hits for this question.',
+          'Call web_search only if the answer depends on current public facts, news, prices, or named products on the web.',
+          'For persona identity, opinions, or questions you can answer in character without public facts, return {"action":"final"}.',
+          'Do not search the web for greetings or self-introduction.',
+        ].join('\n'))
     : [
         'Call a tool only if you need information you do not already have.',
         'Internal documents and survey tables are already retrieved — do not search the knowledge base again.',
@@ -138,8 +151,9 @@ export async function gatherToolContext(
   let webSearches = 0;
 
   const knowledgeMissed = Boolean(options.knowledgeMissed);
+  const intent = options.webSearchIntent ?? webSearchIntent(options.question);
   const messages: LLMMessage[] = [
-    { role: 'system', content: buildDecidePrompt(tools, knowledgeMissed) },
+    { role: 'system', content: buildDecidePrompt(tools, knowledgeMissed, intent) },
     {
       role: 'user',
       content: knowledgeMissed
@@ -216,6 +230,7 @@ export async function gatherToolContext(
       question: options.question,
       knowledgeMissed,
       webSearchCount: webSearches,
+      intent,
     })
   ) {
     const args = { query: options.question.trim() };
