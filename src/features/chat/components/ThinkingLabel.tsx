@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 
 const PHRASES = ['Thinking...', '思考中...', 'Am Überlegen...'] as const;
 const INTERVAL_MS = 1600;
 const FADE_MS = 220;
 
-export function ThinkingLabel() {
+interface Props {
+  prominent?: boolean;
+}
+
+export function ThinkingLabel({ prominent = false }: Props) {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
 
@@ -25,9 +30,15 @@ export function ThinkingLabel() {
   }, []);
 
   return (
-    <span className="inline-flex items-center text-xs" aria-live="polite">
+    <span
+      className={cn(
+        'inline-flex items-center font-medium',
+        prominent ? 'text-[15px] leading-none' : 'text-xs',
+      )}
+      aria-live="polite"
+    >
       <span
-        className="thinking-phrase"
+        className={cn('thinking-phrase', prominent && 'thinking-phrase--prominent')}
         style={{ opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }}
       >
         {PHRASES[index]}

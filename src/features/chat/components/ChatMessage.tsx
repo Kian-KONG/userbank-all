@@ -58,9 +58,10 @@ export function ChatMessage({
   ) ?? [];
   const showBubble = isUser || Boolean(message.content) || !isStreaming;
   const waitCentered = !isUser && Boolean(isStreaming) && !message.content;
+  const thinkingBesideAvatar = waitCentered && !showWebRow && otherTraces.length === 0;
   const thinkingRef = useRef<HTMLDivElement>(null);
   const thinkingRectRef = useRef<DOMRect | null>(null);
-  const wasCenteredRef = useRef(waitCentered);
+  const wasCenteredRef = useRef(thinkingBesideAvatar);
 
   useLayoutEffect(() => {
     const el = thinkingRef.current;
@@ -69,8 +70,8 @@ export function ChatMessage({
     const first = thinkingRectRef.current;
     thinkingRectRef.current = last;
     const wasCentered = wasCenteredRef.current;
-    wasCenteredRef.current = waitCentered;
-    if (!wasCentered || waitCentered || !first) return;
+    wasCenteredRef.current = thinkingBesideAvatar;
+    if (!wasCentered || thinkingBesideAvatar || !first) return;
     const dx = first.left - last.left;
     const dy = first.top - last.top;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
@@ -81,7 +82,7 @@ export function ChatMessage({
       ],
       { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     );
-  }, [waitCentered]);
+  }, [thinkingBesideAvatar]);
 
   return (
     <article
@@ -91,17 +92,19 @@ export function ChatMessage({
       )}
     >
       {!isUser && persona && (
-        <div className="shrink-0 pt-1">
+        <div className="shrink-0 self-start pt-1">
           <PersonaAvatar persona={persona} size="sm" audience={audience} />
         </div>
       )}
 
       <div
         className={cn(
-          'flex flex-col',
+          'flex min-w-0 flex-col',
           isUser
             ? cn('items-end', BUBBLE_WRAPPER_USER)
-            : cn(waitCentered ? 'min-w-0 flex-1' : cn('items-start', BUBBLE_WRAPPER_ASSISTANT)),
+            : thinkingBesideAvatar
+              ? 'flex-1'
+              : cn('items-start', BUBBLE_WRAPPER_ASSISTANT),
         )}
       >
         {!isUser && showSpeakerName && persona && (
@@ -112,21 +115,24 @@ export function ChatMessage({
             {t('chat.thought')} · {streamDuration.toFixed(1)}s
           </p>
         )}
+
         {!isUser && (isStreaming || showWebRow || otherTraces.length > 0) && (
-          <div className="grid w-full">
+          <div className="w-full">
             {!isUser && isStreaming && (
               <div
                 ref={thinkingRef}
                 className={cn(
-                  'px-1 text-xs text-muted-foreground',
-                  waitCentered ? 'order-2 flex w-full justify-center py-10' : 'order-1 mb-1 self-start',
+                  'px-1',
+                  thinkingBesideAvatar
+                    ? 'flex h-10 w-full items-center justify-center'
+                    : 'mb-1 self-start',
                 )}
               >
-                <ThinkingLabel />
+                <ThinkingLabel prominent />
               </div>
             )}
-            {showWebRow && (
-              <div className={cn('mb-1 px-1', waitCentered ? 'order-1' : 'order-2')}>
+            {!thinkingBesideAvatar && showWebRow && (
+              <div className="mb-1 px-1">
                 {webCount > 0 ? (
                   <button
                     type="button"
@@ -156,8 +162,8 @@ export function ChatMessage({
                 )}
               </div>
             )}
-            {otherTraces.length > 0 && (
-              <ul className={cn('mb-1 flex flex-col gap-0.5 px-1', waitCentered ? 'order-1' : 'order-3')}>
+            {!thinkingBesideAvatar && otherTraces.length > 0 && (
+              <ul className="mb-1 flex flex-col gap-0.5 px-1">
                 {otherTraces.map((trace, index) => (
                   <li key={`${trace.name}-${index}`}>
                     <span className="text-xs text-muted-foreground">
