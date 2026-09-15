@@ -166,22 +166,6 @@ export async function getPersona(id: string): Promise<Persona | null> {
   return (persona ?? null) as Persona | null;
 }
 
-export async function listNewsEnabledPersonas(groupId: string): Promise<Persona[]> {
-  return await db
-    .select()
-    .from(personas)
-    .where(and(eq(personas.newsEnabled, true), eq(personas.groupId, groupId)))
-    .orderBy(personas.createdAt) as Persona[];
-}
-
-export async function listAllNewsEnabledPersonas(): Promise<Persona[]> {
-  return await db
-    .select()
-    .from(personas)
-    .where(eq(personas.newsEnabled, true))
-    .orderBy(personas.createdAt) as Persona[];
-}
-
 export async function createPersona(input: CreatePersonaInput): Promise<Persona> {
   const now = new Date().toISOString();
   const persona: Persona = {

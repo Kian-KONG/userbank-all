@@ -25,9 +25,6 @@ function loadSecretFromFile(key: string): void {
 [
   'LLM_API_KEY',
   'BOSCH_AIGC_API_KEY',
-  'EXA_API_KEY',
-  'TAVILY_API_KEY',
-  'NEWS_REFRESH_SECRET',
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
   'RAG_INTERNAL_SECRET',
@@ -125,21 +122,13 @@ const envSchema = z.object({
   // Deprecated alias for LOGTO_CHAT_MODEL_TEST_ORG_IDS.
   LOGTO_CHAT_MODEL_SWITCH_ORG_IDS: z.string().default(''),
 
-  EXA_API_KEY: z.string().default(''),
-  EXA_API_URL: z.string().default('https://api.exa.ai/search'),
-  /** HTTP CONNECT proxy for Exa only (e.g. http://10.66.0.1:3128). Empty = direct. */
-  EXA_HTTPS_PROXY: z.string().default(''),
-  TAVILY_API_KEY: z.string().default(''),
-  TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
-  NEWS_MONTHLY_PROVIDER_LIMIT: z.coerce.number().default(1000),
-  NEWS_PROVIDER_SOFT_LIMIT: z.coerce.number().default(950),
-  NEWS_DAILY_LIMIT: z.coerce.number().default(3),
-  NEWS_REFRESH_SECRET: z.string().default(''),
-
-  /** When true, chat may call web_search after RAG/survey retrieve. Default off. */
-  AGENT_TOOLS_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  /** When true, chat may call web_search after RAG/survey retrieve. Default on. */
+  AGENT_TOOLS_ENABLED: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
   AGENT_MAX_TOOL_ITERS: z.coerce.number().int().min(1).max(8).default(3),
   AGENT_MAX_WEB_SEARCHES: z.coerce.number().int().min(1).max(8).default(2),
+  /** HK SearXNG JSON API (Bing + DuckDuckGo). */
+  SEARXNG_URL: z.string().default('http://10.66.0.1:8888'),
+  SEARXNG_ENGINES: z.string().default('bing,duckduckgo'),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),

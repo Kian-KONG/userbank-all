@@ -4,6 +4,7 @@ import type { ChatCitation } from '../chat/context.js';
 import type { LLMMessage } from '../chat/types.js';
 import { extractJsonObject } from './parse-json.js';
 import { listTools } from './registry.js';
+import { isSearxngConfigured } from './searxng.client.js';
 import type { AgentTool, ToolContext, ToolDecision, ToolEvent } from './types.js';
 
 export interface GatherToolContextOptions {
@@ -23,7 +24,7 @@ export interface GatherToolContextResult {
 }
 
 function isWebSearchAvailable(): boolean {
-  return Boolean(env.EXA_API_KEY);
+  return isSearxngConfigured();
 }
 
 export function toolsForChat(): AgentTool[] {
@@ -34,7 +35,7 @@ export function toolsForChat(): AgentTool[] {
   });
 }
 
-/** Chat already runs fixed RAG/survey retrieve; only expose Exa web search afterwards. */
+/** Chat already runs fixed RAG/survey retrieve; only expose web search afterwards. */
 export function webSearchToolsForChat(): AgentTool[] {
   return listTools().filter((tool) => tool.name === 'web_search' && isWebSearchAvailable());
 }

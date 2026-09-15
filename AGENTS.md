@@ -43,4 +43,4 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - PostgreSQL is required to boot; Redis is not used.
 - Embedding + LLM share `BOSCH_AIGC_API_KEY` (optional per-client overrides).
 - Empty `RAG_SERVICE_URL` means chat is LLM-only.
-- Production Exa egress: set `EXA_HTTPS_PROXY=http://10.66.0.1:3128` (HK tinyproxy). Do not set global `HTTP_PROXY`.
+- Chat web_search is on by default via HK SearXNG (`SEARXNG_URL=http://10.66.0.1:8888`, Bing + DuckDuckGo). Do not set global `HTTP_PROXY`.

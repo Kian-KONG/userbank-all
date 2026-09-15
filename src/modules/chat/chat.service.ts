@@ -205,7 +205,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     citations = attachEvidenceToCitations(citations, evidence);
   }
 
-  // 2b. Optional Exa web search after RAG/survey — never replaces survey SQL.
+  // 2b. Web search after RAG/survey — never replaces survey SQL.
   let toolNotes = '';
   const webTools = webSearchToolsForChat();
   if (env.AGENT_TOOLS_ENABLED && webTools.length > 0) {

@@ -135,17 +135,18 @@ Internet → Cloudflare → cloudflared (HK, userbank-edge-hk)
 
 See `../userbank-edge-hk/README.md` for WireGuard templates and `./scripts/up.sh`.
 
-Hangzhou **Exa** calls should use the HK CONNECT proxy (not a full-tunnel). In `.env.prod`:
+Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses HK SearXNG (Bing + DuckDuckGo):
 
 ```bash
-EXA_HTTPS_PROXY=http://10.66.0.1:3128
+SEARXNG_URL=http://10.66.0.1:8888
+AGENT_TOOLS_ENABLED=true
 ```
 
-Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Check from the API container:
+Check from the API container:
 
 ```bash
 curl -s https://ifconfig.me
-curl -sS -o /dev/null -w '%{http_code}\n' -x http://10.66.0.1:3128 https://api.exa.ai/
+curl -sS 'http://10.66.0.1:8888/search?q=bosch&format=json&engines=bing,duckduckgo' | head
 ```
 
 Legacy same-host path:

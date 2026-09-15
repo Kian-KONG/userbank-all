@@ -32,7 +32,7 @@ function logStartupBanner(): void {
   console.info(`[startup] rag_service=${isRagServiceConfigured() ? env.RAG_SERVICE_URL : '(disabled)'}`);
   console.info(`[startup] knowledge_upload=${env.KNOWLEDGE_UPLOAD_ENABLED ? 'enabled' : 'disabled'}`);
   console.info(`[startup] agent_tools=${env.AGENT_TOOLS_ENABLED ? 'enabled' : 'disabled'}`);
-  console.info(`[startup] exa_proxy=${env.EXA_HTTPS_PROXY.trim() || '(direct)'}`);
+  console.info(`[startup] web_search=searxng ${env.SEARXNG_URL.trim() || '(unset)'}`);
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
