@@ -179,7 +179,7 @@ export function ConversationList({
   );
 
   const visibleDraftConversation =
-    draftConversation && !chatConversationId && chatMessages.length === 0
+    draftConversation && !chatConversationId
       ? draftConversation
       : null;
 
@@ -316,7 +316,9 @@ export function ConversationList({
                     {t('chat.newConversation')}
                   </p>
                   <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
-                    {'\u00A0'}
+                    {[...chatMessages].reverse().find((m) => m.role === 'assistant')?.content.trim()
+                      || [...chatMessages].reverse().find((m) => m.role === 'user')?.content.trim()
+                      || '\u00A0'}
                   </p>
                 </div>
               </div>

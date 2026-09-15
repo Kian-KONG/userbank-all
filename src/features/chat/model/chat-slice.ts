@@ -172,7 +172,6 @@ export const chatSlice = createSlice({
       ];
       state.status = 'streaming';
       state.error = null;
-      state.draftConversation = null;
       state.streamingPersonaId = action.payload.streamingPersonaId;
       state.streamingMessageIds = action.payload.assistantMsgs.map((m) => m.id);
       state.streamStartedAt = Date.now();
@@ -284,6 +283,7 @@ export const chatSlice = createSlice({
       if (action.payload.selectedPersonaIds.length > 0) {
         state.selectedPersonaIds = action.payload.selectedPersonaIds;
       }
+      state.draftConversation = null;
       finalizeStreamingUi(state);
     },
     chatStreamFailed: (state, action: PayloadAction<string>) => {

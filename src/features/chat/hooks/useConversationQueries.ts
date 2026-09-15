@@ -57,6 +57,26 @@ export function patchConversationSummary(
   );
 }
 
+export function upsertConversation(
+  queryClient: ReturnType<typeof useQueryClient>,
+  conversation: Conversation,
+) {
+  const queryKeys = getOrgQueryKeys();
+
+  queryClient.setQueryData<Conversation[]>(queryKeys.conversations, (current) =>
+    updateConversationList(current, (items) => {
+      const index = items.findIndex((item) => item.id === conversation.id);
+      if (index < 0) {
+        return [conversation, ...items];
+      }
+      const next = [...items];
+      next[index] = { ...next[index], ...conversation };
+      next.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+      return next;
+    }),
+  );
+}
+
 export function useDeleteConversationMutation() {
   const queryClient = useQueryClient();
   const queryKeys = useOrgQueryKeys();

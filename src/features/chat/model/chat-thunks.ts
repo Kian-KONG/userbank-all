@@ -7,7 +7,7 @@ import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
 import { readComposerChatModel } from '@/lib/chat-models';
-import type { ChatMessage, ConversationMessage, Message } from '@/types/chat';
+import type { ChatMessage, Conversation, ConversationMessage, Message } from '@/types/chat';
 import { beginChatStream, releaseChatStream } from './chat-runtime';
 import {
   chatStreamAppend,
@@ -19,6 +19,7 @@ import {
   chatStreamTool,
   type ChatState,
 } from './chat-slice';
+import { patchConversationSummary, upsertConversation } from '@/features/chat/hooks/useConversationQueries';
 
 type ChatRoot = { auth: AuthState; chat: ChatState };
 
@@ -218,6 +219,32 @@ export const sendMessage = createAsyncThunk(
         persistConversationStyle(newConversationId, interviewStyle);
         const queryKeys = getOrgQueryKeys();
         const cached = (getState() as ChatRoot).chat.messages;
+        const lastAssistant = [...cached].reverse().find((message) => message.role === 'assistant');
+        const now = new Date().toISOString();
+        const summary = {
+          title: nextTitle?.trim() || '',
+          updatedAt: now,
+          lastAssistantMessage: lastAssistant?.content.trim() || undefined,
+        };
+        const existing = queryClient.getQueryData<Conversation[]>(queryKeys.conversations)
+          ?.find((item) => item.id === newConversationId);
+
+        if (existing) {
+          patchConversationSummary(queryClient, newConversationId, summary);
+        } else {
+          upsertConversation(queryClient, {
+            id: newConversationId,
+            title: summary.title,
+            lastAssistantMessage: summary.lastAssistantMessage,
+            personaId: effectivePersonaIds[0] ?? null,
+            personaIds: effectivePersonaIds,
+            mode: effectivePersonaIds.length > 1 ? 'group' : 'single',
+            styleId: interviewStyle,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
         queryClient.setQueryData<ConversationMessage[]>(
           queryKeys.conversationMessages(newConversationId),
           cached.map((message) => ({
@@ -231,10 +258,6 @@ export const sendMessage = createAsyncThunk(
             createdAt: new Date(message.timestamp).toISOString(),
           })),
         );
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.conversations,
-          exact: true,
-        });
       }
     } catch (e) {
       if (ac.signal.aborted) return;
