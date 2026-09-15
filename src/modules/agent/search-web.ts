@@ -1,25 +1,51 @@
 import { isDdgHtmlConfigured, searchDdgHtml } from './ddg-html.client.js';
+import { isExaConfigured, isTavilyConfigured, searchExa, searchTavily } from './paid-search.client.js';
 import { filterRelevantHits } from './search-relevance.js';
 import type { SearxngHit } from './searxng.client.js';
 
-export function isWebSearchConfigured(): boolean {
-  return isDdgHtmlConfigured();
+export interface SearchBackend {
+  name: string;
+  enabled: () => boolean;
+  search: (query: string, limit: number) => Promise<SearxngHit[]>;
 }
 
-export async function searchWeb(query: string, limit = 8): Promise<SearxngHit[]> {
-  if (!isDdgHtmlConfigured()) return [];
+export function isWebSearchConfigured(): boolean {
+  return isTavilyConfigured() || isExaConfigured() || isDdgHtmlConfigured();
+}
+
+export function defaultSearchBackends(): SearchBackend[] {
+  return [
+    { name: 'tavily', enabled: isTavilyConfigured, search: searchTavily },
+    { name: 'exa', enabled: isExaConfigured, search: searchExa },
+    { name: 'ddg', enabled: isDdgHtmlConfigured, search: searchDdgHtml },
+  ];
+}
+
+export async function searchWebWithBackends(
+  query: string,
+  limit: number,
+  backends: SearchBackend[],
+): Promise<{ engine: string; hits: SearxngHit[] }> {
   const cap = Math.min(Math.max(limit, 1), 10);
-  let raw: SearxngHit[] = [];
-  try {
-    raw = await searchDdgHtml(query, cap);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(`[web_search] ddg-html failed: ${message}`);
-    return [];
+  for (const backend of backends) {
+    if (!backend.enabled()) continue;
+    try {
+      const raw = await backend.search(query, cap);
+      const relevant = filterRelevantHits(query, raw);
+      console.info(
+        `[web_search] engine=${backend.name} q=${query.slice(0, 80)} raw=${raw.length} rel=${relevant.length}`,
+      );
+      if (relevant.length > 0) {
+        return { engine: backend.name, hits: relevant.slice(0, cap) };
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[web_search] ${backend.name} failed: ${message}`);
+    }
   }
-  const relevant = filterRelevantHits(query, raw);
-  console.info(
-    `[web_search] engine=ddg q=${query.slice(0, 80)} raw=${raw.length} rel=${relevant.length}`,
-  );
-  return relevant.slice(0, cap);
+  return { engine: 'none', hits: [] };
+}
+
+export async function searchWeb(query: string, limit = 8): Promise<{ engine: string; hits: SearxngHit[] }> {
+  return searchWebWithBackends(query, limit, defaultSearchBackends());
 }

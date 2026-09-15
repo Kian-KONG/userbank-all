@@ -8,4 +8,4 @@ bmc-uxr-cn/
   seed-products.json
 ```
 
-No product seed. Re-seed happens on `GET /personas` after mapping the org in `seed/manifest.json`.
+No product seed. Avatars live under `seed/assets/persona-avatars/packs/bmc-uxr-cn/`. Re-seed happens on `GET /personas` after mapping the org in `seed/manifest.json`.

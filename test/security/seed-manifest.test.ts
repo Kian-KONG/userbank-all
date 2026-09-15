@@ -53,11 +53,12 @@ test('BMC UXR-CN org maps to bmc-uxr-cn Lei Jun B2B seed', () => {
   assert.equal(manifest.orgProfiles?.irik0fgyz836?.label, 'BMC UXR-CN');
   const seed = JSON.parse(
     readFileSync(join(process.cwd(), 'seed', 'packs', 'bmc-uxr-cn', 'seed-personas.json'), 'utf8'),
-  ) as { personas: Array<{ id: string; name: string; traits: { segment?: string } }> };
+  ) as { personas: Array<{ id: string; name: string; avatar?: string; traits: { segment?: string } }> };
   assert.equal(seed.personas.length, 1);
   assert.equal(seed.personas[0]?.id, 'seed-b2b-lei-jun');
   assert.equal(seed.personas[0]?.name, '雷军');
   assert.equal(seed.personas[0]?.traits.segment, 'B2B');
+  assert.equal(seed.personas[0]?.avatar, '/api/persona-avatars/seed/bmc-uxr-cn/Lei%20Jun.jpg');
 });
 
 test('resolveSeedPackForOrg prefers env override over manifest', () => {

@@ -32,7 +32,13 @@ function logStartupBanner(): void {
   console.info(`[startup] rag_service=${isRagServiceConfigured() ? env.RAG_SERVICE_URL : '(disabled)'}`);
   console.info(`[startup] knowledge_upload=${env.KNOWLEDGE_UPLOAD_ENABLED ? 'enabled' : 'disabled'}`);
   console.info(`[startup] agent_tools=${env.AGENT_TOOLS_ENABLED ? 'enabled' : 'disabled'}`);
-  console.info(`[startup] web_search=ddg-html ${env.DDG_HTML_URL.trim() || '(unset)'}`);
+  console.info(
+    `[startup] web_search=${[
+      env.TAVILY_API_KEY.trim() ? 'tavily' : null,
+      env.EXA_API_KEY.trim() ? 'exa' : null,
+      env.DDG_HTML_URL.trim() ? 'ddg' : null,
+    ].filter(Boolean).join('>') || '(unset)'} proxy=${(env.SEARCH_HTTPS_PROXY || env.EXA_HTTPS_PROXY).trim() || 'direct'}`,
+  );
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {

@@ -25,6 +25,8 @@ function loadSecretFromFile(key: string): void {
 [
   'LLM_API_KEY',
   'BOSCH_AIGC_API_KEY',
+  'EXA_API_KEY',
+  'TAVILY_API_KEY',
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
   'RAG_INTERNAL_SECRET',
@@ -126,9 +128,17 @@ const envSchema = z.object({
   AGENT_TOOLS_ENABLED: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
   AGENT_MAX_TOOL_ITERS: z.coerce.number().int().min(1).max(8).default(3),
   AGENT_MAX_WEB_SEARCHES: z.coerce.number().int().min(1).max(8).default(2),
+  EXA_API_KEY: z.string().default(''),
+  EXA_API_URL: z.string().default('https://api.exa.ai/search'),
+  /** @deprecated Use SEARCH_HTTPS_PROXY. */
+  EXA_HTTPS_PROXY: z.string().default(''),
+  TAVILY_API_KEY: z.string().default(''),
+  TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
+  /** HK CONNECT proxy for Tavily + Exa. */
+  SEARCH_HTTPS_PROXY: z.string().default('http://10.66.0.1:3128'),
   /** Unused by chat; HK SearXNG (Bing) may still be running. */
   SEARXNG_URL: z.string().default('http://10.66.0.1:8888'),
-  /** HK DuckDuckGo HTML sidecar — chat web_search. */
+  /** HK DuckDuckGo HTML sidecar — last-resort chat web_search. */
   DDG_HTML_URL: z.string().default('http://10.66.0.1:8889'),
 
   OSS_REGION: z.string().optional(),

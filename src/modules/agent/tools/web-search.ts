@@ -24,18 +24,18 @@ const webSearchTool: AgentTool = {
       return {
         ok: false,
         summary: 'Web search is not configured',
-        detail: 'DDG_HTML_URL is empty.',
+        detail: 'No Tavily, Exa, or DDG search endpoint is set.',
         citations: [],
       };
     }
 
     try {
-      const results = await searchWeb(query, 8);
+      const { engine, hits: results } = await searchWeb(query, 8);
       if (results.length === 0) {
         return {
           ok: false,
           summary: 'Web search skipped',
-          detail: 'DuckDuckGo returned no relevant hits.',
+          detail: 'No relevant web hits from Tavily, Exa, or DuckDuckGo.',
           citations: [],
         } satisfies ToolExecuteResult;
       }
@@ -50,7 +50,7 @@ const webSearchTool: AgentTool = {
       )).join('\n\n');
       return {
         ok: true,
-        summary: `Found ${results.length} web results`,
+        summary: `Found ${results.length} web results via ${engine}`,
         detail,
         citations,
       };
