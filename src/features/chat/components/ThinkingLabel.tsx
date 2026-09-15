@@ -25,8 +25,7 @@ export function ThinkingLabel() {
   }, []);
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs" aria-live="polite">
-      <span className="thinking-square h-3.5 w-3.5 shrink-0 rounded-[3px]" />
+    <span className="inline-flex items-center text-xs" aria-live="polite">
       <span
         className="thinking-phrase"
         style={{ opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }}

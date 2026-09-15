@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
@@ -56,6 +57,31 @@ export function ChatMessage({
     (trace) => trace.name !== 'web_search',
   ) ?? [];
   const showBubble = isUser || Boolean(message.content) || !isStreaming;
+  const waitCentered = !isUser && Boolean(isStreaming) && !message.content;
+  const thinkingRef = useRef<HTMLDivElement>(null);
+  const thinkingRectRef = useRef<DOMRect | null>(null);
+  const wasCenteredRef = useRef(waitCentered);
+
+  useLayoutEffect(() => {
+    const el = thinkingRef.current;
+    if (!el) return;
+    const last = el.getBoundingClientRect();
+    const first = thinkingRectRef.current;
+    thinkingRectRef.current = last;
+    const wasCentered = wasCenteredRef.current;
+    wasCenteredRef.current = waitCentered;
+    if (!wasCentered || waitCentered || !first) return;
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: 'translate(0, 0)' },
+      ],
+      { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+  }, [waitCentered]);
 
   return (
     <article
@@ -73,65 +99,77 @@ export function ChatMessage({
       <div
         className={cn(
           'flex flex-col',
-          isUser ? cn('items-end', BUBBLE_WRAPPER_USER) : cn('items-start', BUBBLE_WRAPPER_ASSISTANT),
+          isUser
+            ? cn('items-end', BUBBLE_WRAPPER_USER)
+            : cn(waitCentered ? 'min-w-0 flex-1' : cn('items-start', BUBBLE_WRAPPER_ASSISTANT)),
         )}
       >
         {!isUser && showSpeakerName && persona && (
           <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{persona.name}</p>
-        )}
-        {!isUser && isStreaming && (
-          <p className="mb-1 px-1 text-xs text-muted-foreground">
-            <ThinkingLabel />
-          </p>
         )}
         {showThought && (
           <p className="mb-1 px-1 text-xs text-muted-foreground">
             {t('chat.thought')} · {streamDuration.toFixed(1)}s
           </p>
         )}
-        {showWebRow && (
-          <div className="mb-1 px-1">
-            {webCount > 0 ? (
-              <button
-                type="button"
-                className="max-w-full text-left hover:text-foreground"
-                onClick={() => onOpenSources?.(web)}
+        {!isUser && (isStreaming || showWebRow || otherTraces.length > 0) && (
+          <div className="grid w-full">
+            {!isUser && isStreaming && (
+              <div
+                ref={thinkingRef}
+                className={cn(
+                  'px-1 text-xs text-muted-foreground',
+                  waitCentered ? 'order-2 flex w-full justify-center py-10' : 'order-1 mb-1 self-start',
+                )}
               >
-                <WebSearchLabel
-                  status={webRunning ? 'running' : 'done'}
-                  count={webCount}
-                  query={webTrace?.query}
-                />
-              </button>
-            ) : (
-              <WebSearchLabel status="running" query={webTrace?.query} />
+                <ThinkingLabel />
+              </div>
             )}
-            {previewGroups.length > 0 && (
-              <ul className="mt-1 flex flex-col gap-0.5">
-                {previewGroups.map((group) => (
-                  <li
-                    key={group.key}
-                    className="truncate text-[11px] leading-snug text-muted-foreground/80"
+            {showWebRow && (
+              <div className={cn('mb-1 px-1', waitCentered ? 'order-1' : 'order-2')}>
+                {webCount > 0 ? (
+                  <button
+                    type="button"
+                    className="max-w-full text-left hover:text-foreground"
+                    onClick={() => onOpenSources?.(web)}
                   >
-                    {group.title}
+                    <WebSearchLabel
+                      status={webRunning ? 'running' : 'done'}
+                      count={webCount}
+                      query={webTrace?.query}
+                    />
+                  </button>
+                ) : (
+                  <WebSearchLabel status="running" query={webTrace?.query} />
+                )}
+                {previewGroups.length > 0 && (
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {previewGroups.map((group) => (
+                      <li
+                        key={group.key}
+                        className="truncate text-[11px] leading-snug text-muted-foreground/80"
+                      >
+                        {group.title}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {otherTraces.length > 0 && (
+              <ul className={cn('mb-1 flex flex-col gap-0.5 px-1', waitCentered ? 'order-1' : 'order-3')}>
+                {otherTraces.map((trace, index) => (
+                  <li key={`${trace.name}-${index}`}>
+                    <span className="text-xs text-muted-foreground">
+                      {trace.status === 'running'
+                        ? t('chat.tools.knowledgeSearching')
+                        : (trace.summary || t('chat.tools.knowledgeDone'))}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        )}
-        {otherTraces.length > 0 && (
-          <ul className="mb-1 flex flex-col gap-0.5 px-1">
-            {otherTraces.map((trace, index) => (
-              <li key={`${trace.name}-${index}`}>
-                <span className="text-xs text-muted-foreground">
-                  {trace.status === 'running'
-                    ? t('chat.tools.knowledgeSearching')
-                    : (trace.summary || t('chat.tools.knowledgeDone'))}
-                </span>
-              </li>
-            ))}
-          </ul>
         )}
 
         {showBubble && (
@@ -141,6 +179,7 @@ export function ChatMessage({
               isUser
                 ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
                 : 'bg-message-ai text-foreground',
+              !isUser && isStreaming && message.content && 'animate-in fade-in slide-in-from-bottom-2 duration-500',
             )}
           >
             {message.content && <ChatMessageContent content={message.content} />}
