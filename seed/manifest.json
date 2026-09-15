@@ -49,7 +49,8 @@
     "h1qqr3lc7om7": { "profile": "eb-test" },
     "mxe62zlw1chn": { "profile": "hc-emea" },
     "zaofo1ku2q5w": { "profile": "hc-apac" },
-    "fc1mfa903ayh": { "profile": "hc-apac" }
+    "fc1mfa903ayh": { "profile": "hc-apac" },
+    "irik0fgyz836": { "pack": "bmc-uxr-cn", "label": "BMC UXR-CN" }
   },
   "orgPacks": {
     "local-dev": "default",
@@ -60,7 +61,8 @@
     "h1qqr3lc7om7": "eb",
     "mxe62zlw1chn": "hc-emea",
     "zaofo1ku2q5w": "hc-apac",
-    "fc1mfa903ayh": "hc-apac"
+    "fc1mfa903ayh": "hc-apac",
+    "irik0fgyz836": "bmc-uxr-cn"
   },
   "chatModelTestOrgs": [],
   "chatModelLabUsers": [],
