@@ -43,7 +43,10 @@ export function ChatMessage({
 }: Props) {
   const { t } = useTranslation();
   const isUser = message.role === 'user';
-  const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
+  const showThought = !isUser
+    && !isStreaming
+    && streamDuration != null
+    && streamDuration > 0;
   const citations = message.citations ?? [];
   const { knowledge, web } = splitChatCitations(citations);
   const webGroups = groupCitations(web);
@@ -64,52 +67,80 @@ export function ChatMessage({
   const thinkingBesideAvatar = waitCentered && !showWebRow && otherTraces.length === 0;
   const showThinking = !isUser && Boolean(isStreaming);
   const showStatusRow = showThinking || showThought;
+  const useBubblePush = !isUser && Boolean(isStreaming);
   const statusRef = useRef<HTMLDivElement>(null);
   const statusRectRef = useRef<DOMRect | null>(null);
   const wasBesideAvatarRef = useRef(thinkingBesideAvatar);
-  const bubbleOpenedRef = useRef(hasContent);
+  const bubblePushStartedRef = useRef(false);
   const [bubblePushing, setBubblePushing] = useState(false);
   const [statusCompressing, setStatusCompressing] = useState(false);
 
   useLayoutEffect(() => {
-    if (!hasContent || bubbleOpenedRef.current || isUser) return;
-    bubbleOpenedRef.current = true;
+    if (!thinkingBesideAvatar) return;
+    const el = statusRef.current;
+    if (!el) return;
+    statusRectRef.current = el.getBoundingClientRect();
+    wasBesideAvatarRef.current = true;
+  }, [thinkingBesideAvatar]);
+
+  useLayoutEffect(() => {
+    if (!useBubblePush || !hasContent || bubblePushStartedRef.current) return;
+    bubblePushStartedRef.current = true;
     setBubblePushing(true);
     setStatusCompressing(true);
+
+    const el = statusRef.current;
+    const first = statusRectRef.current;
+    if (el && first) {
+      const last = el.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+        el.animate(
+          [
+            { transform: `translate(${dx}px, ${dy}px)` },
+            { transform: 'translate(0, 0)' },
+          ],
+          { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        );
+      }
+    }
+
+    wasBesideAvatarRef.current = false;
     const timer = window.setTimeout(() => {
       setBubblePushing(false);
       setStatusCompressing(false);
     }, 560);
     return () => window.clearTimeout(timer);
-  }, [hasContent, isUser]);
+  }, [useBubblePush, hasContent]);
 
-  useLayoutEffect(() => {
-    const el = statusRef.current;
-    if (!el || !statusCompressing) return;
-    const last = el.getBoundingClientRect();
-    const first = statusRectRef.current;
-    statusRectRef.current = last;
-    const wasBesideAvatar = wasBesideAvatarRef.current;
-    wasBesideAvatarRef.current = thinkingBesideAvatar;
-    if (!wasBesideAvatar || thinkingBesideAvatar || !first) return;
-    const dx = first.left - last.left;
-    const dy = first.top - last.top;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-    el.animate(
-      [
-        { transform: `translate(${dx}px, ${dy}px)` },
-        { transform: 'translate(0, 0)' },
-      ],
-      { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    );
-  }, [statusCompressing, thinkingBesideAvatar]);
+  const bubbleClassName = cn(
+    BUBBLE_CLASS,
+    isUser
+      ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
+      : 'bg-message-ai text-foreground',
+  );
 
-  useLayoutEffect(() => {
-    const el = statusRef.current;
-    if (!el) return;
-    statusRectRef.current = el.getBoundingClientRect();
-    wasBesideAvatarRef.current = thinkingBesideAvatar;
-  });
+  const bubbleBody = (
+    <>
+      {message.content && <ChatMessageContent content={message.content} />}
+      {isStreaming && (
+        <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
+      )}
+      {(knowledge.length > 0 || message.evidence) && (
+        <CitationsList
+          citations={citations}
+          evidence={message.evidence}
+          onOpen={(citation) => onOpenSources?.(knowledge, citation)}
+        />
+      )}
+      {message.usage && message.usage.total_tokens > 0 && (
+        <Badge variant="secondary" className="mt-2 text-xs normal-case">
+          {t('chat.tokens')}: {message.usage.total_tokens}
+        </Badge>
+      )}
+    </>
+  );
 
   return (
     <article
@@ -213,41 +244,25 @@ export function ChatMessage({
           )}
 
           {showBubble && (
-            <div
-              className={cn(
-                'chat-bubble-push',
-                bubblePushing && 'chat-bubble-push--open',
-                hasContent && !bubblePushing && 'chat-bubble-push--done',
-              )}
-            >
-              <div className="chat-bubble-push-inner min-h-0">
-                <div
-                  className={cn(
-                    BUBBLE_CLASS,
-                    isUser
-                      ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
-                      : 'bg-message-ai text-foreground',
-                  )}
-                >
-                  {message.content && <ChatMessageContent content={message.content} />}
-                  {isStreaming && (
-                    <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
-                  )}
-                  {(knowledge.length > 0 || message.evidence) && (
-                    <CitationsList
-                      citations={citations}
-                      evidence={message.evidence}
-                      onOpen={(citation) => onOpenSources?.(knowledge, citation)}
-                    />
-                  )}
-                  {message.usage && message.usage.total_tokens > 0 && (
-                    <Badge variant="secondary" className="mt-2 text-xs normal-case">
-                      {t('chat.tokens')}: {message.usage.total_tokens}
-                    </Badge>
-                  )}
+            useBubblePush ? (
+              <div
+                className={cn(
+                  'chat-bubble-push',
+                  bubblePushing && 'chat-bubble-push--open',
+                  hasContent && !bubblePushing && 'chat-bubble-push--done',
+                )}
+              >
+                <div className="chat-bubble-push-inner min-h-0">
+                  <div className={bubbleClassName}>
+                    {bubbleBody}
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className={bubbleClassName}>
+                {bubbleBody}
+              </div>
+            )
           )}
         </div>
       </div>
