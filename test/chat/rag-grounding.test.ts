@@ -90,10 +90,18 @@ describe('knowledgePromptForEvidence', () => {
     assert.equal(prompt.includes(KNOWLEDGE_GROUNDING_PROMPT), true);
   });
 
+  it('treats tool_results as a valid web-search source', () => {
+    const prompt = knowledgePromptForEvidence('abstain');
+    assert.match(prompt, /valid source/i);
+    assert.match(prompt, /web search/i);
+    assert.match(prompt, /tool_results/);
+  });
+
   it('abstain extra withholds document facts and allows web tool_results', () => {
     const prompt = knowledgePromptForEvidence('abstain');
     assert.match(prompt, /no knowledge_base hits/i);
     assert.match(prompt, /tool_results/);
+    assert.match(prompt, /valid source/i);
     assert.match(prompt, /do not state document or survey facts/i);
   });
 });

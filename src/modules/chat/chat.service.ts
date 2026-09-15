@@ -259,7 +259,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
   }
   if (toolNotes) {
-    systemContent += `\n\n<tool_results>\nUse these tool results when answering. Cite URLs when you use web sources.\n${toolNotes}\n</tool_results>`;
+    systemContent += `\n\n<tool_results source="web_search">\nThese are web search results. They are a valid source. Use them when answering public facts, say the information comes from web search, and cite URLs.\n${toolNotes}\n</tool_results>`;
   }
 
   const contextMessages: ChatMessage[] = [
