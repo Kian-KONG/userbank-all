@@ -30,6 +30,8 @@ const BUBBLE_WRAPPER_USER = 'min-w-0 max-w-[min(80%,640px)]';
 const BUBBLE_WRAPPER_ASSISTANT =
   'min-w-0 max-w-[min(80%,calc(100%-3.25rem),640px)]';
 
+const STATUS_ROW_CLASS = 'mb-1 px-1 text-xs text-muted-foreground';
+
 export function ChatMessage({
   message,
   persona,
@@ -59,19 +61,21 @@ export function ChatMessage({
   const showBubble = isUser || Boolean(message.content) || !isStreaming;
   const waitCentered = !isUser && Boolean(isStreaming) && !message.content;
   const thinkingBesideAvatar = waitCentered && !showWebRow && otherTraces.length === 0;
-  const thinkingRef = useRef<HTMLDivElement>(null);
-  const thinkingRectRef = useRef<DOMRect | null>(null);
-  const wasCenteredRef = useRef(thinkingBesideAvatar);
+  const showThinking = !isUser && Boolean(isStreaming);
+  const showStatusRow = showThinking || showThought;
+  const statusRef = useRef<HTMLDivElement>(null);
+  const statusRectRef = useRef<DOMRect | null>(null);
+  const wasBesideAvatarRef = useRef(thinkingBesideAvatar);
 
   useLayoutEffect(() => {
-    const el = thinkingRef.current;
+    const el = statusRef.current;
     if (!el) return;
     const last = el.getBoundingClientRect();
-    const first = thinkingRectRef.current;
-    thinkingRectRef.current = last;
-    const wasCentered = wasCenteredRef.current;
-    wasCenteredRef.current = thinkingBesideAvatar;
-    if (!wasCentered || thinkingBesideAvatar || !first) return;
+    const first = statusRectRef.current;
+    statusRectRef.current = last;
+    const wasBesideAvatar = wasBesideAvatarRef.current;
+    wasBesideAvatarRef.current = thinkingBesideAvatar;
+    if (!wasBesideAvatar || thinkingBesideAvatar || !first) return;
     const dx = first.left - last.left;
     const dy = first.top - last.top;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
@@ -83,6 +87,8 @@ export function ChatMessage({
       { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     );
   }, [thinkingBesideAvatar]);
+
+  const statusKey = showThought ? 'done' : thinkingBesideAvatar ? 'wait' : 'active';
 
   return (
     <article
@@ -110,27 +116,33 @@ export function ChatMessage({
         {!isUser && showSpeakerName && persona && (
           <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{persona.name}</p>
         )}
-        {showThought && (
-          <p className="mb-1 px-1 text-xs text-muted-foreground">
-            {t('chat.thought')} · {streamDuration.toFixed(1)}s
-          </p>
-        )}
 
-        {!isUser && (isStreaming || showWebRow || otherTraces.length > 0) && (
+        {(showStatusRow || (!thinkingBesideAvatar && (showWebRow || otherTraces.length > 0))) && (
           <div className="w-full">
-            {!isUser && isStreaming && (
+            {showStatusRow && (
               <div
-                ref={thinkingRef}
+                ref={statusRef}
                 className={cn(
-                  'px-1',
                   thinkingBesideAvatar
-                    ? 'flex h-10 w-full items-center justify-start'
-                    : 'mb-1 self-start',
+                    ? 'flex h-10 w-full items-center justify-start px-1'
+                    : STATUS_ROW_CLASS,
                 )}
               >
-                <ThinkingLabel prominent />
+                <span
+                  key={statusKey}
+                  className="thought-status-enter inline-flex items-center"
+                >
+                  {showThought ? (
+                    <span>
+                      {t('chat.thought')} · {streamDuration.toFixed(1)}s
+                    </span>
+                  ) : (
+                    <ThinkingLabel variant={thinkingBesideAvatar ? 'wait' : 'active'} />
+                  )}
+                </span>
               </div>
             )}
+
             {!thinkingBesideAvatar && showWebRow && (
               <div className="mb-1 px-1">
                 {webCount > 0 ? (

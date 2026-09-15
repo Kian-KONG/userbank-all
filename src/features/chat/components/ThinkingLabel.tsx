@@ -5,11 +5,13 @@ const PHRASES = ['Thinking...', '思考中...', 'Am Überlegen...'] as const;
 const INTERVAL_MS = 1600;
 const FADE_MS = 220;
 
+export type ThinkingVariant = 'wait' | 'active';
+
 interface Props {
-  prominent?: boolean;
+  variant: ThinkingVariant;
 }
 
-export function ThinkingLabel({ prominent = false }: Props) {
+export function ThinkingLabel({ variant }: Props) {
   const [index, setIndex] = useState(0);
   const [visible, setVisible] = useState(true);
 
@@ -29,16 +31,18 @@ export function ThinkingLabel({ prominent = false }: Props) {
     };
   }, []);
 
+  const isWait = variant === 'wait';
+
   return (
     <span
       className={cn(
-        'inline-flex items-center font-medium',
-        prominent ? 'text-[15px] leading-none' : 'text-xs',
+        'inline-flex items-center transition-[font-size,color,opacity] duration-300 ease-out',
+        isWait ? 'text-[15px] font-medium leading-none' : 'text-xs text-muted-foreground font-normal',
       )}
       aria-live="polite"
     >
       <span
-        className={cn('thinking-phrase', prominent && 'thinking-phrase--prominent')}
+        className={cn(isWait && 'thinking-phrase thinking-phrase--prominent')}
         style={{ opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms ease` }}
       >
         {PHRASES[index]}
