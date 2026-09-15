@@ -5,8 +5,7 @@ import { clearLogtoSignInSession, logtoConfig, organizationBinding } from '@/fea
 import { extractOrgMemberships, mergeOrganizationOptions } from '@/features/auth/org-membership';
 import { readPersistedOrgList } from '@/features/auth/org-list-storage';
 import { persistSelectedOrganization } from '@/features/auth/selected-org-storage';
-import { queryClient } from '@/lib/query-client';
-import { USER_ORG_LIST_QUERY_ROOT } from '@/lib/query-keys';
+import { api } from '@/app/api';
 import { chatReset } from '@/features/chat/model/chat-slice';
 import { authGateway } from './logto-gateway';
 import { profileFromClaims } from './profile';
@@ -143,10 +142,9 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
     const sub = auth.profile?.sub;
     persistSelectedOrganization(sub, orgId);
     dispatch(chatReset());
-    queryClient.removeQueries({
-      predicate: (query) => query.queryKey[0] !== USER_ORG_LIST_QUERY_ROOT,
-    });
-    void queryClient.invalidateQueries({ queryKey: [USER_ORG_LIST_QUERY_ROOT] });
+    if (sub) {
+      void dispatch(api.endpoints.listUserOrganizations.initiate(sub, { forceRefetch: true }));
+    }
 
     try {
       const token = await dispatch(hydrateApiToken({ force: true })).unwrap();

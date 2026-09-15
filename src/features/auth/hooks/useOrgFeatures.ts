@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { api } from '@/app/api';
+import { wrapQuery } from '@/app/query-compat';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { store } from '@/app/store';
 import {
@@ -11,28 +12,23 @@ import {
 import { organizationsSet } from '@/features/auth/model/auth-slice';
 import { applyFetchedOrgList, mergeOrganizationOptions, organizationDisplayName } from '@/features/auth/org-membership';
 import { persistOrgList, readPersistedOrgList } from '@/features/auth/org-list-storage';
-import { userOrgListQueryKey } from '@/lib/query-keys';
-import { meClient } from '@/services/me-client';
 
 function useHydrateOrgList() {
   const sub = useAppSelector(selectProfile)?.sub ?? null;
   const dispatch = useAppDispatch();
-
-  useQuery({
-    queryKey: userOrgListQueryKey(sub),
-    queryFn: async () => {
-      const list = await meClient.listOrganizations();
-      const current = store.getState().auth.availableOrganizations;
-      const next = applyFetchedOrgList(current, list);
-      persistOrgList(sub, next);
-      dispatch(organizationsSet(next));
-      return list;
-    },
-    enabled: Boolean(sub),
-    staleTime: 30_000,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
+  const { data } = api.useListUserOrganizationsQuery(sub ?? '', {
+    skip: !sub,
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
   });
+
+  useEffect(() => {
+    if (!data || !sub) return;
+    const current = store.getState().auth.availableOrganizations;
+    const next = applyFetchedOrgList(current, data);
+    persistOrgList(sub, next);
+    dispatch(organizationsSet(next));
+  }, [data, dispatch, sub]);
 }
 
 export function useOrgFeatures() {
@@ -41,12 +37,10 @@ export function useOrgFeatures() {
   const sub = useAppSelector(selectProfile)?.sub ?? null;
   const dispatch = useAppDispatch();
 
-  const query = useQuery({
-    queryKey: ['org-features', organizationId] as const,
-    queryFn: () => meClient.getMe(),
-    enabled: Boolean(organizationId),
-    staleTime: 5 * 60 * 1000,
-  });
+  const query = wrapQuery(api.useGetOrgFeaturesQuery(organizationId ?? '', {
+    skip: !organizationId,
+    refetchOnMountOrArgChange: 300,
+  }));
 
   useEffect(() => {
     const data = query.data;
@@ -102,4 +96,9 @@ export function useCanResetOrgPasswords(): boolean {
 export function useAvailableChatModels(): readonly string[] {
   const { data } = useOrgFeatures();
   return data?.chatModels ?? [];
+}
+
+export function useOrgUsersQuery() {
+  const organizationId = useAppSelector(selectOrganizationId) ?? 'anonymous';
+  return wrapQuery(api.useListOrgUsersQuery(organizationId));
 }

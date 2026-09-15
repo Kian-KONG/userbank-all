@@ -1,33 +1,22 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { knowledgeClient } from '@/services/knowledge-client';
-import { useAppSelector } from '@/app/hooks';
-import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
+import { api } from '@/app/api';
+import { wrapMutation } from '@/app/query-compat';
+import { useAppDispatch } from '@/app/hooks';
 import type { KnowledgeSourceType } from '@/types/knowledge';
-import { knowledgeDocumentsQueryKey } from './useKnowledgeDocuments';
 
-export function useKnowledgeDocumentMutations(sourceType: KnowledgeSourceType) {
-  const queryClient = useQueryClient();
-  const organizationId = useAppSelector(selectOrganizationId);
+export function useKnowledgeDocumentMutations(_sourceType: KnowledgeSourceType) {
+  const dispatch = useAppDispatch();
+  const [deleteTrigger, deleteResult] = api.useDeleteKnowledgeDocumentMutation();
+  const [cancelTrigger, cancelResult] = api.useCancelKnowledgeDocumentMutation();
+  const [retryTrigger, retryResult] = api.useRetryKnowledgeDocumentMutation();
 
   const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: knowledgeDocumentsQueryKey(organizationId, sourceType) });
-    queryClient.invalidateQueries({ queryKey: ['knowledge-documents', organizationId] });
+    dispatch(api.util.invalidateTags(['KnowledgeDocuments', 'KnowledgeDocument']));
   };
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => knowledgeClient.deleteDocument(id),
-    onSuccess: invalidate,
-  });
-
-  const cancelMutation = useMutation({
-    mutationFn: (id: string) => knowledgeClient.cancelDocument(id),
-    onSuccess: invalidate,
-  });
-
-  const retryMutation = useMutation({
-    mutationFn: (id: string) => knowledgeClient.retryDocument(id),
-    onSuccess: invalidate,
-  });
-
-  return { deleteMutation, cancelMutation, retryMutation, invalidate };
+  return {
+    deleteMutation: wrapMutation(deleteTrigger, deleteResult),
+    cancelMutation: wrapMutation(cancelTrigger, cancelResult),
+    retryMutation: wrapMutation(retryTrigger, retryResult),
+    invalidate,
+  };
 }

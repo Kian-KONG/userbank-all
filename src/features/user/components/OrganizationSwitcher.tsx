@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { api } from '@/app/api';
 import { organizationBinding } from '@/features/auth/logto-config';
 import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
@@ -10,17 +10,17 @@ import {
   selectApiTokenPhase,
   selectAvailableOrganizations,
   selectOrganizationId,
+  selectProfile,
 } from '@/features/auth/model/auth-selectors';
 import { switchOrganization } from '@/features/auth/model/auth-thunks';
 import { mergeOrganizationOptions, namedOrganizations, organizationDisplayName } from '@/features/auth/org-membership';
-import { USER_ORG_LIST_QUERY_ROOT } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
 export function OrganizationSwitcher() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const queryClient = useQueryClient();
   const storeOrgId = useAppSelector(selectOrganizationId);
+  const sub = useAppSelector(selectProfile)?.sub;
   const memberships = useAppSelector(selectAvailableOrganizations);
   const apiTokenPhase = useAppSelector(selectApiTokenPhase);
   const { data } = useOrgFeatures();
@@ -131,8 +131,8 @@ export function OrganizationSwitcher() {
               onClick={() => {
                 setOpen((value) => {
                   const next = !value;
-                  if (next) {
-                    void queryClient.invalidateQueries({ queryKey: [USER_ORG_LIST_QUERY_ROOT] });
+                  if (next && sub) {
+                    void dispatch(api.endpoints.listUserOrganizations.initiate(sub, { forceRefetch: true }));
                   }
                   return next;
                 });

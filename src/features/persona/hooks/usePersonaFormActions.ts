@@ -1,41 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
-import { personaClient } from '@/services/persona-client';
-import type { Persona } from '@/types/persona';
-
-function updatePersonas(
-  current: Persona[] | undefined,
-  updater: (items: Persona[]) => Persona[],
-): Persona[] {
-  return updater(current ?? []);
-}
+import { api } from '@/app/api';
+import { wrapMutation } from '@/app/query-compat';
 
 export function useGeneratePersonaPromptMutation() {
-  return useMutation({
-    mutationFn: ({ description, existingPrompt }: { description: string; existingPrompt?: string }) =>
-      personaClient.generatePrompt(description, existingPrompt),
-  });
+  const [trigger, result] = api.useGeneratePersonaPromptMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useGeneratePersonaProfileMutation() {
-  return useMutation({
-    mutationFn: ({ generatorId, input }: { generatorId: string; input: string }) =>
-      personaClient.generateProfile(generatorId, input),
-  });
+  const [trigger, result] = api.useGeneratePersonaProfileMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useUploadPersonaAvatarMutation(personaId: string) {
-  const queryKeys = useOrgQueryKeys();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (file: File) => personaClient.uploadAvatar(personaId, file),
-    onSuccess: (result) => {
-      queryClient.setQueryData<Persona[]>(queryKeys.personas, (current) =>
-        updatePersonas(current, (items) =>
-          items.map((item) => (item.id === personaId ? { ...item, avatar: result.avatar } : item)),
-        ),
-      );
-    },
-  });
+  const [trigger, result] = api.useUploadPersonaAvatarMutation();
+  return wrapMutation(
+    (file: File) => trigger({ personaId, file }),
+    result,
+  );
 }

@@ -1,5 +1,4 @@
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Skeleton } from '../components/ui/skeleton';
@@ -10,7 +9,7 @@ import { getErrorMessage } from '../lib/errors';
 import { effectiveIndexedPages, isRetryableImageDocument, preferLatestDocumentByFilename, showImageIndexProgress, imageIndexErrorMessageClass } from '../lib/knowledge-document';
 import { knowledgeFileKind, knowledgeFileKindLabelKey } from '@/lib/knowledge-file-type';
 import { Markdown } from '@/components/Markdown';
-import { useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
+import { useAllKnowledgeDocuments, useKnowledgeDocumentQuery } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { ROUTES } from '@/constants';
 import { ArrowLeft, Save, Check, FileText, Image as ImageIcon, Loader2, CheckCircle2, AlertCircle, CircleStop, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { useState, useRef, useEffect, useCallback } from 'react';
@@ -456,15 +455,7 @@ export function KnowledgeDocumentPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  const docQuery = useQuery({
-    queryKey: ['knowledge-document', id],
-    queryFn: () => knowledgeClient.getDocument(id!),
-    enabled: Boolean(id),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'pending' || status === 'processing' ? 3000 : false;
-    },
-  });
+  const docQuery = useKnowledgeDocumentQuery(id);
 
   const doc = docQuery.data;
   const isIndexing = doc?.status === 'pending' || doc?.status === 'processing';

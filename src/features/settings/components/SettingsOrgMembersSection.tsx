@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SurfaceList, SurfaceListRow } from '@/components/PageChrome';
 import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/ui/password-input';
+import { useOrgUsersQuery } from '@/features/auth/hooks/useOrgFeatures';
 import { AppError } from '@/lib/errors';
 import { meClient, type OrgMember } from '@/services/me-client';
 
@@ -16,10 +16,7 @@ function memberLabel(member: OrgMember): string {
 
 export function SettingsOrgMembersSection() {
   const { t } = useTranslation();
-  const query = useQuery({
-    queryKey: ['org-users'] as const,
-    queryFn: () => meClient.listOrgUsers(),
-  });
+  const query = useOrgUsersQuery();
   const [target, setTarget] = useState<OrgMember | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);

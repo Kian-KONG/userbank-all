@@ -1,118 +1,42 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
-import { productProjectClient } from '@/services/product-project-client';
-import type {
-  CreateProjectRequest,
-  CsvUploadResponse,
-  ProductProject,
-} from '@/types/product-project';
-
-function updateProjects(
-  current: ProductProject[] | undefined,
-  updater: (items: ProductProject[]) => ProductProject[],
-): ProductProject[] {
-  return updater(current ?? []);
-}
+import { api } from '@/app/api';
+import { wrapMutation, wrapQuery } from '@/app/query-compat';
+import { useAppSelector } from '@/app/hooks';
+import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 
 export function useProductProjectsQuery() {
-  const queryKeys = useOrgQueryKeys();
-
-  return useQuery({
-    queryKey: queryKeys.productProjects,
-    queryFn: () => productProjectClient.list(),
-  });
+  const organizationId = useAppSelector(selectOrganizationId) ?? 'anonymous';
+  return wrapQuery(api.useListProductProjectsQuery(organizationId));
 }
 
 export function useProductProjectQuery(id: string | undefined) {
-  const queryKeys = useOrgQueryKeys();
-
-  return useQuery({
-    queryKey: id ? queryKeys.productProject(id) : ['product-projects', 'missing'],
-    queryFn: () => productProjectClient.get(id as string),
-    enabled: Boolean(id),
-  });
+  const organizationId = useAppSelector(selectOrganizationId) ?? 'anonymous';
+  return wrapQuery(api.useGetProductProjectQuery(
+    { orgId: organizationId, id: id ?? '' },
+    { skip: !id },
+  ));
 }
 
 export function useCreateProductProjectMutation() {
-  const queryClient = useQueryClient();
-  const queryKeys = useOrgQueryKeys();
-
-  return useMutation({
-    mutationFn: (input: CreateProjectRequest) => productProjectClient.create(input),
-    onSuccess: (project) => {
-      syncProjectCache(queryClient, queryKeys, project);
-    },
-  });
+  const [trigger, result] = api.useCreateProductProjectMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useUpdateProductProjectMutation() {
-  const queryClient = useQueryClient();
-  const queryKeys = useOrgQueryKeys();
-
-  return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: Partial<CreateProjectRequest> }) =>
-      productProjectClient.update(id, input),
-    onSuccess: (project) => {
-      syncProjectCache(queryClient, queryKeys, project);
-    },
-  });
+  const [trigger, result] = api.useUpdateProductProjectMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useDeleteProductProjectMutation() {
-  const queryClient = useQueryClient();
-  const queryKeys = useOrgQueryKeys();
-
-  return useMutation({
-    mutationFn: (id: string) => productProjectClient.remove(id),
-    onSuccess: (_, id) => {
-      queryClient.setQueryData<ProductProject[]>(queryKeys.productProjects, (current) =>
-        updateProjects(current, (items) => items.filter((item) => item.id !== id)),
-      );
-      queryClient.removeQueries({ queryKey: queryKeys.productProject(id) });
-    },
-  });
+  const [trigger, result] = api.useDeleteProductProjectMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useRunProductProjectTestMutation() {
-  const queryClient = useQueryClient();
-  const queryKeys = useOrgQueryKeys();
-
-  return useMutation({
-    mutationFn: ({ id, personaIds }: { id: string; personaIds?: string[] }) =>
-      productProjectClient.test(id, personaIds),
-    onSuccess: (result, variables) => {
-      const current = queryClient.getQueryData<ProductProject>(queryKeys.productProject(variables.id));
-      if (!current) return;
-
-      syncProjectCache(queryClient, queryKeys, {
-        ...current,
-        personaIds: variables.personaIds ?? current.personaIds,
-        evaluation: result.evaluation,
-        evaluations: result.evaluations ?? null,
-        status: 'tested',
-      });
-    },
-  });
+  const [trigger, result] = api.useRunProductProjectTestMutation();
+  return wrapMutation(trigger, result);
 }
 
 export function useUploadProductCsvMutation() {
-  return useMutation<CsvUploadResponse, Error, File>({
-    mutationFn: (file) => productProjectClient.uploadCsv(file),
-  });
-}
-
-function syncProjectCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  queryKeys: ReturnType<typeof useOrgQueryKeys>,
-  project: ProductProject,
-) {
-  queryClient.setQueryData<ProductProject>(queryKeys.productProject(project.id), project);
-  queryClient.setQueryData<ProductProject[]>(queryKeys.productProjects, (current) =>
-    updateProjects(current, (items) => {
-      const exists = items.some((item) => item.id === project.id);
-      return exists
-        ? items.map((item) => (item.id === project.id ? project : item))
-        : [...items, project];
-    }),
-  );
+  const [trigger, result] = api.useUploadProductCsvMutation();
+  return wrapMutation(trigger, result);
 }

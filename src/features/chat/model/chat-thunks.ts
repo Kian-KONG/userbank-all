@@ -1,13 +1,13 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import type { AuthState } from '@/features/auth/model/types';
 import { persistConversationStyle } from '@/lib/interview-style';
+import { api } from '@/app/api';
+import type { RootState } from '@/app/store';
 import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
-import { queryClient } from '@/lib/query-client';
-import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
 import { readComposerChatModel } from '@/lib/chat-models';
-import type { ChatMessage, Conversation, ConversationMessage, Message } from '@/types/chat';
+import type { ChatMessage, Message } from '@/types/chat';
 import { beginChatStream, releaseChatStream } from './chat-runtime';
 import {
   chatStreamAppend,
@@ -19,7 +19,12 @@ import {
   chatStreamTool,
   type ChatState,
 } from './chat-slice';
-import { patchConversationSummary, upsertConversation } from '@/features/chat/hooks/useConversationQueries';
+import {
+  patchConversationSummary,
+  selectCachedConversations,
+  upsertConversation,
+  writeConversationMessages,
+} from '@/features/chat/hooks/useConversationQueries';
 
 type ChatRoot = { auth: AuthState; chat: ChatState };
 
@@ -110,9 +115,7 @@ export const sendMessage = createAsyncThunk(
 
       const orgId = auth.organizationId;
       const me = orgId
-        ? queryClient.getQueryData<{ canAccessChatModelLab?: boolean; canSwitchChatModel?: boolean }>(
-          ['org-features', orgId],
-        )
+        ? api.endpoints.getOrgFeatures.select(orgId)(getState() as RootState).data
         : undefined;
       const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
       const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
@@ -217,7 +220,6 @@ export const sendMessage = createAsyncThunk(
 
       if (newConversationId) {
         persistConversationStyle(newConversationId, interviewStyle);
-        const queryKeys = getOrgQueryKeys();
         const cached = (getState() as ChatRoot).chat.messages;
         const lastAssistant = [...cached].reverse().find((message) => message.role === 'assistant');
         const now = new Date().toISOString();
@@ -226,13 +228,13 @@ export const sendMessage = createAsyncThunk(
           updatedAt: now,
           lastAssistantMessage: lastAssistant?.content.trim() || undefined,
         };
-        const existing = queryClient.getQueryData<Conversation[]>(queryKeys.conversations)
+        const existing = selectCachedConversations()
           ?.find((item) => item.id === newConversationId);
 
         if (existing) {
-          patchConversationSummary(queryClient, newConversationId, summary);
+          patchConversationSummary(newConversationId, summary);
         } else {
-          upsertConversation(queryClient, {
+          upsertConversation({
             id: newConversationId,
             title: summary.title,
             lastAssistantMessage: summary.lastAssistantMessage,
@@ -245,8 +247,8 @@ export const sendMessage = createAsyncThunk(
           });
         }
 
-        queryClient.setQueryData<ConversationMessage[]>(
-          queryKeys.conversationMessages(newConversationId),
+        writeConversationMessages(
+          newConversationId,
           cached.map((message) => ({
             id: message.id,
             conversationId: newConversationId,

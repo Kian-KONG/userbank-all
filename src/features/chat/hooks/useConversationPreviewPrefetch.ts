@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   fetchConversationMessages,
   patchConversationSummary,
@@ -12,8 +11,6 @@ export function useConversationPreviewPrefetch(
   expandedTrackKey: string | null,
   getSegment?: (personaId: string) => string | undefined,
 ) {
-  const queryClient = useQueryClient();
-
   useEffect(() => {
     if (!expandedTrackKey) return;
 
@@ -31,12 +28,12 @@ export function useConversationPreviewPrefetch(
         if (cancelled) return;
 
         try {
-          const messages = await fetchConversationMessages(queryClient, conversation.id);
+          const messages = await fetchConversationMessages(conversation.id);
           const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
           const content = lastAssistant?.content.trim();
 
           if (content) {
-            patchConversationSummary(queryClient, conversation.id, { lastAssistantMessage: content });
+            patchConversationSummary(conversation.id, { lastAssistantMessage: content });
           }
         } catch {
           // Ignore preview fetch failures and keep the list usable.
@@ -49,5 +46,5 @@ export function useConversationPreviewPrefetch(
     return () => {
       cancelled = true;
     };
-  }, [conversations, expandedTrackKey, getSegment, queryClient]);
+  }, [conversations, expandedTrackKey, getSegment]);
 }

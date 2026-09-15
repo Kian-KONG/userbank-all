@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   fetchConversationMessages,
+  selectCachedConversationMessages,
   useConversationsQuery,
   useDeleteConversationMutation,
 } from '@/features/chat/hooks/useConversationQueries';
@@ -35,7 +35,6 @@ import {
   segmentToInterviewStyle,
   type InterviewStyle,
 } from '@/lib/interview-style';
-import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import type { ChatMessage, ConversationMessage } from '@/types/chat';
 
 function isRenderableMessage(
@@ -79,7 +78,6 @@ function readPersonaQueryKey(searchParams: URLSearchParams): string {
 
 export function useChatSessionController() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { convId } = useParams();
   const [searchParams] = useSearchParams();
 
@@ -297,10 +295,7 @@ export function useChatSessionController() {
     setActiveConversationId(conversationId);
     loadedConversationIdRef.current = conversationId;
 
-    const queryKeys = getOrgQueryKeys();
-    const cachedMessages = queryClient.getQueryData<ConversationMessage[]>(
-      queryKeys.conversationMessages(conversationId),
-    );
+    const cachedMessages = selectCachedConversationMessages(conversationId);
 
     if (cachedMessages) {
       if (loadAbortControllerRef.current === loadAbortController) {
@@ -322,7 +317,6 @@ export function useChatSessionController() {
 
     try {
       const messages = await fetchConversationMessages(
-        queryClient,
         conversationId,
         loadAbortController.signal,
       );
