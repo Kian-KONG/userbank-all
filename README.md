@@ -135,10 +135,10 @@ Internet → Cloudflare → cloudflared (HK, userbank-edge-hk)
 
 See `../userbank-edge-hk/README.md` for WireGuard templates and `./scripts/up.sh`.
 
-Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses HK SearXNG (Bing):
+Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses the HK DuckDuckGo HTML sidecar:
 
 ```bash
-SEARXNG_URL=http://10.66.0.1:8888
+DDG_HTML_URL=http://10.66.0.1:8889
 AGENT_TOOLS_ENABLED=true
 ```
 
@@ -146,7 +146,7 @@ Check from the API container:
 
 ```bash
 curl -s https://ifconfig.me
-curl -sS 'http://10.66.0.1:8888/search?q=bosch&format=json&engines=bing' | head
+curl -sS 'http://10.66.0.1:8889/search?q=skynomad+%E5%B0%8F%E7%B1%B3%E6%BE%8E%E7%A8%8B&format=json' | head
 ```
 
 Legacy same-host path:

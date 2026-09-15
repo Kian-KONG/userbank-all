@@ -4,7 +4,7 @@ import type { ChatCitation } from '../chat/context.js';
 import type { LLMMessage } from '../chat/types.js';
 import { extractJsonObject } from './parse-json.js';
 import { listTools } from './registry.js';
-import { isSearxngConfigured } from './searxng.client.js';
+import { isWebSearchConfigured } from './search-web.js';
 import type { AgentTool, ToolContext, ToolDecision, ToolEvent } from './types.js';
 
 export interface GatherToolContextOptions {
@@ -26,7 +26,7 @@ export interface GatherToolContextResult {
 }
 
 function isWebSearchAvailable(): boolean {
-  return isSearxngConfigured();
+  return isWebSearchConfigured();
 }
 
 export function toolsForChat(): AgentTool[] {

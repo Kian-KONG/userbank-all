@@ -1,5 +1,5 @@
 import { registerTool } from '../registry.js';
-import { isSearxngConfigured, searchSearxng } from '../searxng.client.js';
+import { isWebSearchConfigured, searchWeb } from '../search-web.js';
 import type { AgentTool, ToolExecuteResult } from '../types.js';
 
 function argQuery(args: Record<string, unknown>): string {
@@ -20,22 +20,22 @@ const webSearchTool: AgentTool = {
       };
     }
 
-    if (!isSearxngConfigured()) {
+    if (!isWebSearchConfigured()) {
       return {
         ok: false,
         summary: 'Web search is not configured',
-        detail: 'SEARXNG_URL is empty.',
+        detail: 'DDG_HTML_URL is empty.',
         citations: [],
       };
     }
 
     try {
-      const results = await searchSearxng(query, 10);
+      const results = await searchWeb(query, 8);
       if (results.length === 0) {
         return {
           ok: false,
           summary: 'Web search skipped',
-          detail: 'SearXNG returned no hits.',
+          detail: 'DuckDuckGo returned no relevant hits.',
           citations: [],
         } satisfies ToolExecuteResult;
       }

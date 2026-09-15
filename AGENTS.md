@@ -43,4 +43,4 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - PostgreSQL is required to boot; Redis is not used.
 - Embedding + LLM share `BOSCH_AIGC_API_KEY` (optional per-client overrides).
 - Empty `RAG_SERVICE_URL` means chat is LLM-only.
-- Chat web_search is on by default via HK SearXNG (`SEARXNG_URL=http://10.66.0.1:8888`, Bing). Do not set global `HTTP_PROXY`.
+- Chat web_search is on by default via the HK DuckDuckGo HTML sidecar (`DDG_HTML_URL=http://10.66.0.1:8889`). Do not set global `HTTP_PROXY`. Do not use Bing.
