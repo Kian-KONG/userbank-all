@@ -4,9 +4,10 @@ import { cn } from '@/lib/utils';
 
 interface Props {
   status: 'running' | 'done';
+  count?: number;
 }
 
-export function WebSearchLabel({ status }: Props) {
+export function WebSearchLabel({ status, count }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -21,6 +22,9 @@ export function WebSearchLabel({ status }: Props) {
         <Globe className={cn('relative h-3.5 w-3.5', status === 'running' && 'opacity-90')} />
       </span>
       {t('chat.tools.webSearch')}
+      {status === 'done' && count != null && count > 0 && (
+        <span className="font-normal tabular-nums">· {count}</span>
+      )}
     </span>
   );
 }

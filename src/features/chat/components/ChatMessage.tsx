@@ -41,6 +41,14 @@ export function ChatMessage({
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
   const citations = message.citations ?? [];
+  const webTraceRunning = Boolean(
+    !isUser && isStreaming && message.toolTraces?.some(
+      (trace) => trace.name === 'web_search' && trace.status === 'running',
+    ),
+  );
+  const otherTraces = (!isUser && isStreaming ? message.toolTraces : undefined)?.filter(
+    (trace) => trace.name !== 'web_search',
+  ) ?? [];
 
   return (
     <article
@@ -74,19 +82,20 @@ export function ChatMessage({
             {t('chat.thought')} · {streamDuration.toFixed(1)}s
           </p>
         )}
-        {!isUser && message.toolTraces && message.toolTraces.length > 0 && (
+        {webTraceRunning && (
+          <p className="mb-1 px-1 text-xs text-muted-foreground">
+            <WebSearchLabel status="running" />
+          </p>
+        )}
+        {otherTraces.length > 0 && (
           <ul className="mb-1 flex flex-col gap-0.5 px-1">
-            {message.toolTraces.map((trace, index) => (
+            {otherTraces.map((trace, index) => (
               <li key={`${trace.name}-${index}`}>
-                {trace.name === 'web_search'
-                  ? <WebSearchLabel status={trace.status === 'running' ? 'running' : 'done'} />
-                  : (
-                    <span className="text-xs text-muted-foreground">
-                      {trace.status === 'running'
-                        ? t('chat.tools.knowledgeSearching')
-                        : (trace.summary || t('chat.tools.knowledgeDone'))}
-                    </span>
-                  )}
+                <span className="text-xs text-muted-foreground">
+                  {trace.status === 'running'
+                    ? t('chat.tools.knowledgeSearching')
+                    : (trace.summary || t('chat.tools.knowledgeDone'))}
+                </span>
               </li>
             ))}
           </ul>
@@ -104,16 +113,19 @@ export function ChatMessage({
           {isStreaming && (
             <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
           )}
-          {citations.length > 0 && (
+          {(citations.length > 0 || message.evidence) && (
             <CitationsList
               citations={citations}
-              onOpen={(citation) => onOpenSources?.(citations, citation)}
+              evidence={message.evidence}
+              onOpen={(citation) => onOpenSources?.(
+                citations.filter((item) => !item.url?.trim()),
+                citation,
+              )}
+              onOpenWeb={(citation) => onOpenSources?.(
+                citations.filter((item) => item.url?.trim()),
+                citation,
+              )}
             />
-          )}
-          {message.evidence && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t(`chat.evidence.${message.evidence}`)}
-            </p>
           )}
           {message.usage && message.usage.total_tokens > 0 && (
             <Badge variant="secondary" className="mt-2 text-xs normal-case">
