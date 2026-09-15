@@ -88,6 +88,8 @@ export interface ToolTrace {
   name: string;
   status: 'running' | 'done' | 'error';
   summary?: string;
+  query?: string;
+  citations?: Citation[];
 }
 
 // === UI state types ===

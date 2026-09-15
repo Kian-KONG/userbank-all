@@ -33,6 +33,22 @@ export const initialChatState: ChatState = {
   interviewStyle: 'interview_b2b',
 };
 
+function citationKey(citation: Citation): string {
+  return citation.url?.trim() || citation.id;
+}
+
+function mergeCitations(existing: Citation[] | undefined, incoming: Citation[]): Citation[] {
+  const merged = [...(existing ?? [])];
+  const seen = new Set(merged.map(citationKey));
+  for (const citation of incoming) {
+    const key = citationKey(citation);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(citation);
+  }
+  return merged;
+}
+
 const clearedSession = {
   messages: [] as ChatMessage[],
   status: 'idle' as const,
@@ -171,11 +187,20 @@ export const chatSlice = createSlice({
         (trace) => trace.name === action.payload.trace.name && trace.status === 'running',
       );
       if (runningIndex >= 0) {
-        traces[runningIndex] = action.payload.trace;
+        const previous = traces[runningIndex];
+        traces[runningIndex] = {
+          ...previous,
+          ...action.payload.trace,
+          query: action.payload.trace.query ?? previous.query,
+          citations: action.payload.trace.citations ?? previous.citations,
+        };
         message.toolTraces = traces;
-        return;
+      } else {
+        message.toolTraces = [...traces, action.payload.trace];
       }
-      message.toolTraces = [...traces, action.payload.trace];
+      if (action.payload.trace.citations && action.payload.trace.citations.length > 0) {
+        message.citations = mergeCitations(message.citations, action.payload.trace.citations);
+      }
     },
     chatStreamSucceeded: (
       state,

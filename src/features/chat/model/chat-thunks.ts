@@ -165,11 +165,21 @@ export const sendMessage = createAsyncThunk(
                 ? assistantIdByPersona.get(event.personaId)
                 : assistantMsgs[assistantMsgs.length - 1]?.id;
               if (!targetId) return;
+              const query = typeof event.args?.query === 'string' ? event.args.query.trim() : '';
               dispatch(chatStreamTool({
                 targetId,
                 trace: event.type === 'start'
-                  ? { name: event.name, status: 'running' }
-                  : { name: event.name, status: event.ok === false ? 'error' : 'done', summary: event.summary },
+                  ? {
+                    name: event.name,
+                    status: 'running',
+                    query: query || undefined,
+                  }
+                  : {
+                    name: event.name,
+                    status: event.ok === false ? 'error' : 'done',
+                    summary: event.summary,
+                    citations: event.citations,
+                  },
               }));
             },
           ),

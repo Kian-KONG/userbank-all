@@ -2,12 +2,13 @@ import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
-import { CitationsList } from './CitationsList';
+import { CitationsList, splitChatCitations } from './CitationsList';
 import { ChatMessageContent } from './ChatMessageContent';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { ThinkingLabel } from './ThinkingLabel';
 import { WebSearchLabel } from './WebSearchLabel';
+import { groupCitations } from './SourcePreviewPanel';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -41,14 +42,20 @@ export function ChatMessage({
   const isUser = message.role === 'user';
   const showThought = !isUser && !isStreaming && streamDuration != null && streamDuration > 0;
   const citations = message.citations ?? [];
-  const webTraceRunning = Boolean(
-    !isUser && isStreaming && message.toolTraces?.some(
-      (trace) => trace.name === 'web_search' && trace.status === 'running',
-    ),
-  );
+  const { knowledge, web } = splitChatCitations(citations);
+  const webGroups = groupCitations(web);
+  const webCount = webGroups.length;
+  const webTraces = (!isUser ? message.toolTraces : undefined)?.filter(
+    (trace) => trace.name === 'web_search',
+  ) ?? [];
+  const webTrace = webTraces[webTraces.length - 1];
+  const webRunning = Boolean(isStreaming && webTrace?.status === 'running');
+  const showWebRow = !isUser && (webRunning || webCount > 0);
+  const previewGroups = isStreaming && !webRunning ? webGroups.slice(0, 3) : [];
   const otherTraces = (!isUser && isStreaming ? message.toolTraces : undefined)?.filter(
     (trace) => trace.name !== 'web_search',
   ) ?? [];
+  const showBubble = isUser || Boolean(message.content) || !isStreaming;
 
   return (
     <article
@@ -82,10 +89,36 @@ export function ChatMessage({
             {t('chat.thought')} · {streamDuration.toFixed(1)}s
           </p>
         )}
-        {webTraceRunning && (
-          <p className="mb-1 px-1 text-xs text-muted-foreground">
-            <WebSearchLabel status="running" />
-          </p>
+        {showWebRow && (
+          <div className="mb-1 px-1">
+            {webCount > 0 ? (
+              <button
+                type="button"
+                className="max-w-full text-left hover:text-foreground"
+                onClick={() => onOpenSources?.(web)}
+              >
+                <WebSearchLabel
+                  status={webRunning ? 'running' : 'done'}
+                  count={webCount}
+                  query={webTrace?.query}
+                />
+              </button>
+            ) : (
+              <WebSearchLabel status="running" query={webTrace?.query} />
+            )}
+            {previewGroups.length > 0 && (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {previewGroups.map((group) => (
+                  <li
+                    key={group.key}
+                    className="truncate text-[11px] leading-snug text-muted-foreground/80"
+                  >
+                    {group.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
         {otherTraces.length > 0 && (
           <ul className="mb-1 flex flex-col gap-0.5 px-1">
@@ -101,38 +134,33 @@ export function ChatMessage({
           </ul>
         )}
 
-        <div
-          className={cn(
-            BUBBLE_CLASS,
-            isUser
-              ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
-              : 'bg-message-ai text-foreground',
-          )}
-        >
-          {message.content && <ChatMessageContent content={message.content} />}
-          {isStreaming && (
-            <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
-          )}
-          {(citations.length > 0 || message.evidence) && (
-            <CitationsList
-              citations={citations}
-              evidence={message.evidence}
-              onOpen={(citation) => onOpenSources?.(
-                citations.filter((item) => !item.url?.trim()),
-                citation,
-              )}
-              onOpenWeb={(citation) => onOpenSources?.(
-                citations.filter((item) => item.url?.trim()),
-                citation,
-              )}
-            />
-          )}
-          {message.usage && message.usage.total_tokens > 0 && (
-            <Badge variant="secondary" className="mt-2 text-xs normal-case">
-              {t('chat.tokens')}: {message.usage.total_tokens}
-            </Badge>
-          )}
-        </div>
+        {showBubble && (
+          <div
+            className={cn(
+              BUBBLE_CLASS,
+              isUser
+                ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
+                : 'bg-message-ai text-foreground',
+            )}
+          >
+            {message.content && <ChatMessageContent content={message.content} />}
+            {isStreaming && (
+              <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
+            )}
+            {(knowledge.length > 0 || message.evidence) && (
+              <CitationsList
+                citations={citations}
+                evidence={message.evidence}
+                onOpen={(citation) => onOpenSources?.(knowledge, citation)}
+              />
+            )}
+            {message.usage && message.usage.total_tokens > 0 && (
+              <Badge variant="secondary" className="mt-2 text-xs normal-case">
+                {t('chat.tokens')}: {message.usage.total_tokens}
+              </Badge>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );

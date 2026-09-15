@@ -239,6 +239,7 @@
     "thinking": "Thinking",
     "tools": {
       "webSearch": "Web search",
+      "webSearching": "Searching web...",
       "knowledgeSearching": "Searching knowledge…",
       "knowledgeDone": "Knowledge search finished"
     },

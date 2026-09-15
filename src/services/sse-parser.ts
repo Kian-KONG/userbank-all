@@ -34,6 +34,25 @@ export interface SSEToolEvent {
   args?: Record<string, unknown>;
   ok?: boolean;
   summary?: string;
+  citations?: Citation[];
+}
+
+function parseSseCitations(raw: unknown): Citation[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const citations: Citation[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.id !== 'string' || typeof rec.title !== 'string') continue;
+    citations.push({
+      id: rec.id,
+      title: rec.title,
+      snippet: typeof rec.snippet === 'string' ? rec.snippet : '',
+      url: typeof rec.url === 'string' ? rec.url : undefined,
+      score: typeof rec.score === 'number' ? rec.score : undefined,
+    });
+  }
+  return citations;
 }
 
 export type SSEToolHandler = (event: SSEToolEvent) => void;
@@ -129,6 +148,7 @@ export async function parseChatSSE(
               name: typeof parsed.name === 'string' ? parsed.name : 'tool',
               ok: parsed.ok !== false,
               summary: typeof parsed.summary === 'string' ? parsed.summary : undefined,
+              citations: parseSseCitations(parsed.citations),
             });
             break;
           case 'result':
