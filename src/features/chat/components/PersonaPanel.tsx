@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
 import { useAllKnowledgeDocuments } from '@/features/knowledge/hooks/useKnowledgeDocuments';
 import { personaDisplayDescription } from '@/features/persona/lib/persona-display';
-import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { PersonaTag } from '@/components/PersonaTag';
 import { PersonaMarketLabels } from '@/features/persona/components/PersonaMarketLabels';
@@ -23,7 +22,7 @@ interface Props {
   activeConversationId?: string | null;
 }
 
-function formatNewsDate(iso: string | null): string {
+function formatItemDate(iso: string | null): string {
   if (!iso) return '';
   return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
@@ -73,12 +72,6 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
   const traits = persona.traits;
   const knowledgeQuery = useAllKnowledgeDocuments();
   const knowledgeDocuments = knowledgeQuery.data ?? [];
-  const newsEnabled = Boolean(persona.newsEnabled);
-  const newsQuery = usePersonaNewsQuery(persona.id, newsEnabled);
-  const news = newsQuery.data ?? [];
-  // Disabled queries stay isPending forever in TanStack Query — only show loading while fetching.
-  const newsLoading = newsEnabled && newsQuery.isFetching;
-  const newsError = newsEnabled && newsQuery.error ? t('persona.news.loadError') : null;
   const description = personaDisplayDescription(persona, i18n.language, '', { keepMarkdown: true });
 
   const metaTags = useMemo(() => {
@@ -111,7 +104,7 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
     return sorted.map((doc) => ({
       id: doc.id,
       text: doc.filename,
-      date: formatNewsDate(doc.createdAt),
+      date: formatItemDate(doc.createdAt),
     }));
   }, [knowledgeDocuments]);
 
@@ -189,39 +182,6 @@ export function PersonaPanel({ persona, activeConversationId }: Props) {
             ))}
           </ul>
         </section>
-
-        {newsEnabled && (
-          <section className="mt-6">
-            <h3 className="text-sm font-bold mb-3">{t('persona.news.title')}</h3>
-            {newsLoading && (
-              <p className="text-xs text-muted-foreground">{t('common.loading')}</p>
-            )}
-            {newsError && <p className="text-xs text-destructive">{newsError}</p>}
-            {!newsLoading && !newsError && news.length === 0 && (
-              <p className="text-xs text-muted-foreground">{t('persona.news.empty')}</p>
-            )}
-            <ul className="space-y-2">
-              {news.slice(0, 5).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start justify-between gap-3 text-sm"
-                >
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground/90 hover:text-link line-clamp-2"
-                  >
-                    {item.title}
-                  </a>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {formatNewsDate(item.publishedAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         <ChatOutputSection
           conversationId={activeConversationId}

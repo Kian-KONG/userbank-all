@@ -159,20 +159,6 @@ export interface DocTreeNode {
 
 export type PersonaFormStatus = 'idle' | 'saving' | 'error';
 
-// === Persona News ===
-
-export interface PersonaNews {
-  id: string;
-  personaId: string;
-  title: string;
-  url: string;
-  snippet: string;
-  source: string;
-  provider?: string;
-  publishedAt: string | null;
-  createdAt: string;
-}
-
 export interface DistillPersonaResponse {
   personaId: string;
   personaName: string;

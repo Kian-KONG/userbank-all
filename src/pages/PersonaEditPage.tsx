@@ -5,11 +5,9 @@ import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { PageScrollArea } from '@/components/PageChrome';
-import { NewsList } from '@/components/news/NewsList';
 import { Button } from '@/components/ui/button';
 import { PersonaDocumentPanel } from '@/features/persona/components/PersonaDocumentPanel';
 import { PersonaForm } from '@/features/persona/components/PersonaForm';
-import { usePersonaNewsQuery } from '@/features/persona/hooks/usePersonaNewsQuery';
 import {
   useCreatePersonaMutation,
   useDeletePersonaMutation,
@@ -36,10 +34,6 @@ export function PersonaEditPage() {
   const deleting = deletePersonaMutation.isPending;
 
   const persona = isNew ? null : personas.find((p) => p.id === id) ?? null;
-  const newsQuery = usePersonaNewsQuery(persona?.id, Boolean(persona?.newsEnabled));
-  const news = newsQuery.data ?? [];
-  const newsLoading = newsQuery.isPending;
-  const newsError = newsQuery.error ? t('persona.news.loadError') : null;
 
   const handleSave = async (req: CreatePersonaRequest) => {
     setError(null);
@@ -125,11 +119,6 @@ export function PersonaEditPage() {
       >
         {!isNew && persona && (
           <>
-            {(persona.newsEnabled || news.length > 0 || newsError) && (
-              <div className="mt-6">
-                <NewsList items={news} loading={newsLoading} errorText={newsError} />
-              </div>
-            )}
             {persona.source !== 'seed' && (
               <PersonaDocumentPanel personaId={persona.id} />
             )}

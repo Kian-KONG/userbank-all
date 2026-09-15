@@ -1,7 +1,7 @@
 import { getApiBaseUrl } from '@/constants';
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
 import { createHttpError } from '@/lib/errors';
-import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, PersonaNews, DistillPersonaResponse } from '@/types/persona';
+import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaListResponse, DistillPersonaResponse } from '@/types/persona';
 
 import { apiClient } from './api-client';
 
@@ -60,13 +60,6 @@ export const personaClient = {
       body: formData,
     });
     if (!res.ok) throw await createHttpError(res, 'Failed to upload the avatar.');
-    return res.json();
-  },
-
-  async getNews(personaId: string): Promise<PersonaNews[]> {
-    const baseUrl = getApiBaseUrl();
-    const res = await fetchWithAuth(`${baseUrl}/personas/${personaId}/news`);
-    if (!res.ok) throw await createHttpError(res, 'Failed to load persona news.');
     return res.json();
   },
 

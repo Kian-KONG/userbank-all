@@ -12,7 +12,6 @@ export const API_ENDPOINTS = {
   PERSONAS: '/personas',
   PERSONAS_DISTILL: '/personas/distill',
   PERSONAS_GENERATE: '/personas/generate-prompt',
-  PERSONAS_NEWS: '/personas/:id/news',
   SKILLS: '/skills',
   // Documents (Knowledge Base)
   DOCUMENTS: '/documents',

@@ -3,7 +3,6 @@ export function createQueryKeys(organizationId: string | null) {
 
   return {
     personas: ['personas', org] as const,
-    personaNews: (id: string) => ['personas', org, id, 'news'] as const,
     personaDocuments: (id: string) => ['personas', org, id, 'documents'] as const,
     conversations: ['conversations', org] as const,
     conversationMessages: (id: string) => ['conversations', org, id, 'messages'] as const,
