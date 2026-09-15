@@ -238,8 +238,7 @@
     "thought": "Gedanke",
     "thinking": "Denken",
     "tools": {
-      "webSearching": "Web wird durchsucht…",
-      "webDone": "Websuche abgeschlossen",
+      "webSearch": "Websuche",
       "knowledgeSearching": "Wissensdatenbank wird durchsucht…",
       "knowledgeDone": "Wissenssuche abgeschlossen"
     },

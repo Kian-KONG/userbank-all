@@ -161,6 +161,12 @@ export const chatSlice = createSlice({
         return;
       }
       const traces = message.toolTraces ?? [];
+      if (action.payload.trace.status === 'error') {
+        message.toolTraces = traces.filter(
+          (trace) => !(trace.name === action.payload.trace.name && trace.status === 'running'),
+        );
+        return;
+      }
       const runningIndex = traces.findIndex(
         (trace) => trace.name === action.payload.trace.name && trace.status === 'running',
       );

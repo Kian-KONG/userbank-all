@@ -7,6 +7,7 @@ import { ChatMessageContent } from './ChatMessageContent';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { ThinkingLabel } from './ThinkingLabel';
+import { WebSearchLabel } from './WebSearchLabel';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -76,10 +77,16 @@ export function ChatMessage({
         {!isUser && message.toolTraces && message.toolTraces.length > 0 && (
           <ul className="mb-1 flex flex-col gap-0.5 px-1">
             {message.toolTraces.map((trace, index) => (
-              <li key={`${trace.name}-${index}`} className="text-xs text-muted-foreground">
-                {trace.status === 'running'
-                  ? t(trace.name === 'knowledge_search' ? 'chat.tools.knowledgeSearching' : 'chat.tools.webSearching')
-                  : (trace.summary || t(trace.name === 'knowledge_search' ? 'chat.tools.knowledgeDone' : 'chat.tools.webDone'))}
+              <li key={`${trace.name}-${index}`}>
+                {trace.name === 'web_search'
+                  ? <WebSearchLabel status={trace.status === 'running' ? 'running' : 'done'} />
+                  : (
+                    <span className="text-xs text-muted-foreground">
+                      {trace.status === 'running'
+                        ? t('chat.tools.knowledgeSearching')
+                        : (trace.summary || t('chat.tools.knowledgeDone'))}
+                    </span>
+                  )}
               </li>
             ))}
           </ul>

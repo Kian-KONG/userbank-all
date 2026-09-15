@@ -238,8 +238,7 @@
     "thought": "Thought",
     "thinking": "Thinking",
     "tools": {
-      "webSearching": "Searching the web…",
-      "webDone": "Web search finished",
+      "webSearch": "Web search",
       "knowledgeSearching": "Searching knowledge…",
       "knowledgeDone": "Knowledge search finished"
     },
