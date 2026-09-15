@@ -6,7 +6,7 @@ import type { RootState } from '@/app/store';
 import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
-import { readComposerChatModel } from '@/lib/chat-models';
+import { resolveComposerChatModel } from '@/lib/chat-models';
 import type { ChatMessage, Message } from '@/types/chat';
 import { beginChatStream, releaseChatStream } from './chat-runtime';
 import {
@@ -120,7 +120,7 @@ export const sendMessage = createAsyncThunk(
       const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
       const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
       const llmPayload = {
-        model: readComposerChatModel(orgId),
+        model: resolveComposerChatModel(orgId, me?.chatModels ?? []),
         ...(labPayload?.llmApiUrl ? { llmApiUrl: labPayload.llmApiUrl } : {}),
         ...(labPayload?.llmApiKey ? { llmApiKey: labPayload.llmApiKey } : {}),
       };

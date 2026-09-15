@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppSelector } from '@/app/hooks';
 import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
+import { useAvailableChatModels } from '@/features/auth/hooks/useOrgFeatures';
 import {
   CHAT_MODELS,
+  allowedChatModelIds,
   chatModelLabel,
   persistComposerChatModel,
   readComposerChatModel,
+  resolveComposerChatModel,
   type ChatModelId,
 } from '@/lib/chat-models';
 
@@ -21,15 +24,24 @@ interface Props {
 export function ChatInput({ onSend, disabled, placeholder }: Props) {
   const { t } = useTranslation();
   const orgId = useAppSelector(selectOrganizationId);
+  const availableFromApi = useAvailableChatModels();
+  const pickerModels = useMemo(() => {
+    const allowed = allowedChatModelIds(availableFromApi);
+    return allowed.length > 0 ? allowed : [...CHAT_MODELS];
+  }, [availableFromApi]);
   const [value, setValue] = useState('');
-  const [model, setModel] = useState<ChatModelId>(() => readComposerChatModel(orgId));
+  const [model, setModel] = useState<ChatModelId>(() => resolveComposerChatModel(orgId));
   const [modelOpen, setModelOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setModel(readComposerChatModel(orgId));
-  }, [orgId]);
+    const next = resolveComposerChatModel(orgId, pickerModels);
+    setModel(next);
+    if (orgId && next !== readComposerChatModel(orgId)) {
+      persistComposerChatModel(orgId, next);
+    }
+  }, [orgId, pickerModels]);
 
   useEffect(() => {
     if (!modelOpen) return;
@@ -127,7 +139,7 @@ export function ChatInput({ onSend, disabled, placeholder }: Props) {
                 role="listbox"
                 className="absolute bottom-full left-0 z-50 mb-1 w-56 overflow-hidden rounded-[10px] border border-border bg-card py-1 shadow-lg"
               >
-                {CHAT_MODELS.map((id) => (
+                {pickerModels.map((id) => (
                   <button
                     key={id}
                     type="button"

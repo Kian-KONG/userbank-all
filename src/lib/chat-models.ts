@@ -75,6 +75,24 @@ export function readComposerChatModel(orgId: string | null | undefined): ChatMod
   return isChatModelId(canonical) ? canonical : DEFAULT_CHAT_MODEL;
 }
 
+export function allowedChatModelIds(allowedModels: readonly string[]): ChatModelId[] {
+  return allowedModels.filter(isChatModelId);
+}
+
+export function resolveComposerChatModel(
+  orgId: string | null | undefined,
+  allowedModels: readonly string[] = [],
+): ChatModelId {
+  const stored = readComposerChatModel(orgId);
+  if (allowedModels.length === 0) {
+    return stored;
+  }
+  if (isAllowedChatModel(stored, allowedModels)) {
+    return stored;
+  }
+  return allowedChatModelIds(allowedModels)[0] ?? DEFAULT_CHAT_MODEL;
+}
+
 export function persistComposerChatModel(orgId: string, model: ChatModelId): void {
   const map = readComposerMap();
   map[orgId] = model;
