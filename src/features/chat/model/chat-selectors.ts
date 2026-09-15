@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { createSelector } from '@reduxjs/toolkit';
 import { useAppSelector } from '@/app/hooks';
 import type { RootState } from '@/app/store';
@@ -21,26 +22,29 @@ export function usePrimaryPersonaId(): string {
   return useAppSelector(selectPrimaryPersonaId);
 }
 
-const selectMessagePresentationInput = createSelector(
-  [
-    selectChatMessages,
-    selectMessageUi,
-    selectStreamDurations,
-    (_state: RootState, messageId: string) => messageId,
-    (_state: RootState, _messageId: string, isStreamingMessage: boolean) => isStreamingMessage,
-  ],
-  (messages, messageUi, streamDurations, messageId, isStreamingMessage) => {
-    const message = messages.find((item) => item.id === messageId);
-    if (!message) return null;
-    return buildMessagePresentation({
-      message,
-      isStreamingMessage,
-      ui: messageUi[messageId],
-      streamDuration: streamDurations[messageId],
-    });
-  },
-);
+function makeSelectMessagePresentation(messageId: string, isStreamingMessage: boolean) {
+  return createSelector(
+    [
+      (state: RootState) => state.chat.messages.find((item) => item.id === messageId),
+      (state: RootState) => state.chat.messageUi[messageId],
+      (state: RootState) => state.chat.streamDurations[messageId],
+    ],
+    (message, ui, streamDuration) => {
+      if (!message) return null;
+      return buildMessagePresentation({
+        message,
+        isStreamingMessage,
+        ui,
+        streamDuration,
+      });
+    },
+  );
+}
 
 export function useMessagePresentation(messageId: string, isStreamingMessage: boolean) {
-  return useAppSelector((state) => selectMessagePresentationInput(state, messageId, isStreamingMessage));
+  const selector = useMemo(
+    () => makeSelectMessagePresentation(messageId, isStreamingMessage),
+    [messageId, isStreamingMessage],
+  );
+  return useAppSelector(selector);
 }

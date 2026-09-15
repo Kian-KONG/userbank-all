@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
@@ -33,7 +33,7 @@ const BUBBLE_WRAPPER_ASSISTANT =
 
 const STATUS_ROW_CLASS = 'mb-1 px-1 text-xs text-muted-foreground';
 
-export function ChatMessage({
+function ChatMessageComponent({
   message,
   persona,
   audience,
@@ -237,3 +237,5 @@ export function ChatMessage({
     </article>
   );
 }
+
+export const ChatMessage = memo(ChatMessageComponent);

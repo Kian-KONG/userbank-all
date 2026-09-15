@@ -264,19 +264,17 @@ export const chatSlice = createSlice({
         fallbackUsage: Usage;
       }>,
     ) => {
+      const streamedIds = new Set(state.streamingMessageIds);
       for (const message of state.messages) {
-        if (message.role !== 'assistant' || !message.personaId) {
+        if (!streamedIds.has(message.id) || message.role !== 'assistant') {
           continue;
         }
-        const result = action.payload.results[message.personaId];
-        if (!result) {
-          continue;
-        }
-        message.citations = result.citations.length > 0
+        const result = message.personaId ? action.payload.results[message.personaId] : undefined;
+        message.citations = result && result.citations.length > 0
           ? result.citations
           : action.payload.fallbackCitations;
-        message.evidence = result.evidence ?? action.payload.fallbackEvidence ?? message.evidence;
-        message.usage = result.usage.total_tokens > 0
+        message.evidence = result?.evidence ?? action.payload.fallbackEvidence ?? message.evidence;
+        message.usage = result && result.usage.total_tokens > 0
           ? result.usage
           : action.payload.fallbackUsage;
       }

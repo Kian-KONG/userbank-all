@@ -7,7 +7,7 @@ import { getOrgQueryKeys } from '@/hooks/useOrgQueryKeys';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
 import { readComposerChatModel } from '@/lib/chat-models';
-import type { ChatMessage, Message } from '@/types/chat';
+import type { ChatMessage, ConversationMessage, Message } from '@/types/chat';
 import { beginChatStream, releaseChatStream } from './chat-runtime';
 import {
   chatStreamAppend,
@@ -216,7 +216,25 @@ export const sendMessage = createAsyncThunk(
 
       if (newConversationId) {
         persistConversationStyle(newConversationId, interviewStyle);
-        void queryClient.invalidateQueries({ queryKey: getOrgQueryKeys().conversations });
+        const queryKeys = getOrgQueryKeys();
+        const cached = (getState() as ChatRoot).chat.messages;
+        queryClient.setQueryData<ConversationMessage[]>(
+          queryKeys.conversationMessages(newConversationId),
+          cached.map((message) => ({
+            id: message.id,
+            conversationId: newConversationId,
+            role: message.role,
+            content: message.content,
+            personaId: message.personaId,
+            citations: message.citations,
+            evidence: message.evidence,
+            createdAt: new Date(message.timestamp).toISOString(),
+          })),
+        );
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.conversations,
+          exact: true,
+        });
       }
     } catch (e) {
       if (ac.signal.aborted) return;

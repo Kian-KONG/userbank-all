@@ -275,6 +275,14 @@ export function useChatSessionController() {
   };
 
   const loadConversationSession = async (conversationId: string) => {
+    const current = store.getState().chat;
+    if (current.conversationId === conversationId && current.messages.length > 0) {
+      loadedConversationIdRef.current = conversationId;
+      pendingConversationIdRef.current = conversationId;
+      setActiveConversationId(conversationId);
+      return;
+    }
+
     const requestId = ++loadRequestSeqRef.current;
 
     if (loadAbortControllerRef.current) {
