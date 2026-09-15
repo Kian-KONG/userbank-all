@@ -1,15 +1,17 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
-import { CitationsList, splitChatCitations } from './CitationsList';
+import { useAppDispatch } from '@/app/hooks';
+import { CitationsList } from './CitationsList';
 import { ChatMessageContent } from './ChatMessageContent';
 import { Badge } from '@/components/ui/badge';
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { ThinkingLabel } from './ThinkingLabel';
 import { WebSearchLabel } from './WebSearchLabel';
-import { groupCitations } from './SourcePreviewPanel';
+import { useMessagePresentation } from '../model/chat-selectors';
+import { messagePushSettled } from '../model/chat-slice';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -17,7 +19,6 @@ interface Props {
   persona?: Persona;
   audience?: InterviewStyle;
   isStreaming?: boolean;
-  streamDuration?: number;
   showSpeakerName?: boolean;
   onOpenSources?: (citations: Citation[], citation?: Citation) => void;
 }
@@ -37,57 +38,24 @@ export function ChatMessage({
   persona,
   audience,
   isStreaming,
-  streamDuration,
   showSpeakerName,
   onOpenSources,
 }: Props) {
   const { t } = useTranslation();
-  const isUser = message.role === 'user';
-  const showThought = !isUser
-    && !isStreaming
-    && streamDuration != null
-    && streamDuration > 0;
-  const citations = message.citations ?? [];
-  const { knowledge, web } = splitChatCitations(citations);
-  const webGroups = groupCitations(web);
-  const webCount = webGroups.length;
-  const webTraces = (!isUser ? message.toolTraces : undefined)?.filter(
-    (trace) => trace.name === 'web_search',
-  ) ?? [];
-  const webTrace = webTraces[webTraces.length - 1];
-  const webRunning = Boolean(isStreaming && webTrace?.status === 'running');
-  const showWebRow = !isUser && (webRunning || webCount > 0);
-  const previewGroups = isStreaming && !webRunning ? webGroups.slice(0, 3) : [];
-  const otherTraces = (!isUser && isStreaming ? message.toolTraces : undefined)?.filter(
-    (trace) => trace.name !== 'web_search',
-  ) ?? [];
-  const hasContent = Boolean(message.content);
-  const showBubble = isUser || hasContent || !isStreaming;
-  const waitCentered = !isUser && Boolean(isStreaming) && !hasContent;
-  const thinkingBesideAvatar = waitCentered && !showWebRow && otherTraces.length === 0;
-  const showThinking = !isUser && Boolean(isStreaming);
-  const showStatusRow = showThinking || showThought;
-  const useBubblePush = !isUser && Boolean(isStreaming);
+  const dispatch = useAppDispatch();
+  const presentation = useMessagePresentation(message.id, Boolean(isStreaming));
   const statusRef = useRef<HTMLDivElement>(null);
   const statusRectRef = useRef<DOMRect | null>(null);
-  const wasBesideAvatarRef = useRef(thinkingBesideAvatar);
-  const bubblePushStartedRef = useRef(false);
-  const [bubblePushing, setBubblePushing] = useState(false);
-  const [statusCompressing, setStatusCompressing] = useState(false);
 
   useLayoutEffect(() => {
-    if (!thinkingBesideAvatar) return;
+    if (!presentation?.thinkingBesideAvatar) return;
     const el = statusRef.current;
     if (!el) return;
     statusRectRef.current = el.getBoundingClientRect();
-    wasBesideAvatarRef.current = true;
-  }, [thinkingBesideAvatar]);
+  }, [presentation?.thinkingBesideAvatar]);
 
   useLayoutEffect(() => {
-    if (!useBubblePush || !hasContent || bubblePushStartedRef.current) return;
-    bubblePushStartedRef.current = true;
-    setBubblePushing(true);
-    setStatusCompressing(true);
+    if (!presentation?.statusCompressing || !presentation.bubblePushOpen) return;
 
     const el = statusRef.current;
     const first = statusRectRef.current;
@@ -106,17 +74,17 @@ export function ChatMessage({
       }
     }
 
-    wasBesideAvatarRef.current = false;
     const timer = window.setTimeout(() => {
-      setBubblePushing(false);
-      setStatusCompressing(false);
+      dispatch(messagePushSettled(message.id));
     }, 560);
     return () => window.clearTimeout(timer);
-  }, [useBubblePush, hasContent]);
+  }, [dispatch, message.id, presentation?.bubblePushOpen, presentation?.statusCompressing]);
+
+  if (!presentation) return null;
 
   const bubbleClassName = cn(
     BUBBLE_CLASS,
-    isUser
+    presentation.isUser
       ? 'bg-message-user text-on-dark [&_.markdown-link]:text-white [&_.markdown-h]:text-on-dark'
       : 'bg-message-ai text-foreground',
   );
@@ -127,11 +95,11 @@ export function ChatMessage({
       {isStreaming && (
         <span className="inline-block h-4 w-1.5 animate-pulse bg-current align-text-bottom opacity-70" />
       )}
-      {(knowledge.length > 0 || message.evidence) && (
+      {(presentation.knowledge.length > 0 || message.evidence) && (
         <CitationsList
-          citations={citations}
+          citations={message.citations ?? []}
           evidence={message.evidence}
-          onOpen={(citation) => onOpenSources?.(knowledge, citation)}
+          onOpen={(citation) => onOpenSources?.(presentation.knowledge, citation)}
         />
       )}
       {message.usage && message.usage.total_tokens > 0 && (
@@ -146,10 +114,10 @@ export function ChatMessage({
     <article
       className={cn(
         'flex w-full min-w-0 py-2',
-        isUser ? 'justify-end' : 'justify-start gap-3',
+        presentation.isUser ? 'justify-end' : 'justify-start gap-3',
       )}
     >
-      {!isUser && persona && (
+      {!presentation.isUser && persona && (
         <div className="shrink-0 self-start pt-1">
           <PersonaAvatar persona={persona} size="sm" audience={audience} />
         </div>
@@ -158,78 +126,78 @@ export function ChatMessage({
       <div
         className={cn(
           'flex min-w-0 flex-col',
-          isUser
+          presentation.isUser
             ? cn('items-end', BUBBLE_WRAPPER_USER)
-            : thinkingBesideAvatar
+            : presentation.thinkingBesideAvatar
               ? 'flex-1'
               : cn('items-start', BUBBLE_WRAPPER_ASSISTANT),
         )}
       >
-        {!isUser && showSpeakerName && persona && (
+        {!presentation.isUser && showSpeakerName && persona && (
           <p className="mb-1 px-1 text-xs font-medium text-muted-foreground">{persona.name}</p>
         )}
 
         <div className="chat-reply-stack w-full">
-          {(showStatusRow || (!thinkingBesideAvatar && (showWebRow || otherTraces.length > 0))) && (
+          {(presentation.showStatusRow || presentation.showDetailPanel) && (
             <div className="w-full">
-              {showStatusRow && (
+              {presentation.showStatusRow && (
                 <div
                   ref={statusRef}
                   className={cn(
                     'thinking-status-row',
-                    thinkingBesideAvatar
+                    presentation.thinkingBesideAvatar
                       ? 'flex h-10 w-full items-center justify-start px-1'
                       : STATUS_ROW_CLASS,
-                    statusCompressing && 'thinking-status-row--lift',
+                    presentation.statusCompressing && 'thinking-status-row--lift',
                   )}
                 >
-                  {showThought ? (
+                  {presentation.showThought ? (
                     <span key="thought-done" className="thought-status-enter">
-                      {t('chat.thought')} · {streamDuration.toFixed(1)}s
+                      {t('chat.thought')} · {presentation.streamDuration!.toFixed(1)}s
                     </span>
                   ) : (
                     <ThinkingLabel
-                      variant={thinkingBesideAvatar ? 'wait' : 'active'}
-                      compressing={statusCompressing}
+                      variant={presentation.thinkingVariant}
+                      compressing={presentation.statusCompressing}
                     />
                   )}
                 </div>
               )}
 
-              {!thinkingBesideAvatar && showWebRow && (
+              {presentation.showDetailPanel && presentation.showWebRow && (
                 <div className="mb-1 px-1">
-                  {webCount > 0 ? (
+                  {presentation.webCount > 0 ? (
                     <button
                       type="button"
                       className="max-w-full text-left hover:text-foreground"
-                      onClick={() => onOpenSources?.(web)}
+                      onClick={() => onOpenSources?.(presentation.web)}
                     >
                       <WebSearchLabel
-                        status={webRunning ? 'running' : 'done'}
-                        count={webCount}
-                        query={webTrace?.query}
+                        status={presentation.webRunning ? 'running' : 'done'}
+                        count={presentation.webCount}
+                        query={presentation.webTrace?.query}
                       />
                     </button>
                   ) : (
-                    <WebSearchLabel status="running" query={webTrace?.query} />
+                    <WebSearchLabel status="running" query={presentation.webTrace?.query} />
                   )}
-                  {previewGroups.length > 0 && (
+                  {presentation.previewTitles.length > 0 && (
                     <ul className="mt-1 flex flex-col gap-0.5">
-                      {previewGroups.map((group) => (
+                      {presentation.previewTitles.map((title) => (
                         <li
-                          key={group.key}
+                          key={title}
                           className="truncate text-[11px] leading-snug text-muted-foreground/80"
                         >
-                          {group.title}
+                          {title}
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
               )}
-              {!thinkingBesideAvatar && otherTraces.length > 0 && (
+              {presentation.showDetailPanel && presentation.otherTraces.length > 0 && (
                 <ul className="mb-1 flex flex-col gap-0.5 px-1">
-                  {otherTraces.map((trace, index) => (
+                  {presentation.otherTraces.map((trace, index) => (
                     <li key={`${trace.name}-${index}`}>
                       <span className="text-xs text-muted-foreground">
                         {trace.status === 'running'
@@ -243,13 +211,13 @@ export function ChatMessage({
             </div>
           )}
 
-          {showBubble && (
-            useBubblePush ? (
+          {presentation.showBubble && (
+            presentation.useBubblePush ? (
               <div
                 className={cn(
                   'chat-bubble-push',
-                  bubblePushing && 'chat-bubble-push--open',
-                  hasContent && !bubblePushing && 'chat-bubble-push--done',
+                  presentation.bubblePushOpen && 'chat-bubble-push--open',
+                  presentation.bubblePushDone && 'chat-bubble-push--done',
                 )}
               >
                 <div className="chat-bubble-push-inner min-h-0">

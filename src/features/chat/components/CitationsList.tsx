@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { FileText } from 'lucide-react';
 import type { Citation, RagEvidence } from '@/types/chat';
+import { splitChatCitations } from '../lib/chat-citations';
 import { groupCitations } from './SourcePreviewPanel';
 
 interface Props {
@@ -9,22 +10,7 @@ interface Props {
   onOpen: (citation?: Citation) => void;
 }
 
-export function isWebCitation(citation: Citation): boolean {
-  return Boolean(citation.url?.trim());
-}
-
-export function splitChatCitations(citations: readonly Citation[]): {
-  knowledge: Citation[];
-  web: Citation[];
-} {
-  const knowledge: Citation[] = [];
-  const web: Citation[] = [];
-  for (const citation of citations) {
-    if (isWebCitation(citation)) web.push(citation);
-    else knowledge.push(citation);
-  }
-  return { knowledge, web };
-}
+export { isWebCitation, splitChatCitations } from '../lib/chat-citations';
 
 export function CitationsList({ citations, evidence, onOpen }: Props) {
   const { t } = useTranslation();

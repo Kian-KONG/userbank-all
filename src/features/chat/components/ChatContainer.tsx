@@ -61,11 +61,7 @@ export function ChatContainer({
   const isStreaming = status === 'streaming';
   const isBusy = isStreaming || loadingConversation;
 
-  const streamStartRef = useRef(0);
-  const prevStatusRef = useRef(status);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [streamDuration, setStreamDuration] = useState(0);
-  const [measuredMsgId, setMeasuredMsgId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
   const [sourcePreview, setSourcePreview] = useState<{
@@ -92,31 +88,6 @@ export function ChatContainer({
     const ts = messages[0]?.timestamp ?? Date.now();
     return formatSessionLabel(ts);
   }, [messages]);
-
-  useEffect(() => {
-    const prev = prevStatusRef.current;
-    prevStatusRef.current = status;
-
-    if (status === 'streaming' && prev !== 'streaming') {
-      streamStartRef.current = Date.now();
-      setStreamDuration(0);
-    }
-
-    if (status !== 'streaming' && prev === 'streaming') {
-      const elapsed = (Date.now() - streamStartRef.current) / 1000;
-      const lastMsg = messages[messages.length - 1];
-      if (lastMsg?.role === 'assistant') {
-        setStreamDuration(elapsed);
-        setMeasuredMsgId(lastMsg.id);
-      }
-    }
-
-    if (status === 'error') {
-      streamStartRef.current = 0;
-      setStreamDuration(0);
-      setMeasuredMsgId(null);
-    }
-  }, [status, messages]);
 
   const prevMessagesLenRef = useRef(0);
   useEffect(() => {
@@ -174,8 +145,6 @@ export function ChatContainer({
   };
 
   const handleSend = (content: string) => {
-    setStreamDuration(0);
-    setMeasuredMsgId(null);
     setUiError(null);
     if (!canChat) return;
     void dispatch(sendMessage({ content, personaIds: activeSelectedPersonaIds }));
@@ -273,8 +242,6 @@ export function ChatContainer({
             const isStreamingMsg = isStreaming
               && msg.role === 'assistant'
               && streamingMessageIds.includes(msg.id);
-            const duration =
-              !isStreaming && msg.id === measuredMsgId ? streamDuration : undefined;
             return (
               <ChatMessage
                 key={msg.id}
@@ -282,7 +249,6 @@ export function ChatContainer({
                 persona={msgPersona}
                 audience={interviewStyle}
                 isStreaming={isStreamingMsg}
-                streamDuration={duration}
                 showSpeakerName={isGroupMode && msg.role === 'assistant'}
                 onOpenSources={openSources}
               />

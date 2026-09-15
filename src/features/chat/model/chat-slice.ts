@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { ChatMessage, ChatStatus, Citation, RagEvidence, ToolTrace, Usage } from '@/types/chat';
+import { createInitialMessageUi, type MessageUiState } from './chat-message-ui';
 
 export interface DraftConversation {
   personaIds: string[];
@@ -18,6 +19,9 @@ export interface ChatState {
   streamingPersonaId: string | null;
   streamingMessageIds: string[];
   interviewStyle: InterviewStyle;
+  streamStartedAt: number | null;
+  messageUi: Record<string, MessageUiState>;
+  streamDurations: Record<string, number>;
 }
 
 export const initialChatState: ChatState = {
@@ -31,6 +35,9 @@ export const initialChatState: ChatState = {
   streamingPersonaId: null,
   streamingMessageIds: [],
   interviewStyle: 'interview_b2b',
+  streamStartedAt: null,
+  messageUi: {},
+  streamDurations: {},
 };
 
 function citationKey(citation: Citation): string {
@@ -58,7 +65,38 @@ const clearedSession = {
   draftConversation: null as DraftConversation | null,
   streamingPersonaId: null as string | null,
   streamingMessageIds: [] as string[],
+  streamStartedAt: null as number | null,
+  messageUi: {} as Record<string, MessageUiState>,
+  streamDurations: {} as Record<string, number>,
 };
+
+function clearStreamingUi(state: ChatState) {
+  state.streamingPersonaId = null;
+  state.streamingMessageIds = [];
+  state.streamStartedAt = null;
+}
+
+function beginMessageCompress(state: ChatState, messageId: string) {
+  const ui = state.messageUi[messageId];
+  if (!ui || ui.phase !== 'wait') return;
+  state.messageUi[messageId] = { phase: 'compressing', bubblePush: 'pushing' };
+}
+
+function finalizeStreamingUi(state: ChatState) {
+  const elapsed = state.streamStartedAt
+    ? (Date.now() - state.streamStartedAt) / 1000
+    : 0;
+  for (const messageId of state.streamingMessageIds) {
+    if (elapsed > 0) {
+      state.streamDurations[messageId] = elapsed;
+    }
+    const ui = state.messageUi[messageId];
+    if (ui) {
+      state.messageUi[messageId] = { phase: 'thought', bubblePush: 'done' };
+    }
+  }
+  clearStreamingUi(state);
+}
 
 export const chatSlice = createSlice({
   name: 'chat',
@@ -112,8 +150,9 @@ export const chatSlice = createSlice({
       state.draftConversation = null;
       state.status = 'idle';
       state.error = null;
-      state.streamingPersonaId = null;
-      state.streamingMessageIds = [];
+      clearStreamingUi(state);
+      state.messageUi = {};
+      state.streamDurations = {};
       if (action.payload.personaIds && action.payload.personaIds.length > 0) {
         state.selectedPersonaIds = action.payload.personaIds;
       }
@@ -136,6 +175,10 @@ export const chatSlice = createSlice({
       state.draftConversation = null;
       state.streamingPersonaId = action.payload.streamingPersonaId;
       state.streamingMessageIds = action.payload.assistantMsgs.map((m) => m.id);
+      state.streamStartedAt = Date.now();
+      for (const assistantMsg of action.payload.assistantMsgs) {
+        state.messageUi[assistantMsg.id] = createInitialMessageUi();
+      }
     },
     chatStreamPersona: (state, action: PayloadAction<string>) => {
       state.streamingPersonaId = action.payload;
@@ -145,8 +188,11 @@ export const chatSlice = createSlice({
       action: PayloadAction<{ targetId: string; chunk: string }>,
     ) => {
       const message = state.messages.find((m) => m.id === action.payload.targetId);
-      if (message) {
-        message.content += action.payload.chunk;
+      if (!message) return;
+      const hadContent = message.content.length > 0;
+      message.content += action.payload.chunk;
+      if (!hadContent && message.content.length > 0) {
+        beginMessageCompress(state, action.payload.targetId);
       }
     },
     chatStreamMeta: (
@@ -240,14 +286,17 @@ export const chatSlice = createSlice({
       if (action.payload.selectedPersonaIds.length > 0) {
         state.selectedPersonaIds = action.payload.selectedPersonaIds;
       }
-      state.streamingPersonaId = null;
-      state.streamingMessageIds = [];
+      finalizeStreamingUi(state);
     },
     chatStreamFailed: (state, action: PayloadAction<string>) => {
       state.status = 'error';
       state.error = action.payload;
-      state.streamingPersonaId = null;
-      state.streamingMessageIds = [];
+      clearStreamingUi(state);
+    },
+    messagePushSettled: (state, action: PayloadAction<string>) => {
+      const ui = state.messageUi[action.payload];
+      if (!ui || ui.phase !== 'compressing') return;
+      state.messageUi[action.payload] = { phase: 'active', bubblePush: 'done' };
     },
   },
 });
@@ -269,6 +318,7 @@ export const {
   chatStreamTool,
   chatStreamSucceeded,
   chatStreamFailed,
+  messagePushSettled,
 } = chatSlice.actions;
 
 export const chatReducer = chatSlice.reducer;
