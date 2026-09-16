@@ -11,8 +11,6 @@ services:
     networks:
       default:
         aliases:
-          - auth-test.userbank.tech
-          - admin-test.userbank.tech
           - auth-uat.userbank.tech
           - admin-uat.userbank.tech
           - uat.userbank.tech
