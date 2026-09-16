@@ -8,7 +8,7 @@
 |---|---|---|
 | npm | `.npmrc`（Docker build 会 COPY 进镜像） | `userbank-api/.npmrc`、`userbank-web/.npmrc` |
 | Debian apt | `APT_MIRROR` build-arg | `Dockerfile`、`docker/postgres/Dockerfile` |
-| Docker Hub 拉取/基础镜像 | `DOCKER_MIRROR` + `*_IMAGE_REF` | `.env.prod`、`.env.staging`、`.env` |
+| Docker Hub 拉取/基础镜像 | `DOCKER_MIRROR` + `*_IMAGE_REF` | `.env.prod`、`.env.test`、`.env` |
 | Web 构建基础镜像 | `WEB_BASE_REGISTRY` | compose build args → `userbank-web/Dockerfile` |
 | API 构建 Node 基础镜像 | `NODE_IMAGE_REF` | compose build args → `Dockerfile` |
 | RAG Postgres 基础镜像 | `PGVECTOR_BASE_IMAGE` | compose build args → `docker/postgres/Dockerfile` |
@@ -24,7 +24,7 @@
 |---|---|---|
 | npm | `https://registry.npmmirror.com/` | `.npmrc` 已配好；Docker build 会 COPY |
 | Debian apt | `mirrors.aliyun.com` | `APT_MIRROR`（compose 默认已设） |
-| Docker Hub 镜像 | `docker.m.daocloud.io` | `.env.prod` / `.env.staging` / `.env` 已配 `DOCKER_MIRROR` |
+| Docker Hub 镜像 | `docker.m.daocloud.io` | `.env.prod` / `.env.test` / `.env` 已配 `DOCKER_MIRROR` |
 | GHCR（Logto） | DaoCloud 代理路径 | `LOGTO_IMAGE_REF=docker.m.daocloud.io/ghcr.io/logto-io/logto:…` |
 
 ### aliyun（阿里云 ACK / ACR）
@@ -92,24 +92,24 @@ LOGTO_IMAGE_REF=docker.m.daocloud.io/ghcr.io/logto-io/logto:1.29.0
 
 ### 4. docker-compose
 
-`.env` / `.env.prod` / `.env.staging` 中的 `DOCKER_MIRROR` 被各 compose 文件引用：
+`.env` / `.env.prod` / `.env.test` 中的 `DOCKER_MIRROR` 被各 compose 文件引用：
 
 ```yaml
 image: ${REDIS_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/redis:7.4.1-alpine}
 ```
 
 ```env
-# cn / aliyun — .env.prod.example / .env.staging.example 已默认
+# cn / aliyun — .env.prod.example / .env.test.example 已默认
 DOCKER_MIRROR=docker.m.daocloud.io
 
 # global: DOCKER_MIRROR= 或不设置，并使用 docker.io/* 完整 refs
 ```
 
-**single-host / staging deploy** 读取 `.env.prod` / `.env.staging`，无需在脚本里单独传参：
+**single-host / UAT deploy** 读取 `.env.prod` / `.env.test`，无需在脚本里单独传参：
 
 ```bash
 bash scripts/deploy-single-host.sh
-bash scripts/deploy-staging.sh
+bash scripts/deploy-test-ecs.sh
 ```
 
 ### 5. K8s 镜像拉取
@@ -164,15 +164,15 @@ minikube start --image-mirror-country=cn --cpus 4 --memory 8192
 
 ## 快速配置
 
-### cn single-host / staging 部署
+### cn single-host / UAT 部署
 
 ```bash
 # 1. 从 example 复制 env（已含 DOCKER_MIRROR / APT_MIRROR / 各 *_IMAGE_REF）
-cp .env.prod.example .env.prod      # 或 .env.staging.example → .env.staging
+cp .env.prod.example .env.prod      # 或 .env.test.example → .env.test
 
 # 2. 部署（compose 自动用 env 里的镜像源）
 bash scripts/deploy-single-host.sh
-bash scripts/deploy-staging.sh
+bash scripts/deploy-test-ecs.sh
 ```
 
 ### cn 本地开发

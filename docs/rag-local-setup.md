@@ -1,4 +1,4 @@
-# RAG local / staging setup (API + userbank-rag + Qdrant)
+# RAG local / UAT setup (API + userbank-rag + Qdrant)
 
 Chat on the slim API already calls remote RAG when `RAG_SERVICE_URL` is set
 (`src/modules/rag/rag.client.ts` → `POST /api/v1/retrieve`). Embed / hybrid /

@@ -1,11 +1,9 @@
 node_modules/
 dist/
 data/
-data-staging/
 minio_data/
 .env
 .env.local
-.env.staging
 .env.prod
 .env.test
 models/

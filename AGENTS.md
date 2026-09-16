@@ -6,7 +6,7 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 
 - Read [README.md](README.md) for setup, local workflow, and the high-level architecture.
 - Read [API.md](API.md) for endpoint contracts and SSE response behavior.
-- Read [.env.example](.env.example) (local), [.env.prod.example](.env.prod.example) (production), and [.env.staging.example](.env.staging.example) (staging) before changing configuration.
+- Read [.env.example](.env.example) (local), [.env.prod.example](.env.prod.example) (production), and [.env.test.example](.env.test.example) (UAT) before changing configuration.
 - Check [package.json](package.json) for the authoritative runtime version and scripts.
 - Use [docker-compose.infra.yml](docker-compose.infra.yml) for local infra (Postgres + Logto). [docker-compose.yml](docker-compose.yml) also builds a sibling web app.
 

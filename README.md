@@ -30,7 +30,7 @@ Environment files are split by target:
 |------|---------|
 | `.env` | Local development only (`cp .env.example .env`) |
 | `.env.prod` | Production servers (`cp .env.prod.example .env.prod`) |
-| `.env.staging` | Staging servers (`cp .env.staging.example .env.staging`) |
+| `.env.test` | UAT ECS (`cp .env.test.example .env.test`) |
 
 Copy the template for your environment and fill in API keys and endpoints.
 

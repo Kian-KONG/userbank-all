@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Isolated test ECS: own Postgres + Logto + nginx + optional Cloudflare tunnel.
-# Do not run on the production host. Do not use scripts/deploy-staging.sh
-# (that stack shares production postgres/logto).
+# Isolated UAT ECS: own Postgres + Logto + nginx + optional Cloudflare tunnel.
+# Do not run on the production host.
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_DIR"
@@ -195,7 +194,7 @@ fi
 
 docker compose "${compose_args[@]}" "${PROFILE_ARGS[@]}" ps
 echo ""
-echo "Test URL:  https://test.userbank.tech"
-echo "Auth:      https://auth-test.userbank.tech"
-echo "Admin:     https://admin-test.userbank.tech"
+echo "UAT URL:   https://uat.userbank.tech"
+echo "Auth:      https://auth-uat.userbank.tech"
+echo "Admin:     https://admin-uat.userbank.tech"
 echo "Teardown:  COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME} docker compose --env-file ${ENV_FILE} -f ${COMPOSE_FILE} -f ${OVERRIDE_FILE} --profile full --profile tunnel down"
