@@ -124,8 +124,8 @@ export function ChatInput({ onSend, disabled, placeholder }: Props) {
               aria-expanded={modelOpen}
               aria-label={t('chat.selectModel')}
               className={cn(
-                'inline-flex max-w-[220px] items-center gap-1 rounded-full px-2.5 py-1',
-                'text-[12px] font-medium text-muted-foreground',
+                'inline-flex max-w-[220px] items-center gap-1 rounded-[8px] px-2.5 py-1',
+                'text-[12px] font-medium text-muted-foreground transition-colors',
                 'hover:bg-sidebar-hover hover:text-foreground',
                 'disabled:opacity-50',
                 modelOpen && 'bg-sidebar-hover text-foreground',
@@ -137,7 +137,7 @@ export function ChatInput({ onSend, disabled, placeholder }: Props) {
             {modelOpen && (
               <div
                 role="listbox"
-                className="absolute bottom-full left-0 z-50 mb-1 w-56 overflow-hidden rounded-[10px] border border-border bg-card py-1 shadow-lg"
+                className="absolute bottom-full left-0 z-50 mb-1.5 w-56 rounded-[10px] border border-border bg-card p-1 shadow-lg"
               >
                 {pickerModels.map((id) => (
                   <button
@@ -147,8 +147,8 @@ export function ChatInput({ onSend, disabled, placeholder }: Props) {
                     aria-selected={id === model}
                     onClick={() => handleModelChange(id)}
                     className={cn(
-                      'flex w-full px-3 py-2 text-left text-[13px] hover:bg-sidebar-hover',
-                      id === model ? 'font-medium text-foreground' : 'text-muted-foreground',
+                      'flex w-full rounded-[8px] px-2.5 py-1.5 text-left text-[13px] transition-colors hover:bg-sidebar-hover',
+                      id === model ? 'bg-sidebar-active font-medium text-foreground' : 'text-muted-foreground',
                     )}
                   >
                     {chatModelLabel(id)}
