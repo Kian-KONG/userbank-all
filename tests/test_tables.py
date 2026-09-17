@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import pytest
 
@@ -149,3 +150,66 @@ def test_delete_table_removes_parquet(tmp_path: Path) -> None:
     assert delete_table(settings, "local-dev-eb", "crosstab-1") == 1
     assert not parquet_path(settings, "local-dev-eb", "crosstab-1").exists()
     assert delete_table(settings, "local-dev-eb", "crosstab-1") == 0
+
+
+def test_ingest_generic_table_keeps_inferred_columns(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path))
+    result = ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="sales-1",
+        rows=[
+            {
+                "source_file": "sales.xlsx",
+                "sheet": "Sales",
+                "excel_row": 2,
+                "Region": "EU",
+                "Units": 10,
+            }
+        ],
+        catalog=[{"sheet": "Sales", "columns": ["Region", "Units"], "sql_columns": ["Region", "Units"]}],
+        filename="sales.xlsx",
+        table_kind="generic",
+        schema_text="Table data (\n  Region VARCHAR,\n  Units DOUBLE\n)\n",
+    )
+    assert result["row_count"] == 1
+    meta = json.loads(
+        (tmp_path / "local-dev-eb" / "sales-1" / "meta.json").read_text(encoding="utf-8")
+    )
+    assert meta["table_kind"] == "generic"
+    columns, fetched = execute_sql(
+        settings,
+        group_id="local-dev-eb",
+        document_ids=["sales-1"],
+        sql="SELECT Region, Units FROM data WHERE Region = 'EU'",
+        limit=50,
+        table_kind="generic",
+    )
+    assert "Region" in columns
+    assert fetched == [["EU", 10.0]] or fetched == [["EU", 10]]
+
+
+def test_unknown_table_kind_does_not_become_survey(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path))
+    ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="other-1",
+        rows=[{"sheet": "A", "excel_row": 1, "Region": "EU"}],
+        filename="other.xlsx",
+        table_kind="finance",
+    )
+    meta = json.loads(
+        (tmp_path / "local-dev-eb" / "other-1" / "meta.json").read_text(encoding="utf-8")
+    )
+    assert meta["table_kind"] == "generic"
+    assert "country" not in meta["schema_text"]
+    columns, fetched = execute_sql(
+        settings,
+        group_id="local-dev-eb",
+        document_ids=["other-1"],
+        sql="SELECT Region FROM data WHERE Region = 'EU'",
+        limit=50,
+        table_kind="generic",
+    )
+    assert fetched[0][0] == "EU"
