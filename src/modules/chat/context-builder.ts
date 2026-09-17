@@ -113,20 +113,24 @@ export function formatSurveyTable(result: {
   sql: string;
   columns: string[];
   rows: unknown[][];
-}): string {
+}, tableKind: 'survey' | 'generic' = 'survey'): string {
   if (result.columns.length === 0) {
     return wrapSection(
       'survey_table',
-      { source: 'sql', empty: 'true' },
-      '  No matching survey rows. Do not invent percentages.',
+      { source: 'sql', empty: 'true', kind: tableKind },
+      tableKind === 'generic'
+        ? '  No matching spreadsheet rows. Do not invent numbers.'
+        : '  No matching survey rows. Do not invent percentages.',
     );
   }
   const header = result.columns.join('\t');
   const body = result.rows.map((row) => row.map(formatSurveyCell).join('\t')).join('\n');
-    const note = 'metric pct is a 0-1 column share — report as percent (value × 100). cluster empty/NULL is the country total. skip option Total/Base n unless asked.';
+  const note = tableKind === 'generic'
+    ? 'Values come from the spreadsheet table. Do not invent numbers.'
+    : 'metric pct is a 0-1 column share — report as percent (value × 100). cluster empty/NULL is the country total. skip option Total/Base n unless asked.';
   return wrapSection(
     'survey_table',
-    { source: 'sql', sql: result.sql.slice(0, 500), note },
+    { source: 'sql', sql: result.sql.slice(0, 500), note, kind: tableKind },
     `  ${header}\n${body}`,
   );
 }

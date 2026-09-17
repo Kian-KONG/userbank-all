@@ -245,6 +245,8 @@ export interface RagTableIngestInput {
   filename?: string;
   rows: Array<Record<string, unknown>>;
   catalog?: unknown[];
+  tableKind?: string;
+  schemaText?: string;
 }
 
 export async function ragIngestTable(
@@ -258,6 +260,8 @@ export async function ragIngestTable(
       filename: input.filename,
       rows: input.rows,
       catalog: input.catalog ?? [],
+      table_kind: input.tableKind,
+      schema_text: input.schemaText,
     },
     TIMEOUT_INDEX_MS,
   );

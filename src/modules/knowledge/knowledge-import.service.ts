@@ -27,6 +27,8 @@ export interface ImportKnowledgeVectorsManifest {
 export interface ImportSurveyTableInput {
   rows: Array<Record<string, unknown>>;
   catalog?: unknown[];
+  table_kind?: string;
+  schema_text?: string;
 }
 
 function validateImportManifest(manifest: ImportKnowledgeVectorsManifest): void {
@@ -189,6 +191,8 @@ export async function importPreembeddedKnowledgeChunks(
       filename: manifest.filename,
       rows: tableRows,
       catalog: table?.catalog,
+      tableKind: table?.table_kind,
+      schemaText: table?.schema_text,
     });
     ingestedTableRows = tableResult.rowCount;
   }

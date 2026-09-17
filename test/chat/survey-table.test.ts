@@ -14,4 +14,12 @@ test('formatSurveyTable renders TSV and empty state', () => {
 
   const empty = formatSurveyTable({ sql: 'SELECT 1', columns: [], rows: [] });
   assert.match(empty, /No matching survey rows/);
+
+  const generic = formatSurveyTable({
+    sql: "SELECT Region, Units FROM survey WHERE Region = 'EU' LIMIT 50",
+    columns: ['Region', 'Units'],
+    rows: [['EU', 10]],
+  }, 'generic');
+  assert.match(generic, /kind="generic"/);
+  assert.match(generic, /Do not invent numbers/);
 });
