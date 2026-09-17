@@ -32,6 +32,8 @@ async def ingest(body: TableIngestRequest, settings: Settings = Depends(get_sett
             rows=body.rows,
             catalog=body.catalog,
             filename=body.filename,
+            table_kind=body.table_kind,
+            schema_text=body.schema_text,
         )
         return TableIngestResponse(
             document_id=body.document_id,

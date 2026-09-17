@@ -11,6 +11,8 @@ class TableIngestRequest(BaseModel):
     filename: str | None = None
     rows: list[dict[str, Any]] = Field(default_factory=list)
     catalog: list[dict[str, Any]] = Field(default_factory=list)
+    table_kind: str | None = None
+    schema_text: str | None = None
 
 
 class TableIngestResponse(BaseModel):
