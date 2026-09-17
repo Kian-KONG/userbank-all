@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSurveyChunk } from '../../src/modules/chat/chat.service.js';
+import { isGenericTableChunk, isSurveyChunk } from '../../src/modules/chat/chat.service.js';
 import type { RagChunk } from '../../src/modules/rag/rag.client.js';
 
 function chunk(partial: Partial<RagChunk>): RagChunk {
@@ -45,6 +45,23 @@ describe('isSurveyChunk', () => {
         text: '[Slide 57 | Disputed Functions Analysis | evidence]\nBased on the visual analysis',
       })),
       false,
+    );
+  });
+
+  it('does not treat generic spreadsheet catalog as survey', () => {
+    assert.equal(
+      isSurveyChunk(chunk({
+        metadata: { chunk_type: 'excel_schema', table_kind: 'generic' },
+        text: 'Table catalog | sales.xlsx\nSheet: Sales',
+      })),
+      false,
+    );
+    assert.equal(
+      isGenericTableChunk(chunk({
+        metadata: { chunk_type: 'excel_schema', table_kind: 'generic' },
+        text: 'Table catalog | sales.xlsx\nSheet: Sales',
+      })),
+      true,
     );
   });
 });

@@ -162,10 +162,13 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
             score: c.score,
           }));
           const surveyHits = result.chunks.filter(isSurveyChunk);
-          if (surveyHits.length > 0) {
+          const genericHits = result.chunks.filter(isGenericTableChunk);
+          const tableHits = surveyHits.length > 0 ? surveyHits : genericHits;
+          const tableKind = surveyHits.length > 0 ? 'survey' : 'generic';
+          if (tableHits.length > 0) {
             try {
-              const questions = uniqueQuestions(surveyHits);
-              const documentIds = uniqueDocumentIds(surveyHits);
+              const questions = uniqueQuestions(tableHits);
+              const documentIds = uniqueDocumentIds(tableHits);
               const table = await ragQueryTable({
                 groupId,
                 query: plan.query,
@@ -174,11 +177,11 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
               });
               hasSurveyTable = table.rowCount > 0
                 || (table.columns.length > 0 && table.rows.length > 0);
-              surveyTable = formatSurveyTable(table);
+              surveyTable = formatSurveyTable(table, tableKind);
               if (table.sql) {
                 citations.push({
-                  id: documentIds[0] || 'survey-table',
-                  title: 'Survey table',
+                  id: documentIds[0] || `${tableKind}-table`,
+                  title: tableKind === 'generic' ? 'Spreadsheet table' : 'Survey table',
                   snippet: table.sql.slice(0, 200),
                 });
               }
@@ -349,12 +352,19 @@ function wrapStreamWithMemory(
 
 function isSurveyChunk(chunk: RagChunk): boolean {
   const meta = chunk.metadata ?? {};
+  if (meta.table_kind === 'generic') return false;
   if (meta.chunk_type === 'excel_catalog' || meta.sheet_kind === 'crosstab') return true;
   const text = chunk.text.trim();
   return text.startsWith('Survey catalog |') || meta.chunk_type === 'excel_crosstab';
 }
 
-export { isSurveyChunk };
+function isGenericTableChunk(chunk: RagChunk): boolean {
+  const meta = chunk.metadata ?? {};
+  if (meta.table_kind === 'generic' || meta.chunk_type === 'excel_schema') return true;
+  return chunk.text.trim().startsWith('Table catalog |');
+}
+
+export { isSurveyChunk, isGenericTableChunk };
 
 function uniqueQuestions(chunks: RagChunk[]): string[] {
   const seen = new Set<string>();

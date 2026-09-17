@@ -64,6 +64,8 @@ interface ImportKnowledgeVectorsBody {
   table?: {
     rows: Array<Record<string, unknown>>;
     catalog?: unknown[];
+    table_kind?: string;
+    schema_text?: string;
   };
 }
 
