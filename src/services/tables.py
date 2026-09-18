@@ -28,18 +28,6 @@ UNSAFE_CALL = re.compile(
 LEADING_OK = re.compile(r"^\s*(with|select)\b", re.I)
 SQL_FENCE = re.compile(r"```(?:sql)?\s*(.*?)```", re.I | re.S)
 
-SURVEY_COLUMNS = (
-    "document_id",
-    "source_file",
-    "sheet",
-    "question",
-    "option",
-    "country",
-    "cluster",
-    "metric",
-    "value",
-)
-
 SCHEMA_TEXT = """Table survey (
   document_id VARCHAR,
   source_file VARCHAR,
@@ -47,7 +35,7 @@ SCHEMA_TEXT = """Table survey (
   question VARCHAR,   -- exact question or feature text from the catalog
   option VARCHAR,     -- answer / row label (e.g. 21-34, Must Have, Somewhat favorable)
   country VARCHAR,    -- market name as stored (Japan, USA, HongKong, Hong Kong, Global, Overall, …)
-  cluster INTEGER,    -- 1-4, or NULL for the country/market total
+  cluster INTEGER,    -- segment id as stored, or NULL for the country/market total
   metric VARCHAR,     -- 'count' (headcount) or 'pct' (column share as a 0-1 fraction)
   value DOUBLE
 )
@@ -59,6 +47,9 @@ Likert / importance batteries store the feature in question and the rating in op
 For rankings skip option IN ('Total', 'Base n') and skip country IN ('Overall') unless asked.
 Report metric='pct' to humans as a percentage (value * 100, one decimal).
 """
+
+TABLE_PARQUET = "table.parquet"
+LEGACY_PARQUET = "crosstab.parquet"
 
 
 def sql_view_name(table_kind: str) -> str:
@@ -87,7 +78,14 @@ def document_dir(settings: Settings, group_id: str, document_id: str) -> Path:
 
 
 def parquet_path(settings: Settings, group_id: str, document_id: str) -> Path:
-    return document_dir(settings, group_id, document_id) / "crosstab.parquet"
+    dest = document_dir(settings, group_id, document_id)
+    modern = dest / TABLE_PARQUET
+    if modern.is_file():
+        return modern
+    legacy = dest / LEGACY_PARQUET
+    if legacy.is_file():
+        return legacy
+    return modern
 
 
 def catalog_path(settings: Settings, group_id: str, document_id: str) -> Path:
@@ -100,7 +98,9 @@ def list_table_documents(settings: Settings, group_id: str) -> list[str]:
         return []
     docs: list[str] = []
     for child in sorted(group_dir.iterdir()):
-        if child.is_dir() and (child / "crosstab.parquet").is_file():
+        if child.is_dir() and (
+            (child / TABLE_PARQUET).is_file() or (child / LEGACY_PARQUET).is_file()
+        ):
             docs.append(child.name)
     return docs
 
@@ -132,11 +132,11 @@ def ingest_table(
     else:
         normalized = [_normalize_row(row, document_id, filename) for row in rows]
         stored_schema = (schema_text or "").strip() or SCHEMA_TEXT
-    jsonl = dest / "crosstab_long.jsonl"
+    jsonl = dest / "table_rows.jsonl"
     with jsonl.open("w", encoding="utf-8") as handle:
         for row in normalized:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    parquet = dest / "crosstab.parquet"
+    parquet = dest / TABLE_PARQUET
     escaped = str(jsonl).replace("'", "''")
     parquet_escaped = str(parquet).replace("'", "''")
     con = duckdb.connect(database=":memory:")
@@ -148,6 +148,7 @@ def ingest_table(
     finally:
         con.close()
     jsonl.unlink(missing_ok=True)
+    (dest / LEGACY_PARQUET).unlink(missing_ok=True)
     (dest / "question_catalog.json").write_text(
         json.dumps(catalog or [], ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
