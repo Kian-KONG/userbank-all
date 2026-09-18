@@ -6,10 +6,15 @@ import pytest
 from src.core.config import Settings
 from src.core.exceptions import BadRequestError
 from src.services.tables import (
+    delete_table,
     execute_sql,
     extract_sql,
     ingest_table,
+    list_table_documents,
+    parquet_path,
     validate_sql,
+    LEGACY_PARQUET,
+    TABLE_PARQUET,
 )
 
 
@@ -144,9 +149,10 @@ def test_delete_table_removes_parquet(tmp_path: Path) -> None:
         catalog=[],
         filename="crosstab.xlsx",
     )
-    from src.services.tables import delete_table, parquet_path
-
-    assert parquet_path(settings, "local-dev-eb", "crosstab-1").is_file()
+    path = parquet_path(settings, "local-dev-eb", "crosstab-1")
+    assert path.name == TABLE_PARQUET
+    assert path.is_file()
+    assert not (path.parent / LEGACY_PARQUET).exists()
     assert delete_table(settings, "local-dev-eb", "crosstab-1") == 1
     assert not parquet_path(settings, "local-dev-eb", "crosstab-1").exists()
     assert delete_table(settings, "local-dev-eb", "crosstab-1") == 0
@@ -213,3 +219,39 @@ def test_unknown_table_kind_does_not_become_survey(tmp_path: Path) -> None:
         table_kind="generic",
     )
     assert fetched[0][0] == "EU"
+
+
+def test_query_reads_legacy_crosstab_parquet(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path))
+    ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="legacy-1",
+        rows=[
+            {
+                "question": "Age",
+                "option": "25-34",
+                "country": "Japan",
+                "cluster": 2,
+                "metric": "pct",
+                "value": 0.079,
+            }
+        ],
+        catalog=[],
+        filename="crosstab.xlsx",
+    )
+    dest = tmp_path / "local-dev-eb" / "legacy-1"
+    modern = dest / TABLE_PARQUET
+    legacy = dest / LEGACY_PARQUET
+    modern.rename(legacy)
+    assert parquet_path(settings, "local-dev-eb", "legacy-1") == legacy
+    assert list_table_documents(settings, "local-dev-eb") == ["legacy-1"]
+    _columns, fetched = execute_sql(
+        settings,
+        group_id="local-dev-eb",
+        document_ids=["legacy-1"],
+        sql="SELECT option, value FROM survey WHERE country = 'Japan'",
+        limit=50,
+    )
+    assert fetched == [["25-34", 0.079]]
+
