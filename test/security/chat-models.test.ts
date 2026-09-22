@@ -30,7 +30,9 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel('qwen3.8-max'), 'qwen3.8-max');
   assert.equal(resolveChatModel('qwen3.8-flash'), 'qwen3.8-flash');
   assert.equal(resolveChatModel('qwen3.7-flash'), 'qwen3.8-flash');
-  assert.equal(resolveChatModel('glm-5.3-flash'), 'glm-5.3-flash');
+  assert.equal(resolveChatModel('deepseek-v4.1-flash'), 'deepseek-v4.1-flash');
+  assert.equal(resolveChatModel('glm-5.3'), expectedDefault);
+  assert.equal(resolveChatModel('glm-5.3-flash'), expectedDefault);
 });
 
 test('isValidCustomLlmApiUrl accepts https and local http', () => {
