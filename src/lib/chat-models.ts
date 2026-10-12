@@ -9,9 +9,9 @@ export const CHAT_MODELS = [
   'qwen3.8-flash',
   'qwen3.8-max',
   'kimi-k3',
-  'gpt-5.6-sol',
-  'gpt-5.6-terra',
-  'gpt-5.6-luna',
+  'gpt-6-sol',
+  'gpt-6-astra',
+  'gpt-6-luna',
 ] as const;
 
 export type ChatModelId = (typeof CHAT_MODELS)[number];
@@ -25,9 +25,9 @@ export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
   'qwen3.8-flash': 'Qwen 3.8 Flash',
   'qwen3.8-max': 'Qwen 3.8 Max',
   'kimi-k3': 'Kimi K3',
-  'gpt-5.6-sol': 'GPT-5.6 Sol',
-  'gpt-5.6-terra': 'GPT-5.6 Terra',
-  'gpt-5.6-luna': 'GPT-5.6 Luna',
+  'gpt-6-sol': 'GPT-6 Sol',
+  'gpt-6-astra': 'GPT-6 Astra',
+  'gpt-6-luna': 'GPT-6 Luna',
 };
 
 const COMPOSER_MODEL_KEY = 'chatComposerModelByOrg';
@@ -38,6 +38,9 @@ export function isAllowedChatModel(model: string, allowedModels: readonly string
 
 const CHAT_MODEL_ALIASES: Record<string, ChatModelId> = {
   'qwen3.7-flash': 'qwen3.8-flash',
+  'gpt-5.6-sol': 'gpt-6-sol',
+  'gpt-5.6-terra': 'gpt-6-astra',
+  'gpt-5.6-luna': 'gpt-6-luna',
 };
 
 export function isChatModelId(model: string): model is ChatModelId {
