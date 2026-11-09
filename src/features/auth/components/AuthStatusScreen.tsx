@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppLogo } from '@/components/AppLogo';
 import { APP_NAME, APP_WATERMARK_SRC } from '@/constants';
@@ -9,6 +10,7 @@ interface Props {
   loading?: boolean;
   actionLabel?: string;
   onAction?: () => void;
+  children?: ReactNode;
 }
 
 export function AuthStatusScreen({
@@ -18,6 +20,7 @@ export function AuthStatusScreen({
   loading = false,
   actionLabel,
   onAction,
+  children,
 }: Props) {
   const brandVisible = showLogo || loading;
 
@@ -51,6 +54,8 @@ export function AuthStatusScreen({
         ) : (
           message && <p className="max-w-md text-sm text-muted-foreground">{message}</p>
         )}
+
+        {children}
 
         {actionLabel && onAction && (
           <button

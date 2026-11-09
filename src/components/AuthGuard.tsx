@@ -1,20 +1,10 @@
 import type { ReactNode } from 'react';
-import { isDevAuthEnabled } from '@/features/auth/dev-auth-config';
-import { DevAuthGuard } from './DevAuthGuard';
-import { LogtoAuthGuard, LogtoRuntime } from './LogtoAuthGuard';
+import { SessionAuthGuard } from '@/components/SessionAuthGuard';
 
 export function AuthRuntime({ children }: { children: ReactNode }) {
-  if (isDevAuthEnabled) {
-    return children;
-  }
-
-  return <LogtoRuntime>{children}</LogtoRuntime>;
+  return children;
 }
 
 export function AuthGuard() {
-  if (isDevAuthEnabled) {
-    return <DevAuthGuard />;
-  }
-
-  return <LogtoAuthGuard />;
+  return <SessionAuthGuard />;
 }

@@ -21,7 +21,12 @@ authListener.startListening({
       return;
     }
     listenerApi.dispatch(signedIn());
-    listenerApi.dispatch(loadProfile());
+    if (!auth.profile) {
+      listenerApi.dispatch(loadProfile());
+    }
+    if (auth.apiTokenPhase === 'ready' || auth.apiTokenPhase === 'hydrating') {
+      return;
+    }
     listenerApi.dispatch(hydrateApiToken({ force: false }));
   },
 });

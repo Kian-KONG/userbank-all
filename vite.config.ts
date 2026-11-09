@@ -27,7 +27,6 @@ export default defineConfig({
             return 'react';
           }
           if (id.includes('lucide-react')) return 'icons';
-          if (id.includes('@logto')) return 'logto';
           if (id.includes('@tanstack')) return 'query';
         },
       },

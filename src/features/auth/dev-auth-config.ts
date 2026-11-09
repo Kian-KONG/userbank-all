@@ -20,9 +20,9 @@ export function warnOnDevAuthConfig(): void {
   if (!import.meta.env.DEV) return;
 
   if (DEV_AUTH_FLAG) {
-    console.info('[dev-auth] enabled — Logto OAuth is bypassed in this dev session');
+    console.info('[dev-auth] enabled — auto-signing in with local Better Auth credentials');
     return;
   }
 
-  console.info('[dev-auth] disabled — using Logto OAuth');
+  console.info('[dev-auth] disabled — using email/password sign-in');
 }

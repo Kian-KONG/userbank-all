@@ -89,6 +89,11 @@ export const authSlice = createSlice({
       state.availableOrganizations = action.payload;
     },
     apiTokenHydrateStarted: (state) => {
+      // Keep the app mounted if a token is already live. A second hydrate
+      // (session refetch / setActive) must not flash the loading screen.
+      if (state.apiTokenPhase === 'ready' && state.apiToken) {
+        return;
+      }
       state.apiTokenPhase = 'hydrating';
     },
     apiTokenHydrateSucceeded: (
