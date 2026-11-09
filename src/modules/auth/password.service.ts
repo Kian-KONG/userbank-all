@@ -1,14 +1,8 @@
-import { isDevIssuedToken } from './dev-auth-adapter.js';
-import {
-  checkPasswordPolicy,
-  isLogtoManagementConfigured,
-  isOrganizationMember,
-  listOrganizationUsers,
-  LogtoManagementError,
-  updateUserPassword,
-  verifyUserPassword,
-  type LogtoOrgUser,
-} from './logto-management.js';
+import { fromNodeHeaders } from 'better-auth/node';
+import { hashPassword } from 'better-auth/crypto';
+import type { IncomingHttpHeaders } from 'node:http';
+import { pool } from '../../plugins/db.js';
+import { auth } from './better-auth.js';
 
 export class PasswordChangeError extends Error {
   constructor(
@@ -20,13 +14,14 @@ export class PasswordChangeError extends Error {
   }
 }
 
-const MIN_PASSWORD_LENGTH = 8;
-
-function requireManagement(): void {
-  if (!isLogtoManagementConfigured()) {
-    throw new PasswordChangeError('Password changes are not available yet.', 503);
-  }
+export interface OrgMember {
+  id: string;
+  username?: string | null;
+  primaryEmail?: string | null;
+  name?: string | null;
 }
+
+const MIN_PASSWORD_LENGTH = 8;
 
 function validateNewPassword(password: string): string {
   if (password.length < MIN_PASSWORD_LENGTH) {
@@ -35,17 +30,25 @@ function validateNewPassword(password: string): string {
   return password;
 }
 
-function rethrowManagement(error: unknown): never {
-  if (error instanceof PasswordChangeError) throw error;
-  if (error instanceof LogtoManagementError) {
-    throw new PasswordChangeError(error.message, error.status);
+function betterAuthErrorStatus(error: unknown): number {
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && status >= 400 && status < 600) {
+      return status;
+    }
   }
-  throw new PasswordChangeError('Unable to update password right now.', 502);
+  return 400;
+}
+
+function betterAuthErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim();
+  }
+  return fallback;
 }
 
 export async function changeOwnPassword(input: {
-  userId: string;
-  accessToken: string;
+  headers: IncomingHttpHeaders;
   currentPassword: string;
   newPassword: string;
 }): Promise<void> {
@@ -57,61 +60,69 @@ export async function changeOwnPassword(input: {
   if (currentPassword === newPassword) {
     throw new PasswordChangeError('New password must be different from the current password.', 400);
   }
-  if (isDevIssuedToken(input.accessToken)) {
-    throw new PasswordChangeError('Password changes are not available in local dev auth.', 501);
-  }
-  requireManagement();
 
   try {
-    const matches = await verifyUserPassword(input.userId, currentPassword);
-    if (!matches) {
-      throw new PasswordChangeError('Current password is incorrect.', 400);
-    }
-    const policy = await checkPasswordPolicy(newPassword, input.userId);
-    if (!policy.ok) {
-      throw new PasswordChangeError(policy.message, 400);
-    }
-    await updateUserPassword(input.userId, newPassword);
+    await auth.api.changePassword({
+      headers: fromNodeHeaders(input.headers),
+      body: {
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: false,
+      },
+    });
   } catch (error) {
-    rethrowManagement(error);
+    if (error instanceof PasswordChangeError) throw error;
+    throw new PasswordChangeError(
+      betterAuthErrorMessage(error, 'Unable to update password right now.'),
+      betterAuthErrorStatus(error),
+    );
   }
 }
 
-export async function listOrgMembers(orgId: string, accessToken: string): Promise<LogtoOrgUser[]> {
-  if (isDevIssuedToken(accessToken)) {
-    throw new PasswordChangeError('Organization members are not available in local dev auth.', 501);
-  }
-  requireManagement();
-  try {
-    return await listOrganizationUsers(orgId);
-  } catch (error) {
-    rethrowManagement(error);
-  }
+export async function listOrgMembers(orgId: string): Promise<OrgMember[]> {
+  const { rows } = await pool.query<{
+    id: string;
+    name: string | null;
+    email: string | null;
+  }>(
+    `SELECT u.id, u.name, u.email
+     FROM member m
+     INNER JOIN "user" u ON u.id = m."userId"
+     WHERE m."organizationId" = $1
+     ORDER BY u.email`,
+    [orgId],
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    username: null,
+    primaryEmail: row.email,
+  }));
 }
 
 export async function resetOrgMemberPassword(input: {
   orgId: string;
   targetUserId: string;
   newPassword: string;
-  accessToken: string;
 }): Promise<void> {
   const newPassword = validateNewPassword(input.newPassword);
-  if (isDevIssuedToken(input.accessToken)) {
-    throw new PasswordChangeError('Password resets are not available in local dev auth.', 501);
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM member WHERE "organizationId" = $1 AND "userId" = $2 LIMIT 1`,
+    [input.orgId, input.targetUserId],
+  );
+  if (!rows[0]) {
+    throw new PasswordChangeError('That user is not in this organization.', 404);
   }
-  requireManagement();
 
-  try {
-    const belongs = await isOrganizationMember(input.orgId, input.targetUserId);
-    if (!belongs) {
-      throw new PasswordChangeError('That user is not in this organization.', 404);
-    }
-    const policy = await checkPasswordPolicy(newPassword, input.targetUserId);
-    if (!policy.ok) {
-      throw new PasswordChangeError(policy.message, 400);
-    }
-    await updateUserPassword(input.targetUserId, newPassword);
-  } catch (error) {
-    rethrowManagement(error);
+  const passwordHash = await hashPassword(newPassword);
+  const updated = await pool.query(
+    `UPDATE account
+     SET password = $1, "updatedAt" = NOW()
+     WHERE "userId" = $2 AND "providerId" = 'credential'`,
+    [passwordHash, input.targetUserId],
+  );
+  if (!updated.rowCount) {
+    throw new PasswordChangeError('That user does not have a password login.', 404);
   }
 }

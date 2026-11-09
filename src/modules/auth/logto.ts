@@ -1,6 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import type { OrganizationAccessMode } from './organization-scope.js';
-import { AuthServiceUnavailableError, createAuthAdapter } from './logto-auth-adapter.js';
+import { resolveUserFromHeaders } from './session-user.js';
 
 export interface LogtoUser {
   sub: string;
@@ -16,29 +16,23 @@ declare module 'fastify' {
   }
 }
 
-const authAdapter = createAuthAdapter();
-const BEARER_PREFIX = 'Bearer ';
+export type AuthSessionLookup = (request: FastifyRequest) => Promise<LogtoUser | null>;
 
-function extractBearerToken(header: string | undefined): string | null {
-  if (!header?.startsWith(BEARER_PREFIX)) {
-    return null;
-  }
-  const token = header.slice(BEARER_PREFIX.length).trim();
-  return token.length > 0 ? token : null;
+let sessionLookup: AuthSessionLookup = (request) => resolveUserFromHeaders(request.headers);
+
+export function setAuthSessionLookup(lookup: AuthSessionLookup | null): void {
+  sessionLookup = lookup ?? ((request) => resolveUserFromHeaders(request.headers));
 }
 
 export async function logtoMiddleware(request: FastifyRequest, reply: FastifyReply) {
-  const token = extractBearerToken(request.headers.authorization);
-  if (!token) {
-    return reply.status(401).send({ error: 'Missing authorization token' });
-  }
-
   try {
-    request.user = await authAdapter.verifyToken(token);
-  } catch (error) {
-    if (error instanceof AuthServiceUnavailableError) {
-      return reply.status(503).send({ error: 'Authentication service unavailable' });
+    const user = await sessionLookup(request);
+    if (!user) {
+      return reply.status(401).send({ error: 'Unauthorized' });
     }
-    return reply.status(401).send({ error: 'Invalid or expired token' });
+    request.user = user;
+  } catch (error) {
+    request.log.error({ err: error }, 'Failed to resolve auth session');
+    return reply.status(401).send({ error: 'Unauthorized' });
   }
 }

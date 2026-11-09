@@ -1,33 +1,16 @@
-import { FastifyInstance } from 'fastify';
-import { signout, SignoutError } from './signout.service.js';
-
-const BEARER_PREFIX = 'Bearer ';
-
-function extractBearerToken(header: string | undefined): string | null {
-  if (!header?.startsWith(BEARER_PREFIX)) {
-    return null;
-  }
-  const token = header.slice(BEARER_PREFIX.length).trim();
-  return token.length > 0 ? token : null;
-}
+import type { FastifyInstance } from 'fastify';
+import { fromNodeHeaders } from 'better-auth/node';
+import { auth } from './better-auth.js';
 
 export async function signoutRoutes(app: FastifyInstance) {
-  // No JWT verification — logout should revoke even expired access tokens.
   app.post('/auth/signout', async (request, reply) => {
-    const token = extractBearerToken(request.headers.authorization);
-    if (!token) {
-      return reply.status(401).send({ error: 'Missing authorization token' });
-    }
-
     try {
-      await signout(token);
+      await auth.api.signOut({
+        headers: fromNodeHeaders(request.headers),
+      });
       return reply.send({ success: true });
     } catch (error) {
-      if (error instanceof SignoutError) {
-        request.log.error({ err: error }, 'Signout revocation failed');
-        return reply.status(error.statusCode).send({ error: error.message });
-      }
-      request.log.error({ err: error }, 'Unexpected signout error');
+      request.log.error({ err: error }, 'Signout failed');
       return reply.status(500).send({ error: 'Signout failed' });
     }
   });

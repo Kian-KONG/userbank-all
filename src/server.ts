@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
+import { initAuth } from './modules/auth/init-auth.js';
 import { MIGRATION_SCHEMA_VERSION } from './plugins/db/migrations.js';
 import { env } from './config/env.js';
 import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
@@ -78,6 +79,12 @@ async function main() {
     'database',
     initDB,
     `Verify DATABASE_URL (${redactConnectionUrl(env.DATABASE_URL)}) and database network reachability.`,
+  );
+
+  await runStartupCheck(
+    'auth',
+    initAuth,
+    'Verify PostgreSQL can create Better Auth tables and bootstrap the local login user.',
   );
 
   // Local disk for avatars/media. Never block boot on a missing data volume.

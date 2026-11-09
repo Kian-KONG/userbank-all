@@ -33,6 +33,8 @@ function loadSecretFromFile(key: string): void {
   'SURVEY_IMPORT_SECRET',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
+  'BETTER_AUTH_SECRET',
+  'AUTH_BOOTSTRAP_PASSWORD',
   'LOGTO_APP_SECRET',
   'LOGTO_M2M_APP_SECRET',
 ].forEach(loadSecretFromFile);
@@ -83,6 +85,14 @@ const envSchema = z.object({
 
   // Optional one-time migration aid: assigns legacy rows without group_id to a chosen org.
   LEGACY_DEFAULT_GROUP_ID: z.string().default(''),
+
+  BETTER_AUTH_SECRET: z.string().default('userbank-local-dev-secret-change-me!!'),
+  BETTER_AUTH_URL: z.string().default('http://localhost:3000'),
+  AUTH_SIGNUP_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  AUTH_BOOTSTRAP_EMAIL: z.string().default(''),
+  AUTH_BOOTSTRAP_PASSWORD: z.string().default(''),
+  AUTH_BOOTSTRAP_ORG_ID: z.string().default(''),
+  AUTH_BOOTSTRAP_USER_ID: z.string().default(''),
 
   LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_APP_ID: z.string().default(''),
@@ -183,6 +193,23 @@ if (parsed.data.DEV_AUTH_ENABLED && parsed.data.DEV_AUTH_SECRET === 'dev-only-ch
   console.warn(
     '[dev-auth] DEV_AUTH_SECRET is still the default value — fine for local use, but change it if multiple developers share a network',
   );
+}
+
+if (parsed.data.BETTER_AUTH_SECRET.length < 32) {
+  console.error('Invalid environment: BETTER_AUTH_SECRET must be at least 32 characters');
+  process.exit(1);
+}
+
+if (parsed.data.NODE_ENV === 'production' && parsed.data.BETTER_AUTH_SECRET === 'userbank-local-dev-secret-change-me!!') {
+  console.warn('[auth] BETTER_AUTH_SECRET is still the local default — set a unique secret in production');
+}
+
+if (parsed.data.DEV_AUTH_ENABLED && !parsed.data.AUTH_BOOTSTRAP_PASSWORD.trim()) {
+  parsed.data.AUTH_BOOTSTRAP_PASSWORD = 'dev-password-change-me';
+  parsed.data.AUTH_BOOTSTRAP_EMAIL = parsed.data.AUTH_BOOTSTRAP_EMAIL.trim() || parsed.data.DEV_AUTH_DEFAULT_EMAIL;
+  parsed.data.AUTH_BOOTSTRAP_ORG_ID = parsed.data.AUTH_BOOTSTRAP_ORG_ID.trim() || parsed.data.DEV_AUTH_DEFAULT_ORG_ID;
+  parsed.data.AUTH_BOOTSTRAP_USER_ID = parsed.data.AUTH_BOOTSTRAP_USER_ID.trim() || parsed.data.DEV_AUTH_DEFAULT_SUB;
+  console.warn('[auth] DEV_AUTH_ENABLED: bootstrapping local email/password user (Logto is not used)');
 }
 
 export const env = parsed.data;

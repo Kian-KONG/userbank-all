@@ -8,11 +8,6 @@ import {
   resetOrgMemberPassword,
 } from './password.service.js';
 
-function bearerToken(header: string | undefined): string {
-  if (!header?.startsWith('Bearer ')) return '';
-  return header.slice('Bearer '.length).trim();
-}
-
 function sendPasswordError(reply: { status: (code: number) => { send: (body: unknown) => unknown } }, error: unknown) {
   if (error instanceof PasswordChangeError) {
     return reply.status(error.statusCode).send({ error: error.message });
@@ -28,11 +23,9 @@ function readPassword(body: unknown, key: string): string {
 
 export async function passwordRoutes(app: FastifyInstance): Promise<void> {
   app.post('/me/password', { preHandler: [logtoMiddleware] }, async (request, reply) => {
-    const { user } = request as { user: LogtoUser };
     try {
       await changeOwnPassword({
-        userId: user.sub,
-        accessToken: bearerToken(request.headers.authorization),
+        headers: request.headers,
         currentPassword: readPassword(request.body, 'currentPassword'),
         newPassword: readPassword(request.body, 'newPassword'),
       });
@@ -51,7 +44,7 @@ export async function passwordRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(403).send({ error: 'Not allowed to manage organization passwords' });
     }
     try {
-      const users = await listOrgMembers(user.orgId, bearerToken(request.headers.authorization));
+      const users = await listOrgMembers(user.orgId);
       return reply.send({ users });
     } catch (error) {
       return sendPasswordError(reply, error);
@@ -75,7 +68,6 @@ export async function passwordRoutes(app: FastifyInstance): Promise<void> {
         orgId: user.orgId,
         targetUserId,
         newPassword: readPassword(request.body, 'newPassword'),
-        accessToken: bearerToken(request.headers.authorization),
       });
       return reply.status(204).send();
     } catch (error) {
