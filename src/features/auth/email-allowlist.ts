@@ -1,4 +1,10 @@
-export type AuthFormError = 'invalidCredentials' | 'emailDomainNotAllowed' | 'userAlreadyExists';
+export type AuthFormError =
+  | 'invalidCredentials'
+  | 'emailDomainNotAllowed'
+  | 'userAlreadyExists'
+  | 'resetEmailFailed'
+  | 'resetInvalidToken'
+  | 'resetMismatch';
 
 export function mapAuthFormError(error: { code?: string | null; message?: string | null } | null | undefined): AuthFormError {
   const code = (error?.code || '').toUpperCase();
@@ -13,6 +19,16 @@ export function mapAuthFormError(error: { code?: string | null; message?: string
   }
   if (code === 'USER_ALREADY_EXISTS' || /already exists/i.test(message)) {
     return 'userAlreadyExists';
+  }
+  if (
+    code === 'EMAIL_NOT_CONFIGURED' ||
+    /EMAIL_NOT_CONFIGURED/i.test(message) ||
+    /SMTP is not configured/i.test(message)
+  ) {
+    return 'resetEmailFailed';
+  }
+  if (code === 'INVALID_TOKEN' || /invalid token/i.test(message) || /expired/i.test(message)) {
+    return 'resetInvalidToken';
   }
   return 'invalidCredentials';
 }

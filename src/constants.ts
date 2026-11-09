@@ -48,6 +48,7 @@ export const ROUTES = {
   SETTINGS: '/settings',
   CHAT_MODEL_LAB: '/persona/chat-lab',
   USER: '/user',
+  RESET_PASSWORD: '/reset-password',
 } as const;
 
 // ==================== BRANDING ====================

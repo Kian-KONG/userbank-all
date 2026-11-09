@@ -11,6 +11,7 @@ import {
 } from '@/features/auth/model/auth-selectors';
 import { logtoObserved } from '@/features/auth/model/auth-slice';
 import { hydrateApiToken } from '@/features/auth/model/auth-thunks';
+import { ROUTES } from '@/constants';
 import {
   mapAuthFormError,
   type AuthFormError,
@@ -22,7 +23,8 @@ export function useAuthSession() {
   const view = useAppSelector(selectAuthView);
   const tokenFailReason = useAppSelector(selectApiTokenFailReason);
   const [formError, setFormError] = useState<AuthFormError | null>(null);
-  const [submittingAction, setSubmittingAction] = useState<'sign-in' | 'sign-up' | null>(null);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'sign-in' | 'sign-up' | 'reset' | null>(null);
   const autoLoginAttempted = useRef(false);
   const sessionUserId = session?.user?.id ?? null;
 
@@ -44,9 +46,15 @@ export function useAuthSession() {
     return Boolean(token);
   }, [dispatch]);
 
+  const dismissAuthNotice = useCallback(() => {
+    setFormError(null);
+    setResetEmailSent(false);
+  }, []);
+
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     setSubmittingAction('sign-in');
     setFormError(null);
+    setResetEmailSent(false);
     try {
       const result = await authClient.signIn.email({ email, password });
       if (result.error) {
@@ -64,9 +72,35 @@ export function useAuthSession() {
     }
   }, [completeSession]);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    setSubmittingAction('reset');
+    setFormError(null);
+    setResetEmailSent(false);
+    try {
+      const result = await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${window.location.origin}${ROUTES.RESET_PASSWORD}`,
+      });
+      if (result.error) {
+        setFormError(mapAuthFormError(result.error));
+        return false;
+      }
+      setResetEmailSent(true);
+      return true;
+    } catch (error) {
+      setFormError(mapAuthFormError({
+        message: error instanceof Error ? error.message : null,
+      }));
+      return false;
+    } finally {
+      setSubmittingAction(null);
+    }
+  }, []);
+
   const signUpWithPassword = useCallback(async (email: string, password: string) => {
     setSubmittingAction('sign-up');
     setFormError(null);
+    setResetEmailSent(false);
     try {
       const result = await authClient.signUp.email({
         email,
@@ -111,8 +145,11 @@ export function useAuthSession() {
   return {
     stage,
     formError,
+    resetEmailSent,
     submittingAction,
     signInWithPassword,
     signUpWithPassword,
+    requestPasswordReset,
+    dismissAuthNotice,
   };
 }

@@ -6,7 +6,16 @@ import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
 
 export function SessionAuthGuard() {
   const { t } = useTranslation();
-  const { stage, formError, submittingAction, signInWithPassword, signUpWithPassword } = useAuthSession();
+  const {
+    stage,
+    formError,
+    resetEmailSent,
+    submittingAction,
+    signInWithPassword,
+    signUpWithPassword,
+    requestPasswordReset,
+    dismissAuthNotice,
+  } = useAuthSession();
 
   if (stage === 'loading') {
     return <AuthStatusScreen message={t('auth.loading')} loading />;
@@ -27,8 +36,11 @@ export function SessionAuthGuard() {
         <SignInForm
           submittingAction={submittingAction}
           errorMessage={formError ? t(`auth.${formError}`) : null}
+          resetEmailSent={resetEmailSent}
           onSubmit={signInWithPassword}
           onSignUp={signUpWithPassword}
+          onRequestReset={requestPasswordReset}
+          onDismissNotice={dismissAuthNotice}
         />
       </AuthStatusScreen>
     );
