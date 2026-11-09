@@ -66,6 +66,10 @@ export function resolveSignupOrgId(
   return emailOrgMap[normalizeAuthEmail(email)] || fallbackOrgId;
 }
 
+export function isAllowlistedEmail(email: string, extraEmails: readonly string[]): boolean {
+  return emailMatchesAllowedDomain(email, [], extraEmails);
+}
+
 export function emailMatchesAllowedDomain(
   email: string,
   domains: string[] | null,

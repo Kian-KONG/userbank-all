@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_AUTH_EMAIL_DOMAINS,
   emailMatchesAllowedDomain,
+  isAllowlistedEmail,
   parseEmailDomainAllowlist,
   parseEmailList,
   parseEmailOrgMap,
@@ -47,6 +48,14 @@ test('emailMatchesAllowedDomain always allows listed extra emails', () => {
     emailMatchesAllowedDomain('dev@localhost', [...DEFAULT_AUTH_EMAIL_DOMAINS], ['dev@localhost']),
     true,
   );
+});
+
+test('isAllowlistedEmail ignores Bosch domains and only accepts explicit emails', () => {
+  const extras = ['diyana.syafiqah@bosch-hcgroup.com', 'kkn1sgh@bosch.com'];
+  assert.equal(isAllowlistedEmail('diyana.syafiqah@bosch-hcgroup.com', extras), true);
+  assert.equal(isAllowlistedEmail('KKN1SGH@bosch.com', extras), true);
+  assert.equal(isAllowlistedEmail('alice@bosch.com', extras), false);
+  assert.equal(isAllowlistedEmail('eve@gmail.com', extras), false);
 });
 
 test('emailMatchesAllowedDomain allows any domain when unrestricted', () => {

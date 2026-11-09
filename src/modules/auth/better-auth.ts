@@ -5,8 +5,7 @@ import { env } from '../../config/env.js';
 import { pool } from '../../plugins/db.js';
 import { addUserToSignupOrg } from './bootstrap.js';
 import {
-  emailMatchesAllowedDomain,
-  parseEmailDomainAllowlist,
+  isAllowlistedEmail,
   parseEmailList,
   parseEmailOrgMap,
 } from './email-allowlist.js';
@@ -50,12 +49,8 @@ function extraAllowedEmails(): string[] {
   ];
 }
 
-function isAllowedAuthEmail(email: string): boolean {
-  return emailMatchesAllowedDomain(
-    email,
-    parseEmailDomainAllowlist(env.AUTH_EMAIL_DOMAIN_ALLOWLIST),
-    extraAllowedEmails(),
-  );
+function isAllowlistedSignupEmail(email: string): boolean {
+  return isAllowlistedEmail(email, extraAllowedEmails());
 }
 
 function readBodyEmail(body: unknown): string {
@@ -80,10 +75,10 @@ export const auth = betterAuth({
   },
   user: {
     validateUserInfo: async ({ user }) => {
-      if (!isAllowedAuthEmail(typeof user.email === 'string' ? user.email : '')) {
+      if (!isAllowlistedSignupEmail(typeof user.email === 'string' ? user.email : '')) {
         return {
           error: 'EMAIL_DOMAIN_NOT_ALLOWED',
-          errorDescription: 'Only Bosch company emails can register.',
+          errorDescription: 'This email is not allowed to register.',
         };
       }
     },
@@ -91,12 +86,12 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       const path = ctx.path ?? '';
-      if (!path.endsWith('/sign-up/email') && !path.endsWith('/sign-in/email')) {
+      if (!path.endsWith('/sign-up/email')) {
         return;
       }
-      if (!isAllowedAuthEmail(readBodyEmail(ctx.body))) {
+      if (!isAllowlistedSignupEmail(readBodyEmail(ctx.body))) {
         throw new APIError('FORBIDDEN', {
-          message: 'Only Bosch company emails can sign in.',
+          message: 'This email is not allowed to register.',
           code: 'EMAIL_DOMAIN_NOT_ALLOWED',
         });
       }
