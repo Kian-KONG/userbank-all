@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Building2, ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/app/api';
-import { organizationBinding } from '@/features/auth/logto-config';
+import { organizationBinding } from '@/features/auth/auth-config';
 import { useOrgFeatures } from '@/features/auth/hooks/useOrgFeatures';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import {
