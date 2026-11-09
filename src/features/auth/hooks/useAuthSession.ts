@@ -23,7 +23,7 @@ export function useAuthSession() {
   const view = useAppSelector(selectAuthView);
   const tokenFailReason = useAppSelector(selectApiTokenFailReason);
   const [formError, setFormError] = useState<AuthFormError | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'sign-in' | 'sign-up' | null>(null);
   const autoLoginAttempted = useRef(false);
   const sessionUserId = session?.user?.id ?? null;
 
@@ -46,7 +46,7 @@ export function useAuthSession() {
   }, [dispatch]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
-    setSubmitting(true);
+    setSubmittingAction('sign-in');
     setFormError(null);
     try {
       if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
@@ -65,12 +65,12 @@ export function useAuthSession() {
       }));
       return false;
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   }, [completeSession]);
 
   const signUpWithPassword = useCallback(async (email: string, password: string) => {
-    setSubmitting(true);
+    setSubmittingAction('sign-up');
     setFormError(null);
     try {
       if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
@@ -93,7 +93,7 @@ export function useAuthSession() {
       }));
       return false;
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   }, [completeSession]);
 
@@ -120,7 +120,7 @@ export function useAuthSession() {
   return {
     stage,
     formError,
-    submitting,
+    submittingAction,
     signInWithPassword,
     signUpWithPassword,
   };

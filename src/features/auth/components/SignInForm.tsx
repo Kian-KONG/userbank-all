@@ -5,14 +5,15 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { isDevAuthEnabled } from '@/features/auth/dev-auth-config';
 
 interface Props {
-  submitting: boolean;
+  submittingAction: 'sign-in' | 'sign-up' | null;
   errorMessage: string | null;
   onSubmit: (email: string, password: string) => Promise<boolean>;
   onSignUp?: (email: string, password: string) => Promise<boolean>;
 }
 
-export function SignInForm({ submitting, errorMessage, onSubmit, onSignUp }: Props) {
+export function SignInForm({ submittingAction, errorMessage, onSubmit, onSignUp }: Props) {
   const { t } = useTranslation();
+  const busy = submittingAction !== null;
   const [email, setEmail] = useState(
     isDevAuthEnabled
       ? (import.meta.env.VITE_DEV_AUTH_DEFAULT_EMAIL?.trim() || 'dev@localhost')
@@ -56,19 +57,21 @@ export function SignInForm({ submitting, errorMessage, onSubmit, onSignUp }: Pro
       )}
       <button
         type="submit"
-        disabled={submitting}
+        disabled={busy}
+        aria-busy={submittingAction === 'sign-in'}
         className="mt-1 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60"
       >
-        {submitting ? t('auth.signingIn') : t('auth.signIn')}
+        {submittingAction === 'sign-in' ? t('auth.signingIn') : t('auth.signIn')}
       </button>
       {onSignUp && (
         <button
           type="button"
-          disabled={submitting}
+          disabled={busy}
+          aria-busy={submittingAction === 'sign-up'}
           onClick={() => void onSignUp(email.trim(), password)}
           className="rounded-md border border-input bg-background px-6 py-3 text-sm font-medium shadow-sm transition hover:bg-accent disabled:opacity-60"
         >
-          {submitting ? t('auth.signingUp') : t('auth.signUp')}
+          {submittingAction === 'sign-up' ? t('auth.signingUp') : t('auth.signUp')}
         </button>
       )}
     </form>
