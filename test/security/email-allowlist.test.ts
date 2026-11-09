@@ -4,6 +4,9 @@ import {
   DEFAULT_AUTH_EMAIL_DOMAINS,
   emailMatchesAllowedDomain,
   parseEmailDomainAllowlist,
+  parseEmailList,
+  parseEmailOrgMap,
+  resolveSignupOrgId,
 } from '../../src/modules/auth/email-allowlist.js';
 
 test('parseEmailDomainAllowlist defaults to Bosch company domains', () => {
@@ -48,4 +51,21 @@ test('emailMatchesAllowedDomain always allows listed extra emails', () => {
 
 test('emailMatchesAllowedDomain allows any domain when unrestricted', () => {
   assert.equal(emailMatchesAllowedDomain('anyone@example.com', null), true);
+});
+
+test('parseEmailOrgMap maps HC APAC allowlisted emails onto an org', () => {
+  const map = parseEmailOrgMap(
+    'diyana.syafiqah@bosch-hcgroup.com:fc1mfa903ayh, kkn1sgh@bosch.com:fc1mfa903ayh',
+  );
+  assert.equal(map['diyana.syafiqah@bosch-hcgroup.com'], 'fc1mfa903ayh');
+  assert.equal(map['kkn1sgh@bosch.com'], 'fc1mfa903ayh');
+  assert.equal(resolveSignupOrgId('KKN1SGH@bosch.com', map, 'default-org'), 'fc1mfa903ayh');
+  assert.equal(resolveSignupOrgId('other@bosch.com', map, 'default-org'), 'default-org');
+});
+
+test('parseEmailList keeps explicit allowlisted addresses', () => {
+  assert.deepEqual(
+    parseEmailList(' diyana.syafiqah@bosch-hcgroup.com, kkn1sgh@bosch.com '),
+    ['diyana.syafiqah@bosch-hcgroup.com', 'kkn1sgh@bosch.com'],
+  );
 });

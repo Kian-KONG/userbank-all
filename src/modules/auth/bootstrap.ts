@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import { env } from '../../config/env.js';
 import { pool } from '../../plugins/db.js';
+import {
+  normalizeAuthEmail,
+  parseEmailOrgMap,
+  resolveSignupOrgId,
+} from './email-allowlist.js';
 
 function slugify(value: string): string {
   const slug = value
@@ -63,15 +68,39 @@ export async function ensureMembership(
   );
 }
 
+export async function addUserToSignupOrg(
+  userId: string,
+  email: string,
+  role: 'owner' | 'member' = 'member',
+): Promise<void> {
+  const fallback = env.AUTH_BOOTSTRAP_ORG_ID.trim() || env.DEV_AUTH_DEFAULT_ORG_ID.trim();
+  const orgId = resolveSignupOrgId(email, parseEmailOrgMap(env.AUTH_EMAIL_ORG_MAP), fallback);
+  if (!orgId) {
+    return;
+  }
+  await ensureOrganization(orgId, orgId);
+  await ensureMembership(orgId, userId, role);
+}
+
 export async function addUserToBootstrapOrg(
   userId: string,
   role: 'owner' | 'member' = 'member',
 ): Promise<void> {
-  const orgId = env.AUTH_BOOTSTRAP_ORG_ID.trim() || env.DEV_AUTH_DEFAULT_ORG_ID.trim();
-  if (!orgId) {
-    return;
+  await addUserToSignupOrg(userId, '', role);
+}
+
+async function ensureMappedOrgMemberships(): Promise<void> {
+  const emailOrgMap = parseEmailOrgMap(env.AUTH_EMAIL_ORG_MAP);
+  for (const [email, orgId] of Object.entries(emailOrgMap)) {
+    await ensureOrganization(orgId, orgId);
+    const existing = await pool.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1 LIMIT 1`,
+      [normalizeAuthEmail(email)],
+    );
+    if (existing.rows[0]) {
+      await ensureMembership(orgId, existing.rows[0].id, 'member');
+    }
   }
-  await ensureMembership(orgId, userId, role);
 }
 
 export async function bootstrapAuth(): Promise<void> {
@@ -90,6 +119,8 @@ export async function bootstrapAuth(): Promise<void> {
   for (const orgId of orgIds) {
     await ensureOrganization(orgId, orgId);
   }
+
+  await ensureMappedOrgMemberships();
 
   const email = (env.AUTH_BOOTSTRAP_EMAIL.trim() || env.DEV_AUTH_DEFAULT_EMAIL.trim()).toLowerCase();
   const password = env.AUTH_BOOTSTRAP_PASSWORD.trim();

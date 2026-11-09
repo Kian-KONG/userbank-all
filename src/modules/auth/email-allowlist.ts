@@ -27,6 +27,45 @@ export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+export function parseEmailList(raw: string | undefined): string[] {
+  if (!raw?.trim()) {
+    return [];
+  }
+  return raw
+    .split(',')
+    .map((email) => normalizeAuthEmail(email))
+    .filter((email) => email.includes('@'));
+}
+
+/** `alice@bosch.com:org-id,bob@bosch.com:other-org` */
+export function parseEmailOrgMap(raw: string | undefined): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (!raw?.trim()) {
+    return map;
+  }
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    const colon = trimmed.lastIndexOf(':');
+    if (colon <= 0) {
+      continue;
+    }
+    const email = normalizeAuthEmail(trimmed.slice(0, colon));
+    const orgId = trimmed.slice(colon + 1).trim();
+    if (email.includes('@') && orgId) {
+      map[email] = orgId;
+    }
+  }
+  return map;
+}
+
+export function resolveSignupOrgId(
+  email: string,
+  emailOrgMap: Record<string, string>,
+  fallbackOrgId: string,
+): string {
+  return emailOrgMap[normalizeAuthEmail(email)] || fallbackOrgId;
+}
+
 export function emailMatchesAllowedDomain(
   email: string,
   domains: string[] | null,

@@ -3,10 +3,12 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { organization } from 'better-auth/plugins';
 import { env } from '../../config/env.js';
 import { pool } from '../../plugins/db.js';
-import { addUserToBootstrapOrg } from './bootstrap.js';
+import { addUserToSignupOrg } from './bootstrap.js';
 import {
   emailMatchesAllowedDomain,
   parseEmailDomainAllowlist,
+  parseEmailList,
+  parseEmailOrgMap,
 } from './email-allowlist.js';
 
 function resolveTrustedOrigins(): string[] {
@@ -39,11 +41,20 @@ function resolveTrustedOrigins(): string[] {
   return [...origins];
 }
 
+function extraAllowedEmails(): string[] {
+  return [
+    env.AUTH_BOOTSTRAP_EMAIL,
+    env.DEV_AUTH_DEFAULT_EMAIL,
+    ...parseEmailList(env.AUTH_EMAIL_ALLOWLIST),
+    ...Object.keys(parseEmailOrgMap(env.AUTH_EMAIL_ORG_MAP)),
+  ];
+}
+
 function isAllowedAuthEmail(email: string): boolean {
   return emailMatchesAllowedDomain(
     email,
     parseEmailDomainAllowlist(env.AUTH_EMAIL_DOMAIN_ALLOWLIST),
-    [env.AUTH_BOOTSTRAP_EMAIL, env.DEV_AUTH_DEFAULT_EMAIL],
+    extraAllowedEmails(),
   );
 }
 
@@ -96,10 +107,10 @@ export const auth = betterAuth({
       create: {
         after: async (user) => {
           try {
-            await addUserToBootstrapOrg(user.id, 'member');
+            await addUserToSignupOrg(user.id, typeof user.email === 'string' ? user.email : '', 'member');
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            console.error(`[auth] failed to add user=${user.id} to bootstrap org: ${message}`);
+            console.error(`[auth] failed to add user=${user.id} to org: ${message}`);
           }
         },
       },
