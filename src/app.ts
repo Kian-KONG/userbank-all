@@ -6,10 +6,9 @@ import { env } from './config/env.js';
 import { chatRoutes } from './modules/chat/chat.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { personaRoutes } from './modules/persona/persona.routes.js';
-import { personaNewsRoutes } from './modules/persona/persona-news.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
 import { avatarRoutes } from './modules/avatar/avatar.routes.js';
-import { devAuthRoutes } from './modules/auth/dev-auth.routes.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
 import { meRoutes } from './modules/auth/me.routes.js';
 import { passwordRoutes } from './modules/auth/password.routes.js';
 import { signoutRoutes } from './modules/auth/signout.routes.js';
@@ -34,7 +33,7 @@ export async function buildApp() {
   await app.register(cors, {
     origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
     credentials: true,
   });
 
@@ -52,15 +51,14 @@ export async function buildApp() {
     timeWindow: '1 minute',
   });
 
-  await app.register(devAuthRoutes);
   await app.register(signoutRoutes);
+  await app.register(authRoutes);
   await app.register(meRoutes);
   await app.register(passwordRoutes);
   await app.register(chatRoutes);
   await app.register(healthRoutes);
   await app.register(contactRoutes);
   await app.register(personaRoutes);
-  await app.register(personaNewsRoutes);
   await app.register(productRoutes);
 
   await app.register(avatarRoutes);

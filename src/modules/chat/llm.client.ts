@@ -34,16 +34,18 @@ export async function completeJson(
   const {
     prefix,
     model = env.LLM_MODEL,
+    apiUrl = env.LLM_API_URL,
+    apiKey = env.LLM_API_KEY,
     temperature = 0.1,
     maxTokens = 2000,
     timeout = 120_000,
   } = options;
 
-  const response = await fetch(env.LLM_API_URL, {
+  const response = await fetch(apiUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${env.LLM_API_KEY}`,
+      'Authorization': `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
       model,

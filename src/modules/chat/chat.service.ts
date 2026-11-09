@@ -7,6 +7,9 @@ import { getPersonaDocumentsContent } from '../persona/persona-document.service.
 import { getReplyStyle } from './reply-styles.service.js';
 import { isRagServiceConfigured, ragQueryTable, ragRetrieve, type RagChunk, type RagRetrieveResult } from '../rag/rag.client.js';
 import { formatSurveyTable } from './context-builder.js';
+import { gatherToolContext, webSearchToolsForChat } from '../agent/register.js';
+import { shouldOfferWebSearch, webSearchIntent } from '../agent/web-search-intent.js';
+import type { ToolEvent } from '../agent/types.js';
 import type { ChatMessage, LLMStreamResult, TextContent } from './types.js';
 import {
   attachEvidenceToCitations,
@@ -51,6 +54,7 @@ export interface ChatOptions {
   model?: string;
   llmApiUrl?: string;
   llmApiKey?: string;
+  onToolEvent?: (event: ToolEvent) => void;
 }
 
 function extractQuestion(messages: ChatMessage[]): string {
@@ -103,6 +107,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     llmApiUrl,
     llmApiKey,
     temperature,
+    onToolEvent,
   } = options;
   const question = extractQuestion(newMessages);
 
@@ -157,10 +162,13 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
             score: c.score,
           }));
           const surveyHits = result.chunks.filter(isSurveyChunk);
-          if (surveyHits.length > 0) {
+          const genericHits = result.chunks.filter(isGenericTableChunk);
+          const tableHits = surveyHits.length > 0 ? surveyHits : genericHits;
+          const tableKind = surveyHits.length > 0 ? 'survey' : 'generic';
+          if (tableHits.length > 0) {
             try {
-              const questions = uniqueQuestions(surveyHits);
-              const documentIds = uniqueDocumentIds(surveyHits);
+              const questions = uniqueQuestions(tableHits);
+              const documentIds = uniqueDocumentIds(tableHits);
               const table = await ragQueryTable({
                 groupId,
                 query: plan.query,
@@ -169,11 +177,11 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
               });
               hasSurveyTable = table.rowCount > 0
                 || (table.columns.length > 0 && table.rows.length > 0);
-              surveyTable = formatSurveyTable(table);
+              surveyTable = formatSurveyTable(table, tableKind);
               if (table.sql) {
                 citations.push({
-                  id: documentIds[0] || 'survey-table',
-                  title: 'Survey table',
+                  id: documentIds[0] || `${tableKind}-table`,
+                  title: tableKind === 'generic' ? 'Spreadsheet table' : 'Survey table',
                   snippet: table.sql.slice(0, 200),
                 });
               }
@@ -201,6 +209,37 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     citations = attachEvidenceToCitations(citations, evidence);
   }
 
+  // 2b. Web search after RAG/survey — never replaces survey SQL.
+  let toolNotes = '';
+  const webTools = webSearchToolsForChat();
+  const knowledgeMissed = evidence !== 'grounded' && evidence !== 'low_evidence';
+  const searchIntent = webSearchIntent(question);
+  if (
+    env.AGENT_TOOLS_ENABLED
+    && webTools.length > 0
+    && shouldOfferWebSearch({ intent: searchIntent, knowledgeMissed })
+  ) {
+    try {
+      const gathered = await gatherToolContext({
+        question,
+        groupId,
+        onEvent: onToolEvent,
+        model,
+        apiUrl: llmApiUrl,
+        apiKey: llmApiKey,
+        tools: webTools,
+        knowledgeMissed,
+        webSearchIntent: searchIntent,
+      });
+      toolNotes = gathered.notes;
+      if (gathered.citations.length > 0) {
+        citations = [...citations, ...gathered.citations];
+      }
+    } catch (err) {
+      console.warn('Agent tools failed; continuing without web search:', err);
+    }
+  }
+
   // 3. Build structured context (recent memories + optional RAG)
   const ctx = await buildStructuredContext({
     conversationId,
@@ -226,9 +265,12 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     ? `You are ${personaName}. Other participants may have already responded to the latest user message. Reply only as yourself, in character. Do not speak for others.\n\n`
     : '';
   const grounding = evidence ? `${knowledgePromptForEvidence(evidence)}\n\n` : '';
-  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, <persona_knowledge>, and <conversation_history> as needed. Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, or <persona_knowledge>; do not invent numbers.\n\n${ctx.formatted}`;
+  let systemContent = `${identityPrefix}${stylePrompt}\n\n${grounding}The following context is organized with XML tags for efficient navigation. Use <anchors> to locate relevant sections. Cross-reference between <long_term_memory>, <knowledge_base>, <survey_table>, <persona_knowledge>, <tool_results>, and <conversation_history> as needed. Every number, percentage, price, date, sample size, or statistic must appear verbatim in <knowledge_base>, <survey_table>, <persona_knowledge>, or <tool_results>; do not invent numbers.\n\n${ctx.formatted}`;
   if (personaDocsContent) {
     systemContent += `\n\n<persona_knowledge>\n${personaDocsContent}\n</persona_knowledge>`;
+  }
+  if (toolNotes) {
+    systemContent += `\n\n<tool_results source="web_search">\nThese are web search results. They are a valid source. Use them when answering public facts, say the information comes from web search, and cite URLs.\n${toolNotes}\n</tool_results>`;
   }
 
   const contextMessages: ChatMessage[] = [
@@ -310,12 +352,19 @@ function wrapStreamWithMemory(
 
 function isSurveyChunk(chunk: RagChunk): boolean {
   const meta = chunk.metadata ?? {};
+  if (meta.table_kind === 'generic') return false;
   if (meta.chunk_type === 'excel_catalog' || meta.sheet_kind === 'crosstab') return true;
   const text = chunk.text.trim();
   return text.startsWith('Survey catalog |') || meta.chunk_type === 'excel_crosstab';
 }
 
-export { isSurveyChunk };
+function isGenericTableChunk(chunk: RagChunk): boolean {
+  const meta = chunk.metadata ?? {};
+  if (meta.table_kind === 'generic' || meta.chunk_type === 'excel_schema') return true;
+  return chunk.text.trim().startsWith('Table catalog |');
+}
+
+export { isSurveyChunk, isGenericTableChunk };
 
 function uniqueQuestions(chunks: RagChunk[]): string[] {
   const seen = new Set<string>();

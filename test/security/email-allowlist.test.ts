@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_AUTH_EMAIL_DOMAINS,
+  emailMatchesAllowedDomain,
+  parseEmailDomainAllowlist,
+} from '../../src/modules/auth/email-allowlist.js';
+
+test('parseEmailDomainAllowlist defaults to Bosch company domains', () => {
+  assert.deepEqual(parseEmailDomainAllowlist(undefined), [...DEFAULT_AUTH_EMAIL_DOMAINS]);
+});
+
+test('parseEmailDomainAllowlist treats * and blank as unrestricted', () => {
+  assert.equal(parseEmailDomainAllowlist('*'), null);
+  assert.equal(parseEmailDomainAllowlist(''), null);
+  assert.equal(parseEmailDomainAllowlist('  '), null);
+});
+
+test('parseEmailDomainAllowlist strips @ prefixes and splits on commas', () => {
+  assert.deepEqual(
+    parseEmailDomainAllowlist(' @bosch.com, CN.bosch.com ,bosch-hcgroup.com '),
+    ['bosch.com', 'cn.bosch.com', 'bosch-hcgroup.com'],
+  );
+});
+
+test('emailMatchesAllowedDomain accepts Bosch suffixes and rejects lookalikes', () => {
+  const domains = [...DEFAULT_AUTH_EMAIL_DOMAINS];
+  assert.equal(emailMatchesAllowedDomain('alice@bosch.com', domains), true);
+  assert.equal(emailMatchesAllowedDomain('Alice@CN.Bosch.COM', domains), true);
+  assert.equal(emailMatchesAllowedDomain('bob@bosch-hcgroup.com', domains), true);
+  assert.equal(emailMatchesAllowedDomain('eve@example.com', domains), false);
+  assert.equal(emailMatchesAllowedDomain('eve@notbosch.com', domains), false);
+  assert.equal(emailMatchesAllowedDomain('eve@foo.bosch.com', domains), false);
+  assert.equal(emailMatchesAllowedDomain('not-an-email', domains), false);
+});
+
+test('emailMatchesAllowedDomain does not treat @cn.bosch.com as @bosch.com', () => {
+  assert.equal(emailMatchesAllowedDomain('alice@cn.bosch.com', ['bosch.com']), false);
+  assert.equal(emailMatchesAllowedDomain('alice@cn.bosch.com', ['cn.bosch.com']), true);
+});
+
+test('emailMatchesAllowedDomain always allows listed extra emails', () => {
+  assert.equal(
+    emailMatchesAllowedDomain('dev@localhost', [...DEFAULT_AUTH_EMAIL_DOMAINS], ['dev@localhost']),
+    true,
+  );
+});
+
+test('emailMatchesAllowedDomain allows any domain when unrestricted', () => {
+  assert.equal(emailMatchesAllowedDomain('anyone@example.com', null), true);
+});

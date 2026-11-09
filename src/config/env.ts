@@ -27,13 +27,14 @@ function loadSecretFromFile(key: string): void {
   'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
   'TAVILY_API_KEY',
-  'NEWS_REFRESH_SECRET',
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
   'RAG_INTERNAL_SECRET',
   'SURVEY_IMPORT_SECRET',
   'DEV_AUTH_SECRET',
   'SMTP_PASSWORD',
+  'BETTER_AUTH_SECRET',
+  'AUTH_BOOTSTRAP_PASSWORD',
   'LOGTO_APP_SECRET',
   'LOGTO_M2M_APP_SECRET',
 ].forEach(loadSecretFromFile);
@@ -85,6 +86,15 @@ const envSchema = z.object({
   // Optional one-time migration aid: assigns legacy rows without group_id to a chosen org.
   LEGACY_DEFAULT_GROUP_ID: z.string().default(''),
 
+  BETTER_AUTH_SECRET: z.string().default('userbank-local-dev-secret-change-me!!'),
+  BETTER_AUTH_URL: z.string().default('http://localhost:3000'),
+  AUTH_SIGNUP_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  AUTH_EMAIL_DOMAIN_ALLOWLIST: z.string().default('bosch.com,cn.bosch.com,bosch-hcgroup.com'),
+  AUTH_BOOTSTRAP_EMAIL: z.string().default(''),
+  AUTH_BOOTSTRAP_PASSWORD: z.string().default(''),
+  AUTH_BOOTSTRAP_ORG_ID: z.string().default(''),
+  AUTH_BOOTSTRAP_USER_ID: z.string().default(''),
+
   LOGTO_ENDPOINT: z.string().default('http://localhost:3001'),
   LOGTO_APP_ID: z.string().default(''),
   LOGTO_APP_SECRET: z.string().default(''),
@@ -125,14 +135,22 @@ const envSchema = z.object({
   // Deprecated alias for LOGTO_CHAT_MODEL_TEST_ORG_IDS.
   LOGTO_CHAT_MODEL_SWITCH_ORG_IDS: z.string().default(''),
 
+  /** When true, chat may call web_search after RAG/survey retrieve. Default on. */
+  AGENT_TOOLS_ENABLED: z.string().default('true').transform((v) => v === 'true' || v === '1' || v === 'yes'),
+  AGENT_MAX_TOOL_ITERS: z.coerce.number().int().min(1).max(8).default(3),
+  AGENT_MAX_WEB_SEARCHES: z.coerce.number().int().min(1).max(8).default(2),
   EXA_API_KEY: z.string().default(''),
   EXA_API_URL: z.string().default('https://api.exa.ai/search'),
+  /** @deprecated Use SEARCH_HTTPS_PROXY. */
+  EXA_HTTPS_PROXY: z.string().default(''),
   TAVILY_API_KEY: z.string().default(''),
   TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
-  NEWS_MONTHLY_PROVIDER_LIMIT: z.coerce.number().default(1000),
-  NEWS_PROVIDER_SOFT_LIMIT: z.coerce.number().default(950),
-  NEWS_DAILY_LIMIT: z.coerce.number().default(3),
-  NEWS_REFRESH_SECRET: z.string().default(''),
+  /** HK CONNECT proxy for Tavily + Exa. */
+  SEARCH_HTTPS_PROXY: z.string().default('http://10.66.0.1:3128'),
+  /** Unused by chat; HK SearXNG (Bing) may still be running. */
+  SEARXNG_URL: z.string().default('http://10.66.0.1:8888'),
+  /** HK DuckDuckGo HTML sidecar — last-resort chat web_search. */
+  DDG_HTML_URL: z.string().default('http://10.66.0.1:8889'),
 
   OSS_REGION: z.string().optional(),
   OSS_BUCKET: z.string().optional(),
@@ -176,6 +194,23 @@ if (parsed.data.DEV_AUTH_ENABLED && parsed.data.DEV_AUTH_SECRET === 'dev-only-ch
   console.warn(
     '[dev-auth] DEV_AUTH_SECRET is still the default value — fine for local use, but change it if multiple developers share a network',
   );
+}
+
+if (parsed.data.BETTER_AUTH_SECRET.length < 32) {
+  console.error('Invalid environment: BETTER_AUTH_SECRET must be at least 32 characters');
+  process.exit(1);
+}
+
+if (parsed.data.NODE_ENV === 'production' && parsed.data.BETTER_AUTH_SECRET === 'userbank-local-dev-secret-change-me!!') {
+  console.warn('[auth] BETTER_AUTH_SECRET is still the local default — set a unique secret in production');
+}
+
+if (parsed.data.DEV_AUTH_ENABLED && !parsed.data.AUTH_BOOTSTRAP_PASSWORD.trim()) {
+  parsed.data.AUTH_BOOTSTRAP_PASSWORD = 'dev-password-change-me';
+  parsed.data.AUTH_BOOTSTRAP_EMAIL = parsed.data.AUTH_BOOTSTRAP_EMAIL.trim() || parsed.data.DEV_AUTH_DEFAULT_EMAIL;
+  parsed.data.AUTH_BOOTSTRAP_ORG_ID = parsed.data.AUTH_BOOTSTRAP_ORG_ID.trim() || parsed.data.DEV_AUTH_DEFAULT_ORG_ID;
+  parsed.data.AUTH_BOOTSTRAP_USER_ID = parsed.data.AUTH_BOOTSTRAP_USER_ID.trim() || parsed.data.DEV_AUTH_DEFAULT_SUB;
+  console.warn('[auth] DEV_AUTH_ENABLED: bootstrapping local email/password user (Logto is not used)');
 }
 
 export const env = parsed.data;

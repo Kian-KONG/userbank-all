@@ -84,15 +84,25 @@ describe('knowledgePromptForEvidence', () => {
     assert.match(prompt, /say you do not know/i);
     assert.match(prompt, /Do not invent/);
     assert.match(prompt, /persona_knowledge/);
+    assert.match(prompt, /tool_results/);
     assert.match(prompt, /verbatim/);
     assert.match(prompt, /percentage|price|date|sample size/i);
     assert.equal(prompt.includes(KNOWLEDGE_GROUNDING_PROMPT), true);
   });
 
-  it('abstain extra withholds facts when persona_knowledge is empty', () => {
+  it('treats tool_results as a valid web-search source', () => {
+    const prompt = knowledgePromptForEvidence('abstain');
+    assert.match(prompt, /valid source/i);
+    assert.match(prompt, /web search/i);
+    assert.match(prompt, /tool_results/);
+  });
+
+  it('abstain extra withholds document facts and allows web tool_results', () => {
     const prompt = knowledgePromptForEvidence('abstain');
     assert.match(prompt, /no knowledge_base hits/i);
-    assert.match(prompt, /persona_knowledge.*> is also empty/i);
+    assert.match(prompt, /tool_results/);
+    assert.match(prompt, /valid source/i);
+    assert.match(prompt, /do not state document or survey facts/i);
   });
 });
 

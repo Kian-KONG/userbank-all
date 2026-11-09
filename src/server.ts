@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { initDB, closeDB } from './plugins/db.js';
+import { initAuth } from './modules/auth/init-auth.js';
 import { MIGRATION_SCHEMA_VERSION } from './plugins/db/migrations.js';
 import { env } from './config/env.js';
 import { checkKnowledgeStorage } from './modules/knowledge/indexer/oss-storage.js';
@@ -8,6 +9,7 @@ import { isRagServiceConfigured } from './modules/rag/rag.client.js';
 // Load skills at startup to register them
 import './modules/skills/persona-distiller.js';
 import './modules/skills/memory-extractor.js';
+import './modules/agent/register.js';
 
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -30,6 +32,14 @@ function logStartupBanner(): void {
   console.info(`[startup] database=${redactConnectionUrl(env.DATABASE_URL)}`);
   console.info(`[startup] rag_service=${isRagServiceConfigured() ? env.RAG_SERVICE_URL : '(disabled)'}`);
   console.info(`[startup] knowledge_upload=${env.KNOWLEDGE_UPLOAD_ENABLED ? 'enabled' : 'disabled'}`);
+  console.info(`[startup] agent_tools=${env.AGENT_TOOLS_ENABLED ? 'enabled' : 'disabled'}`);
+  console.info(
+    `[startup] web_search=${[
+      env.TAVILY_API_KEY.trim() ? 'tavily' : null,
+      env.EXA_API_KEY.trim() ? 'exa' : null,
+      env.DDG_HTML_URL.trim() ? 'ddg' : null,
+    ].filter(Boolean).join('>') || '(unset)'} proxy=${(env.SEARCH_HTTPS_PROXY || env.EXA_HTTPS_PROXY).trim() || 'direct'}`,
+  );
 }
 
 async function runStartupCheck(name: string, fn: () => Promise<void>, hint: string): Promise<void> {
@@ -69,6 +79,12 @@ async function main() {
     'database',
     initDB,
     `Verify DATABASE_URL (${redactConnectionUrl(env.DATABASE_URL)}) and database network reachability.`,
+  );
+
+  await runStartupCheck(
+    'auth',
+    initAuth,
+    'Verify PostgreSQL can create Better Auth tables and bootstrap the local login user.',
   );
 
   // Local disk for avatars/media. Never block boot on a missing data volume.

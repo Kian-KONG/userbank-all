@@ -64,10 +64,12 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
       CORS_ORIGIN: "*"
-      LOGTO_ENDPOINT: http://logto:3001
-      LOGTO_MANAGEMENT_ENDPOINT: ${LOGTO_MANAGEMENT_ENDPOINT:-http://logto:3001}
-      LOGTO_ISSUER: http://localhost:8080/logto/oidc
-      LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-userbank-local-dev-secret-change-me!!}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:8080}
+      AUTH_BOOTSTRAP_EMAIL: ${AUTH_BOOTSTRAP_EMAIL:-dev@localhost}
+      AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-dev-password-change-me}
+      AUTH_BOOTSTRAP_ORG_ID: ${AUTH_BOOTSTRAP_ORG_ID:-local-dev-eb}
+      AUTH_BOOTSTRAP_USER_ID: ${AUTH_BOOTSTRAP_USER_ID:-dev-local-user}
       KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
       RAG_SERVICE_URL: ${RAG_SERVICE_URL:-http://rag:8760}
       SURVEY_IMPORT_SECRET: ${SURVEY_IMPORT_SECRET:-}
@@ -76,8 +78,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      logto:
-        condition: service_started
     networks:
       default:
         aliases:
@@ -126,11 +126,6 @@ services:
       context: ../userbank-web
       args:
         - VITE_API_BASE_URL=/api
-        - VITE_LOGTO_ENDPOINT=/logto
-        - VITE_LOGTO_APP_ID=${LOGTO_APP_ID:-logto-app-id}
-        - VITE_LOGTO_REDIRECT=http://localhost:8080/callback
-        - VITE_LOGTO_POST_LOGOUT_REDIRECT=http://localhost:8080
-        - VITE_LOGTO_RESOURCE=${LOGTO_AUDIENCE:-}
         - BASE_REGISTRY=${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}
         - HTTP_PROXY=${HTTP_PROXY:-}
         - HTTPS_PROXY=${HTTPS_PROXY:-}

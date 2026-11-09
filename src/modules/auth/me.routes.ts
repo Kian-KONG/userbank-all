@@ -3,6 +3,7 @@ import { logtoMiddleware } from './logto.js';
 import type { LogtoUser } from './logto.js';
 import { env } from '../../config/env.js';
 import { CHAT_MODELS } from '../../config/chat-models.js';
+import { pool } from '../../plugins/db.js';
 import {
   canWriteKnowledge,
   isKnowledgeWriter,
@@ -12,12 +13,6 @@ import {
   resolveOrgProfileForOrg,
   resolveOrgProfileForOrgAsync,
 } from '../../plugins/db/seed-manifest.js';
-import {
-  getOrganization,
-  isLogtoManagementConfigured,
-  listUserOrganizations,
-  type LogtoOrganization,
-} from './logto-management.js';
 import { pickOrgDisplayName } from './org-display-name.js';
 
 export async function meRoutes(app: FastifyInstance) {
@@ -41,13 +36,10 @@ export async function meRoutes(app: FastifyInstance) {
     // route access separately from upload controls.
     const canAccessKnowledgeLibrary = true;
 
-    let orgName = pickOrgDisplayName({
+    const orgName = pickOrgDisplayName({
       seedLabel: profile.label,
-      logtoName: null,
+      logtoName: await loadOrganizationName(user.orgId),
     });
-    if (!orgName) {
-      orgName = await loadLogtoOrganizationName(user.orgId, request.log);
-    }
 
     return reply.send({
       orgId: user.orgId,
@@ -76,49 +68,35 @@ export async function meRoutes(app: FastifyInstance) {
   app.get('/me/organizations', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
     const manifest = await loadSeedManifest();
-    const logtoOrgs = await loadLogtoOrganizations(user.sub, request.log);
+    const orgs = await listUserOrganizations(user.sub);
     return reply.send({
-      organizations: decorateOrganizationNames(logtoOrgs, manifest),
+      organizations: orgs.map((org) => ({
+        id: org.id,
+        name: pickOrgDisplayName({
+          seedLabel: resolveOrgProfileForOrg(org.id, manifest).label,
+          logtoName: org.name,
+        }),
+      })),
     });
   });
 }
 
-async function loadLogtoOrganizations(
-  userId: string,
-  log: { warn: (payload: unknown, msg: string) => void },
-): Promise<LogtoOrganization[]> {
-  if (!isLogtoManagementConfigured()) return [];
-  try {
-    return await listUserOrganizations(userId);
-  } catch (error) {
-    log.warn({ err: error }, 'failed to load Logto organization names');
-    return [];
-  }
+async function listUserOrganizations(userId: string): Promise<Array<{ id: string; name: string | null }>> {
+  const { rows } = await pool.query<{ id: string; name: string | null }>(
+    `SELECT o.id, o.name
+     FROM member m
+     INNER JOIN organization o ON o.id = m."organizationId"
+     WHERE m."userId" = $1
+     ORDER BY o.name`,
+    [userId],
+  );
+  return rows;
 }
 
-async function loadLogtoOrganizationName(
-  orgId: string,
-  log: { warn: (payload: unknown, msg: string) => void },
-): Promise<string | null> {
-  if (!isLogtoManagementConfigured()) return null;
-  try {
-    const org = await getOrganization(orgId);
-    return org?.name?.trim() || null;
-  } catch (error) {
-    log.warn({ err: error, orgId }, 'failed to load Logto organization name');
-    return null;
-  }
-}
-
-function decorateOrganizationNames(
-  logtoOrgs: LogtoOrganization[],
-  manifest: Awaited<ReturnType<typeof loadSeedManifest>>,
-): Array<{ id: string; name: string | null }> {
-  return logtoOrgs.map((org) => ({
-    id: org.id,
-    name: pickOrgDisplayName({
-      seedLabel: resolveOrgProfileForOrg(org.id, manifest).label,
-      logtoName: org.name,
-    }),
-  }));
+async function loadOrganizationName(orgId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ name: string | null }>(
+    `SELECT name FROM organization WHERE id = $1 LIMIT 1`,
+    [orgId],
+  );
+  return rows[0]?.name ?? null;
 }

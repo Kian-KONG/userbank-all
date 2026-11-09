@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   hasExplicitOrgPackMapping,
@@ -41,6 +42,23 @@ test('resolveSeedPackForOrg uses manifest mapping', () => {
     orgPacks: { 'rko7oeoqnt36': 'bu-consumer' },
   });
   assert.equal(pack, 'bu-consumer');
+});
+
+test('BMC UXR-CN org maps to bmc-uxr-cn Lei Jun B2B seed', () => {
+  process.env.LOGTO_SEED_ORG_PACKS = '';
+  const manifest = JSON.parse(
+    readFileSync(join(process.cwd(), 'seed', 'manifest.json'), 'utf8'),
+  ) as { orgPacks?: Record<string, string>; orgProfiles?: Record<string, { pack?: string; label?: string }> };
+  assert.equal(resolveSeedPackForOrg('irik0fgyz836', manifest), 'bmc-uxr-cn');
+  assert.equal(manifest.orgProfiles?.irik0fgyz836?.label, 'BMC UXR-CN');
+  const seed = JSON.parse(
+    readFileSync(join(process.cwd(), 'seed', 'packs', 'bmc-uxr-cn', 'seed-personas.json'), 'utf8'),
+  ) as { personas: Array<{ id: string; name: string; avatar?: string; traits: { segment?: string } }> };
+  assert.equal(seed.personas.length, 1);
+  assert.equal(seed.personas[0]?.id, 'seed-b2b-lei-jun');
+  assert.equal(seed.personas[0]?.name, '雷军');
+  assert.equal(seed.personas[0]?.traits.segment, 'B2B');
+  assert.equal(seed.personas[0]?.avatar, '/api/persona-avatars/seed/bmc-uxr-cn/Lei%20Jun.jpg');
 });
 
 test('resolveSeedPackForOrg prefers env override over manifest', () => {
