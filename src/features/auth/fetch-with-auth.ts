@@ -1,14 +1,28 @@
-import { store } from '@/app/store';
-import { logout } from '@/features/auth/model/auth-thunks';
+type AuthStore = {
+  getState: () => {
+    auth: {
+      sessionPhase: string;
+      logtoPhase: string;
+      apiToken: string | null;
+    };
+  };
+  dispatch: (action: unknown) => unknown;
+};
 
 const SESSION_TOKEN = 'cookie';
 
+let authStore: AuthStore | null = null;
+
+export function attachAuthStore(store: AuthStore): void {
+  authStore = store;
+}
+
 export async function getValidAuthToken(): Promise<string | null> {
-  return store.getState().auth.apiToken;
+  return authStore?.getState().auth.apiToken ?? null;
 }
 
 export async function forceRefreshAuthToken(): Promise<string | null> {
-  return store.getState().auth.apiToken;
+  return authStore?.getState().auth.apiToken ?? null;
 }
 
 export async function getAuthHeaderRecord(
@@ -29,8 +43,15 @@ export async function fetchWithAuth(
   });
 
   if (response.status === 401) {
-    const auth = store.getState().auth;
-    if (auth.sessionPhase !== 'signing-out' && (auth.logtoPhase === 'authenticated' || auth.apiToken === SESSION_TOKEN)) {
+    const store = authStore;
+    const auth = store?.getState().auth;
+    if (
+      store
+      && auth
+      && auth.sessionPhase !== 'signing-out'
+      && (auth.logtoPhase === 'authenticated' || auth.apiToken === SESSION_TOKEN)
+    ) {
+      const { logout } = await import('@/features/auth/model/auth-thunks');
       void store.dispatch(logout());
     }
   }

@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { api } from '@/app/api';
+import { attachAuthStore } from '@/features/auth/fetch-with-auth';
 import { authListener } from '@/features/auth/model/auth-listeners';
 import { authReducer } from '@/features/auth/model/auth-slice';
 import { chatListener } from '@/features/chat/model/chat-listeners';
@@ -32,6 +33,7 @@ export const store = configureStore({
       .prepend(sidebarListener.middleware),
 });
 
+attachAuthStore(store);
 startThemeSystemSync(store.dispatch);
 
 export type RootState = ReturnType<typeof store.getState>;
