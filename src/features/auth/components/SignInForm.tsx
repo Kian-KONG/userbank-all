@@ -51,7 +51,6 @@ export function SignInForm({ submittingAction, errorMessage, onSubmit, onSignUp 
           required
         />
       </label>
-      <p className="text-xs text-muted-foreground">{t('auth.emailHint')}</p>
       {errorMessage && (
         <p className="text-sm text-destructive">{errorMessage}</p>
       )}

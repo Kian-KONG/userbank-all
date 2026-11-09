@@ -12,7 +12,6 @@ import {
 import { logtoObserved } from '@/features/auth/model/auth-slice';
 import { hydrateApiToken } from '@/features/auth/model/auth-thunks';
 import {
-  isAllowedAuthEmail,
   mapAuthFormError,
   type AuthFormError,
 } from '@/features/auth/email-allowlist';
@@ -49,10 +48,6 @@ export function useAuthSession() {
     setSubmittingAction('sign-in');
     setFormError(null);
     try {
-      if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
-        setFormError('emailDomainNotAllowed');
-        return false;
-      }
       const result = await authClient.signIn.email({ email, password });
       if (result.error) {
         setFormError(mapAuthFormError(result.error));
@@ -73,10 +68,6 @@ export function useAuthSession() {
     setSubmittingAction('sign-up');
     setFormError(null);
     try {
-      if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
-        setFormError('emailDomainNotAllowed');
-        return false;
-      }
       const result = await authClient.signUp.email({
         email,
         password,
