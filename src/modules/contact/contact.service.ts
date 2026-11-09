@@ -1,5 +1,5 @@
 import { env } from '../../config/env.js';
-import { getMailTransporter, isMailConfigured } from '../../plugins/mail.js';
+import { getMailFrom, getMailTransporter, isMailConfigured } from '../../plugins/mail.js';
 import { MAX_TRANSCRIPT_CHARS } from './contact.constants.js';
 
 interface ContactSender {
@@ -40,7 +40,7 @@ async function sendContactEmail(params: {
 
   const transporter = getMailTransporter();
   await transporter.sendMail({
-    from: env.CONTACT_FROM_EMAIL,
+    from: getMailFrom(),
     to: params.to,
     replyTo: params.replyTo,
     subject: params.subject,

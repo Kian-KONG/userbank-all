@@ -9,6 +9,7 @@ import {
   parseEmailList,
   parseEmailOrgMap,
 } from './email-allowlist.js';
+import { sendPasswordResetEmail } from './password-reset-mail.js';
 
 function resolveTrustedOrigins(): string[] {
   const origins = new Set<string>([
@@ -72,6 +73,11 @@ export const auth = betterAuth({
     disableSignUp: !env.AUTH_SIGNUP_ENABLED,
     minPasswordLength: 8,
     requireEmailVerification: false,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetEmail(user.email, url);
+    },
   },
   user: {
     validateUserInfo: async ({ user }) => {
