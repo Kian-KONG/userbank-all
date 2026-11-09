@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createListenerMiddleware } from '@reduxjs/toolkit';
 import { configureStore } from '@reduxjs/toolkit';
-import { authReducer, logoutStarted } from '../src/features/auth/model/auth-slice.ts';
+import { authReducer, apiTokenHydrateStarted, logoutStarted } from '../src/features/auth/model/auth-slice.ts';
+import { initialAuthState } from '../src/features/auth/model/types.ts';
 import {
   chatReducer,
   chatReset,
@@ -64,4 +65,20 @@ test('theme toggle flips color mode', () => {
 test('sidebar toggle flips collapsed', () => {
   const next = sidebarReducer({ collapsed: false }, toggleSidebar());
   assert.equal(next.collapsed, true);
+});
+
+test('a second token hydrate does not drop a live session back to loading', () => {
+  const ready = authReducer(
+    {
+      ...initialAuthState,
+      apiToken: 'cookie',
+      apiTokenPhase: 'ready',
+      organizationId: 'org-1',
+      logtoPhase: 'authenticated',
+      sessionPhase: 'active',
+    },
+    apiTokenHydrateStarted(),
+  );
+  assert.equal(ready.apiTokenPhase, 'ready');
+  assert.equal(ready.apiToken, 'cookie');
 });

@@ -8,9 +8,10 @@ interface Props {
   submitting: boolean;
   errorMessage: string | null;
   onSubmit: (email: string, password: string) => Promise<boolean>;
+  onSignUp?: (email: string, password: string) => Promise<boolean>;
 }
 
-export function SignInForm({ submitting, errorMessage, onSubmit }: Props) {
+export function SignInForm({ submitting, errorMessage, onSubmit, onSignUp }: Props) {
   const { t } = useTranslation();
   const [email, setEmail] = useState(
     isDevAuthEnabled
@@ -49,6 +50,7 @@ export function SignInForm({ submitting, errorMessage, onSubmit }: Props) {
           required
         />
       </label>
+      <p className="text-xs text-muted-foreground">{t('auth.emailHint')}</p>
       {errorMessage && (
         <p className="text-sm text-destructive">{errorMessage}</p>
       )}
@@ -59,6 +61,16 @@ export function SignInForm({ submitting, errorMessage, onSubmit }: Props) {
       >
         {submitting ? t('auth.signingIn') : t('auth.signIn')}
       </button>
+      {onSignUp && (
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={() => void onSignUp(email.trim(), password)}
+          className="rounded-md border border-input bg-background px-6 py-3 text-sm font-medium shadow-sm transition hover:bg-accent disabled:opacity-60"
+        >
+          {submitting ? t('auth.signingUp') : t('auth.signUp')}
+        </button>
+      )}
     </form>
   );
 }

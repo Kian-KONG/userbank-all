@@ -59,37 +59,56 @@ function pickOrganizationId(
   return memberships[0]?.id ?? null;
 }
 
+let hydrateInflight: Promise<string | null> | null = null;
+
 export const hydrateApiToken = createAsyncThunk<string | null, { force: boolean }>(
   'auth/hydrateApiToken',
-  async (_input, { getState, dispatch }) => {
-    dispatch(apiTokenHydrateStarted());
-    const current = await authClient.getSession();
-    const user = current.data?.user;
-    if (!user) {
-      dispatch(apiTokenHydrateFailed('token-unavailable'));
-      return null;
+  async ({ force }, { getState, dispatch }) => {
+    const existing = readAuth(getState);
+    if (!force && existing.apiTokenPhase === 'ready' && existing.apiToken && existing.organizationId) {
+      return existing.apiToken;
+    }
+    if (hydrateInflight) {
+      return hydrateInflight;
     }
 
-    const memberships = await listMemberships();
-    dispatch(organizationsSet(memberships));
-    const organizationId = pickOrganizationId(
-      memberships,
-      current.data?.session.activeOrganizationId,
-      user.id ?? null,
-    );
-    if (!organizationId) {
-      dispatch(apiTokenHydrateFailed('missing-organization'));
-      return null;
-    }
+    hydrateInflight = (async () => {
+      try {
+        if (readAuth(getState).apiTokenPhase !== 'ready') {
+          dispatch(apiTokenHydrateStarted());
+        }
+        const current = await authClient.getSession();
+        const user = current.data?.user;
+        if (!user) {
+          dispatch(apiTokenHydrateFailed('token-unavailable'));
+          return null;
+        }
 
-    if (current.data?.session.activeOrganizationId !== organizationId) {
-      await authClient.organization.setActive({ organizationId }).catch(() => undefined);
-    }
+        const memberships = await listMemberships();
+        dispatch(organizationsSet(memberships));
+        const organizationId = pickOrganizationId(
+          memberships,
+          current.data?.session.activeOrganizationId,
+          user.id ?? null,
+        );
+        if (!organizationId) {
+          dispatch(apiTokenHydrateFailed('missing-organization'));
+          return null;
+        }
 
-    dispatch(apiTokenHydrateSucceeded({ token: SESSION_TOKEN, organizationId }));
-    persistResolvedOrganization(user.id, organizationId);
-    void getState;
-    return SESSION_TOKEN;
+        if (current.data?.session.activeOrganizationId !== organizationId) {
+          await authClient.organization.setActive({ organizationId }).catch(() => undefined);
+        }
+
+        dispatch(apiTokenHydrateSucceeded({ token: SESSION_TOKEN, organizationId }));
+        persistResolvedOrganization(user.id, organizationId);
+        return SESSION_TOKEN;
+      } finally {
+        hydrateInflight = null;
+      }
+    })();
+
+    return hydrateInflight;
   },
 );
 

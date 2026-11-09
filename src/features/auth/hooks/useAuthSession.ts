@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { ROUTES } from '@/constants';
 import { authClient } from '@/features/auth/auth-client';
 import {
   isDevAuthEnabled,
@@ -12,55 +10,92 @@ import {
   selectAuthView,
 } from '@/features/auth/model/auth-selectors';
 import { logtoObserved } from '@/features/auth/model/auth-slice';
-import { hydrateApiToken, loadProfile } from '@/features/auth/model/auth-thunks';
+import { hydrateApiToken } from '@/features/auth/model/auth-thunks';
+import {
+  isAllowedAuthEmail,
+  mapAuthFormError,
+  type AuthFormError,
+} from '@/features/auth/email-allowlist';
 
 export function useAuthSession() {
-  const { data: session, isPending, refetch } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
   const view = useAppSelector(selectAuthView);
   const tokenFailReason = useAppSelector(selectApiTokenFailReason);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<AuthFormError | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const autoLoginAttempted = useRef(false);
+  const sessionUserId = session?.user?.id ?? null;
 
   useEffect(() => {
     warnOnDevAuthConfig();
   }, []);
 
   useEffect(() => {
-    if (isPending) return;
+    if (isPending && !sessionUserId) return;
     dispatch(logtoObserved({
-      phase: session ? 'authenticated' : 'anonymous',
+      phase: sessionUserId ? 'authenticated' : 'anonymous',
       error: null,
       nowMs: Date.now(),
     }));
-  }, [dispatch, isPending, session]);
+  }, [dispatch, isPending, sessionUserId]);
+
+  const completeSession = useCallback(async () => {
+    const token = await dispatch(hydrateApiToken({ force: false })).unwrap();
+    return Boolean(token);
+  }, [dispatch]);
 
   const signInWithPassword = useCallback(async (email: string, password: string) => {
     setSubmitting(true);
     setFormError(null);
     try {
+      if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
+        setFormError('emailDomainNotAllowed');
+        return false;
+      }
       const result = await authClient.signIn.email({ email, password });
       if (result.error) {
-        setFormError(result.error.message || 'invalid-credentials');
+        setFormError(mapAuthFormError(result.error));
         return false;
       }
-      await refetch();
-      await dispatch(loadProfile());
-      const token = await dispatch(hydrateApiToken({ force: true })).unwrap();
-      if (!token) {
-        return false;
-      }
-      navigate(ROUTES.PERSONA, { replace: true });
-      return true;
+      return await completeSession();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'invalid-credentials');
+      setFormError(mapAuthFormError({
+        message: error instanceof Error ? error.message : null,
+      }));
       return false;
     } finally {
       setSubmitting(false);
     }
-  }, [dispatch, navigate, refetch]);
+  }, [completeSession]);
+
+  const signUpWithPassword = useCallback(async (email: string, password: string) => {
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      if (!isDevAuthEnabled && !isAllowedAuthEmail(email)) {
+        setFormError('emailDomainNotAllowed');
+        return false;
+      }
+      const result = await authClient.signUp.email({
+        email,
+        password,
+        name: email.split('@')[0] || email,
+      });
+      if (result.error) {
+        setFormError(mapAuthFormError(result.error));
+        return false;
+      }
+      return await completeSession();
+    } catch (error) {
+      setFormError(mapAuthFormError({
+        message: error instanceof Error ? error.message : null,
+      }));
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  }, [completeSession]);
 
   useEffect(() => {
     if (!isDevAuthEnabled || isPending || session || autoLoginAttempted.current) {
@@ -72,7 +107,7 @@ export function useAuthSession() {
     void signInWithPassword(email, password);
   }, [isPending, session, signInWithPassword]);
 
-  const stage = isPending || (isDevAuthEnabled && !session && !formError)
+  const stage = (isPending && !sessionUserId) || (isDevAuthEnabled && !session && !formError)
     ? 'loading'
     : tokenFailReason === 'missing-organization'
       ? 'missing-org'
@@ -87,5 +122,6 @@ export function useAuthSession() {
     formError,
     submitting,
     signInWithPassword,
+    signUpWithPassword,
   };
 }
