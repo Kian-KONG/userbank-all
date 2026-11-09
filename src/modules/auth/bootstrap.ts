@@ -43,7 +43,11 @@ async function ensureUser(userId: string, email: string, password: string): Prom
   return userId;
 }
 
-async function ensureMembership(orgId: string, userId: string): Promise<void> {
+export async function ensureMembership(
+  orgId: string,
+  userId: string,
+  role: 'owner' | 'member' = 'owner',
+): Promise<void> {
   const existing = await pool.query(
     `SELECT id FROM member WHERE "organizationId" = $1 AND "userId" = $2 LIMIT 1`,
     [orgId, userId],
@@ -54,9 +58,20 @@ async function ensureMembership(orgId: string, userId: string): Promise<void> {
 
   await pool.query(
     `INSERT INTO member (id, "organizationId", "userId", role, "createdAt")
-     VALUES ($1, $2, $3, 'owner', NOW())`,
-    [randomUUID(), orgId, userId],
+     VALUES ($1, $2, $3, $4, NOW())`,
+    [randomUUID(), orgId, userId, role],
   );
+}
+
+export async function addUserToBootstrapOrg(
+  userId: string,
+  role: 'owner' | 'member' = 'member',
+): Promise<void> {
+  const orgId = env.AUTH_BOOTSTRAP_ORG_ID.trim() || env.DEV_AUTH_DEFAULT_ORG_ID.trim();
+  if (!orgId) {
+    return;
+  }
+  await ensureMembership(orgId, userId, role);
 }
 
 export async function bootstrapAuth(): Promise<void> {
