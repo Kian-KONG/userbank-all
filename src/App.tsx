@@ -47,7 +47,6 @@ export default function App() {
         <AuthRuntime>
         <Suspense fallback={<RouteFallback />}>
         <Routes>
-          <Route path="/callback" element={<AuthGuard />} />
           <Route element={<AuthGuard />}>
             <Route element={<Layout />}>
               <Route path="/persona" element={<PersonaSectionLayout />}>

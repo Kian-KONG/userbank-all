@@ -1,15 +1,10 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
-import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
-import { acquireApiAccessToken } from '@/features/auth/acquire-api-token';
-import { clearLogtoSignInSession, logtoConfig, organizationBinding } from '@/features/auth/logto-config';
-import { extractOrgMemberships, mergeOrganizationOptions } from '@/features/auth/org-membership';
-import { readPersistedOrgList } from '@/features/auth/org-list-storage';
-import { persistSelectedOrganization } from '@/features/auth/selected-org-storage';
+import { authClient } from '@/features/auth/auth-client';
+import { configuredOrganizationId, organizationBinding } from '@/features/auth/auth-config';
+import { persistSelectedOrganization, readSelectedOrganization } from '@/features/auth/selected-org-storage';
 import { api } from '@/app/api';
 import { chatReset } from '@/features/chat/model/chat-slice';
-import { authGateway } from './logto-gateway';
 import { profileFromClaims } from './profile';
-import { isApiTokenExpiring } from './token-expiry';
 import {
   apiTokenHydrateFailed,
   apiTokenHydrateStarted,
@@ -18,112 +13,98 @@ import {
   organizationsSet,
   profileSet,
 } from './auth-slice';
-import type { AuthState } from './types';
+import type { AuthState, OrgMembership } from './types';
+
+const SESSION_TOKEN = 'cookie';
 
 function readAuth(getState: () => unknown): AuthState {
   return (getState() as { auth: AuthState }).auth;
 }
 
-let hydrateInFlight: Promise<string | null> | null = null;
+function profileFromUser(user: { id?: string | null; name?: string | null; email?: string | null; image?: string | null }) {
+  return profileFromClaims({
+    sub: user.id,
+    name: user.name,
+    email: user.email,
+    picture: user.image,
+  });
+}
 
-async function revokeBackendToken(token: string): Promise<void> {
-  try {
-    await fetch(`${getApiBaseUrl()}${API_ENDPOINTS.AUTH_SIGNOUT}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-  } catch {
-    // best-effort
+async function listMemberships(): Promise<OrgMembership[]> {
+  const organizations = await authClient.organization.list();
+  const orgList = Array.isArray(organizations.data) ? organizations.data : [];
+  return orgList.map((org) => ({
+    id: org.id,
+    name: typeof org.name === 'string' ? org.name : null,
+  }));
+}
+
+function pickOrganizationId(
+  memberships: OrgMembership[],
+  activeOrganizationId: string | null | undefined,
+  sub: string | null,
+): string | null {
+  if (configuredOrganizationId) {
+    return memberships.some((org) => org.id === configuredOrganizationId)
+      ? configuredOrganizationId
+      : memberships[0]?.id ?? null;
   }
+  const persisted = readSelectedOrganization(sub);
+  if (persisted && memberships.some((org) => org.id === persisted)) {
+    return persisted;
+  }
+  if (activeOrganizationId && memberships.some((org) => org.id === activeOrganizationId)) {
+    return activeOrganizationId;
+  }
+  return memberships[0]?.id ?? null;
 }
 
 export const hydrateApiToken = createAsyncThunk<string | null, { force: boolean }>(
   'auth/hydrateApiToken',
-  async ({ force }, { getState, dispatch }) => {
-    const run = async (): Promise<string | null> => {
-      const current = readAuth(getState);
-      if (!force && current.apiToken && !isApiTokenExpiring(current.apiToken)) {
-        return current.apiToken;
-      }
-
-      const gateway = authGateway.current;
-      if (!gateway) {
-        return current.apiToken;
-      }
-
-      dispatch(apiTokenHydrateStarted());
-      if (gateway.acquireApiToken) {
-        const custom = await gateway.acquireApiToken(force);
-        if (!custom) {
-          dispatch(apiTokenHydrateFailed('token-unavailable'));
-          return null;
-        }
-        dispatch(apiTokenHydrateSucceeded(custom));
-        persistResolvedOrganization(readAuth(getState).profile?.sub, custom.organizationId);
-        return custom.token;
-      }
-
-      const result = await acquireApiAccessToken(
-        gateway.getAccessToken,
-        gateway.getIdTokenClaims,
-        readAuth(getState).availableOrganizations,
-      );
-      if (!result.ok) {
-        dispatch(apiTokenHydrateFailed(result.reason));
-        return null;
-      }
-      dispatch(apiTokenHydrateSucceeded({
-        token: result.token,
-        organizationId: result.organizationId,
-      }));
-      persistResolvedOrganization(readAuth(getState).profile?.sub, result.organizationId);
-      return result.token;
-    };
-
-    if (!force && hydrateInFlight) {
-      return hydrateInFlight;
-    }
-    if (force && hydrateInFlight) {
-      try {
-        await hydrateInFlight;
-      } catch {
-        // previous hydrate failed; still attempt force
-      }
+  async (_input, { getState, dispatch }) => {
+    dispatch(apiTokenHydrateStarted());
+    const current = await authClient.getSession();
+    const user = current.data?.user;
+    if (!user) {
+      dispatch(apiTokenHydrateFailed('token-unavailable'));
+      return null;
     }
 
-    const pending = run();
-    hydrateInFlight = pending;
-    try {
-      return await pending;
-    } finally {
-      if (hydrateInFlight === pending) {
-        hydrateInFlight = null;
-      }
+    const memberships = await listMemberships();
+    dispatch(organizationsSet(memberships));
+    const organizationId = pickOrganizationId(
+      memberships,
+      current.data?.session.activeOrganizationId,
+      user.id ?? null,
+    );
+    if (!organizationId) {
+      dispatch(apiTokenHydrateFailed('missing-organization'));
+      return null;
     }
+
+    if (current.data?.session.activeOrganizationId !== organizationId) {
+      await authClient.organization.setActive({ organizationId }).catch(() => undefined);
+    }
+
+    dispatch(apiTokenHydrateSucceeded({ token: SESSION_TOKEN, organizationId }));
+    persistResolvedOrganization(user.id, organizationId);
+    void getState;
+    return SESSION_TOKEN;
   },
 );
 
 export const loadProfile = createAsyncThunk(
   'auth/loadProfile',
   async (_, { dispatch }) => {
-    const gateway = authGateway.current;
-    if (!gateway) {
-      return;
-    }
-    try {
-      const claims = await gateway.getIdTokenClaims();
-      const profile = profileFromClaims(claims);
-      dispatch(profileSet(profile));
-      dispatch(organizationsSet(mergeOrganizationOptions(
-        extractOrgMemberships(claims),
-        readPersistedOrgList(profile.sub),
-        null,
-        null,
-      )));
-    } catch {
+    const current = await authClient.getSession();
+    const user = current.data?.user;
+    if (!user) {
       dispatch(profileSet(null));
       dispatch(organizationsSet([]));
+      return;
     }
+    dispatch(profileSet(profileFromUser(user)));
+    dispatch(organizationsSet(await listMemberships()));
   },
 );
 
@@ -147,18 +128,15 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
     }
 
     try {
-      const token = await dispatch(hydrateApiToken({ force: true })).unwrap();
-      if (!token) {
-        if (previousOrgId) {
-          persistSelectedOrganization(sub, previousOrgId);
-        }
+      const result = await authClient.organization.setActive({ organizationId: orgId });
+      if (result.error) {
+        if (previousOrgId) persistSelectedOrganization(sub, previousOrgId);
         return false;
       }
+      dispatch(apiTokenHydrateSucceeded({ token: SESSION_TOKEN, organizationId: orgId }));
       return true;
     } catch {
-      if (previousOrgId) {
-        persistSelectedOrganization(sub, previousOrgId);
-      }
+      if (previousOrgId) persistSelectedOrganization(sub, previousOrgId);
       return false;
     }
   },
@@ -166,14 +144,9 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
 
 export const logout = createAsyncThunk(
   'auth/logout',
-  async (_, { getState, dispatch }) => {
-    const token = readAuth(getState).apiToken;
+  async (_, { dispatch }) => {
     dispatch(logoutStarted());
-    if (token) {
-      void revokeBackendToken(token);
-    }
-    clearLogtoSignInSession(logtoConfig.appId);
-    await authGateway.current?.endSession();
+    await authClient.signOut().catch(() => undefined);
   },
 );
 
