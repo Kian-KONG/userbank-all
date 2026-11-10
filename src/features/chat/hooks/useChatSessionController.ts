@@ -225,6 +225,17 @@ export function useChatSessionController() {
         if (style) dispatch(setInterviewStyle(style));
       }
       navigate(`${ROUTES.PERSONA_CHAT}${buildPersonaQuery(recentIds)}`, { replace: true });
+      setDefaultRouteResolved(true);
+      return;
+    }
+
+    const firstPersona = personas.find((p) => p.source === 'seed') ?? personas[0];
+    if (firstPersona) {
+      const style = styleForPersonaIds([firstPersona.id]) ?? 'interview_b2b';
+      syncedPersonaQueryRef.current = firstPersona.id;
+      shouldAutoLoadLatestRef.current = false;
+      dispatch(startDraftConversation({ personaIds: [firstPersona.id], style }));
+      navigate(`${ROUTES.PERSONA_CHAT}?persona=${firstPersona.id}`, { replace: true });
     }
 
     setDefaultRouteResolved(true);

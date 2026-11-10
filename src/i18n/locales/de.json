@@ -142,7 +142,6 @@
     },
     "recent": {
       "title": "Kürzlich gechattet",
-      "continue": "Unterhaltung fortsetzen",
       "today": "Heute",
       "yesterday": "Gestern",
       "daysAgo": "Vor {{count}} Tagen"
@@ -273,10 +272,7 @@
       "b2c": "B2C Interview"
     },
     "pickPersona": {
-      "title": "Persona zum Chatten wählen",
-      "subtitle": "Wähle unten eine Persona, um zu beginnen.",
-      "panelPlaceholder": "Wähle eine Persona, um Profil und Kontext anzuzeigen.",
-      "inputPlaceholder": "Wähle zuerst eine Persona, um zu chatten..."
+      "panelPlaceholder": "Wähle eine Persona, um Profil und Kontext anzuzeigen."
     }
   },
   "persona": {

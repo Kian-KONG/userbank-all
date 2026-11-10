@@ -1,14 +1,17 @@
 import { useMemo, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAppDispatch } from '@/app/hooks';
 import { AppTopBar } from '@/components/AppTopBar';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { PageScrollArea, PageSection } from '@/components/PageChrome';
 import { useConversationsQuery } from '@/features/chat/hooks/useConversationQueries';
+import { startDraftConversation } from '@/features/chat/model/chat-slice';
 import { CreatePersonaCard } from '@/features/persona/components/CreatePersonaCard';
 import { NorthStarCard } from '@/features/persona/components/NorthStarCard';
 import { usePersonasQuery } from '@/features/persona/hooks/usePersonaQueries';
 import { summarizeAllPersonaConversations } from '@/lib/conversation-stats';
+import { segmentToInterviewStyle } from '@/lib/interview-style';
 import { ROUTES } from '@/constants';
 import type { Persona } from '@/types/persona';
 
@@ -45,6 +48,7 @@ function PersonaCardGrid({
 export function PersonaLandingPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
 
   const personasQuery = usePersonasQuery();
   const conversationsQuery = useConversationsQuery();
@@ -74,6 +78,12 @@ export function PersonaLandingPage() {
   );
 
   const startChat = (personaId: string) => {
+    const persona = personas.find((p) => p.id === personaId);
+    const stats = conversationStats.get(personaId);
+    if (!stats?.count) {
+      const style = segmentToInterviewStyle(persona?.traits?.segment) ?? 'interview_b2b';
+      dispatch(startDraftConversation({ personaIds: [personaId], style }));
+    }
     navigate(`${ROUTES.PERSONA_CHAT}?persona=${personaId}`);
   };
 

@@ -142,7 +142,6 @@
     },
     "recent": {
       "title": "Recently Chatted",
-      "continue": "Continue Conversation",
       "today": "Today",
       "yesterday": "Yesterday",
       "daysAgo": "{{count}} Days Ago"
@@ -273,10 +272,7 @@
       "b2c": "B2C Interview"
     },
     "pickPersona": {
-      "title": "Choose a Persona to chat",
-      "subtitle": "Select a persona below to get started.",
-      "panelPlaceholder": "Select a persona to view their profile and context.",
-      "inputPlaceholder": "Select a persona to start chatting..."
+      "panelPlaceholder": "Select a persona to view their profile and context."
     }
   },
   "persona": {

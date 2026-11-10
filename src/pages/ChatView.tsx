@@ -1,7 +1,6 @@
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { ChatContainer } from '@/features/chat/components/ChatContainer';
 import { ChatLayout } from '@/features/chat/components/ChatLayout';
-import { ChatPersonaPicker } from '@/features/chat/components/ChatPersonaPicker';
 import { GroupPanel } from '@/features/chat/components/GroupPanel';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
 import { PersonaPanelPlaceholder } from '@/features/chat/components/PersonaPanelPlaceholder';
@@ -21,7 +20,6 @@ export function ChatView() {
     loadingConversation,
     isInitializing,
     error,
-    handleSelectPersona,
     handleSelectConversation,
     handleDeleteConversation,
     handleTrackSelect,
@@ -41,7 +39,6 @@ export function ChatView() {
   }
 
   const isGroupMode = activePersonas.length > 1;
-  const hasActivePersonas = activePersonas.length > 0;
 
   const listPanel = (
     <ConversationList
@@ -64,16 +61,12 @@ export function ChatView() {
       <ChatLayout
         listPanel={listPanel}
         mainPanel={
-          hasActivePersonas ? (
-            <ChatContainer
-              personas={personas}
-              conversations={conversations}
-              activeConversationId={activeConversationId}
-              loadingConversation={loadingConversation}
-            />
-          ) : (
-            <ChatPersonaPicker personas={personas} onSelect={handleSelectPersona} />
-          )
+          <ChatContainer
+            personas={personas}
+            conversations={conversations}
+            activeConversationId={activeConversationId}
+            loadingConversation={loadingConversation}
+          />
         }
         personaPanel={
           isGroupMode ? (

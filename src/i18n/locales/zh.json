@@ -142,7 +142,6 @@
     },
     "recent": {
       "title": "最近聊天",
-      "continue": "继续对话",
       "today": "今天",
       "yesterday": "昨天",
       "daysAgo": "{{count}} 天前"
@@ -273,10 +272,7 @@
       "b2c": "B2C Interview"
     },
     "pickPersona": {
-      "title": "选择 Persona 开始对话",
-      "subtitle": "在下方选择一个人格开始聊天。",
-      "panelPlaceholder": "选择 Persona 后可查看其详情与背景。",
-      "inputPlaceholder": "请先选择 Persona 再开始对话..."
+      "panelPlaceholder": "选择 Persona 后可查看其详情与背景。"
     }
   },
   "persona": {

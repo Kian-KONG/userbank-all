@@ -4,11 +4,10 @@ export const CHAT_MODELS = [
   'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
   'deepseek-v4-pro',
-  'deepseek-v4-flash',
   'deepseek-v4.1-flash',
   'qwen3.8-flash',
   'qwen3.8-max',
-  'kimi-k3',
+  'kimi-k3.1-pro',
   'gpt-6-sol',
   'gpt-6-astra',
   'gpt-6-luna',
@@ -20,11 +19,10 @@ export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
   'gemini-3.7-flash': 'Gemini 3.7 Flash',
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
   'deepseek-v4-pro': 'DeepSeek V4 Pro',
-  'deepseek-v4-flash': 'DeepSeek V4 Flash',
   'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
   'qwen3.8-flash': 'Qwen 3.8 Flash',
   'qwen3.8-max': 'Qwen 3.8 Max',
-  'kimi-k3': 'Kimi K3',
+  'kimi-k3.1-pro': 'Kimi K3.1 Pro',
   'gpt-6-sol': 'GPT-6 Sol',
   'gpt-6-astra': 'GPT-6 Astra',
   'gpt-6-luna': 'GPT-6 Luna',
@@ -36,19 +34,12 @@ export function isAllowedChatModel(model: string, allowedModels: readonly string
   return allowedModels.includes(model) && CHAT_MODELS.includes(model as ChatModelId);
 }
 
-const CHAT_MODEL_ALIASES: Record<string, ChatModelId> = {
-  'qwen3.7-flash': 'qwen3.8-flash',
-  'gpt-5.6-sol': 'gpt-6-sol',
-  'gpt-5.6-terra': 'gpt-6-astra',
-  'gpt-5.6-luna': 'gpt-6-luna',
-};
-
 export function isChatModelId(model: string): model is ChatModelId {
   return CHAT_MODELS.includes(model as ChatModelId);
 }
 
 export function canonicalizeChatModel(model: string): string {
-  return CHAT_MODEL_ALIASES[model] ?? model;
+  return model;
 }
 
 export function chatModelLabel(model: string): string {
