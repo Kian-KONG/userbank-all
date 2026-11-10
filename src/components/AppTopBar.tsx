@@ -42,7 +42,7 @@ export function AppTopBar({ personas = [] }: Props) {
             aria-label={t('user.openProfile')}
           >
             <Avatar className="h-9 w-9 border-2 border-white shadow-sm">
-              <AvatarImage src={avatarSrc} alt={t('user.openProfile')} />
+              <AvatarImage key={avatarSrc} src={avatarSrc} alt={t('user.openProfile')} />
               <AvatarFallback className="bg-primary/20 text-primary text-xs font-semibold">
                 {avatarFallback}
               </AvatarFallback>

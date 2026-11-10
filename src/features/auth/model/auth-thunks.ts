@@ -162,11 +162,23 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
   },
 );
 
+async function uploadAvatarWithRetry(file: File): Promise<{ avatar: string }> {
+  try {
+    return await meClient.uploadAvatar(file);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return meClient.uploadAvatar(file);
+  }
+}
+
 export const updateProfileAvatar = createAsyncThunk<string, File>(
   'auth/updateProfileAvatar',
   async (file, { dispatch, getState }) => {
-    const { avatar } = await meClient.uploadAvatar(file);
-    await authClient.updateUser({ image: avatar }).catch(() => undefined);
+    const { avatar } = await uploadAvatarWithRetry(file);
+    const updated = await authClient.updateUser({ image: avatar }).catch(() => null);
+    if (updated && updated.error) {
+      await authClient.updateUser({ image: avatar }).catch(() => undefined);
+    }
     const profile = readAuth(getState).profile;
     if (profile) {
       dispatch(profileSet({ ...profile, picture: avatar }));

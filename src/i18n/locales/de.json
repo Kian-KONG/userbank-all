@@ -21,7 +21,9 @@
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden.",
     "changeAvatar": "Foto ändern",
-    "avatarUploadFailed": "Avatar konnte nicht gespeichert werden. Bitte ein anderes Bild versuchen."
+    "avatarUploadFailed": "Avatar konnte nicht gespeichert werden. Bitte ein anderes Bild versuchen.",
+    "avatarInvalidType": "Bitte ein PNG-, JPEG-, GIF- oder WebP-Bild verwenden.",
+    "avatarTooLarge": "Das Bild darf höchstens 5 MB groß sein."
   },
   "chatModelLab": {
     "title": "Modell-Labor",

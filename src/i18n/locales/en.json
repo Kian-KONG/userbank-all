@@ -21,7 +21,9 @@
     "logout": "Sign out",
     "logoutDesc": "Sign out of your account on this device.",
     "changeAvatar": "Change photo",
-    "avatarUploadFailed": "Could not save the avatar. Try another image."
+    "avatarUploadFailed": "Could not save the avatar. Try another image.",
+    "avatarInvalidType": "Use a PNG, JPEG, GIF, or WebP image.",
+    "avatarTooLarge": "The image must be 5 MB or smaller."
   },
   "chatModelLab": {
     "title": "Model lab",

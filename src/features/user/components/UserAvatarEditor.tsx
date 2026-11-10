@@ -10,6 +10,7 @@ import { updateProfileAvatar } from '@/features/auth/model/auth-thunks';
 import { getErrorMessage } from '@/lib/errors';
 
 const AVATAR_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp';
+const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
 export function UserAvatarEditor() {
   const { t } = useTranslation();
@@ -37,24 +38,16 @@ export function UserAvatarEditor() {
     };
   }, []);
 
-  const clearPending = () => {
+  const replacePreview = (file: File | null) => {
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
-    setPreviewUrl(null);
-    setPendingFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setError(null);
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
+    if (!file) {
+      setPreviewUrl(null);
+      setPendingFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
     }
     const nextPreview = URL.createObjectURL(file);
     previewUrlRef.current = nextPreview;
@@ -62,13 +55,35 @@ export function UserAvatarEditor() {
     setPendingFile(file);
   };
 
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+      setError(t('user.avatarInvalidType'));
+      return;
+    }
+    if (file.size > AVATAR_MAX_BYTES) {
+      setError(t('user.avatarTooLarge'));
+      return;
+    }
+    setError(null);
+    replacePreview(file);
+  };
+
   const handleSave = async () => {
     if (!pendingFile) return;
     setSaving(true);
     setError(null);
+    const previousPreview = previewUrlRef.current;
     try {
       await dispatch(updateProfileAvatar(pendingFile)).unwrap();
-      clearPending();
+      setPendingFile(null);
+      previewUrlRef.current = null;
+      setPreviewUrl(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (previousPreview) {
+        window.setTimeout(() => URL.revokeObjectURL(previousPreview), 1500);
+      }
     } catch (err) {
       setError(getErrorMessage(err, t('user.avatarUploadFailed')));
     } finally {
@@ -81,18 +96,18 @@ export function UserAvatarEditor() {
       <button
         type="button"
         onClick={() => fileInputRef.current?.click()}
-        className="group relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+        className="relative rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         aria-label={t('user.changeAvatar')}
         disabled={saving}
       >
-        <Avatar className="h-16 w-16 border-2 border-white shadow-sm">
-          <AvatarImage key={displaySrc} src={displaySrc} alt={displayName} />
+        <Avatar key={displaySrc} className="h-16 w-16 border-2 border-white shadow-sm">
+          <AvatarImage src={displaySrc} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-sm font-semibold text-primary">
             {avatarFallback}
           </AvatarFallback>
         </Avatar>
-        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-          <Camera className="h-4 w-4 text-white" strokeWidth={1.75} />
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-white bg-foreground text-background shadow-sm">
+          <Camera className="h-3 w-3" strokeWidth={2} />
         </span>
       </button>
       <input
@@ -113,7 +128,7 @@ export function UserAvatarEditor() {
             variant="outline"
             onClick={() => {
               setError(null);
-              clearPending();
+              replacePreview(null);
             }}
             disabled={saving}
           >
