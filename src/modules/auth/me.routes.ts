@@ -83,7 +83,13 @@ export async function meRoutes(app: FastifyInstance) {
 
   app.post('/me/avatar', { preHandler: [logtoMiddleware] }, async (request, reply) => {
     const { user } = request as { user: LogtoUser };
-    const data = await request.file();
+    let data: Awaited<ReturnType<typeof request.file>>;
+    try {
+      data = await request.file();
+    } catch (error) {
+      request.log.warn({ err: error }, 'Invalid avatar multipart upload');
+      return reply.status(400).send({ error: 'No file uploaded' });
+    }
     if (!data) {
       return reply.status(400).send({ error: 'No file uploaded' });
     }
@@ -95,13 +101,13 @@ export async function meRoutes(app: FastifyInstance) {
         originalFilename: data.filename,
         mimeType: data.mimetype,
         buffer,
-        headers: request.headers,
       });
       return reply.send(result);
     } catch (error) {
       if (error instanceof UserAvatarError) {
         return reply.status(error.statusCode).send({ error: error.message });
       }
+      request.log.error({ err: error }, 'Failed to save user avatar');
       throw error;
     }
   });

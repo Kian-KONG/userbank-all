@@ -1,9 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
-import { fromNodeHeaders } from 'better-auth/node';
 import { pool } from '../../plugins/db.js';
-import { auth } from './better-auth.js';
 import {
   assertAvatarBufferSize,
   assertSafeUserId,
@@ -25,7 +22,6 @@ export async function saveUserAvatar(input: {
   originalFilename: string;
   mimeType?: string;
   buffer: Buffer;
-  headers: IncomingHttpHeaders;
 }): Promise<{ avatar: string }> {
   const userId = assertSafeUserId(input.userId);
   const ext = resolveAvatarExtension(input.originalFilename, input.mimeType);
@@ -36,18 +32,12 @@ export async function saveUserAvatar(input: {
   await writeFile(join(localDir, `user-${userId}.${ext}`), input.buffer);
 
   const avatar = buildUserAvatarPublicPath(userId, ext);
-  await pool.query(
+  const result = await pool.query(
     `UPDATE "user" SET image = $1, "updatedAt" = NOW() WHERE id = $2`,
     [avatar, userId],
   );
-
-  try {
-    await auth.api.updateUser({
-      headers: fromNodeHeaders(input.headers),
-      body: { image: avatar },
-    });
-  } catch {
-    // Client will also call updateUser so the session cookie stays in sync.
+  if (result.rowCount !== 1) {
+    throw new Error(`Avatar saved but user ${userId} was not updated`);
   }
 
   return { avatar };
