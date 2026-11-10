@@ -29,12 +29,13 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel('not-a-model'), expectedDefault);
   assert.equal(resolveChatModel('qwen3.8-max'), 'qwen3.8-max');
   assert.equal(resolveChatModel('qwen3.8-flash'), 'qwen3.8-flash');
-  assert.equal(resolveChatModel('qwen3.7-flash'), 'qwen3.8-flash');
   assert.equal(resolveChatModel('deepseek-v4.1-flash'), 'deepseek-v4.1-flash');
+  assert.equal(resolveChatModel('kimi-k3.1-pro'), 'kimi-k3.1-pro');
   assert.equal(resolveChatModel('gpt-6-sol'), 'gpt-6-sol');
-  assert.equal(resolveChatModel('gpt-5.6-sol'), 'gpt-6-sol');
-  assert.equal(resolveChatModel('gpt-5.6-terra'), 'gpt-6-astra');
-  assert.equal(resolveChatModel('gpt-5.6-luna'), 'gpt-6-luna');
+  assert.equal(resolveChatModel('qwen3.7-flash'), expectedDefault);
+  assert.equal(resolveChatModel('deepseek-v4-flash'), expectedDefault);
+  assert.equal(resolveChatModel('kimi-k3'), expectedDefault);
+  assert.equal(resolveChatModel('gpt-5.6-sol'), expectedDefault);
   assert.equal(resolveChatModel('glm-5.3'), expectedDefault);
   assert.equal(resolveChatModel('glm-5.3-flash'), expectedDefault);
 });
@@ -53,11 +54,11 @@ test('resolveChatLlmRequest allows allowlisted models for non-lab orgs', () => {
   }
 });
 
-test('resolveChatLlmRequest maps qwen3.7-flash to qwen3.8-flash', () => {
+test('resolveChatLlmRequest rejects retired models instead of aliasing them', () => {
   const result = resolveChatLlmRequest({ model: 'qwen3.7-flash' }, false);
-  assert.equal(result.ok, true);
-  if (result.ok) {
-    assert.equal(result.config.model, 'qwen3.8-flash');
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.status, 400);
   }
 });
 

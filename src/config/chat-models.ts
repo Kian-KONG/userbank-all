@@ -6,11 +6,10 @@ export const CHAT_MODELS = [
   'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
   'deepseek-v4-pro',
-  'deepseek-v4-flash',
   'deepseek-v4.1-flash',
   'qwen3.8-flash',
   'qwen3.8-max',
-  'kimi-k3',
+  'kimi-k3.1-pro',
   'gpt-6-sol',
   'gpt-6-astra',
   'gpt-6-luna',
@@ -22,15 +21,8 @@ export function isValidChatModel(model: string): model is ChatModelId {
   return (CHAT_MODELS as readonly string[]).includes(model);
 }
 
-const CHAT_MODEL_ALIASES: Record<string, ChatModelId> = {
-  'qwen3.7-flash': 'qwen3.8-flash',
-  'gpt-5.6-sol': 'gpt-6-sol',
-  'gpt-5.6-terra': 'gpt-6-astra',
-  'gpt-5.6-luna': 'gpt-6-luna',
-};
-
 export function canonicalizeChatModel(model: string): string {
-  return CHAT_MODEL_ALIASES[model] ?? model;
+  return model;
 }
 
 export function resolveChatModel(requested?: string): string {
