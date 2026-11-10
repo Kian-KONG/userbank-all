@@ -275,18 +275,10 @@
     }
   },
   "persona": {
-    "pageTitle": "Persona-Verwaltung",
-    "heading": "Persona Verwaltung",
-    "listSubtitle": "Personas erstellen, bearbeiten und organisieren.",
-    "newButton": "Neue Persona",
-    "empty": "Noch keine Personas. Erstelle eine, um zu beginnen.",
     "pool": {
       "title": "Persona-Pool",
       "new": "Neu",
-      "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart.",
-      "builtIn": "Integrierte Personas",
-      "yourPersonas": "Deine Personas",
-      "createFirst": "Erstelle deine erste Persona"
+      "emptyDesc": "Seed-Personas erscheinen nach Server-Neustart."
     },
     "form": {
       "create": "Persona erstellen",
@@ -383,28 +375,12 @@
     "backToList": "Zurück zur Liste",
     "deletePersona": "Persona löschen",
     "documents": "Wissensdokumente",
-    "uploadDoc": "Dokument hochladen",
     "noDocuments": "Noch keine Dokumente hochgeladen.",
     "fulltext": "Volltextsuche",
     "tree": "Verzeichnisbaum",
     "noResults": "Keine Ergebnisse gefunden.",
-    "tabs": {
-      "chat": "Chat",
-      "history": "Verlauf",
-      "product": "Produkt",
-      "edit": "Bearbeiten"
-    },
-    "nowPlaying": "Jetzt läuft",
-    "nowPlaying.close": "Schließen",
     "notFound": "Persona nicht gefunden",
-    "orgNotEditable": "Organisations-Personas können nicht bearbeitet werden.",
-    "news": {
-      "title": "Aktuelle Nachrichten",
-      "empty": "Keine aktuellen Nachrichten gefunden",
-      "loadError": "Nachrichten konnten nicht geladen werden.",
-      "refresh": "Aktualisieren",
-      "refreshing": "Wird aktualisiert..."
-    }
+    "orgNotEditable": "Organisations-Personas können nicht bearbeitet werden."
   },
   "product": {
     "pageTitle": "Idea Testing",
@@ -469,7 +445,6 @@
   },
   "knowledge": {
     "pageTitle": "Wissensbasis",
-    "subtitle": "Diese Dateien stehen allen Personas deiner Organisation zur Verfügung und werden beim Chatten automatisch verwendet.",
     "layoutSubtitle": "Diese Dateien stehen allen Personas deiner Organisation zur Verfügung und werden beim Chatten automatisch verwendet.",
     "listTitle": "Organisationsdateien",
     "listCount": "{{count}} Dateien",
@@ -478,9 +453,7 @@
     "sortByName": "Name",
     "sortByDate": "Hinzugefügt",
     "emptyLibrary": "In dieser Organisation gibt es noch keine Dokumente.",
-    "sharedBadge": "Geteilt",
     "loadError": "Dokumente konnten nicht geladen werden.",
-    "pageCount": "{{count}} Seiten",
     "fileKind": {
       "pptx": "PPT",
       "pptm": "PPTM",
@@ -497,45 +470,7 @@
       "pdf": "PDF",
       "text": "Text",
       "other": "Sonstiges"
-    },
-    "textEntryTab": "Text",
-    "documentEntryTab": "PDF",
-    "activityTab": "Aktivität",
-    "activity": {
-      "listTitle": "Letzte Aktivitäten",
-      "count": "{{count}} Ereignisse",
-      "empty": "Noch keine Wissensaktivitäten erfasst.",
-      "loadError": "Aktivitätshistorie konnte nicht geladen werden.",
-      "unknownFile": "Unbekannte Datei",
-      "deletedBadge": "Gelöscht",
-      "actor": "Von {{id}}",
-      "actions": {
-        "upload": "Upload",
-        "uploadSkipped": "Upload übersprungen",
-        "delete": "Löschen",
-        "cancel": "Indexierung abbrechen",
-        "retry": "Indexierung erneut",
-        "pageUpdate": "Seite bearbeiten",
-        "unknown": "Aktion"
-      }
-    },
-    "documentFileTooLarge": "Jede Datei darf höchstens 100 MB groß sein.",
-    "emptyTitle": "Noch keine Dateien",
-    "emptyDesc": "Organisationsdateien erscheinen hier, sobald sie übernommen wurden.",
-    "backToList": "Zurück zur Liste",
-    "chunkCount": "{{count}} Chunks",
-    "pageOf": "Seite {{page}} von {{total}}",
-    "chunkLabel": "Chunk #{{index}}",
-    "loadPagePreview": "Seitenvorschau laden",
-    "loadingPreview": "Vorschau wird geladen…",
-    "expandPage": "Chunk anzeigen",
-    "collapsePage": "Chunk ausblenden",
-    "editChunk": "Bearbeiten",
-    "saveChunk": "Speichern",
-    "cancelEdit": "Abbrechen",
-    "saving": "Speichern…",
-    "savedIndex": "Gespeichert — Suchindex aktualisiert",
-    "editHint": "Strg+Eingabe zum Speichern · Esc zum Abbrechen"
+    }
   },
   "language": {
     "switch": "Sprache"

@@ -9,7 +9,6 @@ const Layout = lazy(async () => ({ default: (await import('./components/Layout')
 const PersonaSectionLayout = lazy(async () => ({ default: (await import('./components/PersonaSectionLayout')).PersonaSectionLayout }));
 const PersonaLandingPage = lazy(async () => ({ default: (await import('./pages/PersonaLandingPage')).PersonaLandingPage }));
 const ChatView = lazy(async () => ({ default: (await import('./pages/ChatView')).ChatView }));
-const PersonaEditList = lazy(async () => ({ default: (await import('./pages/PersonaEditList')).PersonaEditList }));
 const PersonaEditPage = lazy(async () => ({ default: (await import('./pages/PersonaEditPage')).PersonaEditPage }));
 const ProductListPage = lazy(async () => ({ default: (await import('./pages/ProductListPage')).ProductListPage }));
 const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
@@ -22,7 +21,6 @@ const SettingsChatModelPage = lazy(async () => ({ default: (await import('./page
 const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
 const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
 const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
-const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./components/KnowledgeRouteGuard')).KnowledgeRouteGuard }));
 const ResetPasswordPage = lazy(async () => ({ default: (await import('./pages/ResetPasswordPage')).ResetPasswordPage }));
 
 function RouteFallback() {
@@ -53,11 +51,8 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/persona" element={<PersonaSectionLayout />}>
                 <Route index element={<PersonaLandingPage />} />
-                <Route path="pool" element={<Navigate to={ROUTES.PERSONA_MANAGEMENT} replace />} />
                 <Route path="chat" element={<ChatView />} />
-                <Route path="chat/history" element={<Navigate to={ROUTES.PERSONA_CHAT} replace />} />
                 <Route path="chat/:convId" element={<ChatView />} />
-                <Route path="management" element={<PersonaEditList />} />
                 <Route path="management/new" element={<PersonaEditPage />} />
                 <Route path="management/:id" element={<PersonaEditPage />} />
               </Route>
@@ -72,15 +67,8 @@ export default function App() {
               />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
               <Route path={ROUTES.SETTINGS_CHAT_MODEL} element={<SettingsChatModelPage />} />
-              <Route
-                path={`${ROUTES.KNOWLEDGE}/documents/:id`}
-                element={<Navigate to={ROUTES.KNOWLEDGE} replace />}
-              />
-              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeRouteGuard><KnowledgeLayout /></KnowledgeRouteGuard>}>
+              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeLayout />}>
                 <Route index element={<KnowledgeLibraryPage />} />
-                <Route path="text" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
-                <Route path="image" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
-                <Route path="activity" element={<Navigate to={ROUTES.KNOWLEDGE} replace />} />
               </Route>
               <Route path={ROUTES.IDEA} element={<ProductListPage />} />
               <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />

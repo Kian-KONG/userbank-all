@@ -6,13 +6,7 @@ import { meClient, type OrgMember } from '@/services/me-client';
 import { personaClient } from '@/services/persona-client';
 import { productProjectClient } from '@/services/product-project-client';
 import type { Conversation, ConversationMessage } from '@/types/chat';
-import type {
-  KnowledgeAuditEventsResponse,
-    KnowledgeDocument,
-    KnowledgeDocumentDetail,
-    KnowledgeDocumentRetryResponse,
-    KnowledgeSourceType,
-} from '@/types/knowledge';
+import type { KnowledgeDocument } from '@/types/knowledge';
 import type { MeResponse } from '@/types/org';
 import type {
   CreatePersonaRequest,
@@ -54,8 +48,6 @@ export const api = createApi({
     'ProductProjects',
     'ProductProject',
     'KnowledgeDocuments',
-    'KnowledgeDocument',
-    'KnowledgeAudit',
     'OrgFeatures',
     'OrgUsers',
     'UserOrgList',
@@ -135,14 +127,6 @@ export const api = createApi({
           if (index >= 0) draft.splice(index, 1);
         }));
       },
-    }),
-
-    generatePersonaPrompt: builder.mutation<
-      { name: string; description: string; systemPrompt: string },
-      { description: string; existingPrompt?: string }
-    >({
-      queryFn: ({ description, existingPrompt }) =>
-        run(() => personaClient.generatePrompt(description, existingPrompt)),
     }),
 
     generatePersonaProfile: builder.mutation<
@@ -306,55 +290,6 @@ export const api = createApi({
         { type: 'KnowledgeDocuments', id: orgId },
         { type: 'KnowledgeDocuments', id: `${orgId}-visible` },
       ],
-    }),
-
-    listKnowledgeDocumentsBySource: builder.query<
-      KnowledgeDocument[],
-      { orgId: string; sourceType: KnowledgeSourceType }
-    >({
-      queryFn: ({ sourceType }) => run(async () => {
-        const all = await knowledgeClient.listDocuments();
-        return preferLatestDocumentByFilename(all.filter((doc) => doc.sourceType === sourceType));
-      }),
-      providesTags: (_result, _error, arg) => [
-        { type: 'KnowledgeDocuments', id: arg.orgId },
-        { type: 'KnowledgeDocuments', id: `${arg.orgId}-${arg.sourceType}` },
-      ],
-    }),
-
-    getKnowledgeDocument: builder.query<KnowledgeDocumentDetail, string>({
-      queryFn: (id) => run(() => knowledgeClient.getDocument(id)),
-      providesTags: (_result, _error, id) => [{ type: 'KnowledgeDocument', id }],
-    }),
-
-    deleteKnowledgeDocument: builder.mutation<void, string>({
-      queryFn: (id) => run(() => knowledgeClient.deleteDocument(id)),
-      invalidatesTags: (_result, _error, id) => [
-        'KnowledgeDocuments',
-        { type: 'KnowledgeDocument', id },
-      ],
-    }),
-
-    cancelKnowledgeDocument: builder.mutation<{ taskId: string; status: string; message: string }, string>({
-      queryFn: (id) => run(() => knowledgeClient.cancelDocument(id)),
-      invalidatesTags: (_result, _error, id) => [
-        'KnowledgeDocuments',
-        { type: 'KnowledgeDocument', id },
-      ],
-    }),
-
-    retryKnowledgeDocument: builder.mutation<KnowledgeDocumentRetryResponse, string>({
-      queryFn: (id) => run(() => knowledgeClient.retryDocument(id)),
-      invalidatesTags: (_result, _error, id) => [
-        'KnowledgeDocuments',
-        { type: 'KnowledgeDocument', id },
-      ],
-    }),
-
-    listKnowledgeAuditEvents: builder.query<KnowledgeAuditEventsResponse, string>({
-      queryFn: () => run(() => knowledgeClient.listAuditEvents({ limit: 100 })),
-      providesTags: (_result, _error, orgId) => [{ type: 'KnowledgeAudit', id: orgId }],
-      keepUnusedDataFor: 15,
     }),
 
     getOrgFeatures: builder.query<MeResponse, string>({

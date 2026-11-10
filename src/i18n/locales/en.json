@@ -275,18 +275,10 @@
     }
   },
   "persona": {
-    "pageTitle": "Persona Manager",
-    "heading": "Persona Management",
-    "listSubtitle": "Create, edit, and organize your personas.",
-    "newButton": "New Persona",
-    "empty": "No personas yet. Create one to get started.",
     "pool": {
       "title": "Persona Pool",
       "new": "New",
-      "emptyDesc": "Seed personas will appear after server restart.",
-      "builtIn": "Built-in Personas",
-      "yourPersonas": "Your Personas",
-      "createFirst": "Create your first persona"
+      "emptyDesc": "Seed personas will appear after server restart."
     },
     "form": {
       "create": "Create Persona",
@@ -383,28 +375,12 @@
     "backToList": "Back to list",
     "deletePersona": "Delete Persona",
     "documents": "Knowledge Documents",
-    "uploadDoc": "Upload Document",
     "noDocuments": "No documents uploaded yet.",
     "fulltext": "Full-text Search",
     "tree": "Directory Tree",
     "noResults": "No results found.",
-    "tabs": {
-      "chat": "Chat",
-      "history": "History",
-      "product": "Product",
-      "edit": "Edit"
-    },
-    "nowPlaying": "Now Playing",
-    "nowPlaying.close": "Close",
     "notFound": "Persona not found",
-    "orgNotEditable": "Organization personas cannot be edited.",
-    "news": {
-      "title": "Latest News",
-      "empty": "No recent news found",
-      "loadError": "Failed to load news.",
-      "refresh": "Refresh",
-      "refreshing": "Refreshing..."
-    }
+    "orgNotEditable": "Organization personas cannot be edited."
   },
   "product": {
     "pageTitle": "Idea Testing",
@@ -469,7 +445,6 @@
   },
   "knowledge": {
     "pageTitle": "Knowledge Base",
-    "subtitle": "These files are available to every persona in your organization and are used automatically when you chat.",
     "layoutSubtitle": "These files are available to every persona in your organization and are used automatically when you chat.",
     "listTitle": "Organization files",
     "listCount": "{{count}} files",
@@ -478,9 +453,7 @@
     "sortByName": "Name",
     "sortByDate": "Date added",
     "emptyLibrary": "No documents in this organization yet.",
-    "sharedBadge": "Shared",
     "loadError": "Failed to load documents.",
-    "pageCount": "{{count}} pages",
     "fileKind": {
       "pptx": "PPT",
       "pptm": "PPTM",
@@ -497,51 +470,7 @@
       "pdf": "PDF",
       "text": "Text",
       "other": "Other"
-    },
-    "textEntryTab": "Text Entry",
-    "documentEntryTab": "PDF",
-    "activityTab": "Activity",
-    "activity": {
-      "listTitle": "Recent activity",
-      "count": "{{count}} events",
-      "empty": "No knowledge activity recorded yet.",
-      "loadError": "Failed to load activity history.",
-      "unknownFile": "Unknown file",
-      "deletedBadge": "Deleted",
-      "actor": "By {{id}}",
-      "actions": {
-        "upload": "Upload",
-        "uploadSkipped": "Upload skipped",
-        "delete": "Delete",
-        "cancel": "Cancel indexing",
-        "retry": "Retry indexing",
-        "pageUpdate": "Edit page",
-        "unknown": "Action"
-      }
-    },
-    "documentFileTooLarge": "Each file must be 100 MB or smaller.",
-    "emptyTitle": "No files yet",
-    "emptyTextTitle": "No text documents yet.",
-    "emptyImageTitle": "No documents yet.",
-    "emptyDesc": "Organization knowledge files appear here once they have been ingested.",
-    "backToList": "Back to list",
-    "chunkCount": "{{count}} chunks",
-    "pageOf": "Page {{page}} of {{total}}",
-    "chunkLabel": "Chunk #{{index}}",
-    "loadPagePreview": "Load page preview",
-    "loadingPreview": "Loading preview…",
-    "expandPage": "Show chunk",
-    "collapsePage": "Hide chunk",
-    "editChunk": "Edit",
-    "saveChunk": "Save",
-    "cancelEdit": "Cancel",
-    "saving": "Saving…",
-    "savedIndex": "Saved — search index updated",
-    "editHint": "Ctrl+Enter to save · Esc to cancel",
-    "statusPartial": "Partial",
-    "indexProgress": "{{indexed}}/{{total}} pages indexed",
-    "retryIndexing": "Continue",
-    "partialIndexHint": "Use Continue to resume without re-processing completed pages"
+    }
   },
   "language": {
     "switch": "Language"

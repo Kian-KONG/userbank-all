@@ -275,18 +275,10 @@
     }
   },
   "persona": {
-    "pageTitle": "人格管理",
-    "heading": "Persona 管理",
-    "listSubtitle": "创建、编辑和管理你的 Persona。",
-    "newButton": "新建人格",
-    "empty": "暂无角色人格，创建一个开始使用。",
     "pool": {
       "title": "人格池",
       "new": "新建",
-      "emptyDesc": "重启服务器后将出现预置人格。",
-      "builtIn": "内置人格",
-      "yourPersonas": "你的人格",
-      "createFirst": "创建你第一个人格"
+      "emptyDesc": "重启服务器后将出现预置人格。"
     },
     "form": {
       "create": "创建人格",
@@ -383,28 +375,12 @@
     "backToList": "返回列表",
     "deletePersona": "删除人格",
     "documents": "知识文档",
-    "uploadDoc": "上传文档",
     "noDocuments": "暂未上传文档。",
     "fulltext": "全文检索",
     "tree": "目录树",
     "noResults": "无匹配结果。",
-    "tabs": {
-      "chat": "对话",
-      "history": "历史",
-      "product": "产品",
-      "edit": "编辑"
-    },
-    "nowPlaying": "正在播放",
-    "nowPlaying.close": "关闭",
     "notFound": "人格未找到",
-    "orgNotEditable": "组织 Persona 不可编辑。",
-    "news": {
-      "title": "最新动态",
-      "empty": "暂无相关新闻",
-      "loadError": "新闻加载失败。",
-      "refresh": "刷新",
-      "refreshing": "刷新中..."
-    }
+    "orgNotEditable": "组织 Persona 不可编辑。"
   },
   "product": {
     "pageTitle": "Idea Testing",
@@ -469,7 +445,6 @@
   },
   "knowledge": {
     "pageTitle": "知识库",
-    "subtitle": "这些文件对组织内每位人物可用，聊天时会自动使用。",
     "layoutSubtitle": "这些文件对组织内每位人物可用，聊天时会自动使用。",
     "listTitle": "组织文件",
     "listCount": "{{count}} 个文件",
@@ -478,9 +453,7 @@
     "sortByName": "名称",
     "sortByDate": "添加日期",
     "emptyLibrary": "当前组织还没有知识文件。",
-    "sharedBadge": "共享",
     "loadError": "加载文件失败。",
-    "pageCount": "{{count}} 页",
     "fileKind": {
       "pptx": "PPT",
       "pptm": "PPTM",
@@ -497,51 +470,7 @@
       "pdf": "PDF",
       "text": "文本",
       "other": "其他"
-    },
-    "textEntryTab": "文本上传",
-    "documentEntryTab": "PDF",
-    "activityTab": "活动历史",
-    "activity": {
-      "listTitle": "最近操作",
-      "count": "{{count}} 条记录",
-      "empty": "暂无知识库操作记录。",
-      "loadError": "加载活动历史失败。",
-      "unknownFile": "未知文件",
-      "deletedBadge": "已删除",
-      "actor": "操作人 {{id}}",
-      "actions": {
-        "upload": "上传",
-        "uploadSkipped": "上传跳过",
-        "delete": "删除",
-        "cancel": "取消索引",
-        "retry": "重试索引",
-        "pageUpdate": "编辑页面",
-        "unknown": "操作"
-      }
-    },
-    "documentFileTooLarge": "每个文件不得超过 100 MB。",
-    "emptyTitle": "暂无文件",
-    "emptyTextTitle": "暂无文本文档。",
-    "emptyImageTitle": "暂无文档。",
-    "emptyDesc": "组织知识文件入库后会显示在这里。",
-    "backToList": "返回列表",
-    "chunkCount": "{{count}} 个分块",
-    "pageOf": "第 {{page}} / {{total}} 页",
-    "chunkLabel": "分块 #{{index}}",
-    "loadPagePreview": "加载页面预览",
-    "loadingPreview": "正在加载预览…",
-    "expandPage": "展开分块",
-    "collapsePage": "收起分块",
-    "editChunk": "编辑",
-    "saveChunk": "保存",
-    "cancelEdit": "取消",
-    "saving": "保存中…",
-    "savedIndex": "已保存，搜索索引已更新",
-    "editHint": "Ctrl+Enter 保存 · Esc 取消",
-    "statusPartial": "部分完成",
-    "indexProgress": "已索引 {{indexed}}/{{total}} 页",
-    "retryIndexing": "继续",
-    "partialIndexHint": "点击继续可从断点恢复，无需重新处理已完成页面"
+    }
   },
   "language": {
     "switch": "语言"

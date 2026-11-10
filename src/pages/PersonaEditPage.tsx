@@ -58,7 +58,7 @@ export function PersonaEditPage() {
     if (!persona) return;
     try {
       await deletePersonaMutation.mutateAsync(persona.id);
-      navigate(ROUTES.PERSONA_MANAGEMENT);
+      navigate(ROUTES.PERSONA);
     } catch (e) {
       setError(getErrorMessage(e, t('errors.personaDelete')));
     }
@@ -76,7 +76,7 @@ export function PersonaEditPage() {
     return (
       <PageScrollArea className="h-full py-6">
         <button
-          onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+          onClick={() => navigate(ROUTES.PERSONA)}
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
         >
           <ArrowLeft className="h-3 w-3" />
@@ -102,7 +102,7 @@ export function PersonaEditPage() {
   return (
     <PageScrollArea className="h-full py-6">
       <button
-        onClick={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+        onClick={() => navigate(ROUTES.PERSONA)}
         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
       >
         <ArrowLeft className="h-3 w-3" />
@@ -114,7 +114,7 @@ export function PersonaEditPage() {
         editing={persona}
         onSave={handleSave}
         onUpdate={handleUpdate}
-        onCancel={() => navigate(ROUTES.PERSONA_MANAGEMENT)}
+        onCancel={() => navigate(ROUTES.PERSONA)}
         showSystemPrompt={canEditSystemPrompt}
       >
         {!isNew && persona && (

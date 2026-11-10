@@ -158,17 +158,3 @@ export interface DocTreeNode {
 // === UI state types ===
 
 export type PersonaFormStatus = 'idle' | 'saving' | 'error';
-
-export interface DistillPersonaResponse {
-  personaId: string;
-  personaName: string;
-  extracted: {
-    identity: string;
-    expertise: string[];
-    preferences: string[];
-    goals: string[];
-    style: string;
-  };
-  systemPrompt: string;
-  messageCount: number;
-}

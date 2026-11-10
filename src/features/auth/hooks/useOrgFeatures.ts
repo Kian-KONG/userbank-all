@@ -73,11 +73,6 @@ export function useWorkspaceTitle(): string {
     : t('app.workspaceBare');
 }
 
-export function useCanManageOrgKnowledge(): boolean {
-  const { data } = useOrgFeatures();
-  return data?.canManageOrgKnowledge ?? false;
-}
-
 export function useCanEditSystemPrompt(): boolean {
   const { data } = useOrgFeatures();
   return data?.canEditSystemPrompt ?? false;
