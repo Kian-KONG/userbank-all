@@ -1,5 +1,6 @@
 export const DEFAULT_AUTH_EMAIL_DOMAINS = [
   'bosch.com',
+  'de.bosch.com',
   'cn.bosch.com',
   'bosch-hcgroup.com',
 ] as const;
@@ -61,9 +62,22 @@ export function parseEmailOrgMap(raw: string | undefined): Record<string, string
 export function resolveSignupOrgId(
   email: string,
   emailOrgMap: Record<string, string>,
-  fallbackOrgId: string,
+  fallbackOrgId = '',
 ): string {
   return emailOrgMap[normalizeAuthEmail(email)] || fallbackOrgId;
+}
+
+/** Bosch-domain signup, plus explicit extras (bootstrap / mapped org emails). */
+export function isAllowedSignupEmail(
+  email: string,
+  domainAllowlistRaw: string | undefined,
+  extraEmails: readonly string[] = [],
+): boolean {
+  return emailMatchesAllowedDomain(
+    email,
+    parseEmailDomainAllowlist(domainAllowlistRaw),
+    extraEmails,
+  );
 }
 
 export function isAllowlistedEmail(email: string, extraEmails: readonly string[]): boolean {

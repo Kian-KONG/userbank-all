@@ -93,7 +93,7 @@ const envSchema = z.object({
   BETTER_AUTH_SECRET: z.string().default('userbank-local-dev-secret-change-me!!'),
   BETTER_AUTH_URL: z.string().default('http://localhost:3000'),
   AUTH_SIGNUP_ENABLED: z.string().default('').transform((v) => v === 'true' || v === '1' || v === 'yes'),
-  AUTH_EMAIL_DOMAIN_ALLOWLIST: z.string().default('bosch.com,cn.bosch.com,bosch-hcgroup.com'),
+  AUTH_EMAIL_DOMAIN_ALLOWLIST: z.string().default('bosch.com,de.bosch.com,cn.bosch.com,bosch-hcgroup.com'),
   AUTH_EMAIL_ALLOWLIST: z.string().default(''),
   AUTH_EMAIL_ORG_MAP: z.string().default(''),
   AUTH_BOOTSTRAP_EMAIL: z.string().default(''),

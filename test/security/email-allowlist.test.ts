@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_AUTH_EMAIL_DOMAINS,
   emailMatchesAllowedDomain,
+  isAllowedSignupEmail,
   isAllowlistedEmail,
   parseEmailDomainAllowlist,
   parseEmailList,
@@ -22,8 +23,8 @@ test('parseEmailDomainAllowlist treats * and blank as unrestricted', () => {
 
 test('parseEmailDomainAllowlist strips @ prefixes and splits on commas', () => {
   assert.deepEqual(
-    parseEmailDomainAllowlist(' @bosch.com, CN.bosch.com ,bosch-hcgroup.com '),
-    ['bosch.com', 'cn.bosch.com', 'bosch-hcgroup.com'],
+    parseEmailDomainAllowlist(' @bosch.com, @de.bosch.com, CN.bosch.com ,bosch-hcgroup.com '),
+    ['bosch.com', 'de.bosch.com', 'cn.bosch.com', 'bosch-hcgroup.com'],
   );
 });
 
@@ -31,6 +32,7 @@ test('emailMatchesAllowedDomain accepts Bosch suffixes and rejects lookalikes', 
   const domains = [...DEFAULT_AUTH_EMAIL_DOMAINS];
   assert.equal(emailMatchesAllowedDomain('alice@bosch.com', domains), true);
   assert.equal(emailMatchesAllowedDomain('Alice@CN.Bosch.COM', domains), true);
+  assert.equal(emailMatchesAllowedDomain('philip.emrich@de.bosch.com', domains), true);
   assert.equal(emailMatchesAllowedDomain('bob@bosch-hcgroup.com', domains), true);
   assert.equal(emailMatchesAllowedDomain('eve@example.com', domains), false);
   assert.equal(emailMatchesAllowedDomain('eve@notbosch.com', domains), false);
@@ -62,14 +64,23 @@ test('emailMatchesAllowedDomain allows any domain when unrestricted', () => {
   assert.equal(emailMatchesAllowedDomain('anyone@example.com', null), true);
 });
 
-test('parseEmailOrgMap maps HC APAC allowlisted emails onto an org', () => {
+test('parseEmailOrgMap maps allowlisted emails onto an org', () => {
   const map = parseEmailOrgMap(
-    'diyana.syafiqah@bosch-hcgroup.com:fc1mfa903ayh, kkn1sgh@bosch.com:fc1mfa903ayh',
+    'diyana.syafiqah@bosch-hcgroup.com:fc1mfa903ayh, philip.emrich@de.bosch.com:pqwpdg7esb4c',
   );
   assert.equal(map['diyana.syafiqah@bosch-hcgroup.com'], 'fc1mfa903ayh');
-  assert.equal(map['kkn1sgh@bosch.com'], 'fc1mfa903ayh');
-  assert.equal(resolveSignupOrgId('KKN1SGH@bosch.com', map, 'default-org'), 'fc1mfa903ayh');
+  assert.equal(map['philip.emrich@de.bosch.com'], 'pqwpdg7esb4c');
+  assert.equal(resolveSignupOrgId('PHILIP.EMRICH@de.bosch.com', map), 'pqwpdg7esb4c');
   assert.equal(resolveSignupOrgId('other@bosch.com', map, 'default-org'), 'default-org');
+  assert.equal(resolveSignupOrgId('other@bosch.com', map), '');
+});
+
+test('isAllowedSignupEmail accepts Bosch domains and extras, rejects others', () => {
+  const extras = ['dev@localhost'];
+  assert.equal(isAllowedSignupEmail('alice@bosch.com', undefined, extras), true);
+  assert.equal(isAllowedSignupEmail('philip.emrich@de.bosch.com', undefined, extras), true);
+  assert.equal(isAllowedSignupEmail('dev@localhost', undefined, extras), true);
+  assert.equal(isAllowedSignupEmail('eve@gmail.com', undefined, extras), false);
 });
 
 test('parseEmailList keeps explicit allowlisted addresses', () => {

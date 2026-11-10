@@ -73,8 +73,7 @@ export async function addUserToSignupOrg(
   email: string,
   role: 'owner' | 'member' = 'member',
 ): Promise<void> {
-  const fallback = env.AUTH_BOOTSTRAP_ORG_ID.trim() || env.DEV_AUTH_DEFAULT_ORG_ID.trim();
-  const orgId = resolveSignupOrgId(email, parseEmailOrgMap(env.AUTH_EMAIL_ORG_MAP), fallback);
+  const orgId = resolveSignupOrgId(email, parseEmailOrgMap(env.AUTH_EMAIL_ORG_MAP));
   if (!orgId) {
     return;
   }

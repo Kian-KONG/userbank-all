@@ -5,7 +5,7 @@ import { env } from '../../config/env.js';
 import { pool } from '../../plugins/db.js';
 import { addUserToSignupOrg } from './bootstrap.js';
 import {
-  isAllowlistedEmail,
+  isAllowedSignupEmail,
   parseEmailList,
   parseEmailOrgMap,
 } from './email-allowlist.js';
@@ -50,8 +50,8 @@ function extraAllowedEmails(): string[] {
   ];
 }
 
-function isAllowlistedSignupEmail(email: string): boolean {
-  return isAllowlistedEmail(email, extraAllowedEmails());
+function isAllowedRegisterEmail(email: string): boolean {
+  return isAllowedSignupEmail(email, env.AUTH_EMAIL_DOMAIN_ALLOWLIST, extraAllowedEmails());
 }
 
 function readBodyEmail(body: unknown): string {
@@ -81,7 +81,7 @@ export const auth = betterAuth({
   },
   user: {
     validateUserInfo: async ({ user }) => {
-      if (!isAllowlistedSignupEmail(typeof user.email === 'string' ? user.email : '')) {
+      if (!isAllowedRegisterEmail(typeof user.email === 'string' ? user.email : '')) {
         return {
           error: 'EMAIL_DOMAIN_NOT_ALLOWED',
           errorDescription: 'This email is not allowed to register.',
@@ -95,7 +95,7 @@ export const auth = betterAuth({
       if (!path.endsWith('/sign-up/email')) {
         return;
       }
-      if (!isAllowlistedSignupEmail(readBodyEmail(ctx.body))) {
+      if (!isAllowedRegisterEmail(readBodyEmail(ctx.body))) {
         throw new APIError('FORBIDDEN', {
           message: 'This email is not allowed to register.',
           code: 'EMAIL_DOMAIN_NOT_ALLOWED',
