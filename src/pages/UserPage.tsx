@@ -2,10 +2,10 @@ import { Bot, ChevronRight, Mail, User, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CenteredPage } from '@/components/PageChrome';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
+import { ROUTES } from '@/constants';
 import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
 import { OrganizationSwitcher } from '@/features/user/components/OrganizationSwitcher';
+import { UserAvatarEditor } from '@/features/user/components/UserAvatarEditor';
 import { useAppSelector } from '@/app/hooks';
 import { selectProfile } from '@/features/auth/model/auth-selectors';
 
@@ -51,21 +51,12 @@ export function UserPage() {
 
   const displayName =
     profile?.name ?? profile?.username ?? profile?.email ?? t('user.anonymous');
-  const avatarSrc = profile?.picture ?? APP_USER_AVATAR_SRC;
-  const avatarFallback = (profile?.name ?? profile?.username ?? profile?.email ?? 'UB')
-    .slice(0, 2)
-    .toUpperCase();
 
   return (
     <CenteredPage>
-      <div className="mb-8 flex items-center gap-4">
-        <Avatar className="h-16 w-16 border-2 border-white shadow-sm">
-          <AvatarImage src={avatarSrc} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm font-semibold">
-            {avatarFallback}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0">
+      <div className="mb-8 flex items-start gap-4">
+        <UserAvatarEditor />
+        <div className="min-w-0 pt-2">
           <h1 className="truncate text-[1.25rem] font-bold">{displayName}</h1>
           <p className="mt-1 truncate text-sm text-muted-foreground">
             {profile?.email ?? t('user.subtitle')}

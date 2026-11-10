@@ -19,7 +19,9 @@
     "switchOrgFailed": "Could not switch organization. Try again.",
     "unnamedOrg": "Unnamed organization",
     "logout": "Sign out",
-    "logoutDesc": "Sign out of your account on this device."
+    "logoutDesc": "Sign out of your account on this device.",
+    "changeAvatar": "Change photo",
+    "avatarUploadFailed": "Could not save the avatar. Try another image."
   },
   "chatModelLab": {
     "title": "Model lab",
@@ -39,6 +41,7 @@
   },
   "common": {
     "loading": "Loading...",
+    "save": "Save",
     "saving": "Saving...",
     "cancel": "Cancel",
     "showPassword": "Show password",

@@ -4,6 +4,7 @@ import { configuredOrganizationId, organizationBinding } from '@/features/auth/a
 import { persistSelectedOrganization, readSelectedOrganization } from '@/features/auth/selected-org-storage';
 import { api } from '@/app/api';
 import { chatReset } from '@/features/chat/model/chat-slice';
+import { meClient } from '@/services/me-client';
 import { profileFromClaims } from './profile';
 import {
   apiTokenHydrateFailed,
@@ -158,6 +159,21 @@ export const switchOrganization = createAsyncThunk<boolean, string>(
       if (previousOrgId) persistSelectedOrganization(sub, previousOrgId);
       return false;
     }
+  },
+);
+
+export const updateProfileAvatar = createAsyncThunk<string, File>(
+  'auth/updateProfileAvatar',
+  async (file, { dispatch, getState }) => {
+    const { avatar } = await meClient.uploadAvatar(file);
+    await authClient.updateUser({ image: avatar }).catch(() => undefined);
+    const profile = readAuth(getState).profile;
+    if (profile) {
+      dispatch(profileSet({ ...profile, picture: avatar }));
+    } else {
+      await dispatch(loadProfile());
+    }
+    return avatar;
   },
 );
 

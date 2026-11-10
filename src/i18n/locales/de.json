@@ -19,7 +19,9 @@
     "switchOrgFailed": "Organisation konnte nicht gewechselt werden. Bitte erneut versuchen.",
     "unnamedOrg": "Unbenannte Organisation",
     "logout": "Abmelden",
-    "logoutDesc": "Von diesem Gerät abmelden."
+    "logoutDesc": "Von diesem Gerät abmelden.",
+    "changeAvatar": "Foto ändern",
+    "avatarUploadFailed": "Avatar konnte nicht gespeichert werden. Bitte ein anderes Bild versuchen."
   },
   "chatModelLab": {
     "title": "Modell-Labor",
@@ -39,6 +41,7 @@
   },
   "common": {
     "loading": "Wird geladen...",
+    "save": "Speichern",
     "saving": "Wird gespeichert...",
     "cancel": "Abbrechen",
     "showPassword": "Passwort anzeigen",

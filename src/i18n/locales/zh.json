@@ -19,7 +19,9 @@
     "switchOrgFailed": "切换组织失败，请重试。",
     "unnamedOrg": "未命名组织",
     "logout": "退出登录",
-    "logoutDesc": "在此设备上退出当前账户。"
+    "logoutDesc": "在此设备上退出当前账户。",
+    "changeAvatar": "更换头像",
+    "avatarUploadFailed": "头像保存失败，请换一张图片再试。"
   },
   "chatModelLab": {
     "title": "模型实验室",
@@ -39,6 +41,7 @@
   },
   "common": {
     "loading": "加载中...",
+    "save": "保存",
     "saving": "保存中...",
     "cancel": "取消",
     "showPassword": "显示密码",

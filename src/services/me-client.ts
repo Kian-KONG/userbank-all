@@ -47,4 +47,17 @@ export const meClient = {
       throw await createHttpError(res, 'Failed to reset password.');
     }
   },
+
+  async uploadAvatar(file: File): Promise<{ avatar: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetchWithAuth(`${getApiBaseUrl()}/me/avatar`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      throw await createHttpError(res, 'Failed to upload the avatar.');
+    }
+    return res.json();
+  },
 };
