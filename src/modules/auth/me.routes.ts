@@ -14,6 +14,7 @@ import {
   resolveOrgProfileForOrgAsync,
 } from '../../plugins/db/seed-manifest.js';
 import { pickOrgDisplayName } from './org-display-name.js';
+import { saveUserAvatar, UserAvatarError } from './user-avatar.js';
 
 export async function meRoutes(app: FastifyInstance) {
   app.get('/me', { preHandler: [logtoMiddleware] }, async (request, reply) => {
@@ -78,6 +79,31 @@ export async function meRoutes(app: FastifyInstance) {
         }),
       })),
     });
+  });
+
+  app.post('/me/avatar', { preHandler: [logtoMiddleware] }, async (request, reply) => {
+    const { user } = request as { user: LogtoUser };
+    const data = await request.file();
+    if (!data) {
+      return reply.status(400).send({ error: 'No file uploaded' });
+    }
+
+    try {
+      const buffer = await data.toBuffer();
+      const result = await saveUserAvatar({
+        userId: user.sub,
+        originalFilename: data.filename,
+        mimeType: data.mimetype,
+        buffer,
+        headers: request.headers,
+      });
+      return reply.send(result);
+    } catch (error) {
+      if (error instanceof UserAvatarError) {
+        return reply.status(error.statusCode).send({ error: error.message });
+      }
+      throw error;
+    }
   });
 }
 
