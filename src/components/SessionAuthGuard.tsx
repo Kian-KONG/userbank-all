@@ -1,11 +1,14 @@
 import { Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAppDispatch } from '@/app/hooks';
 import { AuthStatusScreen } from '@/features/auth/components/AuthStatusScreen';
 import { SignInForm } from '@/features/auth/components/SignInForm';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { logout } from '@/features/auth/model/auth-thunks';
 
 export function SessionAuthGuard() {
   const { t } = useTranslation();
+  const dispatch = useAppDispatch();
   const {
     stage,
     formError,
@@ -25,8 +28,10 @@ export function SessionAuthGuard() {
     return (
       <AuthStatusScreen
         showLogo
-        title={t('auth.failedTitle')}
+        title={t('auth.noOrgTitle')}
         message={t('auth.tokenMissingOrg')}
+        actionLabel={t('user.logout')}
+        onAction={() => { void dispatch(logout()); }}
       />
     );
   }
