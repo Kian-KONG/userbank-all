@@ -5,7 +5,6 @@ import { CenteredPage } from '@/components/PageChrome';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { APP_USER_AVATAR_SRC, ROUTES } from '@/constants';
 import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
-import { ChangePasswordSection } from '@/features/user/components/ChangePasswordSection';
 import { OrganizationSwitcher } from '@/features/user/components/OrganizationSwitcher';
 import { useAppSelector } from '@/app/hooks';
 import { selectProfile } from '@/features/auth/model/auth-selectors';
@@ -106,10 +105,6 @@ export function UserPage() {
           </Link>
         </UserSection>
       )}
-
-      <UserSection title={t('user.sections.account')}>
-        <ChangePasswordSection />
-      </UserSection>
     </CenteredPage>
   );
 }

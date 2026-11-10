@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { AppLogo } from '@/components/AppLogo';
-import { APP_NAME, APP_WATERMARK_SRC } from '@/constants';
+import { BrandLoader } from '@/components/BrandLoader';
+import { Button } from '@/components/ui/button';
+import { APP_NAME } from '@/constants';
+import { cn } from '@/lib/utils';
 
 interface Props {
   title?: string;
@@ -23,59 +25,60 @@ export function AuthStatusScreen({
   children,
 }: Props) {
   const brandVisible = showLogo || loading;
+  const hasPanel = Boolean(children || title || (message && !loading) || (actionLabel && onAction));
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center gap-6 overflow-hidden bg-background px-4 text-center text-foreground">
-      {/* Website logo watermark background, kept subtle and on-brand */}
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-4 py-10 text-foreground">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-center bg-no-repeat opacity-[0.04]"
-        style={{
-          backgroundImage: `url(${APP_WATERMARK_SRC})`,
-          backgroundSize: 'min(60vw, 460px)',
-        }}
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)_/_0.14),transparent_58%)]"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_80%_100%,hsl(var(--primary)_/_0.08),transparent_42%)]"
       />
 
-      <div className="relative z-10 flex flex-col items-center gap-5">
+      <div className="relative z-10 flex w-full max-w-[420px] flex-col items-center">
         {brandVisible && (
-          <div className="flex flex-col items-center gap-3">
-            <AppLogo className="h-16 w-16" />
-            <h1 className="text-xl font-bold tracking-tight">{APP_NAME}</h1>
+          <div className={cn('flex flex-col items-center', hasPanel && !loading ? 'mb-8' : 'mb-6')}>
+            {loading ? (
+              <BrandLoader />
+            ) : (
+              <AppLogo className="h-14 w-14" />
+            )}
+            <h1 className="mt-4 text-[1.75rem] font-semibold tracking-tight">{APP_NAME}</h1>
           </div>
         )}
-
-        {title && <h1 className="text-xl font-bold">{title}</h1>}
 
         {loading ? (
-          <div className="flex flex-col items-center gap-3">
-            <AuthSpinner />
-            {message && <p className="max-w-md text-sm text-muted-foreground">{message}</p>}
+          message && (
+            <p className="max-w-sm text-center text-sm text-muted-foreground">{message}</p>
+          )
+        ) : hasPanel ? (
+          <div className="w-full rounded-[20px] bg-card p-7">
+            {title && (
+              <h2 className="text-center text-lg font-semibold tracking-tight">{title}</h2>
+            )}
+            {message && (
+              <p className={cn('text-center text-sm text-muted-foreground', title && 'mt-2')}>
+                {message}
+              </p>
+            )}
+            {children && (
+              <div className={cn((title || message) && 'mt-6')}>{children}</div>
+            )}
+            {actionLabel && onAction && (
+              <Button
+                type="button"
+                onClick={onAction}
+                className="mt-6 h-11 w-full rounded-[10px] text-sm"
+              >
+                {actionLabel}
+              </Button>
+            )}
           </div>
-        ) : (
-          message && <p className="max-w-md text-sm text-muted-foreground">{message}</p>
-        )}
-
-        {children}
-
-        {actionLabel && onAction && (
-          <button
-            onClick={onAction}
-            className="mt-1 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90"
-          >
-            {actionLabel}
-          </button>
-        )}
+        ) : null}
       </div>
     </div>
-  );
-}
-
-function AuthSpinner() {
-  const { t } = useTranslation();
-  return (
-    <span role="status" aria-label={t('common.loading')} className="relative inline-flex h-10 w-10">
-      <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
-      <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-primary" />
-    </span>
   );
 }

@@ -8,8 +8,7 @@
     "sections": {
       "profile": "Profil",
       "organization": "Organisation",
-      "tools": "Tools",
-      "account": "Konto"
+      "tools": "Tools"
     },
     "username": "Benutzername",
     "email": "E-Mail",
@@ -311,7 +310,7 @@
       "autoGenerate": "Persona automatisch generieren",
       "generateDesc": "Beschreibe die Persona, die du erstellen möchtest. z.B. Ein Senior-Softwareentwickler bei einem Startup, der über Freiberuflichkeit in Berlin nachdenkt...",
       "generateBtn": "Generieren",
-      "generating": "Wird generiert...",
+      "generating": "Profil und Avatar werden erzeugt...",
       "preview": "Vorschau",
       "useAll": "Alles übernehmen",
       "generateProfile": "Persona-Profil generieren",
@@ -548,7 +547,15 @@
       "preferences": "Einstellungen",
       "support": "Hilfe & Feedback",
       "account": "Konto",
-      "members": "Organisationsmitglieder"
+      "members": "Organisationsmitglieder",
+      "advanced": "Erweitert"
+    },
+    "chatModel": {
+      "title": "Chat-Modell",
+      "pageTitle": "Chat-Modell",
+      "subtitle": "Wird für neue Nachrichten in dieser Organisation verwendet.",
+      "back": "Zurück zu den Einstellungen",
+      "current": "Aktuell"
     },
     "language": "Sprache",
     "theme": "Design",
@@ -556,18 +563,6 @@
     "themeDark": "Dunkelmodus",
     "logout": "Abmelden",
     "logoutDesc": "Von diesem Gerät abmelden.",
-    "password": {
-      "title": "Passwort ändern",
-      "description": "Aktualisieren Sie das Passwort für die Logto-Anmeldung.",
-      "current": "Aktuelles Passwort",
-      "next": "Neues Passwort",
-      "confirm": "Neues Passwort bestätigen",
-      "save": "Passwort aktualisieren",
-      "saved": "Passwort aktualisiert.",
-      "mismatch": "Neues Passwort und Bestätigung stimmen nicht überein.",
-      "hint": "Mindestens 8 Zeichen. Vermeiden Sie häufige Passwörter, Wiederholungen (aaaa), Folgen (abc / 1234) sowie Name oder Benutzername.",
-      "error": "Passwort konnte gerade nicht aktualisiert werden."
-    },
     "members": {
       "empty": "Keine Mitglieder gefunden.",
       "loadError": "Organisationsmitglieder konnten nicht geladen werden.",

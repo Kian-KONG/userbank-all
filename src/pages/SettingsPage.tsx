@@ -9,6 +9,7 @@ import {
 } from '@/components/PageChrome';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useCanResetOrgPasswords } from '@/features/auth/hooks/useOrgFeatures';
+import { SettingsChatModelSection } from '@/features/settings/components/SettingsChatModelSection';
 import { SettingsFeedbackSection } from '@/features/settings/components/SettingsFeedbackSection';
 import { SettingsLogoutSection } from '@/features/settings/components/SettingsLogoutSection';
 import { SettingsOrgMembersSection } from '@/features/settings/components/SettingsOrgMembersSection';
@@ -73,9 +74,15 @@ export function SettingsPage() {
         </PageSection>
       )}
 
-      <PageSection title={t('settings.sections.account')} compact>
+      <PageSection title={t('settings.sections.account')} className="mb-8" compact>
         <SurfaceList>
           <SettingsLogoutSection />
+        </SurfaceList>
+      </PageSection>
+
+      <PageSection title={t('settings.sections.advanced')} compact>
+        <SurfaceList>
+          <SettingsChatModelSection />
         </SurfaceList>
       </PageSection>
     </CenteredPage>

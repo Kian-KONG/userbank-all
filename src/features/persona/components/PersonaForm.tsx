@@ -16,7 +16,7 @@ import {
 import { PersonaAvatar } from '@/components/PersonaAvatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, fieldSurfaceClass } from '@/components/ui/input';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
@@ -79,9 +79,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
 
   // HSL components for each segment — drive --ring, --primary, and
   // --primary-foreground so that focus rings, the cancel button, and the
-  // auto-generate Sparkles icon follow the segment. We intentionally do
-  // NOT override --input: unfocused input borders stay neutral; only the
-  // focus ring picks up the segment color.
+  // auto-generate Sparkles icon follow the segment. Unfocused fields stay
+  // a filled surface; only the focus ring picks up the segment color.
   const segmentHsl = segment === 'B2B' ? '201 100% 46%' : '176 42% 44%';
   const formVarsStyle: CSSProperties | undefined = theme
     ? ({
@@ -150,6 +149,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
       const mapped = mapProfileToFields(res.profile, segment);
       if (mapped.name) setName(mapped.name);
       if (mapped.description) setDescription(mapped.description);
+      if (res.avatar) setAvatarUrl(res.avatar);
 
       const nextValues: TraitValues = {};
       for (const [key, value] of Object.entries(mapped.traits)) {
@@ -282,7 +282,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
               onChange={(e) => setPromptDesc(e.target.value)}
               placeholder={t('persona.form.generateProfileDesc')}
               rows={3}
-              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+              className={cn('flex w-full rounded-md px-3 py-2 text-sm resize-y', fieldSurfaceClass)}
             />
             <Button
               type="button"
@@ -395,7 +395,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
                       <select
                         value={value}
                         onChange={(e) => setTrait(field.key, e.target.value)}
-                        className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className={cn('flex w-full rounded-md px-3 py-2 text-sm', fieldSurfaceClass)}
                       >
                         <option value="">{t('persona.form.selectPlaceholder')}</option>
                         <option value="male">{t('persona.form.genderMale')}</option>
@@ -407,7 +407,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
                         value={value}
                         onChange={(e) => setTrait(field.key, e.target.value)}
                         rows={3}
-                        className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring resize-y"
+                        className={cn('flex w-full rounded-md px-3 py-2 text-sm resize-y', fieldSurfaceClass)}
                       />
                     ) : (
                       <Input
@@ -449,7 +449,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
               }}
               placeholder={t('persona.form.systemPromptPlaceholder')}
               rows={6}
-              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-y min-h-[120px]"
+              className={cn('flex min-h-[120px] w-full resize-y rounded-md px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50', fieldSurfaceClass)}
             />
             <p className="text-xs text-muted-foreground">{t('persona.form.systemPromptAutoHint')}</p>
           </div>
@@ -472,7 +472,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
                   <select
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className={cn('flex w-full rounded-md px-3 py-2 text-sm', fieldSurfaceClass)}
                   >
                     {MODELS.map((m) => (
                       <option key={m} value={m}>{m}</option>

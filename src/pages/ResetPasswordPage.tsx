@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { AuthStatusScreen } from '@/features/auth/components/AuthStatusScreen';
 import { authClient } from '@/features/auth/auth-client';
 import { mapAuthFormError } from '@/features/auth/email-allowlist';
+import { BrandLoader } from '@/components/BrandLoader';
+import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/ui/password-input';
 import { ROUTES } from '@/constants';
 
@@ -67,8 +69,8 @@ export function ResetPasswordPage() {
       {invalid ? (
         <p className="max-w-sm text-sm text-destructive">{t('auth.resetInvalidToken')}</p>
       ) : (
-        <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-3 text-left">
-          <label className="flex flex-col gap-1">
+        <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 text-left">
+          <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">{t('auth.resetPassword')}</span>
             <PasswordInput
               autoComplete="new-password"
@@ -76,10 +78,11 @@ export function ResetPasswordPage() {
               onChange={(event) => setPassword(event.target.value)}
               minLength={8}
               required
+              className="h-11 rounded-[10px]"
             />
             <p className="text-xs text-muted-foreground">{t('auth.resetHint')}</p>
           </label>
-          <label className="flex flex-col gap-1">
+          <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">{t('auth.resetConfirm')}</span>
             <PasswordInput
               autoComplete="new-password"
@@ -87,18 +90,20 @@ export function ResetPasswordPage() {
               onChange={(event) => setConfirmPassword(event.target.value)}
               minLength={8}
               required
+              className="h-11 rounded-[10px]"
             />
           </label>
           {errorKey && (
             <p className="text-sm text-destructive">{t(`auth.${errorKey}`)}</p>
           )}
-          <button
+          <Button
             type="submit"
             disabled={submitting}
-            className="mt-1 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60"
+            className="mt-1 h-11 w-full rounded-[10px] text-sm"
           >
+            {submitting && <BrandLoader size="sm" />}
             {submitting ? t('auth.resettingPassword') : t('auth.resetSave')}
-          </button>
+          </Button>
         </form>
       )}
     </AuthStatusScreen>

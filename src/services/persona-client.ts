@@ -33,7 +33,10 @@ export const personaClient = {
     return res.json();
   },
 
-  async generateProfile(generatorId: string, input: string): Promise<{ profile: Record<string, unknown> }> {
+  async generateProfile(
+    generatorId: string,
+    input: string,
+  ): Promise<{ profile: Record<string, unknown>; avatar?: string }> {
     const baseUrl = import.meta.env.VITE_API_BASE_URL ?? '';
     const res = await fetchWithAuth(`${baseUrl}/personas/generate-profile`, {
       method: 'POST',

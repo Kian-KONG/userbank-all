@@ -46,6 +46,7 @@ export const ROUTES = {
   IDEA: '/idea',
   IDEA_NEW: '/idea/new',
   SETTINGS: '/settings',
+  SETTINGS_CHAT_MODEL: '/settings/chat-model',
   CHAT_MODEL_LAB: '/persona/chat-lab',
   USER: '/user',
   RESET_PASSWORD: '/reset-password',

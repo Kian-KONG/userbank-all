@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthGuard, AuthRuntime } from '@/components/AuthGuard';
+import { BrandLoader } from '@/components/BrandLoader';
 import { ROUTES } from '@/constants';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -18,6 +18,7 @@ const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/know
 const KnowledgeLibraryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLibraryPage')).KnowledgeLibraryPage }));
 const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
 const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
+const SettingsChatModelPage = lazy(async () => ({ default: (await import('./pages/SettingsChatModelPage')).SettingsChatModelPage }));
 const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
 const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
 const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
@@ -25,13 +26,13 @@ const KnowledgeRouteGuard = lazy(async () => ({ default: (await import('./compon
 const ResetPasswordPage = lazy(async () => ({ default: (await import('./pages/ResetPasswordPage')).ResetPasswordPage }));
 
 function RouteFallback() {
-  const { t } = useTranslation();
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background">
-      <span role="status" aria-label={t('common.loading')} className="relative inline-flex h-10 w-10">
-        <span className="absolute inset-0 rounded-full border-2 border-primary/20" />
-        <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-primary" />
-      </span>
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)_/_0.14),transparent_58%)]"
+      />
+      <BrandLoader />
     </div>
   );
 }
@@ -70,6 +71,7 @@ export default function App() {
                 )}
               />
               <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+              <Route path={ROUTES.SETTINGS_CHAT_MODEL} element={<SettingsChatModelPage />} />
               <Route
                 path={`${ROUTES.KNOWLEDGE}/documents/:id`}
                 element={<Navigate to={ROUTES.KNOWLEDGE} replace />}

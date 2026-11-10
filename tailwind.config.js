@@ -10,7 +10,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Rubik', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+        sans: ['boschsans', '"PingFang SC"', '"Hiragino Sans GB"', '"Noto Sans SC"', '"Microsoft YaHei"', 'sans-serif'],
         secondary: ['Georgia', '"Times New Roman"', 'serif'],
         serif: ['Georgia', '"Times New Roman"', 'serif'],
       },
@@ -111,6 +111,19 @@ export default {
         full: 'var(--radius-circle)',
         xl: 'var(--radius-lg)',
         '2xl': 'var(--radius-lg)',
+      },
+      keyframes: {
+        'brand-orbit': {
+          to: { transform: 'rotate(360deg)' },
+        },
+        'brand-pulse': {
+          '0%, 100%': { opacity: '0.72', transform: 'scale(0.96)' },
+          '50%': { opacity: '1', transform: 'scale(1)' },
+        },
+      },
+      animation: {
+        'brand-orbit': 'brand-orbit 1s linear infinite',
+        'brand-pulse': 'brand-pulse 1.8s ease-in-out infinite',
       },
     },
   },

@@ -1,5 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BrandLoader } from '@/components/BrandLoader';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { isDevAuthEnabled } from '@/features/auth/dev-auth-config';
@@ -49,25 +51,27 @@ export function SignInForm({
   const showForgot = view === 'forgot' && onRequestReset;
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-sm flex-col gap-3 text-left">
-      <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium">{t('auth.email')}</span>
+    <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 text-left">
+      <label className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-foreground">{t('auth.email')}</span>
         <Input
           type="email"
           autoComplete="username"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
+          className="h-11 rounded-[10px]"
         />
       </label>
       {!showForgot && (
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">{t('auth.password')}</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-foreground">{t('auth.password')}</span>
           <PasswordInput
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required={!showForgot}
+            className="h-11 rounded-[10px]"
           />
         </label>
       )}
@@ -79,46 +83,51 @@ export function SignInForm({
       )}
       {showForgot ? (
         <>
-          <button
+          <Button
             type="submit"
             disabled={busy || resetEmailSent}
             aria-busy={submittingAction === 'reset'}
-            className="mt-1 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60"
+            className="mt-1 h-11 w-full rounded-[10px] text-sm"
           >
+            {submittingAction === 'reset' && <BrandLoader size="sm" />}
             {submittingAction === 'reset' ? t('auth.sendingResetEmail') : t('auth.sendResetEmail')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
             disabled={busy}
             onClick={() => {
               setView('sign-in');
               onDismissNotice?.();
             }}
-            className="rounded-md border border-input bg-background px-6 py-3 text-sm font-medium shadow-sm transition hover:bg-accent disabled:opacity-60"
+            className="h-11 w-full rounded-[10px] text-sm"
           >
             {t('auth.backToSignIn')}
-          </button>
+          </Button>
         </>
       ) : (
         <>
-          <button
+          <Button
             type="submit"
             disabled={busy}
             aria-busy={submittingAction === 'sign-in'}
-            className="mt-1 rounded-md bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60"
+            className="mt-1 h-11 w-full rounded-[10px] text-sm"
           >
+            {submittingAction === 'sign-in' && <BrandLoader size="sm" />}
             {submittingAction === 'sign-in' ? t('auth.signingIn') : t('auth.signIn')}
-          </button>
+          </Button>
           {onSignUp && (
-            <button
+            <Button
               type="button"
+              variant="outline"
               disabled={busy}
               aria-busy={submittingAction === 'sign-up'}
               onClick={() => void onSignUp(email.trim(), password)}
-              className="rounded-md border border-input bg-background px-6 py-3 text-sm font-medium shadow-sm transition hover:bg-accent disabled:opacity-60"
+              className="h-11 w-full rounded-[10px] text-sm"
             >
+              {submittingAction === 'sign-up' && <BrandLoader size="sm" />}
               {submittingAction === 'sign-up' ? t('auth.signingUp') : t('auth.signUp')}
-            </button>
+            </Button>
           )}
           {onRequestReset && (
             <button
@@ -128,7 +137,7 @@ export function SignInForm({
                 setView('forgot');
                 onDismissNotice?.();
               }}
-              className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="pt-1 text-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               {t('auth.forgotPassword')}
             </button>

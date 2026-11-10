@@ -146,7 +146,7 @@ export const api = createApi({
     }),
 
     generatePersonaProfile: builder.mutation<
-      { profile: Record<string, unknown> },
+      { profile: Record<string, unknown>; avatar?: string },
       { generatorId: string; input: string }
     >({
       queryFn: ({ generatorId, input }) => run(() => personaClient.generateProfile(generatorId, input)),

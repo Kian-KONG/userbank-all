@@ -1,7 +1,6 @@
-import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
+import { BrandLoader } from '@/components/BrandLoader';
+import { cn } from '@/lib/utils';
 
-export function LoadingSpinner() {
-  const { t } = useTranslation();
-  return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label={t('common.loading')} />;
+export function LoadingSpinner({ className }: { className?: string }) {
+  return <BrandLoader size="sm" className={cn('h-5 w-5 text-muted-foreground', className)} />;
 }

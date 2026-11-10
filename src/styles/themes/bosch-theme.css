@@ -27,7 +27,7 @@
     --brand-foreground: 0 0% 100%;
     --radius: 0.125rem;
 
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   }
 
   [data-theme='bosch'].dark {

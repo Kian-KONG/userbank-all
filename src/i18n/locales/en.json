@@ -8,8 +8,7 @@
     "sections": {
       "profile": "Profile",
       "organization": "Organization",
-      "tools": "Tools",
-      "account": "Account"
+      "tools": "Tools"
     },
     "username": "Username",
     "email": "Email",
@@ -311,7 +310,7 @@
       "autoGenerate": "Auto-generate Persona",
       "generateDesc": "Describe the persona you want to create. e.g. A senior software engineer at a startup considering freelancing in Berlin...",
       "generateBtn": "Generate",
-      "generating": "Generating...",
+      "generating": "Generating profile and avatar...",
       "preview": "Preview",
       "useAll": "Use All",
       "generateProfile": "Generate Persona Profile",
@@ -554,7 +553,15 @@
       "preferences": "Preferences",
       "support": "Help & feedback",
       "account": "Account",
-      "members": "Organization members"
+      "members": "Organization members",
+      "advanced": "Advanced"
+    },
+    "chatModel": {
+      "title": "Chat model",
+      "pageTitle": "Chat model",
+      "subtitle": "Used for new messages in this organization.",
+      "back": "Back to settings",
+      "current": "Current"
     },
     "language": "Language",
     "theme": "Theme",
@@ -562,18 +569,6 @@
     "themeDark": "Dark mode",
     "logout": "Sign out",
     "logoutDesc": "Sign out of your account on this device.",
-    "password": {
-      "title": "Change password",
-      "description": "Update the password used to sign in with Logto.",
-      "current": "Current password",
-      "next": "New password",
-      "confirm": "Confirm new password",
-      "save": "Update password",
-      "saved": "Password updated.",
-      "mismatch": "New password and confirmation do not match.",
-      "hint": "Use at least 8 characters. Avoid common passwords, repeated characters (aaaa), sequential characters (abc / 1234), and your name or username.",
-      "error": "Unable to update password right now."
-    },
     "members": {
       "empty": "No members found.",
       "loadError": "Unable to load organization members.",

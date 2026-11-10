@@ -18,7 +18,7 @@ import {
   readChatModelLabConfigOrDefault,
   type ChatModelLabConfig,
 } from '@/lib/chat-model-lab';
-import { CHAT_MODELS, chatModelLabel, type ChatModelId } from '@/lib/chat-models';
+import { CHAT_MODELS, chatModelLabel, persistComposerChatModel, type ChatModelId } from '@/lib/chat-models';
 
 export function ChatModelLabPage() {
   const { t } = useTranslation();
@@ -41,6 +41,7 @@ export function ChatModelLabPage() {
     event.preventDefault();
     if (!organizationId) return;
     persistChatModelLabConfig(organizationId, config);
+    persistComposerChatModel(organizationId, config.model);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2000);
   };

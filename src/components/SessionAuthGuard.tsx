@@ -24,6 +24,7 @@ export function SessionAuthGuard() {
   if (stage === 'missing-org') {
     return (
       <AuthStatusScreen
+        showLogo
         title={t('auth.failedTitle')}
         message={t('auth.tokenMissingOrg')}
       />

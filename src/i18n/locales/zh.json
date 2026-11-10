@@ -8,8 +8,7 @@
     "sections": {
       "profile": "资料",
       "organization": "组织",
-      "tools": "工具",
-      "account": "账户"
+      "tools": "工具"
     },
     "username": "用户名",
     "email": "邮箱",
@@ -311,7 +310,7 @@
       "autoGenerate": "自动生成人格",
       "generateDesc": "描述你想创建的人物。例如：一位在柏林考虑自由职业的高级软件工程师，重视稳定性但对收入波动感到焦虑...",
       "generateBtn": "生成",
-      "generating": "生成中...",
+      "generating": "正在生成档案和头像...",
       "preview": "预览",
       "useAll": "全部使用",
       "generateProfile": "生成人格档案",
@@ -554,7 +553,15 @@
       "preferences": "偏好设置",
       "support": "帮助与反馈",
       "account": "账户",
-      "members": "组织成员"
+      "members": "组织成员",
+      "advanced": "高级"
+    },
+    "chatModel": {
+      "title": "对话模型",
+      "pageTitle": "对话模型",
+      "subtitle": "用于当前组织的新消息。",
+      "back": "返回设置",
+      "current": "当前"
     },
     "language": "语言",
     "theme": "主题",
@@ -562,18 +569,6 @@
     "themeDark": "深色模式",
     "logout": "退出登录",
     "logoutDesc": "在此设备上退出当前账户。",
-    "password": {
-      "title": "更改密码",
-      "description": "更新用于 Logto 登录的密码。",
-      "current": "当前密码",
-      "next": "新密码",
-      "confirm": "确认新密码",
-      "save": "更新密码",
-      "saved": "密码已更新。",
-      "mismatch": "两次输入的新密码不一致。",
-      "hint": "至少 8 位。不要用常见密码、重复字符（如 aaaa）、连续字符（如 abc / 1234），也不要包含姓名或用户名。",
-      "error": "暂时无法更新密码。"
-    },
     "members": {
       "empty": "未找到成员。",
       "loadError": "无法加载组织成员。",

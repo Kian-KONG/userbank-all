@@ -28,17 +28,6 @@ export const meClient = {
     return Array.isArray(body.organizations) ? body.organizations : [];
   },
 
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    const res = await fetchWithAuth(`${getApiBaseUrl()}/me/password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
-    if (!res.ok) {
-      throw await createHttpError(res, 'Failed to update password.');
-    }
-  },
-
   async listOrgUsers(): Promise<OrgMember[]> {
     const res = await fetchWithAuth(`${getApiBaseUrl()}/org/users`);
     if (!res.ok) {
