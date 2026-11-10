@@ -55,6 +55,10 @@ const envSchema = z.object({
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('gemini-3.5-flash'),
+  /** Bosch image SKU for auto-generated persona portraits. Qwen is ~4s vs Gemini ~26s. */
+  IMAGE_GEN_MODEL: z.string().default('qwen-image-3.0'),
+  /** Empty = derive `/images/generations` from LLM_API_URL. */
+  IMAGE_API_URL: z.string().default(''),
 
   /**
    * Kept for survey bundle validation / optional hybrid migration soft-skip only.

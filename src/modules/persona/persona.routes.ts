@@ -11,6 +11,7 @@ import { env } from '../../config/env.js';
 import { loadSeedPersonaChats } from '../../plugins/db/org-seeding.js';
 import { buildSeedChatForPersona } from './persona-seed-chat.service.js';
 import { getGenerator, listGenerators } from './persona-generator.service.js';
+import { generatePersonaAvatar } from './persona-avatar-gen.js';
 import { GENERATE_PROMPT_SYSTEM } from './persona-prompt.js';
 import { pool } from '../../plugins/db.js';
 import { ensureOrgSeeded } from '../../plugins/db/org-seeding.js';
@@ -120,6 +121,23 @@ function canWritePersona(
 ): boolean {
   if (!persona) return false;
   return canWritePersonaResource(persona, orgId, userSub);
+}
+
+async function withGeneratedAvatar(
+  request: { log: { warn: (obj: unknown, msg?: string) => void } },
+  profile: Record<string, unknown>,
+  audienceHint: string,
+): Promise<{ profile: Record<string, unknown>; avatar?: string }> {
+  try {
+    const avatar = await generatePersonaAvatar(
+      profile && typeof profile === 'object' ? profile : {},
+      audienceHint,
+    );
+    return avatar ? { profile, avatar } : { profile };
+  } catch (err) {
+    request.log.warn({ err }, 'auto-generated persona avatar failed');
+    return { profile };
+  }
 }
 
 export async function personaRoutes(app: FastifyInstance) {
@@ -500,9 +518,9 @@ export async function personaRoutes(app: FastifyInstance) {
 
     try {
       const profile = JSON.parse(content);
-      return reply.send({ profile });
+      return reply.send(await withGeneratedAvatar(request, profile, input));
     } catch {
-      return reply.send({ profile: { raw: content } });
+      return reply.send(await withGeneratedAvatar(request, { raw: content }, input));
     }
   });
 
