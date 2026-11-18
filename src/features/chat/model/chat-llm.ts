@@ -26,19 +26,25 @@ export const LAB_KEY_REQUIRED_MESSAGE =
  *   composer model must not silently override the lab model.
  * - A lab config with a custom URL but no key would be rejected by the API
  *   (HTTP 400), so surface an actionable error instead of sending it.
- * - While org features are unknown, a stored lab config must not be silently
- *   ignored: report `pending` so the caller can wait for the me query.
+ * - While org features are unknown for an active org, report `pending` so the
+ *   caller waits for the me query instead of sending an unvalidated model or
+ *   silently ignoring a stored lab config. Without an org (dev / no-org
+ *   sessions) the composer model applies directly.
  * - Without a lab config the composer model applies, validated against the
  *   allowlist once it is known.
  */
 export function resolveChatLlmPayload(input: {
   me: MeResponse | undefined;
+  /** Whether an org is active; without one there is no me query to wait for. */
+  hasOrg: boolean;
   labPayload: ChatLlmPayload | undefined;
   composerModel: ChatModelId;
 }): ChatLlmResolution {
-  const { me, labPayload, composerModel } = input;
+  const { me, hasOrg, labPayload, composerModel } = input;
   if (!me) {
-    return labPayload ? { kind: 'pending' } : { kind: 'ready', payload: { model: composerModel } };
+    // With an org, the allowlist/lab permissions are unknown until me loads:
+    // wait instead of silently sending an unvalidated model or dropping lab.
+    return hasOrg ? { kind: 'pending' } : { kind: 'ready', payload: { model: composerModel } };
   }
   const canAccessLab = me.canAccessChatModelLab || me.canSwitchChatModel;
   if (canAccessLab && labPayload) {

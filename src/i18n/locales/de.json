@@ -498,7 +498,8 @@
       "pageTitle": "Chat-Modell",
       "subtitle": "Wird für neue Nachrichten in dieser Organisation verwendet.",
       "back": "Zurück zu den Einstellungen",
-      "current": "Aktuell"
+      "current": "Aktuell",
+      "autoSwitched": "Das zuvor gewählte Modell ist in dieser Organisation nicht mehr verfügbar. Zu {{model}} gewechselt."
     },
     "language": "Sprache",
     "theme": "Design",

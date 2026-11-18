@@ -9,6 +9,7 @@ import { useAppSelector } from '@/app/hooks';
 import { selectOrganizationId } from '@/features/auth/model/auth-selectors';
 import {
   useAvailableChatModels,
+  useChatModelsReady,
   useOrgFeatures,
 } from '@/features/auth/hooks/useOrgFeatures';
 import {
@@ -25,6 +26,7 @@ export function ChatModelLabPage() {
   const organizationId = useAppSelector(selectOrganizationId);
   const { data } = useOrgFeatures();
   const availableModels = useAvailableChatModels();
+  const modelsReady = useChatModelsReady();
   const defaultApiUrl = data?.defaultLlmApiUrl ?? '';
 
   const [config, setConfig] = useState<ChatModelLabConfig>(() =>
@@ -94,15 +96,20 @@ export function ChatModelLabPage() {
             <select
               id="lab-model"
               value={config.model}
+              disabled={!modelsReady}
               onChange={(e) => setConfig((prev) => ({
                 ...prev,
                 model: e.target.value as ChatModelId,
               }))}
-              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex w-full rounded-sm border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
             >
-              {(availableModels.length > 0 ? availableModels : CHAT_MODELS).map((model) => (
-                <option key={model} value={model}>{chatModelLabel(model)}</option>
-              ))}
+              {!modelsReady ? (
+                <option value={config.model}>{t('common.loading')}</option>
+              ) : (
+                (availableModels.length > 0 ? availableModels : CHAT_MODELS).map((model) => (
+                  <option key={model} value={model}>{chatModelLabel(model)}</option>
+                ))
+              )}
             </select>
           </div>
 

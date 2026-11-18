@@ -93,6 +93,13 @@ export function useAvailableChatModels(): readonly string[] {
   return data?.chatModels ?? [];
 }
 
+/** True once the org allowlist is known (or there is no org to load). */
+export function useChatModelsReady(): boolean {
+  const organizationId = useAppSelector(selectOrganizationId);
+  const { data } = useOrgFeatures();
+  return !organizationId || Boolean(data);
+}
+
 export function useOrgUsersQuery() {
   const organizationId = useAppSelector(selectOrganizationId) ?? 'anonymous';
   return wrapQuery(api.useListOrgUsersQuery(organizationId));

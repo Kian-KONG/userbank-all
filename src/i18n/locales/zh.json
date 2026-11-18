@@ -498,7 +498,8 @@
       "pageTitle": "对话模型",
       "subtitle": "用于当前组织的新消息。",
       "back": "返回设置",
-      "current": "当前"
+      "current": "当前",
+      "autoSwitched": "之前选择的模型在当前组织已不可用，已切换为 {{model}}。"
     },
     "language": "语言",
     "theme": "主题",

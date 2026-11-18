@@ -498,7 +498,8 @@
       "pageTitle": "Chat model",
       "subtitle": "Used for new messages in this organization.",
       "back": "Back to settings",
-      "current": "Current"
+      "current": "Current",
+      "autoSwitched": "Your previous model is no longer available in this organization. Switched to {{model}}."
     },
     "language": "Language",
     "theme": "Theme",

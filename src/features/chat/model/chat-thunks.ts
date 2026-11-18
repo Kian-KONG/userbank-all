@@ -96,6 +96,7 @@ export const sendMessage = createAsyncThunk(
     let me = orgId ? selectOrgFeatures(getState, orgId) : undefined;
     const resolve = () => resolveChatLlmPayload({
       me,
+      hasOrg: Boolean(orgId),
       labPayload,
       composerModel: resolveComposerChatModel(orgId, me?.chatModels ?? []),
     });

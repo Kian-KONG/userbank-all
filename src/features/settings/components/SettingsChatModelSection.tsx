@@ -7,7 +7,7 @@ import { chatModelLabel } from '@/lib/chat-models';
 
 export function SettingsChatModelSection() {
   const { t } = useTranslation();
-  const { model } = useComposerChatModel();
+  const { model, loading } = useComposerChatModel();
 
   return (
     <Link
@@ -16,7 +16,9 @@ export function SettingsChatModelSection() {
     >
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-foreground">{t('settings.chatModel.title')}</p>
-        <p className="truncate text-xs text-muted-foreground">{chatModelLabel(model)}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {loading ? t('common.loading') : chatModelLabel(model)}
+        </p>
       </div>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
     </Link>

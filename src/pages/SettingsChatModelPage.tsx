@@ -2,6 +2,7 @@ import { ChevronLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CenteredPage, SurfaceList } from '@/components/PageChrome';
+import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ROUTES } from '@/constants';
 import { useComposerChatModel } from '@/features/chat/hooks/useComposerChatModel';
 import { chatModelLabel } from '@/lib/chat-models';
@@ -9,7 +10,7 @@ import { cn } from '@/lib/utils';
 
 export function SettingsChatModelPage() {
   const { t } = useTranslation();
-  const { models, model, selectModel } = useComposerChatModel();
+  const { models, model, selectModel, loading, notice } = useComposerChatModel();
 
   return (
     <CenteredPage>
@@ -27,34 +28,44 @@ export function SettingsChatModelPage() {
         </div>
       </div>
 
-      <SurfaceList>
-        {models.map((id) => {
-          const selected = id === model;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => selectModel(id)}
-              aria-pressed={selected}
-              className={cn(
-                'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50',
-                selected && 'bg-sidebar-active',
-              )}
-            >
-              <span className={cn(
-                'min-w-0 flex-1 text-sm',
-                selected ? 'font-medium text-foreground' : 'text-muted-foreground',
-              )}
+      {notice && (
+        <p className="mb-3 text-sm text-muted-foreground" role="status">{notice}</p>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-10">
+          <LoadingSpinner />
+        </div>
+      ) : (
+        <SurfaceList>
+          {models.map((id) => {
+            const selected = id === model;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => selectModel(id)}
+                aria-pressed={selected}
+                className={cn(
+                  'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50',
+                  selected && 'bg-sidebar-active',
+                )}
               >
-                {chatModelLabel(id)}
-              </span>
-              {selected ? (
-                <span className="text-xs text-muted-foreground">{t('settings.chatModel.current')}</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </SurfaceList>
+                <span className={cn(
+                  'min-w-0 flex-1 text-sm',
+                  selected ? 'font-medium text-foreground' : 'text-muted-foreground',
+                )}
+                >
+                  {chatModelLabel(id)}
+                </span>
+                {selected ? (
+                  <span className="text-xs text-muted-foreground">{t('settings.chatModel.current')}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </SurfaceList>
+      )}
     </CenteredPage>
   );
 }
