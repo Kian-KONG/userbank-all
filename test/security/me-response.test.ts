@@ -9,15 +9,21 @@ import {
   resolveOrgProfileForOrgAsync,
 } from '../../src/plugins/db/seed-manifest.js';
 
+// buildMeCapabilities mirrors me.routes.ts: the KNOWLEDGE_UPLOAD_ENABLED env
+// gate wraps the writer/profile checks (upload is disabled by default).
+const uploadEnabled = process.env.KNOWLEDGE_UPLOAD_ENABLED === 'true'
+  || process.env.KNOWLEDGE_UPLOAD_ENABLED === '1'
+  || process.env.KNOWLEDGE_UPLOAD_ENABLED === 'yes';
+
 async function buildMeCapabilities(orgId: string, userSub: string) {
   const manifest = await loadSeedManifest();
   const profile = await resolveOrgProfileForOrgAsync(orgId, manifest);
 
   return {
     orgId,
-    canUploadFiles: await canWriteKnowledge(orgId, userSub),
-    orgFileUploadEnabled: profile.fileUpload,
-    canManageOrgKnowledge: isKnowledgeWriter(profile, userSub, manifest),
+    canUploadFiles: uploadEnabled ? await canWriteKnowledge(orgId, userSub) : false,
+    orgFileUploadEnabled: uploadEnabled ? profile.fileUpload : false,
+    canManageOrgKnowledge: uploadEnabled ? isKnowledgeWriter(profile, userSub, manifest) : false,
     canAccessKnowledgeLibrary: true,
     features: {
       knowledgeLibrary: true,
@@ -40,8 +46,10 @@ test('hc-emea org disables open upload for non-writers but keeps knowledge libra
 
 test('default knowledge writers can upload on hc-emea despite fileUpload false', async () => {
   const me = await buildMeCapabilities('mxe62zlw1chn', 'prian6in9pnr');
-  assert.equal(me.canUploadFiles, true);
-  assert.equal(me.canManageOrgKnowledge, true);
+  // Writer resolution still applies; the deployment-wide upload gate decides
+  // whether it surfaces in /me (KNOWLEDGE_UPLOAD_ENABLED, default off).
+  assert.equal(me.canUploadFiles, uploadEnabled);
+  assert.equal(me.canManageOrgKnowledge, uploadEnabled);
   assert.equal(me.canAccessKnowledgeLibrary, true);
 });
 

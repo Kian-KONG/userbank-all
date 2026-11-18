@@ -3,15 +3,22 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requireFileUpload } from '../../src/modules/auth/guards.js';
-import {
+import type { LogtoUser } from '../../src/modules/auth/logto.js';
+
+// Enable the upload feature gate BEFORE importing src modules: env is parsed
+// once at import time (upload is disabled by default since indexing moved to
+// userbank-rag). Static imports would be hoisted above this assignment.
+const originalUploadEnabled = process.env.KNOWLEDGE_UPLOAD_ENABLED;
+process.env.KNOWLEDGE_UPLOAD_ENABLED = 'true';
+
+const { requireFileUpload } = await import('../../src/modules/auth/guards.js');
+const {
   isFileUploadDisabled,
   resetRestrictedOrgsCache,
-} from '../../src/config/restricted-orgs.js';
-import {
+} = await import('../../src/config/restricted-orgs.js');
+const {
   resetSeedManifestCache,
-} from '../../src/plugins/db/seed-manifest.js';
-import type { LogtoUser } from '../../src/modules/auth/logto.js';
+} = await import('../../src/plugins/db/seed-manifest.js');
 
 function makeReply() {
   const reply = {
@@ -61,6 +68,8 @@ test.after(async () => {
   else process.env.RESTRICTED_ORGS_PATH = originalRestrictedPath;
   if (originalManifestPath === undefined) delete process.env.LOGTO_SEED_MANIFEST_PATH;
   else process.env.LOGTO_SEED_MANIFEST_PATH = originalManifestPath;
+  if (originalUploadEnabled === undefined) delete process.env.KNOWLEDGE_UPLOAD_ENABLED;
+  else process.env.KNOWLEDGE_UPLOAD_ENABLED = originalUploadEnabled;
   resetRestrictedOrgsCache();
   resetSeedManifestCache();
   if (tempDir) await rm(tempDir, { recursive: true, force: true }).catch(() => {});
@@ -193,4 +202,19 @@ test('requireFileUpload returns 403 when orgId is missing', async () => {
   const orgId = await requireFileUpload(makeUser(undefined), reply);
   assert.equal(orgId, null);
   assert.equal(reply.statusCode, 403);
+});
+
+test('canWriteKnowledge denies everyone when KNOWLEDGE_UPLOAD_ENABLED is off', async () => {
+  // env is parsed once at import time, so simulate a disabled deployment by
+  // re-importing the module graph with a fresh cache-busting query string.
+  const original = process.env.KNOWLEDGE_UPLOAD_ENABLED;
+  process.env.KNOWLEDGE_UPLOAD_ENABLED = 'false';
+  try {
+    const bust = `?upload-disabled=${Date.now()}`;
+    const { canWriteKnowledge } = await import(`../../src/plugins/db/seed-manifest.js${bust}`);
+    assert.equal(await canWriteKnowledge('regular-org', 'writer-sub'), false);
+  } finally {
+    if (original === undefined) delete process.env.KNOWLEDGE_UPLOAD_ENABLED;
+    else process.env.KNOWLEDGE_UPLOAD_ENABLED = original;
+  }
 });

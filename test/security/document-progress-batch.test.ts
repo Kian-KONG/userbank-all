@@ -1,13 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countPagesInRange } from '../../src/modules/knowledge/document-chunks.js';
 import { countDescPathsInRange } from '../../src/modules/knowledge/indexer/oss-storage.js';
-
-test('countPagesInRange ignores out-of-range page numbers', () => {
-  assert.equal(countPagesInRange([0, 1, 2, 3, 4], 3), 3);
-  assert.equal(countPagesInRange([1, 2, 3], 3), 3);
-  assert.equal(countPagesInRange([], 10), 0);
-});
 
 test('countDescPathsInRange aggregates desc files per document within pageCount', () => {
   const paths = [
