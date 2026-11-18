@@ -65,9 +65,10 @@ export async function parseChatSSE(
   onTool?: SSEToolHandler,
 ): Promise<SSEChatResult> {
   if (!response.body) {
+    // The POST already reached the server; replaying it could duplicate the message.
     throw createError('The server returned an empty response.', {
       code: 'server',
-      retriable: true,
+      retriable: false,
     });
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -166,7 +167,7 @@ export async function parseChatSSE(
             const errRaw = parsed.error || parsed.message || 'Unknown server error';
             const dep = typeof parsed.dependency === 'string' ? parsed.dependency : undefined;
             const cause = typeof parsed.cause === 'string' ? parsed.cause : undefined;
-            if (import.meta.env.DEV && (dep || cause)) {
+            if (import.meta.env?.DEV && (dep || cause)) {
               const meta = [dep, cause].filter(Boolean).join(' · ');
               errorMessage = meta ? `${errRaw} (${meta})` : String(errRaw);
             } else {
@@ -209,7 +210,8 @@ export async function parseChatSSE(
   if (buffer.trim()) processEvent(buffer);
 
   if (errorMessage) {
-    throw createError(errorMessage, { code: 'server', retriable: true });
+    // Server-side LLM failures are not retriable: the message was already processed.
+    throw createError(errorMessage, { code: 'server', retriable: false });
   }
 
   return { answer, conversationId, title, citations, evidence, usage, personaResults };

@@ -44,7 +44,7 @@ function citationKey(citation: Citation): string {
   return citation.url?.trim() || citation.id;
 }
 
-function mergeCitations(existing: Citation[] | undefined, incoming: Citation[]): Citation[] {
+export function mergeCitations(existing: Citation[] | undefined, incoming: Citation[]): Citation[] {
   const merged = [...(existing ?? [])];
   const seen = new Set(merged.map(citationKey));
   for (const citation of incoming) {
@@ -194,6 +194,11 @@ export const chatSlice = createSlice({
         beginMessageCompress(state, action.payload.targetId);
       }
     },
+    chatStreamResetContent: (state, action: PayloadAction<string>) => {
+      const message = state.messages.find((m) => m.id === action.payload);
+      if (!message) return;
+      message.content = '';
+    },
     chatStreamMeta: (
       state,
       action: PayloadAction<{
@@ -269,9 +274,14 @@ export const chatSlice = createSlice({
           continue;
         }
         const result = message.personaId ? action.payload.results[message.personaId] : undefined;
-        message.citations = result && result.citations.length > 0
+        const incoming = result && result.citations.length > 0
           ? result.citations
           : action.payload.fallbackCitations;
+        // Merge instead of overwrite so web citations collected while streaming
+        // (tool results) survive; keep the current value when nothing new arrives.
+        if (incoming && incoming.length > 0) {
+          message.citations = mergeCitations(message.citations, incoming);
+        }
         message.evidence = result?.evidence ?? action.payload.fallbackEvidence ?? message.evidence;
         message.usage = result && result.usage.total_tokens > 0
           ? result.usage
@@ -312,6 +322,7 @@ export const {
   chatStreamStarted,
   chatStreamPersona,
   chatStreamAppend,
+  chatStreamResetContent,
   chatStreamMeta,
   chatStreamTool,
   chatStreamSucceeded,

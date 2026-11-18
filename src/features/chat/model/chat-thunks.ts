@@ -3,7 +3,8 @@ import type { AuthState } from '@/features/auth/model/types';
 import { persistConversationStyle } from '@/lib/interview-style';
 import { api } from '@/app/api';
 import type { RootState } from '@/app/store';
-import { getErrorMessage, isRetriableError, normalizeError } from '@/lib/errors';
+import { getErrorMessage } from '@/lib/errors';
+import { withRetry } from '@/lib/retry';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
 import { resolveComposerChatModel } from '@/lib/chat-models';
@@ -14,6 +15,7 @@ import {
   chatStreamFailed,
   chatStreamMeta,
   chatStreamPersona,
+  chatStreamResetContent,
   chatStreamStarted,
   chatStreamSucceeded,
   chatStreamTool,
@@ -31,29 +33,6 @@ type ChatRoot = { auth: AuthState; chat: ChatState };
 let nextId = 1;
 function makeId(): string {
   return `msg-${nextId++}`;
-}
-
-async function withRetry<T>(
-  fn: (signal: AbortSignal) => Promise<T>,
-  signal: AbortSignal,
-  maxRetries = 2,
-): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    if (signal.aborted) throw new DOMException('Request was cancelled.', 'AbortError');
-    try {
-      return await fn(signal);
-    } catch (e) {
-      const appError = normalizeError(e, 'Unable to complete the request.');
-      lastError = appError;
-      if (attempt < maxRetries && isRetriableError(appError)) {
-        await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 1000));
-        continue;
-      }
-      throw appError;
-    }
-  }
-  throw lastError;
 }
 
 export const sendMessage = createAsyncThunk(
@@ -125,6 +104,10 @@ export const sendMessage = createAsyncThunk(
         ...(labPayload?.llmApiKey ? { llmApiKey: labPayload.llmApiKey } : {}),
       };
 
+      // The chat POST is not idempotent: once any SSE event arrived the server
+      // already processed the message, so a retry would duplicate it.
+      let receivedStreamEvent = false;
+
       const res = await withRetry(
         (signal) =>
           apiClient.chat(
@@ -136,6 +119,7 @@ export const sendMessage = createAsyncThunk(
               ...llmPayload,
             },
             (chunk: string, personaId?: string) => {
+              receivedStreamEvent = true;
               if (ac.signal.aborted) return;
               if (personaId) {
                 dispatch(chatStreamPersona(personaId));
@@ -148,6 +132,7 @@ export const sendMessage = createAsyncThunk(
             },
             signal,
             (meta) => {
+              receivedStreamEvent = true;
               if (ac.signal.aborted) return;
               if ((!meta.citations || meta.citations.length === 0) && !meta.evidence) return;
               const targetId = meta.personaId
@@ -161,6 +146,7 @@ export const sendMessage = createAsyncThunk(
               }));
             },
             (event) => {
+              receivedStreamEvent = true;
               if (ac.signal.aborted) return;
               if (event.personaId) {
                 dispatch(chatStreamPersona(event.personaId));
@@ -188,6 +174,15 @@ export const sendMessage = createAsyncThunk(
             },
           ),
         ac.signal,
+        {
+          canRetry: () => !receivedStreamEvent,
+          onRetry: () => {
+            // Defensive: never append a retried stream onto partial content.
+            for (const message of assistantMsgs) {
+              dispatch(chatStreamResetContent(message.id));
+            }
+          },
+        },
       );
 
       if (ac.signal.aborted) return;

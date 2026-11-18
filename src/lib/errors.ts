@@ -283,7 +283,7 @@ export function formatErrorForDisplay(
 ): string {
   const appError = normalizeError(error, fallbackMessage);
   const showMeta =
-    import.meta.env.DEV
+    import.meta.env?.DEV
     || Boolean(appError.dependency)
     || appError.status === 502
     || (appError.code === 'server' && Boolean(appError.details));
