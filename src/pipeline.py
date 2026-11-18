@@ -13,7 +13,13 @@ import httpx
 from .config import get_settings
 from .flatten import flatten_for_export
 from .rag import rag_embed, rag_ingest_table
-from .table_sidecar import resolve_table_kind, table_rows_path
+from .table_sidecar import (
+    GENERIC_CATALOG_FILE,
+    GENERIC_ROWS_FILE,
+    load_extra_tables,
+    resolve_table_kind,
+    table_rows_path,
+)
 
 BATCH = 16
 
@@ -110,7 +116,7 @@ async def export_knowledge_bundle(
 def write_jsonl_gz(path: Path, items: list[dict[str, Any]]) -> None:
     with gzip.open(path, "wt", encoding="utf-8") as fh:
         for item in items:
-            fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+            fh.write(json.dumps(item, ensure_ascii=False, allow_nan=False) + "\n")
 
 
 def read_jsonl_gz(path: Path) -> list[dict[str, Any]]:
@@ -228,6 +234,17 @@ def _copy_sql_table_sidecars(corpus_path: Path, output_dir: Path, document_id: s
     meta_src = corpus_path.parent / "table_meta.json"
     if meta_src.is_file():
         (output_dir / "table_meta.json").write_text(meta_src.read_text(encoding="utf-8"), encoding="utf-8")
+    generic_src = corpus_path.parent / GENERIC_ROWS_FILE
+    if generic_src.is_file():
+        generic_rows = read_jsonl_gz(generic_src)
+        if generic_rows:
+            stamped_generic = [{**row, "document_id": document_id} for row in generic_rows]
+            write_jsonl_gz(output_dir / GENERIC_ROWS_FILE, stamped_generic)
+        catalog_src = corpus_path.parent / GENERIC_CATALOG_FILE
+        if catalog_src.is_file():
+            (output_dir / GENERIC_CATALOG_FILE).write_text(
+                catalog_src.read_text(encoding="utf-8"), encoding="utf-8"
+            )
     return True
 
 
@@ -252,4 +269,7 @@ def load_bundle_table(bundle_dir: Path) -> dict[str, Any] | None:
     payload: dict[str, Any] = {"rows": rows, "catalog": catalog, "table_kind": table_kind}
     if schema_text:
         payload["schema_text"] = schema_text
+    extra = load_extra_tables(bundle_dir, meta)
+    if extra:
+        payload["extra_tables"] = extra
     return payload

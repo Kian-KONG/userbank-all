@@ -145,14 +145,19 @@ class NotesAdapter:
         return notes_score(table)
 
     def emit(self, table: TableBlock, source_file: str, track: str) -> LayoutEmit:
-        body = "\n".join(
+        lines = [
+            " | ".join(cell_str(v) for v in row if cell_str(v))
+            for row in table.header_rows
+        ]
+        lines.extend(
             " | ".join(cell_str(v) for v in row if cell_str(v))
             for _, row in table.rows
-        ).strip()
+        )
+        body = "\n".join(line for line in lines if line).strip()
         chunks = []
         if body:
             chunks.append(chunk(
-                f"{table.sheet}_notes",
+                f"{table.sheet}_notes_{table.start_row}",
                 f"Sheet {table.sheet}\n{body}",
                 {
                     "excel_sheet": table.sheet,
@@ -196,7 +201,9 @@ class CodebookAdapter:
 
     def emit(self, table: TableBlock, source_file: str, track: str) -> LayoutEmit:
         headers = [mapped_header(table, h) for h in table.headers]
-        return LayoutEmit(kind=self.kind, chunks=_codebook_chunks(table, headers, source_file))
+        return _with_generic_sql(
+            table, source_file, _codebook_chunks(table, headers, source_file)
+        )
 
 
 class KvFormAdapter:
@@ -208,7 +215,7 @@ class KvFormAdapter:
 
     def emit(self, table: TableBlock, source_file: str, track: str) -> LayoutEmit:
         headers = [mapped_header(table, h) for h in table.headers]
-        return LayoutEmit(kind=self.kind, chunks=_kv_chunks(table, headers, source_file))
+        return _with_generic_sql(table, source_file, _kv_chunks(table, headers, source_file))
 
 
 class MatrixAdapter:
@@ -219,9 +226,10 @@ class MatrixAdapter:
         return 0.65 if looks_like_matrix(table.headers, table.rows) else 0.0
 
     def emit(self, table: TableBlock, source_file: str, track: str) -> LayoutEmit:
-        return LayoutEmit(
-            kind=self.kind,
-            chunks=_row_chunks(table, source_file, track, sheet_kind=self.kind),
+        return _with_generic_sql(
+            table,
+            source_file,
+            _row_chunks(table, source_file, track, sheet_kind=self.kind),
         )
 
 
@@ -240,16 +248,7 @@ class GenericTidyAdapter:
 
     def emit(self, table: TableBlock, source_file: str, track: str) -> LayoutEmit:
         chunks = _row_chunks(table, source_file, track, sheet_kind="data_table")
-        sql_rows, schema_text, catalog = _generic_sql(table, source_file)
-        chunks = [*chunks, _schema_chunk(table, source_file, schema_text)]
-        return LayoutEmit(
-            kind=self.kind,
-            table_kind="generic",
-            chunks=chunks,
-            sql_rows=sql_rows,
-            catalog=catalog,
-            schema_text=schema_text,
-        )
+        return _with_generic_sql(table, source_file, chunks)
 
 
 class StructureChunkAdapter:
@@ -339,7 +338,6 @@ def _row_chunks(
     headers = [mapped_header(table, h) for h in table.headers]
     chunks: list[dict[str, Any]] = []
     chunk_type = "excel_question" if sheet_kind == "matrix_questionnaire" else "excel_row"
-    table_kind = "generic" if sheet_kind == "data_table" else None
     for excel_row, values in table.rows:
         parts: list[str] = []
         meta: dict[str, Any] = {
@@ -347,10 +345,9 @@ def _row_chunks(
             "excel_sheet": table.sheet,
             "sheet_kind": sheet_kind,
             "chunk_type": chunk_type,
+            "table_kind": "generic",
             "source_file": source_file,
         }
-        if table_kind:
-            meta["table_kind"] = table_kind
         for key, val in zip(headers, values, strict=False):
             text_val = cell_str(val)
             if not text_val:
@@ -395,6 +392,7 @@ def _codebook_chunks(
                     "excel_row": start_row,
                     "sheet_kind": "codebook",
                     "chunk_type": "excel_codebook",
+                    "table_kind": "generic",
                     "source_file": source_file,
                     "variable": current_var,
                 },
@@ -415,6 +413,7 @@ def _codebook_chunks(
                 "excel_row": start_row,
                 "sheet_kind": "codebook",
                 "chunk_type": "excel_codebook",
+                "table_kind": "generic",
                 "source_file": source_file,
                 "variable": current_var,
             },
@@ -450,6 +449,7 @@ def _kv_chunks(
                 "excel_sheet": table.sheet,
                 "sheet_kind": "kv_form",
                 "chunk_type": "excel_kv",
+                "table_kind": "generic",
                 "source_file": source_file,
             },
         ))
@@ -545,24 +545,41 @@ def _generic_sql(
     return sql_rows, schema_text, catalog
 
 
+def _with_generic_sql(
+    table: TableBlock,
+    source_file: str,
+    chunks: list[dict[str, Any]],
+) -> LayoutEmit:
+    sql_rows, schema_text, catalog = _generic_sql(table, source_file)
+    return LayoutEmit(
+        kind=table.kind,
+        table_kind="generic",
+        chunks=[*chunks, _schema_chunk(table, source_file, schema_text)],
+        sql_rows=sql_rows,
+        catalog=catalog,
+        schema_text=schema_text,
+    )
+
+
 def _schema_chunk(table: TableBlock, source_file: str, schema_text: str) -> dict[str, Any]:
     headers = [mapped_header(table, h) for h in table.headers]
     preview = ", ".join(headers[:24])
     if len(headers) > 24:
         preview += ", …"
+    kind_label = table.kind or "generic"
     text = (
         f"Table catalog | {source_file}\n"
         f"Sheet: {table.sheet}\n"
-        f"Kind: generic\n"
+        f"Kind: {kind_label}\n"
         f"Columns ({len(headers)}): {preview}\n"
         "Look up rows in the document table with SQL against view data."
     )
     return chunk(
-        f"schema_{table.sheet}",
+        f"schema_{table.sheet}_{table.start_row}",
         text,
         {
             "excel_sheet": table.sheet,
-            "sheet_kind": "data_table",
+            "sheet_kind": kind_label,
             "chunk_type": "excel_schema",
             "table_kind": "generic",
             "source_file": source_file,

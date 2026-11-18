@@ -16,17 +16,37 @@ from .excel.survey import (
 )
 
 
+SIDECAR_FILES = (
+    "table_rows.jsonl.gz",
+    "crosstab_long.jsonl.gz",
+    "question_catalog.json",
+    "table_meta.json",
+    "generic_rows.jsonl.gz",
+    "generic_catalog.json",
+    "survey_extra_rows.jsonl.gz",
+    "survey_extra_catalog.json",
+)
+
+
+def _clean_sidecars(work: Path) -> None:
+    """Drop sidecars from a previous parse so re-parses never leak old tables."""
+    for name in SIDECAR_FILES:
+        (work / name).unlink(missing_ok=True)
+
+
 def parse_tabular_input(
     input_path: Path,
     work: Path,
     track: str = "knowledge",
 ) -> Path:
     work.mkdir(parents=True, exist_ok=True)
+    _clean_sidecars(work)
     name = input_path.name.lower()
     long_rows: list[dict[str, Any]] = []
     catalog: list[dict[str, Any]] = []
     table_kind: str | None = None
     schema_text: str | None = None
+    extra_tables: list[dict[str, Any]] = []
     if name.endswith(".jsonl.gz") or name.endswith(".jsonl"):
         chunks = _load_jsonl(input_path)
     elif input_path.suffix.lower() in {".xlsx", ".xlsm"}:
@@ -36,6 +56,7 @@ def parse_tabular_input(
         catalog = parsed["catalog"]
         table_kind = parsed["table_kind"]
         schema_text = parsed["schema_text"]
+        extra_tables = parsed.get("extra_tables") or []
     else:
         raise RuntimeError(f"unsupported tabular input: {input_path.name}")
     if not chunks:
@@ -46,7 +67,10 @@ def parse_tabular_input(
         "chunks": chunks,
     }
     dest = work / "doc_corpus.json"
-    dest.write_text(json.dumps(corpus, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    dest.write_text(
+        json.dumps(corpus, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     if long_rows:
         _write_jsonl_gz(work / "table_rows.jsonl.gz", long_rows)
         (work / "question_catalog.json").write_text(
@@ -54,12 +78,16 @@ def parse_tabular_input(
             encoding="utf-8",
         )
         kind = table_kind if table_kind in {"survey", "generic"} else "generic"
+        extra_meta = [
+            item for extra in extra_tables if (item := _write_extra_table(work, extra))
+        ]
         (work / "table_meta.json").write_text(
             json.dumps(
                 {
                     "table_kind": kind,
                     "schema_text": schema_text
                     or (SURVEY_SCHEMA_TEXT if kind == "survey" else ""),
+                    "extra_tables": extra_meta,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -88,6 +116,7 @@ def parse_excel_workbook_result(path: Path, track: str = "knowledge") -> dict[st
     survey_rows: list[dict[str, Any]] = []
     generic_rows: list[dict[str, Any]] = []
     generic_catalog: list[dict[str, Any]] = []
+    generic_schemas: list[str] = []
     schema_text: str | None = None
     for table in tables:
         emitted = emit_table(table, path.name, track)
@@ -101,10 +130,23 @@ def parse_excel_workbook_result(path: Path, track: str = "knowledge") -> dict[st
         elif emitted.table_kind == "generic":
             generic_rows.extend(emitted.sql_rows)
             generic_catalog.extend(emitted.catalog)
-            if emitted.schema_text and schema_text is None:
-                schema_text = emitted.schema_text
+            if emitted.schema_text:
+                generic_schemas.append(emitted.schema_text)
+                if schema_text is None:
+                    schema_text = emitted.schema_text
     catalog = build_question_catalog(survey_rows)
     chunks.extend(catalog_chunks(catalog, path.name))
+    generic_schema = "\n\n".join(generic_schemas) if generic_schemas else schema_text
+    extra_tables = []
+    if survey_rows and generic_rows:
+        extra_tables.append(
+            {
+                "table_kind": "generic",
+                "sql_rows": generic_rows,
+                "catalog": generic_catalog,
+                "schema_text": generic_schema,
+            }
+        )
     if survey_rows:
         observed = catalog_clusters(catalog)
         return {
@@ -113,13 +155,35 @@ def parse_excel_workbook_result(path: Path, track: str = "knowledge") -> dict[st
             "catalog": catalog,
             "table_kind": "survey",
             "schema_text": survey_schema_text(observed) if observed else (schema_text or SURVEY_SCHEMA_TEXT),
+            "extra_tables": extra_tables,
         }
     return {
         "chunks": chunks,
         "sql_rows": generic_rows,
         "catalog": generic_catalog,
         "table_kind": "generic" if generic_rows else None,
-        "schema_text": schema_text,
+        "schema_text": generic_schema,
+        "extra_tables": [],
+    }
+
+
+def _write_extra_table(work: Path, extra: dict[str, Any]) -> dict[str, Any] | None:
+    rows = extra.get("sql_rows") or extra.get("rows") or []
+    if not rows:
+        return None
+    kind = extra.get("table_kind") if extra.get("table_kind") in {"survey", "generic"} else "generic"
+    rows_name = "generic_rows.jsonl.gz" if kind == "generic" else "survey_extra_rows.jsonl.gz"
+    catalog_name = "generic_catalog.json" if kind == "generic" else "survey_extra_catalog.json"
+    _write_jsonl_gz(work / rows_name, rows)
+    (work / catalog_name).write_text(
+        json.dumps(extra.get("catalog") or [], ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "table_kind": kind,
+        "schema_text": extra.get("schema_text") or "",
+        "rows_file": rows_name,
+        "catalog_file": catalog_name,
     }
 
 
@@ -127,7 +191,7 @@ def _write_jsonl_gz(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:

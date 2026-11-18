@@ -72,6 +72,32 @@ KV_RIGHT_ALIASES = (
     "內容",
 )
 
+CROSSTAB_QUESTION_ALIASES = (
+    "question",
+    "问题",
+    "題目",
+    "题目",
+    "题项",
+    "題項",
+    "問項",
+)
+
+CROSSTAB_OPTION_ALIASES = (
+    "option",
+    "answer",
+    "选项",
+    "選項",
+    "答案",
+)
+
+CROSSTAB_METRIC_ALIASES = (
+    "metric",
+    "measure",
+    "指标",
+    "指標",
+    "度量",
+)
+
 PERSONA_KEYS = frozenset({"persona", "persona_name"})
 PERSONA_ID_KEYS = frozenset({"persona_id", "personaid"})
 

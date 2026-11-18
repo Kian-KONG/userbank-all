@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -11,10 +12,10 @@ def cell_str(value: Any) -> str:
 
 def is_number(value: str) -> bool:
     try:
-        float(value.replace(",", ""))
-        return True
+        number = float(value.replace(",", ""))
     except ValueError:
         return False
+    return math.isfinite(number)
 
 
 def filled_count(row: list[Any]) -> int:
@@ -39,6 +40,19 @@ def looks_like_header(row: list[Any]) -> bool:
         return False
     numeric = sum(1 for v in filled if is_number(v))
     return numeric / len(filled) <= 0.3
+
+
+def looks_like_kv_data(row: list[Any]) -> bool:
+    """A two-column key/value data row, e.g. ["Company", "Bosch"]."""
+    filled = [cell_str(v) for v in row if cell_str(v)]
+    if len(filled) != 2:
+        return False
+    key, value = filled
+    if is_number(key):
+        return False
+    if len(key) > 24 or len(value) > 48:
+        return False
+    return True
 
 
 def row_width(rows: list[tuple[int, list[Any]]]) -> int:

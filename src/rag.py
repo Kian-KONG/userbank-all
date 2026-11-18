@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 
 from .config import get_settings
-from .table_sidecar import resolve_table_kind, table_rows_path
+from .table_sidecar import load_extra_tables, resolve_table_kind, table_rows_path
 
 
 async def rag_embed(texts: list[str], input_type: str = "document") -> list[list[float]]:
@@ -193,6 +193,9 @@ async def rag_ingest_table(
         "table_kind": table_kind,
         "schema_text": schema_text,
     }
+    extra = load_extra_tables(Path(bundle_dir), meta)
+    if extra:
+        payload["extra_tables"] = extra
     async with httpx.AsyncClient(timeout=300.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
     if resp.status_code >= 400:

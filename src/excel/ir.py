@@ -9,6 +9,7 @@ from .cells import (
     filled_count,
     is_empty_row,
     looks_like_header,
+    looks_like_kv_data,
     mostly_numeric,
     row_width,
     trim_rows,
@@ -125,10 +126,27 @@ def header_band_end(grid: list[list[Any]], start: int) -> int:
     while end < len(grid) and looks_like_header(grid[end]) and not is_empty_row(grid[end]):
         if mostly_numeric(grid[end]):
             break
+        if not header_band_extends(grid, start, end):
+            break
         end += 1
         if end - start >= 4:
             break
     return max(end, start + 1)
+
+
+def header_band_extends(grid: list[list[Any]], start: int, end: int) -> bool:
+    """Only absorb a header-like row when the block looks like a real table.
+
+    Two-column key/value sheets (Field/Value + Company/Bosch, …) must keep
+    their data rows out of the header band; multi-row headers on wider
+    tables keep working.
+    """
+    width = max(len(row) for row in grid[start : end + 1])
+    if width > 2:
+        return True
+    if any(looks_like_kv_data(row) for row in grid[start : end + 1]):
+        return False
+    return True
 
 
 def join_headers(header_rows: list[list[Any]]) -> list[str]:

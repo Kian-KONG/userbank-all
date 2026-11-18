@@ -38,11 +38,6 @@ def convert_office_to_pdf(
     if suffix not in allowed:
         names = ", ".join(sorted(allowed | {".pdf"}))
         raise RuntimeError(f"LibreOffice convert accepts {names}, got {input_path.name}")
-    soffice = soffice_bin()
-    if not soffice:
-        raise RuntimeError(
-            f"{suffix} needs LibreOffice (`soffice`) on PATH, or export to PDF first"
-        )
     work.mkdir(parents=True, exist_ok=True)
     converted = work / f"{input_path.stem}.pdf"
     if (
@@ -51,6 +46,11 @@ def convert_office_to_pdf(
         and converted.stat().st_mtime >= input_path.stat().st_mtime
     ):
         return converted
+    soffice = soffice_bin()
+    if not soffice:
+        raise RuntimeError(
+            f"{suffix} needs LibreOffice (`soffice`) on PATH, or export to PDF first"
+        )
     proc = subprocess.run(
         [
             soffice,

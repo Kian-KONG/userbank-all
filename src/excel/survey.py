@@ -3,8 +3,22 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .aliases import (
+    CROSSTAB_METRIC_ALIASES,
+    CROSSTAB_OPTION_ALIASES,
+    CROSSTAB_QUESTION_ALIASES,
+)
 from .cells import cell_str, is_number, trim_rows
 from .ir import TableBlock
+
+CROSSTAB_STUB_LABELS = frozenset(
+    alias.lower()
+    for alias in (
+        *CROSSTAB_QUESTION_ALIASES,
+        *CROSSTAB_OPTION_ALIASES,
+        *CROSSTAB_METRIC_ALIASES,
+    )
+)
 
 HEATMAP_SHEET = re.compile(r"heat\s*map", re.I)
 PLACEHOLDER_CELL = re.compile(r"^\$\{.+\}$")
@@ -124,7 +138,8 @@ def crosstab_headers(country_row: list[Any], cluster_row: list[Any]) -> list[str
         (
             col
             for col in range(width)
-            if countries[col] or cluster_token(clusters[col])
+            if (countries[col] or cluster_token(clusters[col]))
+            and countries[col].strip().lower() not in CROSSTAB_STUB_LABELS
         ),
         width,
     )
@@ -186,11 +201,19 @@ def chunk(chunk_id: str, text: str, metadata: dict[str, Any]) -> dict[str, Any]:
     return {"id": chunk_id, "text": text, "metadata": metadata}
 
 
+def _stub_index(headers: list[str], aliases: tuple[str, ...]) -> int | None:
+    wanted = {alias.lower() for alias in aliases}
+    for index, header in enumerate(headers):
+        if header.strip().lower() in wanted:
+            return index
+    return None
+
+
 def crosstab_records(table: TableBlock) -> list[dict[str, Any]]:
     headers = table.headers
-    question_i = headers.index("question") if "question" in headers else None
-    option_i = headers.index("option") if "option" in headers else None
-    metric_i = headers.index("metric") if "metric" in headers else None
+    question_i = _stub_index(headers, CROSSTAB_QUESTION_ALIASES)
+    option_i = _stub_index(headers, CROSSTAB_OPTION_ALIASES)
+    metric_i = _stub_index(headers, CROSSTAB_METRIC_ALIASES)
     measure_indexes = [
         index
         for index, header in enumerate(headers)
@@ -208,12 +231,14 @@ def crosstab_records(table: TableBlock) -> list[dict[str, Any]]:
         if option_i is None:
             if row_question and not measures:
                 question = row_question
+                option = ""
                 continue
             if row_question:
                 option = row_question
         else:
-            if row_question:
+            if row_question and row_question != question:
                 question = row_question
+                option = ""
             if row_option:
                 option = row_option
         if skip_crosstab_record(question, option or row_question):

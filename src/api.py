@@ -128,7 +128,10 @@ async def _resolve_input(
 ) -> Path:
     s = get_settings()
     if file is not None and file.filename:
-        dest = s.work_dir() / "uploads" / file.filename
+        safe_name = Path(file.filename.replace("\\", "/")).name.strip()
+        if not safe_name or safe_name in {".", ".."}:
+            raise HTTPException(status_code=400, detail="invalid upload filename")
+        dest = s.work_dir() / "uploads" / safe_name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(await file.read())
         return dest

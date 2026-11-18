@@ -13,6 +13,7 @@ from src.excel.survey import (
 from src.excel_ingest import (
     excel_to_chunks,
     parse_excel_workbook,
+    parse_excel_workbook_result,
     parse_tabular_input,
 )
 from src.flatten import flatten_for_export
@@ -325,7 +326,11 @@ def test_kv_form_chunks_use_key_value() -> None:
     )
     chunks = table_to_chunks(table, "profile.xlsx")
     assert chunks[0]["metadata"]["chunk_type"] == "excel_kv"
+    assert chunks[0]["metadata"]["table_kind"] == "generic"
     assert "Company: Bosch" in chunks[0]["text"]
+    emitted = emit_table(table, "profile.xlsx", "knowledge")
+    assert emitted.table_kind == "generic"
+    assert emitted.sql_rows[0]["Field"] == "Company"
 
 
 def test_generic_table_writes_inferred_sidecar(tmp_path: Path) -> None:
@@ -375,3 +380,65 @@ def test_heatmap_name_on_ordinary_table_is_kept(tmp_path: Path) -> None:
     assert chunks
     assert any(c["metadata"].get("excel_sheet") == "Q1 Heat Map" for c in chunks)
     assert any("Region: EU" in c["text"] for c in chunks)
+
+
+def test_codebook_and_matrix_emit_generic_sql() -> None:
+    codebook = TableBlock(
+        sheet="Codes",
+        headers=["variable", "code", "value_label"],
+        rows=[(2, ["age", 1, "18-24"]), (3, ["age", 2, "25-34"])],
+        start_row=2,
+        end_row=3,
+    )
+    emitted = emit_table(codebook, "survey.xlsx", "knowledge")
+    assert emitted.table_kind == "generic"
+    assert any(row.get("variable") == "age" for row in emitted.sql_rows)
+    assert any(c["metadata"].get("chunk_type") == "excel_schema" for c in emitted.chunks)
+
+    matrix = TableBlock(
+        sheet="Q1",
+        headers=["Question", "Agree"],
+        rows=[(2, ["The product is reliable enough for daily use in winter.", "1"])],
+        start_row=2,
+        end_row=2,
+    )
+    matrix_emitted = emit_table(matrix, "survey.xlsx", "knowledge")
+    assert matrix_emitted.table_kind == "generic"
+    assert matrix_emitted.sql_rows
+    assert matrix_emitted.chunks[0]["metadata"]["table_kind"] == "generic"
+
+
+def test_mixed_workbook_keeps_survey_and_generic(tmp_path: Path) -> None:
+    from openpyxl import Workbook
+
+    path = tmp_path / "mixed.xlsx"
+    wb = Workbook()
+    counts = wb.active
+    assert counts is not None
+    counts.title = "Crosstabulation Counts & %"
+    for row_index, row in enumerate(_crosstab_counts_grid(), start=1):
+        for col_index, value in enumerate(row, start=1):
+            counts.cell(row_index, col_index, value)
+    sales = wb.create_sheet("Sales")
+    sales["A1"] = "Region"
+    sales["B1"] = "Units"
+    sales["A2"] = "EU"
+    sales["B2"] = 10
+    wb.save(path)
+
+    parsed = parse_excel_workbook_result(path)
+    assert parsed["table_kind"] == "survey"
+    assert parsed["sql_rows"]
+    extras = parsed["extra_tables"]
+    assert extras and extras[0]["table_kind"] == "generic"
+    assert any(row.get("Region") == "EU" for row in extras[0]["sql_rows"])
+
+    dest = parse_tabular_input(path, tmp_path / "parse")
+    meta = json.loads((dest.parent / "table_meta.json").read_text(encoding="utf-8"))
+    assert meta["table_kind"] == "survey"
+    assert meta["extra_tables"]
+    assert (dest.parent / "generic_rows.jsonl.gz").is_file()
+    assert (dest.parent / "generic_catalog.json").is_file()
+    chunks = json.loads(dest.read_text(encoding="utf-8"))["chunks"]
+    assert any(c["metadata"].get("chunk_type") == "excel_catalog" for c in chunks)
+    assert any(c["metadata"].get("chunk_type") == "excel_schema" for c in chunks)

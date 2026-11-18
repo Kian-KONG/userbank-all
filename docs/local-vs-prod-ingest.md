@@ -5,7 +5,7 @@
 | Repos | + MinerU + LibreOffice + **rag** (embed/vision) | api + web + **rag** (runtime) |
 | PDF / Word | Report PDF + DOCX→PDF → MinerU. Slide-shaped PDF → same vision path as PPT | Text + PDF → Qwen vision (runtime) |
 | PPT / PPTM | LibreOffice → PNG → rag `describe-pages` (`qwen3.8-max`) | — |
-| Excel | Workbook IR → sheet classify → chunks | — |
+| Excel | Workbook IR → sheet classify → chunks（详见 [excel-ingest.md](excel-ingest.md)） | — |
 | Embed | **Always on laptop** via local rag `/embeddings` | Import does **not** re-embed |
 | Progress | UI job `phase` + `progress` % + logs | — |
 | Push to prod | HTTP or SSH rsync pre-embedded bundle | api staging / import-vectors |
