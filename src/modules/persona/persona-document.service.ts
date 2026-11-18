@@ -105,10 +105,18 @@ function escapeXml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+export function formatPersonaDocumentsXml(
+  docs: Array<Pick<PersonaDocumentRow, 'filename' | 'content'>>,
+): string {
+  // Escape content too: uploaded documents may contain XML-like tags that
+  // would otherwise break out of <document> and inject prompt sections.
+  return docs.map((d, i) =>
+    `<document id="persona-doc-${i}" title="${escapeXml(d.filename)}">\n${escapeXml(d.content)}\n</document>`
+  ).join('\n\n');
+}
+
 export async function getPersonaDocumentsContent(personaId: string): Promise<string> {
   const docs = await listPersonaDocuments(personaId);
   if (docs.length === 0) return '';
-  return docs.map((d, i) =>
-    `<document id="persona-doc-${i}" title="${escapeXml(d.filename)}">\n${d.content}\n</document>`
-  ).join('\n\n');
+  return formatPersonaDocumentsXml(docs);
 }
