@@ -13,13 +13,17 @@ import { organizationsSet } from '@/features/auth/model/auth-slice';
 import { applyFetchedOrgList, mergeOrganizationOptions, organizationDisplayName } from '@/features/auth/org-membership';
 import { persistOrgList, readPersistedOrgList } from '@/features/auth/org-list-storage';
 
-function useHydrateOrgList() {
+/**
+ * App-level singleton: hydrate the org list once (mounted by SessionAuthGuard)
+ * instead of once per useOrgFeatures consumer. Consumers only read the cache;
+ * a 300s staleness threshold replaces the per-mount forced refetch.
+ */
+export function useHydrateOrgList() {
   const sub = useAppSelector(selectProfile)?.sub ?? null;
   const dispatch = useAppDispatch();
   const { data } = api.useListUserOrganizationsQuery(sub ?? '', {
     skip: !sub,
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
+    refetchOnMountOrArgChange: 300,
   });
 
   useEffect(() => {
@@ -32,7 +36,6 @@ function useHydrateOrgList() {
 }
 
 export function useOrgFeatures() {
-  useHydrateOrgList();
   const organizationId = useAppSelector(selectOrganizationId);
   const sub = useAppSelector(selectProfile)?.sub ?? null;
   const dispatch = useAppDispatch();

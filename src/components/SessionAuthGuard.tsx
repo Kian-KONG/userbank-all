@@ -4,11 +4,14 @@ import { useAppDispatch } from '@/app/hooks';
 import { AuthStatusScreen } from '@/features/auth/components/AuthStatusScreen';
 import { SignInForm } from '@/features/auth/components/SignInForm';
 import { useAuthSession } from '@/features/auth/hooks/useAuthSession';
+import { useHydrateOrgList } from '@/features/auth/hooks/useOrgFeatures';
 import { logout } from '@/features/auth/model/auth-thunks';
 
 export function SessionAuthGuard() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  // Single app-level org-list hydration; feature hooks only read the cache.
+  useHydrateOrgList();
   const {
     stage,
     formError,
