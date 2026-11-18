@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PERSONA_AVATAR_EXTENSIONS,
   PERSONA_DOCUMENT_EXTENSIONS,
   PRODUCT_MEDIA_EXTENSIONS,
   UploadExtensionError,
@@ -56,6 +57,19 @@ test('resolveUploadExtension rejects traversal and unsupported media types', () 
   assert.throws(() => resolveUploadExtension('script.svg', PRODUCT_MEDIA_EXTENSIONS), UploadExtensionError);
   assert.throws(() => resolveUploadExtension('payload.html', PRODUCT_MEDIA_EXTENSIONS), UploadExtensionError);
   assert.throws(() => resolveUploadExtension('noextension', PRODUCT_MEDIA_EXTENSIONS), UploadExtensionError);
+});
+
+test('resolveUploadExtension accepts raster persona avatars but rejects SVG', () => {
+  assert.equal(resolveUploadExtension('face.png', PERSONA_AVATAR_EXTENSIONS), 'png');
+  assert.equal(resolveUploadExtension('face.JPG', PERSONA_AVATAR_EXTENSIONS), 'jpg');
+  assert.equal(resolveUploadExtension('face.webp', PERSONA_AVATAR_EXTENSIONS), 'webp');
+  // SVG can embed scripts; uploads must be rejected (seed assets stay allowed).
+  assert.throws(() => resolveUploadExtension('evil.svg', PERSONA_AVATAR_EXTENSIONS), UploadExtensionError);
+  assert.throws(() => resolveUploadExtension('evil.SVG', PERSONA_AVATAR_EXTENSIONS), UploadExtensionError);
+  assert.throws(
+    () => resolveUploadExtension('a.png/../../evil.svg', PERSONA_AVATAR_EXTENSIONS),
+    UploadExtensionError,
+  );
 });
 
 test('UploadExtensionError carries a 400 status for route handlers', () => {

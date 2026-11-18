@@ -21,6 +21,9 @@ export const PERSONA_DOCUMENT_EXTENSIONS = [
   'json', 'xml', 'csv', 'log', 'html', 'htm',
 ] as const;
 
+/** Raster image types accepted for persona avatar uploads (SVG can carry scripts). */
+export const PERSONA_AVATAR_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'] as const;
+
 /** Media types served by GET /media/:filename plus common video uploads. */
 export const PRODUCT_MEDIA_EXTENSIONS = [
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'mp4', 'webm', 'mov',

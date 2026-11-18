@@ -91,7 +91,10 @@ export async function avatarRoutes(app: FastifyInstance) {
     const filePath = join(process.cwd(), 'data', 'avatars', filename);
     try {
       const data = await readFile(filePath);
-      return reply.header('Content-Type', getMimeType(filename)).send(data);
+      return reply
+        .header('Content-Type', getMimeType(filename))
+        .header('X-Content-Type-Options', 'nosniff')
+        .send(data);
     } catch {
       return reply.status(404).send({ error: 'Avatar not found' });
     }

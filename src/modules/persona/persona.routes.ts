@@ -19,7 +19,7 @@ import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { getConversation } from '../chat/context.js';
 import { requireOrgId, canReadPersonaResource, canWritePersonaResource, canAccessConversation } from '../auth/guards.js';
-import { PERSONA_DOCUMENT_EXTENSIONS, resolveUploadExtension } from '../../utils/upload-extension.js';
+import { PERSONA_AVATAR_EXTENSIONS, PERSONA_DOCUMENT_EXTENSIONS, resolveUploadExtension, UploadExtensionError } from '../../utils/upload-extension.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -345,10 +345,16 @@ export async function personaRoutes(app: FastifyInstance) {
     const data = await request.file();
     if (!data) return reply.status(400).send({ error: 'No file uploaded' });
 
-    const ext = data.filename.split('.').pop() || 'png';
-    const validTypes = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'];
-    if (!validTypes.includes(ext.toLowerCase())) {
-      return reply.status(400).send({ error: `Invalid image type: ${ext}. Allowed: ${validTypes.join(', ')}` });
+    // SVG is rejected: it can embed scripts and would execute when served
+    // from the API origin. Seed avatars may still be SVG (trusted assets).
+    let ext: string;
+    try {
+      ext = resolveUploadExtension(data.filename, PERSONA_AVATAR_EXTENSIONS);
+    } catch (error) {
+      if (error instanceof UploadExtensionError) {
+        return reply.status(400).send({ error: `Invalid image type. Allowed: ${PERSONA_AVATAR_EXTENSIONS.join(', ')}` });
+      }
+      throw error;
     }
 
     const buffer = await data.toBuffer();
