@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Input, fieldSurfaceClass } from '@/components/ui/input';
 import { getErrorMessage } from '@/lib/errors';
+import { CHAT_MODELS, chatModelLabel } from '@/lib/chat-models';
 import { cn } from '@/lib/utils';
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona, PersonaTraits, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
@@ -30,8 +31,6 @@ interface Props {
   children?: React.ReactNode;
   showSystemPrompt?: boolean;
 }
-
-const MODELS = ['deepseek-v4-pro', 'deepseek-chat'];
 
 type TraitValues = Record<string, string>;
 
@@ -71,6 +70,13 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
 
   const displayAvatar = avatarUrl || undefined;
   const previewPersona = { name, avatar: displayAvatar } as Persona;
+
+  // Share the chat model catalogue; keep a legacy persona model selectable.
+  const modelOptions = useMemo(() => {
+    const options: string[] = [...CHAT_MODELS];
+    if (model && !options.includes(model)) options.unshift(model);
+    return options;
+  }, [model]);
 
   const labelFor = (labelKey: string) => t(`persona.segmentFields.${labelKey}`);
   const segmentFields = useMemo(() => getSegmentFields(segment), [segment]);
@@ -474,8 +480,8 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
                     onChange={(e) => setModel(e.target.value)}
                     className={cn('flex w-full rounded-md px-3 py-2 text-sm', fieldSurfaceClass)}
                   >
-                    {MODELS.map((m) => (
-                      <option key={m} value={m}>{m}</option>
+                    {modelOptions.map((m) => (
+                      <option key={m} value={m}>{chatModelLabel(m)}</option>
                     ))}
                   </select>
                 </div>

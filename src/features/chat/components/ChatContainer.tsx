@@ -62,6 +62,7 @@ export function ChatContainer({
   const isBusy = isStreaming || loadingConversation;
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
   const [sourcePreview, setSourcePreview] = useState<{
@@ -170,8 +171,16 @@ export function ChatContainer({
 
     setUiError(null);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = window.setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopied(false);
+    }, 2000);
   };
+
+  useEffect(() => () => {
+    if (copiedTimerRef.current !== null) window.clearTimeout(copiedTimerRef.current);
+  }, []);
 
   const activeSelectedPersonaIds = useMemo(
     () => selectedPersonaIds.filter((id) => personaMap.has(id)),

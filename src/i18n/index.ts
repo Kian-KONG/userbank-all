@@ -15,7 +15,6 @@ i18n
       zh: { translation: zh },
       de: { translation: de },
     },
-    lng: 'en',
     fallbackLng: 'en',
     detection: {
       order: ['localStorage'],

@@ -10,9 +10,9 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand('copy');
+      const copied = document.execCommand('copy');
       document.body.removeChild(ta);
-      return true;
+      return copied;
     } catch {
       return false;
     }
