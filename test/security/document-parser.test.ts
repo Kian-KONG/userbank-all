@@ -91,3 +91,21 @@ test('parseDocument rejects legacy .doc', async () => {
   await writeFile(filePath, 'legacy');
   await assert.rejects(() => parseDocument(filePath), /not supported/);
 });
+
+test('parseDocument rejects pptx zip bombs before extracting slide text', async () => {
+  const zip = new JSZip();
+  // Highly compressible payload: tiny on disk, >200MB once decompressed.
+  const bomb = 'A'.repeat(64 * 1024 * 1024);
+  zip.file('ppt/slides/slide1.xml', `<a:t>${bomb}</a:t>`);
+  zip.file('ppt/slides/slide2.xml', `<a:t>${bomb}</a:t>`);
+  zip.file('ppt/slides/slide3.xml', `<a:t>${bomb}</a:t>`);
+  zip.file('ppt/slides/slide4.xml', `<a:t>${bomb}</a:t>`);
+  const dir = await mkdtemp(join(tmpdir(), 'pptx-bomb-'));
+  const filePath = join(dir, 'bomb.pptx');
+  await writeFile(filePath, await zip.generateAsync({
+    type: 'nodebuffer',
+    compression: 'DEFLATE',
+    compressionOptions: { level: 9 },
+  }));
+  await assert.rejects(() => parseDocument(filePath), /decompression limit/);
+});

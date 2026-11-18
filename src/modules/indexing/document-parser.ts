@@ -46,6 +46,34 @@ const TEXT_EXTS = new Set(['.txt', '.md', '.markdown', '.json', '.xml', '.csv', 
 const MARKDOWN_EXTS = new Set(['.md', '.markdown']);
 const HTML_EXTS = new Set(['.html', '.htm']);
 
+/** Hard cap on total decompressed bytes from an Office (zip) container. */
+const MAX_ZIP_EXTRACTED_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Guard against zip bombs: sum the declared uncompressed sizes from the zip
+ * central directory before extracting anything, then track actual extracted
+ * bytes as a second line of defense.
+ */
+function assertZipWithinBudget(zip: JSZip): void {
+  let declared = 0;
+  for (const entry of Object.values(zip.files)) {
+    const size = (entry as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
+    if (typeof size === 'number' && size > 0) declared += size;
+    if (declared > MAX_ZIP_EXTRACTED_BYTES) {
+      throw new UnsupportedDocumentError('Document expands beyond the 200MB decompression limit.');
+    }
+  }
+}
+
+async function readZipEntryWithinBudget(file: JSZip.JSZipObject, extractedSoFar: number): Promise<string> {
+  const xml = await file.async('string');
+  // UTF-16 code units are a lower bound on byte size; good enough as a cap.
+  if (extractedSoFar + xml.length > MAX_ZIP_EXTRACTED_BYTES) {
+    throw new UnsupportedDocumentError('Document expands beyond the 200MB decompression limit.');
+  }
+  return xml;
+}
+
 export async function parseDocument(filePath: string): Promise<ParsedDocument> {
   const filename = filePath.split(/[/\\]/).pop() || 'document';
   const ext = extname(filename).toLowerCase();
@@ -93,11 +121,22 @@ export async function parseDocument(filePath: string): Promise<ParsedDocument> {
 async function parsePdf(filePath: string, filename: string): Promise<ParsedDocument> {
   const buffer = await readFile(filePath);
   const pdf = await getDocumentProxy(new Uint8Array(buffer));
-  const { text } = await extractText(pdf, { mergePages: false });
-  const pageTexts = (Array.isArray(text) ? text : [text]).slice(0, env.MAX_IMAGE_DOCUMENT_PAGES);
-  const pages = pageTexts.map((pageText, index) => pageFromText(index + 1, pageText));
-  const markdown = buildMarkdownFromPages(pages) || pagesToMarkdown(pageTexts.join('\n\n'), filename);
-  return { markdown, text: stripMarkdown(markdown) };
+  try {
+    // Read page-count metadata first; refuse absurd documents before paying
+    // the full text-extraction cost.
+    if (pdf.numPages > env.MAX_IMAGE_DOCUMENT_PAGES) {
+      throw new UnsupportedDocumentError(
+        `PDF has ${pdf.numPages} pages; the limit is ${env.MAX_IMAGE_DOCUMENT_PAGES}.`,
+      );
+    }
+    const { text } = await extractText(pdf, { mergePages: false });
+    const pageTexts = (Array.isArray(text) ? text : [text]).slice(0, env.MAX_IMAGE_DOCUMENT_PAGES);
+    const pages = pageTexts.map((pageText, index) => pageFromText(index + 1, pageText));
+    const markdown = buildMarkdownFromPages(pages) || pagesToMarkdown(pageTexts.join('\n\n'), filename);
+    return { markdown, text: stripMarkdown(markdown) };
+  } finally {
+    await pdf.cleanup().catch(() => {});
+  }
 }
 
 async function parseDocx(filePath: string): Promise<ParsedDocument> {
@@ -123,15 +162,18 @@ function htmlToMarkdown(html: string): string {
 async function parsePptx(filePath: string, filename: string): Promise<ParsedDocument> {
   const buffer = await readFile(filePath);
   const zip = await JSZip.loadAsync(buffer);
+  assertZipWithinBudget(zip);
   const slideNames = Object.keys(zip.files)
     .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
     .sort((a, b) => slideNumber(a) - slideNumber(b));
 
   const pages: ParsedPage[] = [];
+  let extractedBytes = 0;
   for (const name of slideNames.slice(0, env.MAX_IMAGE_DOCUMENT_PAGES)) {
     const file = zip.file(name);
     if (!file) continue;
-    const xml = await file.async('string');
+    const xml = await readZipEntryWithinBudget(file, extractedBytes);
+    extractedBytes += xml.length;
     const text = [...xml.matchAll(/<a:t\b[^>]*>([^<]*)<\/a:t>/g)]
       .map((match) => decodeXml(match[1] ?? ''))
       .join(' ')
