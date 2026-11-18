@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decideUnauthorized } from '../src/features/auth/model/select-unauthorized.ts';
+import { decideUnauthorized, isIdempotentMethod } from '../src/features/auth/model/select-unauthorized.ts';
 import { decideReauth } from '../src/features/auth/model/select-reauth.ts';
 import { initialAuthState } from '../src/features/auth/model/types.ts';
 
@@ -26,6 +26,15 @@ test('401 after refresh failure logs out', () => {
     decideUnauthorized(initialAuthState, { hadBearerToken: true, refreshFailed: true }),
     'logout',
   );
+});
+
+test('only idempotent methods may be replayed after a 401 refresh', () => {
+  for (const method of ['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'get', undefined, null]) {
+    assert.equal(isIdempotentMethod(method), true, String(method));
+  }
+  for (const method of ['POST', 'PATCH', 'post']) {
+    assert.equal(isIdempotentMethod(method), false, method);
+  }
 });
 
 test('reauth restarts Sign in only when logged out', () => {
