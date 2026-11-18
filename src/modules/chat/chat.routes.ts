@@ -170,8 +170,10 @@ async function handleChat(
       ? lastUser.content
       : JSON.stringify(lastUser?.content ?? '');
 
+    let currentUserMessageId: string | undefined;
     if (!isNewConversation && userContent.trim()) {
-      await saveMessage(conversationId, 'user', userContent);
+      const saved = await saveMessage(conversationId, 'user', userContent);
+      currentUserMessageId = saved.id;
     }
 
     await writeGroupSSE({
@@ -193,6 +195,7 @@ async function handleChat(
           styleId,
           deferPersistence: isNewConversation,
           skipUserPersistence: true,
+          currentUserMessageId,
           model: chatModel,
           llmApiUrl,
           llmApiKey,
@@ -229,7 +232,11 @@ async function handleChat(
             return resultPayload;
           }
 
-          const title = await generateConversationTitle(userContent, lastResult.fullText);
+          const title = await generateConversationTitle(userContent, lastResult.fullText, {
+            model: chatModel,
+            apiUrl: llmApiUrl,
+            apiKey: llmApiKey,
+          });
           const conv = await createConversationWithPersonas(title, conversationPersonaIds, orgId, user.sub);
           conversationId = conv.id;
 

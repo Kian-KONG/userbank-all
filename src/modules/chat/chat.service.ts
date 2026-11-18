@@ -51,6 +51,8 @@ export interface ChatOptions {
   styleId?: string;
   deferPersistence?: boolean;
   skipUserPersistence?: boolean;
+  /** Row id of the already-persisted current user turn (excluded from history). */
+  currentUserMessageId?: string;
   model?: string;
   llmApiUrl?: string;
   llmApiKey?: string;
@@ -103,6 +105,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
     styleId,
     deferPersistence = false,
     skipUserPersistence = false,
+    currentUserMessageId,
     model,
     llmApiUrl,
     llmApiKey,
@@ -124,11 +127,13 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
 
   // 1. Persist only the latest user turn (client may send full history)
   const lastUser = [...newMessages].reverse().find(m => m.role === 'user');
+  let savedUserMessageId = currentUserMessageId;
   if (lastUser && conversationId && !deferPersistence && !skipUserPersistence) {
     const content = typeof lastUser.content === 'string'
       ? lastUser.content
       : JSON.stringify(lastUser.content);
-    await saveMessage(conversationId, 'user', content);
+    const saved = await saveMessage(conversationId, 'user', content);
+    savedUserMessageId = saved.id;
   }
 
   // 2. Optional remote RAG via userbank-rag (softFail — never block chat)
@@ -245,6 +250,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   const ctx = await buildStructuredContext({
     conversationId,
     incomingMessages: newMessages,
+    currentUserMessageId: savedUserMessageId,
     ragChunks,
     ragEvidence: evidence,
     ragAttempted: ragConfigured,

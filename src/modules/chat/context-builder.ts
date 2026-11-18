@@ -2,7 +2,7 @@
  * Structured context builder with XML anchors for 1M window navigation.
  * Helps LLM efficiently locate and cross-reference sections.
  */
-import { getMessages } from './context.js';
+import { getMessages, type MessageRow } from './context.js';
 import { retrieveMemories, type RelevantMemory } from './memory.js';
 import type { ChatMessage } from './types.js';
 import { CONTEXT_LIMIT, estimateTokens } from '../../utils/index.js';
@@ -32,6 +32,16 @@ export interface ContextHistoryMessage extends ChatMessage {
 export interface BuildStructuredContextOptions {
   conversationId?: string;
   incomingMessages: ChatMessage[];
+  /**
+   * The current user turn was already persisted before context building.
+   * Pass its row id so that exact history row is excluded and the question is
+   * not injected twice (it is still sent as the final incoming message).
+   */
+  currentUserMessageId?: string;
+  /** Preloaded history rows (tests / callers that already fetched messages). */
+  historyMessages?: MessageRow[];
+  /** Preloaded long-term memories; skips the DB lookup when provided. */
+  memories?: RelevantMemory[];
   ragChunks?: string[];
   ragEvidence?: RagEvidence;
   ragAttempted?: boolean;
@@ -200,6 +210,9 @@ export function formatConversationSection(history: ContextHistoryMessage[]): str
 export async function buildStructuredContext(options: BuildStructuredContextOptions): Promise<StructuredContext> {
   const {
     conversationId,
+    currentUserMessageId,
+    historyMessages,
+    memories: preloadedMemories,
     ragChunks,
     ragEvidence,
     ragAttempted,
@@ -222,7 +235,7 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
 
   // 2. Long-term memories (recent, no embedding similarity)
   if (conversationId) {
-    const memories = await retrieveMemories(conversationId, 5);
+    const memories = preloadedMemories ?? await retrieveMemories(conversationId, 5);
     const section = formatMemorySection(memories);
     const t = estimateTokens(section);
     if (section && t <= remaining()) { sections.push(section); totalTokens += t; }
@@ -251,9 +264,14 @@ export async function buildStructuredContext(options: BuildStructuredContextOpti
 
   // 4. Conversation history (DB only; skipped for unsaved new conversations)
   if (conversationId) {
-    const history = await getMessages(conversationId);
-    const allMessages: ContextHistoryMessage[] = history
-      .filter(m => m.role === 'user' || m.role === 'assistant')
+    const history = historyMessages ?? await getMessages(conversationId);
+    const historyRows: MessageRow[] = history.filter(m => {
+      if (m.role !== 'user' && m.role !== 'assistant') return false;
+      // The current user turn may already be persisted; drop that exact row
+      // so the question appears only once in the prompt.
+      return m.id !== currentUserMessageId;
+    });
+    const allMessages: ContextHistoryMessage[] = historyRows
       .map(m => ({
         role: m.role as ChatMessage['role'],
         content: m.content,
