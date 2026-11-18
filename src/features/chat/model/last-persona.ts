@@ -15,3 +15,8 @@ export function getLastPersonaId(): string | null {
   if (!canUseStorage()) return null;
   return localStorage.getItem(LAST_PERSONA_KEY);
 }
+
+export function clearLastPersona(): void {
+  if (!canUseStorage()) return;
+  localStorage.removeItem(LAST_PERSONA_KEY);
+}

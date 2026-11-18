@@ -40,3 +40,18 @@ chatListener.startListening({
     persistLastPersona((listenerApi.getState() as ChatRoot).chat.selectedPersonaIds);
   },
 });
+
+// Org switches dispatch auth/apiTokenHydrateSucceeded with the new org id.
+// chatReset already cancels the stream, but cancel explicitly here too so the
+// abort does not depend on that dispatch ordering.
+chatListener.startListening({
+  predicate: (action, currentState, previousState) => {
+    if (action.type !== 'auth/apiTokenHydrateSucceeded') return false;
+    const next = (currentState as { auth: { organizationId: string | null } }).auth.organizationId;
+    const prev = (previousState as { auth: { organizationId: string | null } }).auth.organizationId;
+    return next !== prev;
+  },
+  effect: () => {
+    cancelActiveStream();
+  },
+});

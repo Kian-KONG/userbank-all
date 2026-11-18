@@ -31,3 +31,18 @@ export function persistSelectedOrganization(
     // private mode / quota
   }
 }
+
+/** Remove every account's remembered organization on logout. */
+export function clearSelectedOrganizations(): void {
+  if (!canUseStorage()) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // private mode / quota
+  }
+}

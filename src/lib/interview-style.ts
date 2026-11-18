@@ -83,6 +83,15 @@ export function persistConversationStyle(conversationId: string, style: Intervie
   localStorage.setItem(CONV_STYLE_STORAGE_KEY, JSON.stringify(map));
 }
 
+/** Drop cached per-conversation styles on logout. */
+export function clearConversationStyles(): void {
+  try {
+    localStorage.removeItem(CONV_STYLE_STORAGE_KEY);
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
+}
+
 export function segmentToInterviewStyle(segment: string | undefined | null): InterviewStyle | null {
   if (segment === 'B2B') return 'interview_b2b';
   if (segment === 'B2C') return 'interview_b2c';

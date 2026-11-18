@@ -31,15 +31,26 @@ export function ChatModelLabPage() {
     createDefaultLabConfig(defaultApiUrl),
   );
   const [saved, setSaved] = useState(false);
+  const [keyError, setKeyError] = useState(false);
 
   useEffect(() => {
     if (!organizationId) return;
     setConfig(readChatModelLabConfigOrDefault(organizationId, defaultApiUrl));
+    setKeyError(false);
   }, [organizationId, defaultApiUrl]);
+
+  // The API rejects a custom endpoint without a custom key (HTTP 400), so the
+  // form must require the key whenever a custom URL is set.
+  const keyRequired = Boolean(config.apiUrl.trim());
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!organizationId) return;
+    if (keyRequired && !config.apiKey.trim()) {
+      setKeyError(true);
+      return;
+    }
+    setKeyError(false);
     persistChatModelLabConfig(organizationId, config);
     persistComposerChatModel(organizationId, config.model);
     setSaved(true);
@@ -118,9 +129,19 @@ export function ChatModelLabPage() {
               type="password"
               value={config.apiKey}
               autoComplete="off"
-              placeholder={t('chatModelLab.apiKeyPlaceholder')}
-              onChange={(e) => setConfig((prev) => ({ ...prev, apiKey: e.target.value }))}
+              required={keyRequired}
+              aria-invalid={keyError || undefined}
+              placeholder={keyRequired
+                ? t('chatModelLab.apiKeyRequiredPlaceholder')
+                : t('chatModelLab.apiKeyPlaceholder')}
+              onChange={(e) => {
+                setConfig((prev) => ({ ...prev, apiKey: e.target.value }));
+                if (keyError) setKeyError(false);
+              }}
             />
+            {keyError && (
+              <p className="text-xs text-destructive">{t('chatModelLab.apiKeyRequired')}</p>
+            )}
             <p className="text-xs text-muted-foreground">{t('chatModelLab.apiKeyHint')}</p>
           </div>
         </section>

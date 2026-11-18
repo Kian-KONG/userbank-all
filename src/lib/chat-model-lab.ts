@@ -15,13 +15,31 @@ const STORAGE_KEY = 'chatModelLabByOrg';
 
 function readStorageMap(): Record<string, ChatModelLabConfig> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return {};
     return parsed as Record<string, ChatModelLabConfig>;
   } catch {
     return {};
+  }
+}
+
+/**
+ * The lab config embeds an API key, so it lives in sessionStorage (cleared when
+ * the tab closes) instead of localStorage. Migrate any legacy localStorage copy
+ * once, then delete it so the key no longer persists across sessions.
+ */
+function migrateLegacyLabStorage(): void {
+  try {
+    const legacy = localStorage.getItem(STORAGE_KEY);
+    if (legacy === null) return;
+    localStorage.removeItem(STORAGE_KEY);
+    if (sessionStorage.getItem(STORAGE_KEY) === null) {
+      sessionStorage.setItem(STORAGE_KEY, legacy);
+    }
+  } catch {
+    // Storage unavailable (private mode / quota): nothing to migrate.
   }
 }
 
@@ -55,6 +73,8 @@ function readLegacyModel(orgId: string): ChatModelId | null {
   try {
     const raw = localStorage.getItem('chatModelByOrg');
     if (!raw) return null;
+    // Legacy per-org model map: consume once, then drop it from localStorage.
+    localStorage.removeItem('chatModelByOrg');
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return null;
     const model = canonicalizeChatModel((parsed as Record<string, string>)[orgId] ?? '');
@@ -69,6 +89,7 @@ export function readChatModelLabConfig(
   defaultApiUrl = '',
 ): ChatModelLabConfig | null {
   if (!orgId) return null;
+  migrateLegacyLabStorage();
   const stored = readStorageMap()[orgId];
   if (!stored) {
     const legacyModel = readLegacyModel(orgId);
@@ -93,13 +114,24 @@ export function persistChatModelLabConfig(orgId: string, config: ChatModelLabCon
     apiUrl: config.apiUrl.trim(),
     apiKey: config.apiKey,
   };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
 }
 
 export function clearChatModelLabConfig(orgId: string): void {
   const map = readStorageMap();
   delete map[orgId];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+}
+
+/** Drop every org's lab config (including any legacy copy) on logout. */
+export function clearAllChatModelLabConfigs(): void {
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('chatModelByOrg');
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
 }
 
 export function buildChatLlmPayload(

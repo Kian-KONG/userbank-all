@@ -90,3 +90,12 @@ export function persistComposerChatModel(orgId: string, model: ChatModelId): voi
   map[orgId] = model;
   localStorage.setItem(COMPOSER_MODEL_KEY, JSON.stringify(map));
 }
+
+/** Drop every org's composer model choice on logout. */
+export function clearComposerChatModels(): void {
+  try {
+    localStorage.removeItem(COMPOSER_MODEL_KEY);
+  } catch {
+    // Storage unavailable: nothing to clear.
+  }
+}

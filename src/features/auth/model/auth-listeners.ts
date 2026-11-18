@@ -1,6 +1,13 @@
 import { createListenerMiddleware } from '@reduxjs/toolkit';
 import { api } from '@/app/api';
 import { chatReset } from '@/features/chat/model/chat-slice';
+import { cancelActiveStream } from '@/features/chat/model/chat-runtime';
+import { clearLastPersona } from '@/features/chat/model/last-persona';
+import { clearAllChatModelLabConfigs } from '@/lib/chat-model-lab';
+import { clearComposerChatModels } from '@/lib/chat-models';
+import { clearConversationStyles } from '@/lib/interview-style';
+import { clearSelectedOrganizations } from '@/features/auth/selected-org-storage';
+import { clearPersistedOrgLists } from '@/features/auth/org-list-storage';
 import { STALE_SESSION_MS, SIGN_OUT_WATCHDOG_MS, type AuthState } from './types';
 import { classifyAuthSession } from './select-auth-view';
 import { logtoObserved, logoutStarted, signedIn, signingOutReset, staleClockElapsed } from './auth-slice';
@@ -48,8 +55,16 @@ authListener.startListening({
 authListener.startListening({
   actionCreator: logoutStarted,
   effect: async (_action, listenerApi) => {
+    cancelActiveStream();
     listenerApi.dispatch(chatReset());
     listenerApi.dispatch(api.util.resetApiState());
+    // Per-account browser state must not leak into the next signed-in account.
+    clearAllChatModelLabConfigs();
+    clearComposerChatModels();
+    clearSelectedOrganizations();
+    clearPersistedOrgLists();
+    clearLastPersona();
+    clearConversationStyles();
     const finished = await listenerApi.condition(
       (_next, state) => (state as AuthRoot).auth.sessionPhase !== 'signing-out',
       SIGN_OUT_WATCHDOG_MS,

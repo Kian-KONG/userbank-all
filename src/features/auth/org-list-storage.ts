@@ -50,3 +50,18 @@ export function persistOrgList(
     // private mode / quota
   }
 }
+
+/** Remove every account's cached organization list on logout. */
+export function clearPersistedOrgLists(): void {
+  if (!canUseStorage()) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(STORAGE_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // private mode / quota
+  }
+}
