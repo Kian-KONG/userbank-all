@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends
 
 from src.core.auth import verify_rag_secret
@@ -16,7 +18,9 @@ from src.schemas.index import (
     DeleteResponse,
 )
 from src.services.qdrant import QdrantService
-from src.services.embedding import EmbeddingService
+from src.services.embedding import EmbeddingError, EmbeddingService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/index",
@@ -84,8 +88,14 @@ async def index_chunk(
         raise
     except ExternalServiceError:
         raise
+    except EmbeddingError as e:
+        if e.status_code == 400:
+            raise BadRequestError(e.detail) from e
+        logger.exception("index chunk failed")
+        raise ExternalServiceError("index chunk failed") from e
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("index chunk failed")
+        raise ExternalServiceError("index chunk failed") from e
 
 
 @router.post("/batch", response_model=BatchIndexResponse)
@@ -124,8 +134,14 @@ async def index_batch(
         raise
     except ExternalServiceError:
         raise
+    except EmbeddingError as e:
+        if e.status_code == 400:
+            raise BadRequestError(e.detail) from e
+        logger.exception("index batch failed")
+        raise ExternalServiceError("index batch failed") from e
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("index batch failed")
+        raise ExternalServiceError("index batch failed") from e
 
 
 @router.delete("/{collection}/{document_id}", response_model=DeleteResponse)
@@ -140,4 +156,5 @@ async def delete_document(
         deleted = qdrant.delete_document(collection, document_id)
         return DeleteResponse(deleted_count=deleted)
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("index delete failed")
+        raise ExternalServiceError("index delete failed") from e

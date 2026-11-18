@@ -1,3 +1,4 @@
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -13,6 +14,11 @@ from src.routers import embed, rerank, index, search, retrieve, vision, tables
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator:
     print(f"userbank-rag v1.0.0 starting (port {settings.port})")
+    if not settings.rag_internal_secret:
+        print(
+            "WARNING: RAG_INTERNAL_SECRET is empty — all endpoints are unauthenticated. "
+            "Set it before exposing this service beyond localhost."
+        )
     yield
     print("userbank-rag shutting down")
 
@@ -40,26 +46,41 @@ async def health() -> JSONResponse:
     return JSONResponse({"status": "ok", "version": "1.0.0"})
 
 
-@app.get("/health/ready")
-async def health_ready() -> JSONResponse:
+# Readiness probes hit the cloud rerank/embedding APIs; cache the outcome so
+# frequent k8s/LB polls do not burn quota. TTL in seconds.
+READY_PROBE_TTL_S = 60.0
+_ready_cache: tuple[float, dict[str, str]] | None = None
+
+
+async def _probe_readiness() -> dict[str, str]:
     checks: dict[str, str] = {"api": "ok"}
     try:
         get_qdrant(settings).ping()
         checks["qdrant"] = "ok"
-    except Exception as exc:
-        checks["qdrant"] = str(exc)
+    except Exception:
+        checks["qdrant"] = "unavailable"
 
     try:
         await get_embedding(settings).probe()
         checks["embedding"] = "ok"
-    except Exception as exc:
-        checks["embedding"] = str(exc)
+    except Exception:
+        checks["embedding"] = "unavailable"
 
     try:
         await get_reranker(settings).probe()
         checks["reranker"] = "ok"
-    except Exception as exc:
-        checks["reranker"] = str(exc)
+    except Exception:
+        checks["reranker"] = "unavailable"
+    return checks
+
+
+@app.get("/health/ready")
+async def health_ready() -> JSONResponse:
+    global _ready_cache
+    now = time.monotonic()
+    if _ready_cache is None or now - _ready_cache[0] >= READY_PROBE_TTL_S:
+        _ready_cache = (now, await _probe_readiness())
+    checks = _ready_cache[1]
 
     degraded = any(value != "ok" for value in checks.values())
     status_code = 503 if degraded else 200

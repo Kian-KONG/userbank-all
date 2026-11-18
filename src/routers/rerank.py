@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends
 
 from src.core.auth import verify_rag_secret
@@ -5,6 +7,8 @@ from src.core.dependencies import get_reranker
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.rerank import RerankRequest, RerankResponse, RerankResult
 from src.services.reranker import RerankerError, RerankerService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/rerank",
@@ -33,6 +37,8 @@ async def rerank(
             results=[RerankResult(**r) for r in results]
         )
     except RerankerError as e:
-        raise ExternalServiceError(e.detail) from e
+        logger.exception("rerank failed")
+        raise ExternalServiceError("rerank failed") from e
     except Exception as e:
-        raise ExternalServiceError(str(e)) from e
+        logger.exception("rerank failed")
+        raise ExternalServiceError("rerank failed") from e

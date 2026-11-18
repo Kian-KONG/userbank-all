@@ -1,10 +1,14 @@
+import logging
+
 from fastapi import APIRouter, Depends
 
 from src.core.auth import verify_rag_secret
 from src.core.dependencies import get_embedding
 from src.core.exceptions import BadRequestError, ExternalServiceError
 from src.schemas.embed import EmbedRequest, EmbedResponse
-from src.services.embedding import EmbeddingService
+from src.services.embedding import EmbeddingError, EmbeddingService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/embeddings",
@@ -32,5 +36,13 @@ async def embed(
             dimension=dim,
             model=body.model,
         )
+    except EmbeddingError as e:
+        # 400 = caller's input problem (e.g. empty after clipping); the rest
+        # are upstream/model failures.
+        if e.status_code == 400:
+            raise BadRequestError(e.detail) from e
+        logger.exception("embedding failed")
+        raise ExternalServiceError("embedding failed") from e
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("embedding failed")
+        raise ExternalServiceError("embedding failed") from e

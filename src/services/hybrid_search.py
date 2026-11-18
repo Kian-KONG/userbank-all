@@ -76,6 +76,9 @@ async def hybrid_search(
     vector = vectors[0]
 
     final_top_k = top_k or settings.search_top_k
+    # Same cap whether rerank succeeds, fails, or is disabled: never return
+    # more than the caller asked for, nor more than the rerank budget.
+    result_cap = min(final_top_k, settings.search_rerank_top_k)
     use_hybrid = hybrid_enabled if hybrid_enabled is not None else True
     candidate_k = HYBRID_CANDIDATE_K
     dense_kwargs = {
@@ -131,7 +134,7 @@ async def hybrid_search(
                             results[idx]["score_kind"] = "rerank"
                             results[idx]["reranked"] = True
                 results.sort(key=lambda r: r["score"], reverse=True)
-                results = results[: settings.search_rerank_top_k]
+                results = results[:result_cap]
                 results = _apply_rerank_threshold(results, rerank_threshold)
             else:
                 results = _drop_unvalidated_lexical(results)
@@ -141,9 +144,7 @@ async def hybrid_search(
 
     if not do_rerank:
         results = _drop_unvalidated_lexical(results)
-        results = results[:final_top_k]
-    elif len(results) > final_top_k:
-        results = results[:final_top_k]
+    results = results[:result_cap]
 
     for row in results:
         row.setdefault("evidence", classify_evidence(results))

@@ -24,8 +24,7 @@ def resolve_rerank_api_key(settings: object) -> str:
     )
 
 
-def rerank_uses_api(settings: object) -> bool:
-    return bool(_setting_str(settings, "reranker_api_url") and resolve_rerank_api_key(settings))
+
 
 
 def _parse_scores(data: object, doc_count: int) -> list[float]:

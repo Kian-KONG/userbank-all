@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends
 
 from src.core.auth import verify_rag_secret
@@ -14,6 +16,8 @@ from src.services.qdrant import QdrantService
 from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
 from src.services.hybrid_search import hybrid_search
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/search",
@@ -79,4 +83,5 @@ async def search(
     except ExternalServiceError:
         raise
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("search failed")
+        raise ExternalServiceError("search failed") from e

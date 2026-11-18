@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends
 
 from src.core.auth import verify_rag_secret
@@ -15,6 +17,8 @@ from src.services.embedding import EmbeddingService
 from src.services.reranker import RerankerService
 from src.services.evidence import classify_evidence
 from src.services.hybrid_search import hybrid_search
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/retrieve",
@@ -83,4 +87,5 @@ async def retrieve(
     except ExternalServiceError:
         raise
     except Exception as e:
-        raise ExternalServiceError(str(e))
+        logger.exception("retrieve failed")
+        raise ExternalServiceError("retrieve failed") from e

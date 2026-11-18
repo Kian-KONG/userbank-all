@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     # Canonical embed (prod + laptop): official Q8_0 only (~639MB). Do not switch quant.
     embed_model_path: str = "~/models/Qwen3-Embedding-0.6B-Q8_0.gguf"
     embed_n_threads: int = 10  # ~10–12 on a 12-core host
-    embed_n_ctx: int = 2048
+    embed_n_ctx: int = 8192
     embed_n_batch: int = 1024
     embed_max_batch_size: int = 16
     # -1 = offload all layers to Metal/GPU when llama-cpp is built with GGML_METAL

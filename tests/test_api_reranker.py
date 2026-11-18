@@ -7,7 +7,6 @@ import pytest
 from src.services.api_reranker import (
     ApiRerankerError,
     rerank_via_api,
-    rerank_uses_api,
     resolve_rerank_api_key,
 )
 
@@ -30,25 +29,24 @@ def _client_with_transport(transport: httpx.MockTransport):
     return _Client
 
 
-def test_rerank_uses_api_when_url_and_key_present():
+def test_resolve_rerank_api_key_falls_back_to_llm_key():
     settings = Mock(
         reranker_api_url="https://aigc.bosch.com.cn/llmservice/api/v1/rerank",
         reranker_api_key="",
         llm_api_key="token",
         embedding_api_key="",
     )
-    assert rerank_uses_api(settings) is True
     assert resolve_rerank_api_key(settings) == "token"
 
 
-def test_rerank_uses_api_false_without_key():
+def test_resolve_rerank_api_key_empty_without_any_key():
     settings = Mock(
         reranker_api_url="https://aigc.bosch.com.cn/llmservice/api/v1/rerank",
         reranker_api_key="",
         llm_api_key="",
         embedding_api_key="",
     )
-    assert rerank_uses_api(settings) is False
+    assert resolve_rerank_api_key(settings) == ""
 
 
 @pytest.mark.asyncio
