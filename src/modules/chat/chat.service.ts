@@ -174,6 +174,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
                 query: plan.query,
                 documentIds: documentIds.length > 0 ? documentIds : undefined,
                 questions,
+                tableKind,
               });
               hasSurveyTable = table.rowCount > 0
                 || (table.columns.length > 0 && table.rows.length > 0);

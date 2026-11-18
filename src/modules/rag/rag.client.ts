@@ -199,6 +199,8 @@ export interface RagTableQueryInput {
   documentIds?: string[];
   questions?: string[];
   limit?: number;
+  /** Optional table kind hint ('survey' | 'generic'); RAG infers from meta when omitted. */
+  tableKind?: string;
 }
 
 export interface RagTableQueryResult {
@@ -227,6 +229,7 @@ export async function ragQueryTable(
       document_ids: input.documentIds,
       questions: input.questions ?? [],
       limit: input.limit,
+      table_kind: input.tableKind,
     },
     TIMEOUT_RETRIEVE_MS,
   );
@@ -239,6 +242,13 @@ export async function ragQueryTable(
   };
 }
 
+export interface RagTableIngestExtra {
+  rows: Array<Record<string, unknown>>;
+  catalog?: unknown[];
+  tableKind?: string;
+  schemaText?: string;
+}
+
 export interface RagTableIngestInput {
   groupId: string;
   documentId: string;
@@ -247,12 +257,18 @@ export interface RagTableIngestInput {
   catalog?: unknown[];
   tableKind?: string;
   schemaText?: string;
+  /** Additional tables (e.g. extra sheets) ingested under the same document. */
+  extraTables?: RagTableIngestExtra[];
 }
 
 export async function ragIngestTable(
   input: RagTableIngestInput,
-): Promise<{ rowCount: number; catalogCount: number }> {
-  const data = await ragPost<{ row_count?: number; catalog_count?: number }>(
+): Promise<{ rowCount: number; catalogCount: number; extraRowCount: number }> {
+  const data = await ragPost<{
+    row_count?: number;
+    catalog_count?: number;
+    extra_row_count?: number;
+  }>(
     '/api/v1/tables/ingest',
     {
       group_id: input.groupId,
@@ -262,12 +278,19 @@ export async function ragIngestTable(
       catalog: input.catalog ?? [],
       table_kind: input.tableKind,
       schema_text: input.schemaText,
+      extra_tables: (input.extraTables ?? []).map((extra) => ({
+        rows: extra.rows,
+        catalog: extra.catalog ?? [],
+        table_kind: extra.tableKind,
+        schema_text: extra.schemaText,
+      })),
     },
     TIMEOUT_INDEX_MS,
   );
   return {
     rowCount: data.row_count ?? 0,
     catalogCount: data.catalog_count ?? 0,
+    extraRowCount: data.extra_row_count ?? 0,
   };
 }
 

@@ -29,6 +29,13 @@ export interface ImportSurveyTableInput {
   catalog?: unknown[];
   table_kind?: string;
   schema_text?: string;
+  /** Additional tables (e.g. extra sheets) ingested under the same document. */
+  extra_tables?: Array<{
+    rows: Array<Record<string, unknown>>;
+    catalog?: unknown[];
+    table_kind?: string;
+    schema_text?: string;
+  }>;
 }
 
 function validateImportManifest(manifest: ImportKnowledgeVectorsManifest): void {
@@ -118,6 +125,7 @@ export async function importPreembeddedKnowledgeChunks(
   totalPages: number;
   indexed: number;
   tableRows: number;
+  extraTableRows: number;
 }> {
   validateImportManifest(manifest);
   assertSafeStorageSegment(orgId, 'groupId');
@@ -206,6 +214,7 @@ export async function importPreembeddedKnowledgeChunks(
   }
 
   let ingestedTableRows = 0;
+  let ingestedExtraTableRows = 0;
   if (tableRows.length > 0) {
     if (!env.RAG_SERVICE_URL.trim()) {
       throw new Error('RAG_SERVICE_URL is required to ingest a survey table');
@@ -218,8 +227,15 @@ export async function importPreembeddedKnowledgeChunks(
       catalog: table?.catalog,
       tableKind: table?.table_kind,
       schemaText: table?.schema_text,
+      extraTables: table?.extra_tables?.map((extra) => ({
+        rows: extra.rows,
+        catalog: extra.catalog,
+        tableKind: extra.table_kind,
+        schemaText: extra.schema_text,
+      })),
     });
     ingestedTableRows = tableResult.rowCount;
+    ingestedExtraTableRows = tableResult.extraRowCount;
   }
 
   const totalPages = pageOffset + chunks.length;
@@ -243,5 +259,6 @@ export async function importPreembeddedKnowledgeChunks(
     totalPages,
     indexed,
     tableRows: ingestedTableRows,
+    extraTableRows: ingestedExtraTableRows,
   };
 }
