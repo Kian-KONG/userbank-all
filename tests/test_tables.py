@@ -1,6 +1,8 @@
 from pathlib import Path
 import json
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 
 from src.core.config import Settings
@@ -12,7 +14,9 @@ from src.services.tables import (
     ingest_table,
     list_table_documents,
     parquet_path,
+    query_table,
     validate_sql,
+    GENERIC_PARQUET,
     LEGACY_PARQUET,
     TABLE_PARQUET,
 )
@@ -254,4 +258,159 @@ def test_query_reads_legacy_crosstab_parquet(tmp_path: Path) -> None:
         limit=50,
     )
     assert fetched == [["25-34", 0.079]]
+
+
+def test_ingest_keeps_generic_extra_table(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path))
+    result = ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="mixed-1",
+        rows=[
+            {
+                "question": "Age",
+                "option": "25-34",
+                "country": "Japan",
+                "cluster": 2,
+                "metric": "pct",
+                "value": 0.079,
+            }
+        ],
+        catalog=[{"question": "Age", "options": ["25-34"], "countries": ["Japan"]}],
+        filename="mixed.xlsx",
+        table_kind="survey",
+        extra_tables=[
+            {
+                "table_kind": "generic",
+                "rows": [
+                    {
+                        "sheet": "Sales",
+                        "excel_row": 2,
+                        "Region": "EU",
+                        "Units": 10,
+                    }
+                ],
+                "catalog": [{"sheet": "Sales", "sql_columns": ["Region", "Units"]}],
+                "schema_text": "Table data (\n  Region VARCHAR,\n  Units DOUBLE\n)\n",
+            }
+        ],
+    )
+    assert result["row_count"] == 1
+    assert result["extra_row_count"] == 1
+    dest = tmp_path / "local-dev-eb" / "mixed-1"
+    assert (dest / TABLE_PARQUET).is_file()
+    assert (dest / GENERIC_PARQUET).is_file()
+    _columns, survey_rows = execute_sql(
+        settings,
+        group_id="local-dev-eb",
+        document_ids=["mixed-1"],
+        sql="SELECT option FROM survey WHERE country = 'Japan'",
+        limit=50,
+        table_kind="survey",
+    )
+    assert survey_rows == [["25-34"]]
+    _columns, generic_rows = execute_sql(
+        settings,
+        group_id="local-dev-eb",
+        document_ids=["mixed-1"],
+        sql="SELECT Region FROM data WHERE Region = 'EU'",
+        limit=50,
+        table_kind="generic",
+    )
+    assert generic_rows[0][0] == "EU"
+    assert parquet_path(settings, "local-dev-eb", "mixed-1", "generic").name == GENERIC_PARQUET
+
+
+@pytest.mark.asyncio
+async def test_query_table_generates_and_repairs_sql(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path), llm_api_key="test-key")
+    ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="crosstab-1",
+        rows=[
+            {
+                "question": "Age",
+                "option": "25-34",
+                "country": "Japan",
+                "cluster": 2,
+                "metric": "pct",
+                "value": 0.079,
+            }
+        ],
+        catalog=[{"question": "Age", "countries": ["Japan"]}],
+        filename="crosstab.xlsx",
+    )
+    with patch(
+        "src.services.tables.generate_sql",
+        new_callable=AsyncMock,
+        return_value="SELECT option, value FROM survey WHERE country = 'Japan'",
+    ) as gen:
+        result = await query_table(
+            settings,
+            group_id="local-dev-eb",
+            question="Japan age share",
+            document_id="crosstab-1",
+        )
+    assert result["repaired"] is False
+    assert result["rows"] == [["25-34", 0.079]]
+    gen.assert_awaited_once()
+
+    with patch(
+        "src.services.tables.generate_sql",
+        new_callable=AsyncMock,
+        side_effect=[
+            "SELECT missing FROM survey",
+            "SELECT option FROM survey WHERE country = 'Japan'",
+        ],
+    ) as gen:
+        repaired = await query_table(
+            settings,
+            group_id="local-dev-eb",
+            question="Japan age share",
+            document_id="crosstab-1",
+        )
+    assert repaired["repaired"] is True
+    assert repaired["rows"] == [["25-34"]]
+    assert gen.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_query_table_uses_generic_extra_kind(tmp_path: Path) -> None:
+    settings = Settings(tables_dir=str(tmp_path), llm_api_key="test-key")
+    ingest_table(
+        settings,
+        group_id="local-dev-eb",
+        document_id="mixed-1",
+        rows=[
+            {
+                "question": "Age",
+                "option": "25-34",
+                "country": "Japan",
+                "metric": "pct",
+                "value": 0.079,
+            }
+        ],
+        filename="mixed.xlsx",
+        table_kind="survey",
+        extra_tables=[
+            {
+                "table_kind": "generic",
+                "rows": [{"sheet": "Sales", "Region": "EU", "Units": 10}],
+            }
+        ],
+    )
+    with patch(
+        "src.services.tables.generate_sql",
+        new_callable=AsyncMock,
+        return_value="SELECT Region, Units FROM data WHERE Region = 'EU'",
+    ):
+        result = await query_table(
+            settings,
+            group_id="local-dev-eb",
+            question="EU units",
+            document_id="mixed-1",
+            table_kind="generic",
+        )
+    assert result["rows"][0][0] == "EU"
 

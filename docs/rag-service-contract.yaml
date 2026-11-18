@@ -49,3 +49,12 @@ paths:
   /api/v1/vision/describe-pages:
     post:
       summary: Describe page images via cloud vision LLM
+  /api/v1/tables/ingest:
+    post:
+      summary: Store spreadsheet rows as DuckDB parquet (survey and/or generic)
+  /api/v1/tables/query:
+    post:
+      summary: Generate and run a read-only DuckDB query against stored tables
+  /api/v1/tables/{group_id}/{document_id}:
+    delete:
+      summary: Delete stored spreadsheet tables for a document

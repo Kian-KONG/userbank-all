@@ -1,4 +1,7 @@
+import logging
+
 from fastapi import APIRouter, Depends
+from starlette.concurrency import run_in_threadpool
 
 from src.core.auth import verify_rag_secret
 from src.core.config import Settings
@@ -13,6 +16,8 @@ from src.schemas.tables import (
 )
 from src.services.tables import delete_table, ingest_table, query_table
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(
     prefix="/tables",
     tags=["tables"],
@@ -25,7 +30,10 @@ async def ingest(body: TableIngestRequest, settings: Settings = Depends(get_sett
     if not body.group_id or not body.document_id:
         raise BadRequestError("group_id and document_id are required")
     try:
-        result = ingest_table(
+        # Disk + DuckDB work is synchronous; keep it off the event loop so a
+        # big ingest cannot stall /retrieve and /health on the single worker.
+        result = await run_in_threadpool(
+            ingest_table,
             settings,
             group_id=body.group_id,
             document_id=body.document_id,
@@ -34,16 +42,20 @@ async def ingest(body: TableIngestRequest, settings: Settings = Depends(get_sett
             filename=body.filename,
             table_kind=body.table_kind,
             schema_text=body.schema_text,
+            extra_tables=[extra.model_dump() for extra in body.extra_tables],
         )
         return TableIngestResponse(
             document_id=body.document_id,
             row_count=result["row_count"],
             catalog_count=result["catalog_count"],
+            extra_row_count=result.get("extra_row_count", 0),
         )
     except (BadRequestError, NotFoundError):
         raise
     except Exception as exc:
-        raise ExternalServiceError(str(exc)) from exc
+        # Keep server paths / upstream bodies out of the HTTP response.
+        logger.exception("table ingest failed")
+        raise ExternalServiceError("table ingest failed") from exc
 
 
 @router.post("/query", response_model=TableQueryResponse)
@@ -62,12 +74,14 @@ async def query(body: TableQueryRequest, settings: Settings = Depends(get_settin
             questions=body.questions,
             sql=body.sql,
             limit=body.limit,
+            table_kind=body.table_kind,
         )
         return TableQueryResponse(**result)
     except (BadRequestError, NotFoundError):
         raise
     except Exception as exc:
-        raise ExternalServiceError(str(exc)) from exc
+        logger.exception("table query failed")
+        raise ExternalServiceError("table query failed") from exc
 
 
 @router.delete("/{group_id}/{document_id}", response_model=TableDeleteResponse)
@@ -75,9 +89,10 @@ async def delete(group_id: str, document_id: str, settings: Settings = Depends(g
     if not group_id or not document_id:
         raise BadRequestError("group_id and document_id are required")
     try:
-        deleted = delete_table(settings, group_id, document_id)
+        deleted = await run_in_threadpool(delete_table, settings, group_id, document_id)
         return TableDeleteResponse(deleted=deleted)
     except BadRequestError:
         raise
     except Exception as exc:
-        raise ExternalServiceError(str(exc)) from exc
+        logger.exception("table delete failed")
+        raise ExternalServiceError("table delete failed") from exc

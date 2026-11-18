@@ -32,14 +32,13 @@ Download: `./scripts/download-embed-model.sh modelscope`
 
 ## Reranker (production / UAT)
 
-**Backend:** Bosch AIGC `POST /api/v1/rerank` with model `qwen3-rerank`.  
-Local Voodisss GGUF is fallback only when `RERANKER_API_URL` or the API key is empty.
+**Backend:** Bosch AIGC `POST /api/v1/rerank` with model `qwen3-rerank`.
 
 | Env | Default | Notes |
 |-----|---------|--------|
-| `RERANKER_API_URL` | `https://aigc.bosch.com.cn/llmservice/api/v1/rerank` | Used when URL + key are both set. |
+| `RERANKER_API_URL` | `https://aigc.bosch.com.cn/llmservice/api/v1/rerank` | Required for rerank. |
 | `RERANKER_API_KEY` | empty | Falls back to `LLM_API_KEY` / `EMBEDDING_API_KEY`. |
-| `RERANKER_MODEL` | `qwen3-rerank` | Bosch model id (not the GGUF `:0.6b` name). |
+| `RERANKER_MODEL` | `qwen3-rerank` | Bosch model id. |
 | `SEARCH_SCORE_THRESHOLD` | `0.3` | Cosine floor on `dense_score`. BM25-only hits stay as rerank candidates, then drop if rerank fails. |
 | `SEARCH_RERANK_SCORE_THRESHOLD` | `0.3` | Rerank 0–1 floor. Qwen3 0.0–0.3 = low relevance; those hits are dropped. |
 
@@ -50,6 +49,7 @@ Local Voodisss GGUF is fallback only when `RERANKER_API_URL` or the API key is e
 - `POST /api/v1/index/chunk` · `POST /api/v1/index/batch`
 - `DELETE /api/v1/index/{group_id}/{document_id}`
 - `POST /api/v1/vision/describe-pages`
+- `POST /api/v1/tables/ingest` · `POST /api/v1/tables/query` · `DELETE /api/v1/tables/{group_id}/{document_id}`
 - `GET /health/ready`
 
 Contract (api repo): `docs/rag-service-contract.yaml`.

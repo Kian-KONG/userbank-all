@@ -5,6 +5,13 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+class TableIngestExtra(BaseModel):
+    rows: list[dict[str, Any]] = Field(default_factory=list)
+    catalog: list[dict[str, Any]] = Field(default_factory=list)
+    table_kind: str | None = None
+    schema_text: str | None = None
+
+
 class TableIngestRequest(BaseModel):
     group_id: str
     document_id: str
@@ -13,12 +20,14 @@ class TableIngestRequest(BaseModel):
     catalog: list[dict[str, Any]] = Field(default_factory=list)
     table_kind: str | None = None
     schema_text: str | None = None
+    extra_tables: list[TableIngestExtra] = Field(default_factory=list)
 
 
 class TableIngestResponse(BaseModel):
     document_id: str
     row_count: int
     catalog_count: int
+    extra_row_count: int = 0
 
 
 class TableQueryRequest(BaseModel):
@@ -29,6 +38,7 @@ class TableQueryRequest(BaseModel):
     questions: list[str] = Field(default_factory=list)
     sql: str | None = None
     limit: int | None = None
+    table_kind: str | None = None
 
 
 class TableQueryResponse(BaseModel):

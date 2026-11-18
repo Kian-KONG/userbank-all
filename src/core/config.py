@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -17,17 +18,10 @@ class Settings(BaseSettings):
         "Given a web search query, retrieve relevant passages that answer the query"
     )
 
-    # Bosch AIGC rerank API when URL + key are set (prod/UAT). GGUF is laptop fallback.
+    # Bosch AIGC rerank API (required when search_rerank_enabled).
     reranker_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/rerank"
     reranker_api_key: str = ""
-    reranker_model_path: str = "~/models/Qwen3-Reranker-0.6B.Q8_0.gguf"
-    reranker_n_threads: int = 10
-    reranker_n_ctx: int = 8192
-    reranker_n_gpu_layers: int = -1
     reranker_model: str = "qwen3-rerank"
-    qwen3_rerank_instruction: str = (
-        "Given a web search query, retrieve relevant passages that answer the query"
-    )
 
     llm_api_url: str = "https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions"
     llm_api_key: str = ""
@@ -58,6 +52,15 @@ class Settings(BaseSettings):
     port: int = 8760
 
     model_config = {"env_file": ".env", "env_prefix": "", "extra": "ignore"}
+
+    @field_validator("llm_api_url", "embedding_api_url", "reranker_api_url", mode="before")
+    @classmethod
+    def _blank_url_falls_back_to_default(cls, value: object, info) -> object:
+        # docker-compose passes `${LLM_API_URL:-}` which yields an empty string
+        # when unset on the host; treat blank as "use the code default".
+        if isinstance(value, str) and not value.strip():
+            return cls.model_fields[info.field_name].default
+        return value
 
 
 settings = Settings()

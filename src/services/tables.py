@@ -1,17 +1,22 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
 
 import duckdb
 import httpx
+from starlette.concurrency import run_in_threadpool
 
 from src.core.config import Settings
 from src.core.exceptions import BadRequestError, NotFoundError
+
+logger = logging.getLogger(__name__)
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 FORBIDDEN_SQL = re.compile(
@@ -22,9 +27,13 @@ FORBIDDEN_SQL = re.compile(
     re.I,
 )
 UNSAFE_CALL = re.compile(
-    r"\b(read_\w+|glob|file_|copy_database|postgres_scan|sqlite_scan|delta_scan)\s*\(",
+    r"\b(read_\w+|glob|file_|copy_database|postgres_scan|sqlite_scan|delta_scan|"
+    r"parquet_scan|json_scan|csv_scan|sniff_csv|iceberg_scan|query_table)\s*\(",
     re.I,
 )
+# DuckDB replacement scans: FROM/JOIN followed by a string literal reads an
+# arbitrary file without any scan function (SELECT * FROM '/etc/passwd').
+REPLACEMENT_SCAN = re.compile(r"\b(from|join)\s*'", re.I)
 LEADING_OK = re.compile(r"^\s*(with|select)\b", re.I)
 SQL_FENCE = re.compile(r"```(?:sql)?\s*(.*?)```", re.I | re.S)
 
@@ -50,15 +59,31 @@ Report metric='pct' to humans as a percentage (value * 100, one decimal).
 
 TABLE_PARQUET = "table.parquet"
 LEGACY_PARQUET = "crosstab.parquet"
+GENERIC_PARQUET = "generic.parquet"
+GENERIC_CATALOG = "generic_catalog.json"
 
 
 def sql_view_name(table_kind: str) -> str:
     return "survey" if table_kind == "survey" else "data"
 
 
+def _normalize_kind(raw: str | None, *, default: str = "survey") -> str:
+    if raw is None or not str(raw).strip():
+        return default
+    kind = str(raw).strip().lower()
+    if kind not in {"survey", "generic"}:
+        return "generic"
+    return kind
+
+
 def _safe_id(value: str, label: str) -> str:
     text = (value or "").strip()
-    if not text or not SAFE_ID.match(text):
+    if (
+        not text
+        or not SAFE_ID.match(text)
+        or text in {".", ".."}
+        or ".." in text
+    ):
         raise BadRequestError(f"invalid {label}")
     return text
 
@@ -72,13 +97,27 @@ def tables_root(settings: Settings) -> Path:
 
 
 def document_dir(settings: Settings, group_id: str, document_id: str) -> Path:
-    return tables_root(settings) / _safe_id(group_id, "group_id") / _safe_id(
-        document_id, "document_id"
-    )
+    root = tables_root(settings).resolve()
+    dest = (
+        root / _safe_id(group_id, "group_id") / _safe_id(document_id, "document_id")
+    ).resolve()
+    if not dest.is_relative_to(root):
+        raise BadRequestError("invalid document path")
+    return dest
 
 
-def parquet_path(settings: Settings, group_id: str, document_id: str) -> Path:
+def parquet_path(
+    settings: Settings,
+    group_id: str,
+    document_id: str,
+    table_kind: str | None = None,
+) -> Path:
     dest = document_dir(settings, group_id, document_id)
+    requested = _normalize_kind(table_kind) if table_kind else None
+    if requested == "generic":
+        extra = dest / GENERIC_PARQUET
+        if extra.is_file():
+            return extra
     modern = dest / TABLE_PARQUET
     if modern.is_file():
         return modern
@@ -88,8 +127,18 @@ def parquet_path(settings: Settings, group_id: str, document_id: str) -> Path:
     return modern
 
 
-def catalog_path(settings: Settings, group_id: str, document_id: str) -> Path:
-    return document_dir(settings, group_id, document_id) / "question_catalog.json"
+def catalog_path(
+    settings: Settings,
+    group_id: str,
+    document_id: str,
+    table_kind: str | None = None,
+) -> Path:
+    dest = document_dir(settings, group_id, document_id)
+    if table_kind == "generic":
+        extra = dest / GENERIC_CATALOG
+        if extra.is_file():
+            return extra
+    return dest / "question_catalog.json"
 
 
 def list_table_documents(settings: Settings, group_id: str) -> list[str]:
@@ -115,28 +164,70 @@ def ingest_table(
     filename: str | None = None,
     table_kind: str | None = None,
     schema_text: str | None = None,
+    extra_tables: list[dict[str, Any]] | None = None,
 ) -> dict[str, int]:
     if not rows:
         raise BadRequestError("rows is required")
-    if table_kind is None or not str(table_kind).strip():
-        kind = "survey"
-    else:
-        kind = str(table_kind).strip().lower()
-        if kind not in {"survey", "generic"}:
-            kind = "generic"
+    kind = _normalize_kind(table_kind)
     dest = document_dir(settings, group_id, document_id)
-    dest.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     if kind == "generic":
         normalized = [_normalize_generic_row(row, document_id, filename) for row in rows]
         stored_schema = (schema_text or "").strip() or _generic_schema_from_rows(normalized)
     else:
         normalized = [_normalize_row(row, document_id, filename) for row in rows]
         stored_schema = (schema_text or "").strip() or SCHEMA_TEXT
-    jsonl = dest / "table_rows.jsonl"
+    # Stage every artifact in a sibling temp dir, then swap it in with one
+    # rename. A failure mid-write must never leave new data with old meta.
+    staging = Path(tempfile.mkdtemp(prefix=".tmp-", dir=dest.parent))
+    backup: Path | None = None
+    try:
+        _write_parquet(staging / TABLE_PARQUET, normalized)
+        (staging / "question_catalog.json").write_text(
+            json.dumps(catalog or [], ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        extra_meta, extra_row_count = _ingest_extra_tables(
+            staging, extra_tables, document_id, filename, primary_kind=kind
+        )
+        meta = {
+            "filename": filename,
+            "row_count": len(normalized),
+            "table_kind": kind,
+            "schema_text": stored_schema,
+            "extra_tables": extra_meta,
+        }
+        (staging / "meta.json").write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        # Legacy crosstab files are superseded by table.parquet; the staged
+        # dir simply does not contain them, so the swap drops them.
+        if dest.exists():
+            backup = Path(tempfile.mkdtemp(prefix=".bak-", dir=dest.parent)) / "prev"
+            dest.rename(backup)
+        try:
+            staging.rename(dest)
+        except BaseException:
+            if backup is not None:
+                backup.rename(dest)
+            raise
+        if backup is not None:
+            shutil.rmtree(backup.parent, ignore_errors=True)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return {
+        "row_count": len(normalized),
+        "catalog_count": len(catalog or []),
+        "extra_row_count": extra_row_count,
+    }
+
+
+def _write_parquet(parquet: Path, rows: list[dict[str, Any]]) -> None:
+    jsonl = parquet.with_name(parquet.stem + ".ingest.jsonl")
     with jsonl.open("w", encoding="utf-8") as handle:
-        for row in normalized:
+        for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    parquet = dest / TABLE_PARQUET
     escaped = str(jsonl).replace("'", "''")
     parquet_escaped = str(parquet).replace("'", "''")
     con = duckdb.connect(database=":memory:")
@@ -147,23 +238,59 @@ def ingest_table(
         )
     finally:
         con.close()
-    jsonl.unlink(missing_ok=True)
-    (dest / LEGACY_PARQUET).unlink(missing_ok=True)
-    (dest / "question_catalog.json").write_text(
-        json.dumps(catalog or [], ensure_ascii=False, indent=2) + "\n",
+        jsonl.unlink(missing_ok=True)
+
+
+def _ingest_extra_tables(
+    dest: Path,
+    extra_tables: list[dict[str, Any]] | None,
+    document_id: str,
+    filename: str | None,
+    *,
+    primary_kind: str,
+) -> tuple[list[dict[str, Any]], int]:
+    # All generic extras share one generic.parquet, so merge their rows and
+    # catalogs before writing; writing per-extra would overwrite earlier ones
+    # while extra_row_count kept accumulating.
+    merged_rows: list[dict[str, Any]] = []
+    merged_catalog: list[dict[str, Any]] = []
+    explicit_schemas: list[str] = []
+    for extra in extra_tables or []:
+        extra_rows = extra.get("rows") or extra.get("sql_rows") or []
+        if not extra_rows:
+            continue
+        extra_kind = _normalize_kind(extra.get("table_kind"), default="generic")
+        if extra_kind == primary_kind or extra_kind != "generic":
+            continue
+        merged_rows.extend(
+            _normalize_generic_row(row, document_id, filename) for row in extra_rows
+        )
+        merged_catalog.extend(extra.get("catalog") or [])
+        extra_schema = str(extra.get("schema_text") or "").strip()
+        if extra_schema:
+            explicit_schemas.append(extra_schema)
+    if not merged_rows:
+        (dest / GENERIC_PARQUET).unlink(missing_ok=True)
+        (dest / GENERIC_CATALOG).unlink(missing_ok=True)
+        return [], 0
+    if len(explicit_schemas) == 1:
+        stored_schema = explicit_schemas[0]
+    else:
+        # Zero or several explicit schemas: infer one schema over all rows.
+        stored_schema = _generic_schema_from_rows(merged_rows)
+    _write_parquet(dest / GENERIC_PARQUET, merged_rows)
+    (dest / GENERIC_CATALOG).write_text(
+        json.dumps(merged_catalog, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    meta = {
-        "filename": filename,
-        "row_count": len(normalized),
-        "table_kind": kind,
-        "schema_text": stored_schema,
-    }
-    (dest / "meta.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    return {"row_count": len(normalized), "catalog_count": len(catalog or [])}
+    extra_meta = [
+        {
+            "table_kind": "generic",
+            "row_count": len(merged_rows),
+            "schema_text": stored_schema,
+        }
+    ]
+    return extra_meta, len(merged_rows)
 
 
 def delete_table(settings: Settings, group_id: str, document_id: str) -> int:
@@ -179,7 +306,10 @@ def _normalize_row(
 ) -> dict[str, Any]:
     cluster = row.get("cluster")
     if cluster is not None and str(cluster).strip() != "":
-        cluster = int(cluster)
+        try:
+            cluster = int(cluster)
+        except (TypeError, ValueError):
+            raise BadRequestError(f"invalid cluster value: {cluster!r}") from None
     else:
         cluster = None
     value = row.get("value")
@@ -216,7 +346,9 @@ def _normalize_generic_row(
         try:
             out["excel_row"] = int(excel_row)
         except (TypeError, ValueError):
-            out["excel_row"] = excel_row
+            # Keep the column integer-typed; a stray string would make the
+            # parquet column a mixed-type union.
+            out["excel_row"] = None
     reserved = {"document_id", "source_file", "sheet", "excel_row"}
     for key, value in row.items():
         name = str(key)
@@ -243,15 +375,16 @@ def _generic_schema_from_rows(rows: list[dict[str, Any]]) -> str:
 
 
 def _load_meta(settings: Settings, group_id: str, document_id: str) -> dict[str, Any]:
+    fallback = {"table_kind": "survey", "schema_text": SCHEMA_TEXT, "extra_tables": []}
     path = document_dir(settings, group_id, document_id) / "meta.json"
     if not path.is_file():
-        return {"table_kind": "survey", "schema_text": SCHEMA_TEXT}
+        return dict(fallback)
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError:
-        return {"table_kind": "survey", "schema_text": SCHEMA_TEXT}
+        return dict(fallback)
     if not isinstance(loaded, dict):
-        return {"table_kind": "survey", "schema_text": SCHEMA_TEXT}
+        return dict(fallback)
     raw = loaded.get("table_kind")
     if raw is None or str(raw).strip() == "":
         kind = "survey"
@@ -262,7 +395,30 @@ def _load_meta(settings: Settings, group_id: str, document_id: str) -> dict[str,
     schema = str(loaded.get("schema_text") or "").strip() or (
         SCHEMA_TEXT if kind == "survey" else ""
     )
-    return {"table_kind": kind, "schema_text": schema}
+    extras = loaded.get("extra_tables")
+    if not isinstance(extras, list):
+        extras = []
+    return {"table_kind": kind, "schema_text": schema, "extra_tables": extras}
+
+
+def _document_has_kind(meta: dict[str, Any], kind: str) -> bool:
+    if str(meta.get("table_kind") or "survey") == kind:
+        return True
+    for extra in meta.get("extra_tables") or []:
+        if isinstance(extra, dict) and extra.get("table_kind") == kind:
+            return True
+    return False
+
+
+def _schema_for_kind(meta: dict[str, Any], kind: str) -> str | None:
+    if str(meta.get("table_kind") or "survey") == kind:
+        text = str(meta.get("schema_text") or "").strip()
+        return text or None
+    for extra in meta.get("extra_tables") or []:
+        if isinstance(extra, dict) and extra.get("table_kind") == kind:
+            text = str(extra.get("schema_text") or "").strip()
+            return text or None
+    return None
 
 
 def extract_sql(text: str) -> str:
@@ -282,7 +438,11 @@ def validate_sql(sql: str, limit: int) -> str:
         raise BadRequestError("multiple SQL statements are not allowed")
     if not LEADING_OK.search(statement):
         raise BadRequestError("only SELECT / WITH queries are allowed")
-    if FORBIDDEN_SQL.search(statement) or UNSAFE_CALL.search(statement):
+    if (
+        FORBIDDEN_SQL.search(statement)
+        or UNSAFE_CALL.search(statement)
+        or REPLACEMENT_SCAN.search(statement)
+    ):
         raise BadRequestError("SQL contains a disallowed statement")
     if not re.search(r"\blimit\b", statement, re.I):
         statement = f"SELECT * FROM ({statement}) AS limited_rows LIMIT {int(limit)}"
@@ -290,14 +450,21 @@ def validate_sql(sql: str, limit: int) -> str:
 
 
 def _load_catalogs(
-    settings: Settings, group_id: str, document_ids: list[str]
+    settings: Settings,
+    group_id: str,
+    document_ids: list[str],
+    table_kind: str | None = None,
 ) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     for document_id in document_ids:
-        path = catalog_path(settings, group_id, document_id)
+        path = catalog_path(settings, group_id, document_id, table_kind)
         if not path.is_file():
             continue
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            logger.warning("Skipping corrupt catalog JSON: %s", path)
+            continue
         if isinstance(loaded, list):
             entries.extend(loaded)
     return entries
@@ -349,6 +516,19 @@ def _schema_prompt(
     return "\n".join(parts)
 
 
+def _redact_upstream_text(text: str) -> str:
+    """Collapse whitespace and strip credential-looking tokens from upstream bodies."""
+    collapsed = " ".join((text or "").split())
+    collapsed = re.sub(r"(?i)bearer\s+[\w.~+/-]+", "Bearer [redacted]", collapsed)
+    collapsed = re.sub(r"\b(?:sk|api|key)-[A-Za-z0-9_-]{8,}\b", "[redacted]", collapsed)
+    collapsed = re.sub(
+        r"""(?i)((?:api[_-]?key|token|secret|authorization)["']?\s*[:=]\s*["']?)[^\s"',}]+""",
+        r"\1[redacted]",
+        collapsed,
+    )
+    return collapsed
+
+
 async def generate_sql(
     settings: Settings,
     *,
@@ -361,7 +541,7 @@ async def generate_sql(
     schema_text: str | None = None,
 ) -> str:
     if not settings.llm_api_key.strip():
-        raise BadRequestError("LLM_API_KEY is required to generate survey SQL")
+        raise BadRequestError("LLM_API_KEY is required to generate table SQL")
     schema = _schema_prompt(
         catalog,
         questions,
@@ -404,9 +584,13 @@ async def generate_sql(
             },
         )
     if resp.is_error:
-        raise BadRequestError(
-            f"SQL LLM HTTP {resp.status_code}: {resp.text.strip() or resp.reason_phrase}"
+        # Log the full upstream body, but only surface a short redacted hint:
+        # upstream errors can echo prompts, keys, or internal hostnames.
+        logger.warning(
+            "SQL LLM HTTP %s: %s", resp.status_code, resp.text.strip()[:2000]
         )
+        hint = _redact_upstream_text(resp.text)[:200] or resp.reason_phrase
+        raise BadRequestError(f"SQL LLM HTTP {resp.status_code}: {hint}")
     content = resp.json()["choices"][0]["message"]["content"]
     return extract_sql(str(content or ""))
 
@@ -421,21 +605,30 @@ def execute_sql(
     table_kind: str = "survey",
 ) -> tuple[list[str], list[list[Any]]]:
     paths = [
-        parquet_path(settings, group_id, document_id) for document_id in document_ids
+        parquet_path(settings, group_id, document_id, table_kind)
+        for document_id in document_ids
     ]
     missing = [str(path) for path in paths if not path.is_file()]
     if missing:
-        raise NotFoundError("survey table not found for the retrieved document")
+        raise NotFoundError("table not found for the retrieved document")
     quoted = ", ".join("'" + str(path).replace("'", "''") + "'" for path in paths)
     statement = validate_sql(sql, limit)
     timeout_s = max(1.0, settings.table_query_timeout_ms / 1000)
     view = sql_view_name(table_kind)
     con = duckdb.connect(database=":memory:")
     try:
+        # Materialize the parquet into an in-memory table, then lock the
+        # connection down: with enable_external_access=false DuckDB itself
+        # rejects replacement scans, *_scan functions, COPY TO, ATTACH and
+        # extension installs, regardless of what the regex blacklist misses.
         con.execute(
-            f'CREATE VIEW "{view}" AS SELECT * FROM read_parquet([{quoted}], union_by_name=true)'
+            f'CREATE TABLE "{view}" AS SELECT * FROM read_parquet([{quoted}], union_by_name=true)'
         )
+        con.execute("SET enable_external_access=false")
+        con.execute("SET autoinstall_known_extensions=false")
+        con.execute("SET autoload_known_extensions=false")
         holder: dict[str, Any] = {}
+        worker: threading.Thread | None = None
 
         def _run() -> None:
             try:
@@ -448,14 +641,21 @@ def execute_sql(
         worker = threading.Thread(target=_run, daemon=True)
         worker.start()
         worker.join(timeout_s)
-        if worker.is_alive():
+        timed_out = worker.is_alive()
+        if timed_out:
             con.interrupt()
-            raise BadRequestError("survey SQL timed out")
+            # Give the worker a grace period to observe the interrupt before
+            # closing the connection; closing under a running execute can
+            # crash or leak the thread.
+            worker.join(2.0)
         if "error" in holder:
             raise holder["error"]
+        if timed_out:
+            raise BadRequestError("table SQL timed out")
         return holder.get("columns") or [], holder.get("rows") or []
     finally:
-        con.close()
+        if worker is None or not worker.is_alive():
+            con.close()
 
 
 def resolve_document_ids(
@@ -470,7 +670,7 @@ def resolve_document_ids(
         return [_safe_id(document_id, "document_id")]
     found = list_table_documents(settings, group_id)
     if not found:
-        raise NotFoundError("no survey table for this organization")
+        raise NotFoundError("no table for this organization")
     return found
 
 
@@ -484,20 +684,28 @@ async def query_table(
     questions: list[str] | None = None,
     sql: str | None = None,
     limit: int | None = None,
+    table_kind: str | None = None,
 ) -> dict[str, Any]:
     docs = resolve_document_ids(settings, group_id, document_id, document_ids)
     cap = min(max(1, limit or settings.table_query_limit), 200)
+    requested = _normalize_kind(table_kind, default="generic") if table_kind else None
     meta = _load_meta(settings, group_id, docs[0]) if docs else {"table_kind": "survey"}
-    table_kind = str(meta.get("table_kind") or "survey")
-    schema_text = str(meta.get("schema_text") or "") or None
-    same_kind = [
+    effective_kind = requested or str(meta.get("table_kind") or "survey")
+    matching = [
         doc
         for doc in docs
-        if str(_load_meta(settings, group_id, doc).get("table_kind") or "survey") == table_kind
+        if _document_has_kind(_load_meta(settings, group_id, doc), effective_kind)
     ]
-    if same_kind:
-        docs = same_kind
-    catalog = _load_catalogs(settings, group_id, docs)
+    if matching:
+        docs = matching
+    elif requested:
+        raise NotFoundError("table not found for the retrieved document")
+    schema_text = (
+        _schema_for_kind(_load_meta(settings, group_id, docs[0]), effective_kind)
+        if docs
+        else None
+    )
+    catalog = _load_catalogs(settings, group_id, docs, effective_kind)
     repaired = False
     last_error: str | None = None
     statement = (sql or "").strip()
@@ -507,18 +715,19 @@ async def query_table(
             question=question,
             catalog=catalog,
             questions=questions or [],
-            table_kind=table_kind,
+            table_kind=effective_kind,
             schema_text=schema_text,
         )
     executed = validate_sql(statement, cap)
     try:
-        columns, rows = execute_sql(
+        columns, rows = await run_in_threadpool(
+            execute_sql,
             settings,
             group_id=group_id,
             document_ids=docs,
             sql=executed,
             limit=cap,
-            table_kind=table_kind,
+            table_kind=effective_kind,
         )
     except Exception as exc:  # noqa: BLE001
         last_error = str(exc)
@@ -532,17 +741,18 @@ async def query_table(
             questions=questions or [],
             error=last_error,
             previous_sql=executed,
-            table_kind=table_kind,
+            table_kind=effective_kind,
             schema_text=schema_text,
         )
         executed = validate_sql(statement, cap)
-        columns, rows = execute_sql(
+        columns, rows = await run_in_threadpool(
+            execute_sql,
             settings,
             group_id=group_id,
             document_ids=docs,
             sql=executed,
             limit=cap,
-            table_kind=table_kind,
+            table_kind=effective_kind,
         )
     return {
         "sql": executed,

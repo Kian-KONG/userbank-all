@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import Depends, Header, HTTPException
 
 from src.core.config import Settings
@@ -10,5 +12,5 @@ def verify_rag_secret(
 ) -> None:
     if not settings.rag_internal_secret:
         return
-    if x_rag_secret != settings.rag_internal_secret:
+    if not secrets.compare_digest(x_rag_secret or "", settings.rag_internal_secret):
         raise HTTPException(status_code=401, detail="Unauthorized")
