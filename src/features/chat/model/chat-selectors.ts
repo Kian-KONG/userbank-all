@@ -17,6 +17,34 @@ export const selectInterviewStyle = (root: RootState) => root.chat.interviewStyl
 export const selectPrimaryPersonaId = (root: RootState) => root.chat.selectedPersonaIds[0] ?? '';
 export const selectMessageUi = (root: RootState) => root.chat.messageUi;
 export const selectStreamDurations = (root: RootState) => root.chat.streamDurations;
+export const selectHasChatMessages = (root: RootState) => root.chat.messages.length > 0;
+
+function lastTrimmedContent(
+  messages: RootState['chat']['messages'],
+  roles: Array<'user' | 'assistant'>,
+): string {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (roles.includes(message.role) && message.content.trim()) {
+      return message.content.trim();
+    }
+  }
+  return '';
+}
+
+/**
+ * Sidebar previews read settled content only: while streaming they stay
+ * constant so the conversation list does not re-render on every chunk.
+ */
+export const selectSettledAssistantPreview = (root: RootState): string => {
+  if (root.chat.status === 'streaming') return '';
+  return lastTrimmedContent(root.chat.messages, ['assistant']);
+};
+
+export const selectSettledDraftPreview = (root: RootState): string => {
+  if (root.chat.status === 'streaming') return '';
+  return lastTrimmedContent(root.chat.messages, ['assistant', 'user']);
+};
 
 export function usePrimaryPersonaId(): string {
   return useAppSelector(selectPrimaryPersonaId);

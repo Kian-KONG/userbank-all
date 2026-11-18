@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Briefcase, ChevronDown, ChevronRight, ShoppingBag, Trash2, Loader2 } from 'lucide-react';
 import { useAppSelector } from '@/app/hooks';
 import {
-  selectChatMessages,
   selectConversationId,
   selectDraftConversation,
+  selectHasChatMessages,
+  selectSettledAssistantPreview,
+  selectSettledDraftPreview,
 } from '@/features/chat/model/chat-selectors';
 import { useConversationPreviewPrefetch } from '@/features/chat/hooks/useConversationPreviewPrefetch';
 import { NewChatPersonaModal } from '@/features/chat/components/NewChatPersonaModal';
@@ -68,13 +70,12 @@ function getAnswerPreview(
   conv: Conversation,
   activeId: string | null,
   chatConversationId: string | null,
-  chatMessages: { role: string; content: string }[],
+  assistantPreview: string,
 ): string {
   const stored = conv.lastAssistantMessage?.trim();
   if (stored) return stored;
   if (conv.id === activeId && conv.id === chatConversationId) {
-    const lastAssistant = [...chatMessages].reverse().find((m) => m.role === 'assistant');
-    return lastAssistant?.content.trim() ?? '';
+    return assistantPreview;
   }
   return '';
 }
@@ -83,9 +84,9 @@ function hasConversationRecord(
   conv: Conversation,
   activeId: string | null,
   chatConversationId: string | null,
-  chatMessages: { role: string; content: string }[],
+  assistantPreview: string,
 ): boolean {
-  if (getAnswerPreview(conv, activeId, chatConversationId, chatMessages)) return true;
+  if (getAnswerPreview(conv, activeId, chatConversationId, assistantPreview)) return true;
   return Boolean(conv.title.trim());
 }
 
@@ -103,7 +104,11 @@ export function ConversationList({
   loadingConversation,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const chatMessages = useAppSelector(selectChatMessages);
+  // Derived, stable values: subscribing to the whole messages array would
+  // re-render the sidebar on every streamed chunk.
+  const hasChatMessages = useAppSelector(selectHasChatMessages);
+  const assistantPreview = useAppSelector(selectSettledAssistantPreview);
+  const draftPreview = useAppSelector(selectSettledDraftPreview);
   const chatConversationId = useAppSelector(selectConversationId);
   const draftConversation = useAppSelector(selectDraftConversation);
   const [expandedTrackKey, setExpandedTrackKey] = useState<string | null>(null);
@@ -113,9 +118,10 @@ export function ConversationList({
   const recordedConversations = useMemo(
     () =>
       conversations.filter((conv) =>
-        hasConversationRecord(conv, activeConversationId, chatConversationId, chatMessages),
-      ),
-    [conversations, activeConversationId, chatConversationId, chatMessages],
+        hasConversationRecord(conv, activeConversationId, chatConversationId, assistantPreview)
+        // A brand-new draft conversation has no title/preview yet; keep its row.
+        || (conv.id === activeConversationId && conv.id === chatConversationId && hasChatMessages)),
+    [conversations, activeConversationId, chatConversationId, assistantPreview, hasChatMessages],
   );
 
   const personaMap = useMemo(() => {
@@ -172,11 +178,13 @@ export function ConversationList({
     activeTrackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }, [activeTrackKey]);
 
-  useConversationPreviewPrefetch(
-    recordedConversations,
-    expandedTrackKey,
-    (id) => personaMap.get(id)?.traits?.segment,
+  // Stable identity so the prefetch effect does not re-run on every render.
+  const getSegment = useCallback(
+    (id: string) => personaMap.get(id)?.traits?.segment,
+    [personaMap],
   );
+
+  useConversationPreviewPrefetch(recordedConversations, expandedTrackKey, getSegment);
 
   const visibleDraftConversation =
     draftConversation && !chatConversationId
@@ -316,9 +324,7 @@ export function ConversationList({
                     {t('chat.newConversation')}
                   </p>
                   <p className="mt-0.5 line-clamp-2 min-h-[2.5em] text-[10px] leading-snug text-muted-foreground">
-                    {[...chatMessages].reverse().find((m) => m.role === 'assistant')?.content.trim()
-                      || [...chatMessages].reverse().find((m) => m.role === 'user')?.content.trim()
-                      || '\u00A0'}
+                    {draftPreview || '\u00A0'}
                   </p>
                 </div>
               </div>
@@ -331,7 +337,7 @@ export function ConversationList({
                 conv,
                 activeConversationId,
                 chatConversationId,
-                chatMessages,
+                assistantPreview,
               );
               return (
                 <div
