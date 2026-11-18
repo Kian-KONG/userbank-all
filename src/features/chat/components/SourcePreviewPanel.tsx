@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLink, FileText, X } from 'lucide-react';
 import type { Citation } from '@/types/chat';
 import { cn } from '@/lib/utils';
+import { safeHttpUrl } from '@/lib/safe-url';
 
 export function sourceGroupKey(citation: Citation): string {
   return citation.url ? `${citation.title}::${citation.url}` : citation.title;
@@ -43,6 +44,7 @@ export function SourcePreviewPanel({ citations, activeKey, onSelect, onClose }: 
   const { t } = useTranslation();
   const groups = groupCitations(citations);
   const active = groups.find((group) => group.key === activeKey) ?? groups[0];
+  const activeHref = safeHttpUrl(active?.url);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,9 +108,9 @@ export function SourcePreviewPanel({ citations, activeKey, onSelect, onClose }: 
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           <h3 className="text-sm font-semibold leading-snug text-foreground">{active.title}</h3>
-          {active.url && (
+          {activeHref ? (
             <a
-              href={active.url}
+              href={activeHref}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-1 inline-flex items-center gap-1 text-xs text-primary no-underline hover:underline"
@@ -116,7 +118,9 @@ export function SourcePreviewPanel({ citations, activeKey, onSelect, onClose }: 
               {t('chat.openSource')}
               <ExternalLink className="h-3 w-3" />
             </a>
-          )}
+          ) : active.url ? (
+            <span className="mt-1 block break-all text-xs text-muted-foreground">{active.url}</span>
+          ) : null}
           <div className="mt-3 flex flex-col gap-3">
             {active.items.map((item, i) => {
               const score =
