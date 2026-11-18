@@ -24,7 +24,13 @@ export interface SSEChunkHandler {
 }
 
 export interface SSEMetaHandler {
-  (meta: { personaId?: string; citations?: Citation[]; evidence?: RagEvidence }): void;
+  (meta: {
+    personaId?: string;
+    conversationId?: string;
+    title?: string;
+    citations?: Citation[];
+    evidence?: RagEvidence;
+  }): void;
 }
 
 export interface SSEToolEvent {
@@ -111,11 +117,18 @@ export async function parseChatSSE(
             if (typeof parsed.personaId === 'string' && parsed.personaId) {
               currentPersonaId = parsed.personaId;
             }
-            if (Array.isArray(parsed.citations) || parsed.evidence) {
+            if (
+              parsed.conversationId
+              || (typeof parsed.title === 'string' && parsed.title.trim())
+              || Array.isArray(parsed.citations)
+              || parsed.evidence
+            ) {
               const pid = typeof parsed.personaId === 'string' ? parsed.personaId : currentPersonaId;
               if (parsed.evidence) evidence = parsed.evidence;
               onMeta?.({
                 personaId: pid,
+                conversationId: typeof parsed.conversationId === 'string' ? parsed.conversationId : undefined,
+                title: typeof parsed.title === 'string' ? parsed.title : undefined,
                 citations: Array.isArray(parsed.citations) ? parsed.citations : undefined,
                 evidence: parsed.evidence,
               });

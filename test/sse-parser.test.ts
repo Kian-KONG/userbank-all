@@ -28,8 +28,10 @@ test('parseChatSSE collects chunks, meta and result', async () => {
   assert.equal(result.conversationId, 'c1');
   assert.equal(result.title, 'Hello');
   assert.deepEqual(chunks, [['Hel', 'p1'], ['lo', 'p1']]);
-  assert.equal(metas.length, 1);
+  // The first meta carries the conversation id/title; the second the citations.
+  assert.equal(metas.length, 2);
   assert.equal(metas[0].personaId, 'p1');
+  assert.equal(metas[1].personaId, 'p1');
   assert.equal(result.citations.length, 1);
   assert.equal(result.usage.total_tokens, 3);
   assert.equal(result.personaResults.length, 1);

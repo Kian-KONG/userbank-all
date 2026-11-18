@@ -299,6 +299,24 @@ export const chatSlice = createSlice({
     chatStreamFailed: (state, action: PayloadAction<string>) => {
       state.status = 'error';
       state.error = action.payload;
+      const streamedIds = new Set(state.streamingMessageIds);
+      // Drop assistant placeholders that never received content so they do not
+      // render as empty bubbles or leak empty turns into the next request.
+      state.messages = state.messages.filter((message) => !(
+        streamedIds.has(message.id)
+        && message.role === 'assistant'
+        && message.content.trim().length === 0
+      ));
+      for (const messageId of state.streamingMessageIds) {
+        const ui = state.messageUi[messageId];
+        if (!ui) continue;
+        if (!state.messages.some((message) => message.id === messageId)) {
+          delete state.messageUi[messageId];
+          continue;
+        }
+        // Finalize the UI so partial answers stop showing the wait/thinking phase.
+        state.messageUi[messageId] = { phase: 'thought', bubblePush: 'done' };
+      }
       clearStreamingUi(state);
     },
     messagePushSettled: (state, action: PayloadAction<string>) => {

@@ -8,8 +8,14 @@ import { withRetry } from '@/lib/retry';
 import { apiClient } from '@/services/api-client';
 import { buildChatLlmPayload } from '@/lib/chat-model-lab';
 import { resolveComposerChatModel } from '@/lib/chat-models';
+import type { MeResponse } from '@/types/org';
 import type { ChatMessage, Message } from '@/types/chat';
 import { beginChatStream, releaseChatStream } from './chat-runtime';
+import {
+  LAB_PERMISSION_PENDING_MESSAGE,
+  resolveChatLlmPayload,
+  type ChatLlmPayload,
+} from './chat-llm';
 import {
   chatStreamAppend,
   chatStreamFailed,
@@ -30,9 +36,31 @@ import {
 
 type ChatRoot = { auth: AuthState; chat: ChatState };
 
-let nextId = 1;
 function makeId(): string {
-  return `msg-${nextId++}`;
+  return crypto.randomUUID();
+}
+
+const ME_WAIT_TIMEOUT_MS = 8000;
+const ME_POLL_INTERVAL_MS = 100;
+
+function selectOrgFeatures(getState: () => unknown, orgId: string): MeResponse | undefined {
+  return api.endpoints.getOrgFeatures.select(orgId)(getState() as RootState).data;
+}
+
+/** Wait for the in-flight me query instead of silently ignoring lab settings. */
+async function waitForOrgFeatures(
+  getState: () => unknown,
+  orgId: string,
+  signal: AbortSignal,
+): Promise<MeResponse | undefined> {
+  const deadline = Date.now() + ME_WAIT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (signal.aborted) return undefined;
+    const me = selectOrgFeatures(getState, orgId);
+    if (me) return me;
+    await new Promise((resolve) => setTimeout(resolve, ME_POLL_INTERVAL_MS));
+  }
+  return selectOrgFeatures(getState, orgId);
 }
 
 export const sendMessage = createAsyncThunk(
@@ -61,6 +89,46 @@ export const sendMessage = createAsyncThunk(
     const conversationId = chat.conversationId;
     const interviewStyle = chat.interviewStyle;
 
+    // Resolve the LLM settings before touching the UI so a rejected send does
+    // not leave phantom messages behind.
+    const orgId = auth.organizationId;
+    const labPayload = buildChatLlmPayload(orgId) as ChatLlmPayload | undefined;
+    let me = orgId ? selectOrgFeatures(getState, orgId) : undefined;
+    const resolve = () => resolveChatLlmPayload({
+      me,
+      labPayload,
+      composerModel: resolveComposerChatModel(orgId, me?.chatModels ?? []),
+    });
+    let resolution = resolve();
+    if (resolution.kind === 'pending' && orgId) {
+      me = await waitForOrgFeatures(getState, orgId, ac.signal);
+      if (ac.signal.aborted) {
+        releaseChatStream(ac);
+        return;
+      }
+      resolution = resolve();
+      if (resolution.kind === 'pending') {
+        releaseChatStream(ac);
+        dispatch(chatStreamFailed(LAB_PERMISSION_PENDING_MESSAGE));
+        return;
+      }
+    }
+    if (resolution.kind === 'error') {
+      releaseChatStream(ac);
+      dispatch(chatStreamFailed(resolution.message));
+      return;
+    }
+    if (resolution.kind !== 'ready') {
+      // Unreachable: pending is handled above. Guard for type narrowing.
+      releaseChatStream(ac);
+      dispatch(chatStreamFailed(LAB_PERMISSION_PENDING_MESSAGE));
+      return;
+    }
+    const llmPayload = resolution.payload;
+    // The server assigns the conversation id in the first meta event; keep it
+    // so a later failure can still refresh the draft conversation cache.
+    let streamedConversationId: string | null = null;
+
     const userMsg: ChatMessage = {
       id: makeId(),
       role: 'user',
@@ -88,25 +156,18 @@ export const sendMessage = createAsyncThunk(
 
     try {
       const apiMessages: Message[] = [
-        ...priorMessages.map((m) => ({ role: m.role, content: m.content })),
+        // Empty assistant placeholders from an interrupted stream must not be
+        // replayed to the API as empty turns.
+        ...priorMessages
+          .filter((m) => m.content.trim().length > 0)
+          .map((m) => ({ role: m.role, content: m.content })),
         { role: 'user' as const, content: input.content },
       ];
-
-      const orgId = auth.organizationId;
-      const me = orgId
-        ? api.endpoints.getOrgFeatures.select(orgId)(getState() as RootState).data
-        : undefined;
-      const canAccessLab = me?.canAccessChatModelLab ?? me?.canSwitchChatModel ?? false;
-      const labPayload = canAccessLab ? buildChatLlmPayload(orgId) : undefined;
-      const llmPayload = {
-        model: resolveComposerChatModel(orgId, me?.chatModels ?? []),
-        ...(labPayload?.llmApiUrl ? { llmApiUrl: labPayload.llmApiUrl } : {}),
-        ...(labPayload?.llmApiKey ? { llmApiKey: labPayload.llmApiKey } : {}),
-      };
 
       // The chat POST is not idempotent: once any SSE event arrived the server
       // already processed the message, so a retry would duplicate it.
       let receivedStreamEvent = false;
+      let draftUpserted = false;
 
       const res = await withRetry(
         (signal) =>
@@ -134,6 +195,23 @@ export const sendMessage = createAsyncThunk(
             (meta) => {
               receivedStreamEvent = true;
               if (ac.signal.aborted) return;
+              if (meta.conversationId && !conversationId && !draftUpserted) {
+                streamedConversationId = meta.conversationId;
+                draftUpserted = true;
+                const now = new Date().toISOString();
+                // Surface the new conversation in the sidebar immediately so a
+                // mid-stream failure does not lose the thread.
+                upsertConversation({
+                  id: meta.conversationId,
+                  title: meta.title?.trim() || '',
+                  personaId: effectivePersonaIds[0] ?? null,
+                  personaIds: effectivePersonaIds,
+                  mode: effectivePersonaIds.length > 1 ? 'group' : 'single',
+                  styleId: interviewStyle,
+                  createdAt: now,
+                  updatedAt: now,
+                });
+              }
               if ((!meta.citations || meta.citations.length === 0) && !meta.evidence) return;
               const targetId = meta.personaId
                 ? assistantIdByPersona.get(meta.personaId)
@@ -259,6 +337,11 @@ export const sendMessage = createAsyncThunk(
     } catch (e) {
       if (ac.signal.aborted) return;
       dispatch(chatStreamFailed(getErrorMessage(e, 'Unable to send your message right now.')));
+      if (streamedConversationId) {
+        // The server already stored the user message (and any partial answer):
+        // refresh the list so the draft conversation reflects server state.
+        dispatch(api.util.invalidateTags([{ type: 'Conversations', id: orgId ?? 'anonymous' }]));
+      }
     } finally {
       releaseChatStream(ac);
     }
