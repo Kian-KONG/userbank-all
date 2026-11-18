@@ -98,16 +98,7 @@ def parse_tabular_input(
     return dest
 
 
-def excel_to_chunks(path: Path, track: str = "knowledge") -> list[dict[str, Any]]:
-    chunks, _long_rows, _catalog = parse_excel_workbook(path, track=track)
-    return chunks
 
-
-def parse_excel_workbook(
-    path: Path, track: str = "knowledge"
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    parsed = parse_excel_workbook_result(path, track=track)
-    return parsed["chunks"], parsed["sql_rows"], parsed["catalog"]
 
 
 def parse_excel_workbook_result(path: Path, track: str = "knowledge") -> dict[str, Any]:
@@ -171,19 +162,16 @@ def _write_extra_table(work: Path, extra: dict[str, Any]) -> dict[str, Any] | No
     rows = extra.get("sql_rows") or extra.get("rows") or []
     if not rows:
         return None
-    kind = extra.get("table_kind") if extra.get("table_kind") in {"survey", "generic"} else "generic"
-    rows_name = "generic_rows.jsonl.gz" if kind == "generic" else "survey_extra_rows.jsonl.gz"
-    catalog_name = "generic_catalog.json" if kind == "generic" else "survey_extra_catalog.json"
-    _write_jsonl_gz(work / rows_name, rows)
-    (work / catalog_name).write_text(
+    _write_jsonl_gz(work / "generic_rows.jsonl.gz", rows)
+    (work / "generic_catalog.json").write_text(
         json.dumps(extra.get("catalog") or [], ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return {
-        "table_kind": kind,
+        "table_kind": "generic",
         "schema_text": extra.get("schema_text") or "",
-        "rows_file": rows_name,
-        "catalog_file": catalog_name,
+        "rows_file": "generic_rows.jsonl.gz",
+        "catalog_file": "generic_catalog.json",
     }
 
 
@@ -217,9 +205,7 @@ def _load_jsonl(path: Path) -> list[dict[str, Any]]:
 
 
 __all__ = [
-    "excel_to_chunks",
     "load_workbook_tables",
-    "parse_excel_workbook",
     "parse_excel_workbook_result",
     "parse_tabular_input",
 ]

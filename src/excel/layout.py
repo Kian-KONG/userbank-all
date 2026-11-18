@@ -18,7 +18,7 @@ from .aliases import (
     QUESTION_ALIASES,
     aliases_regex,
 )
-from .cells import cell_str, is_number, sql_ident
+from .cells import cell_str, is_number, sql_ident, to_number
 from .ir import TableBlock
 from .survey import (
     SURVEY_SCHEMA_TEXT,
@@ -283,9 +283,7 @@ def select_adapter(table: TableBlock) -> LayoutAdapter:
     return ranked[0]
 
 
-def classify_table(headers: list[str], rows: list[tuple[int, list[Any]]]) -> str:
-    table = TableBlock(sheet="", headers=headers, rows=rows, start_row=0, end_row=0)
-    return select_adapter(table).kind
+
 
 
 def maybe_column_map(table: TableBlock) -> dict[str, dict[str, str]]:
@@ -313,12 +311,7 @@ def maybe_column_map(table: TableBlock) -> dict[str, dict[str, str]]:
         return {}
 
 
-def table_to_chunks(
-    table: TableBlock,
-    source_file: str,
-    track: str = "knowledge",
-) -> list[dict[str, Any]]:
-    return emit_table(table, source_file, track).chunks
+
 
 
 def emit_table(table: TableBlock, source_file: str, track: str) -> LayoutEmit:
@@ -348,7 +341,7 @@ def _row_chunks(
             "table_kind": "generic",
             "source_file": source_file,
         }
-        for key, val in zip(headers, values, strict=False):
+        for key, val in zip(headers, values, strict=True):
             text_val = cell_str(val)
             if not text_val:
                 continue
@@ -485,43 +478,64 @@ def _row_group_chunks(table: TableBlock, source_file: str) -> list[dict[str, Any
     return chunks
 
 
+_PROVENANCE_COLUMNS = frozenset({"document_id", "source_file", "sheet", "excel_row"})
+
+
 def _generic_sql(
     table: TableBlock,
     source_file: str,
 ) -> tuple[list[dict[str, Any]], str, list[dict[str, Any]]]:
     headers = [mapped_header(table, h) for h in table.headers]
     names: list[str] = []
-    seen: set[str] = set()
+    seen: set[str] = set(_PROVENANCE_COLUMNS)
     for index, header in enumerate(headers):
         name = sql_ident(header, index)
         if name in seen:
-            name = f"{name}_{index}"
+            base = name
+            suffix = 2
+            while name in seen:
+                name = f"{base}_{suffix}"
+                suffix += 1
         seen.add(name)
         names.append(name)
+    # Pass 1: decide each column's type from the whole column up front, so a
+    # late text value can no longer flip the schema after rows were written.
+    column_raws: list[list[str]] = [
+        [
+            cell_str(values[index] if index < len(values) else "")
+            for _, values in table.rows
+        ]
+        for index in range(len(names))
+    ]
+    types: dict[str, str] = {}
+    for name, raws in zip(names, column_raws, strict=True):
+        filled = [raw for raw in raws if raw]
+        types[name] = (
+            "number" if filled and all(is_number(raw) for raw in filled) else "text"
+        )
+    # Pass 2: write values with the final column type.
     sql_rows: list[dict[str, Any]] = []
-    types = {name: "number" for name in names}
-    for excel_row, values in table.rows:
+    for row_index, (excel_row, _values) in enumerate(table.rows):
         row: dict[str, Any] = {
             "source_file": source_file,
             "sheet": table.sheet,
             "excel_row": excel_row,
         }
         empty = True
-        for index, name in enumerate(names):
-            raw = cell_str(values[index] if index < len(values) else "")
+        for name, raws in zip(names, column_raws, strict=True):
+            raw = raws[row_index]
             if not raw:
                 row[name] = None
                 continue
             empty = False
             if is_number(raw):
-                row[name] = float(raw.replace(",", ""))
+                row[name] = to_number(raw)
             else:
                 row[name] = raw
-                types[name] = "text"
         if not empty:
             sql_rows.append(row)
     col_lines = []
-    for header, name in zip(headers, names, strict=False):
+    for header, name in zip(headers, names, strict=True):
         dtype = "DOUBLE" if types[name] == "number" else "VARCHAR"
         col_lines.append(f"  {name} {dtype},  -- {header}")
     schema_text = (

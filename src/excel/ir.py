@@ -79,7 +79,6 @@ def tables_from_grid(sheet_name: str, grid: list[list[Any]]) -> list[TableBlock]
         header_start = skip_title_rows(grid, i)
         header_end = header_band_end(grid, header_start)
         raw_headers = [list(row) for row in grid[header_start:header_end]]
-        headers = join_headers(raw_headers)
         data_start = header_end
         data_end = data_start
         while data_end < len(grid) and not is_empty_row(grid[data_end]):
@@ -90,10 +89,11 @@ def tables_from_grid(sheet_name: str, grid: list[list[Any]]) -> list[TableBlock]
             if not is_empty_row(grid[idx])
         ]
         width = max(
-            len(headers),
             row_width(rows),
             max((len(row) for row in raw_headers), default=1),
         )
+        # Pad headers to the full data width so extra data columns are kept.
+        headers = join_headers(raw_headers, width=width)
         if headers or rows:
             tables.append(
                 TableBlock(
@@ -149,10 +149,10 @@ def header_band_extends(grid: list[list[Any]], start: int, end: int) -> bool:
     return True
 
 
-def join_headers(header_rows: list[list[Any]]) -> list[str]:
+def join_headers(header_rows: list[list[Any]], width: int | None = None) -> list[str]:
     if not header_rows:
         return []
-    width = max(len(row) for row in header_rows)
+    width = max(width or 0, max(len(row) for row in header_rows))
     headers: list[str] = []
     for col in range(width):
         parts: list[str] = []
@@ -161,6 +161,4 @@ def join_headers(header_rows: list[list[Any]]) -> list[str]:
             if value and value not in parts:
                 parts.append(value)
         headers.append(" / ".join(parts) if parts else f"col_{col}")
-    while len(headers) > 1 and headers[-1].startswith("col_"):
-        headers.pop()
     return headers

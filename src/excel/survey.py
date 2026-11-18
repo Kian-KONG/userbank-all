@@ -8,7 +8,7 @@ from .aliases import (
     CROSSTAB_OPTION_ALIASES,
     CROSSTAB_QUESTION_ALIASES,
 )
-from .cells import cell_str, is_number, trim_rows
+from .cells import cell_str, is_number, to_number, trim_rows
 from .ir import TableBlock
 
 CROSSTAB_STUB_LABELS = frozenset(
@@ -59,12 +59,18 @@ def skip_duplicate_crosstab_sheet(sheet: str) -> bool:
     return bool(HEATMAP_SHEET.search(sheet or ""))
 
 
-def repeating_int_cycle(ids: list[int]) -> list[int] | None:
+def repeating_int_cycle(ids: list[int], *, allow_single: bool = False) -> list[int] | None:
+    """Find the shortest repeating cluster-id cycle (>= 2 full periods).
+
+    A trailing partial period is tolerated and ignored. With allow_single,
+    a single consecutive run like [1, 2, 3, 4] also counts (one country).
+    """
     n = len(ids)
     if n < 4:
         return None
-    for period in range(2, n // 2 + 1):
-        if n < 2 * period:
+    max_period = n if allow_single else n - 2
+    for period in range(2, max_period + 1):
+        if period < n and n < period + 2:
             continue
         cycle = ids[:period]
         if len(set(cycle)) != period:
@@ -74,24 +80,45 @@ def repeating_int_cycle(ids: list[int]) -> list[int] | None:
         expected = (cycle * ((n // period) + 1))[:n]
         if expected == ids:
             return cycle
+    if allow_single:
+        cycle = ids[:n]
+        if (
+            len(set(cycle)) == n
+            and min(cycle) >= 1
+            and max(cycle) <= MAX_CLUSTER_ID
+            and cycle == list(range(cycle[0], cycle[0] + n))
+        ):
+            return cycle
     return None
 
 
-def cluster_cycle(row: list[Any]) -> list[int] | None:
+def cluster_cycle(row: list[Any], *, allow_single: bool = False) -> list[int] | None:
     filled = [cell_str(v) for v in row if cell_str(v)]
     ids: list[int] = []
     for value in filled:
         if not is_number(value):
             return None
-        number = float(value.replace(",", ""))
+        number = to_number(value)
         if number != int(number) or number < 1:
             return None
         ids.append(int(number))
-    return repeating_int_cycle(ids)
+    return repeating_int_cycle(ids, allow_single=allow_single)
 
 
-def is_cluster_id_row(row: list[Any]) -> bool:
-    return cluster_cycle(row) is not None
+def is_cluster_id_row(row: list[Any], country_row: list[Any] | None = None) -> bool:
+    if cluster_cycle(row) is not None:
+        return True
+    if country_row is None:
+        return False
+    # A single-country crosstab has one consecutive cluster run (no repeat).
+    countries = {
+        cell_str(v)
+        for v in country_row
+        if cell_str(v) and cell_str(v).strip().lower() not in CROSSTAB_STUB_LABELS
+    }
+    if len(countries) != 1:
+        return False
+    return cluster_cycle(row, allow_single=True) is not None
 
 
 def is_crosstab_headers(headers: list[str]) -> bool:
@@ -102,9 +129,13 @@ def is_crosstab_headers(headers: list[str]) -> bool:
 def looks_like_crosstab(table: TableBlock) -> bool:
     if is_crosstab_headers(table.headers):
         return True
-    if table.rows and is_cluster_id_row(table.rows[0][1]):
+    if table.rows and is_cluster_id_row(
+        table.rows[0][1], table.header_rows[0] if table.header_rows else None
+    ):
         return True
-    if len(table.header_rows) >= 2 and is_cluster_id_row(table.header_rows[1]):
+    if len(table.header_rows) >= 2 and is_cluster_id_row(
+        table.header_rows[1], table.header_rows[0]
+    ):
         return True
     return False
 
@@ -124,7 +155,7 @@ def crosstab_stub_names(count: int) -> list[str]:
 def cluster_token(value: str) -> str:
     if not value or not is_number(value):
         return ""
-    number = float(value.replace(",", ""))
+    number = to_number(value)
     if number != int(number) or number < 1 or number > MAX_CLUSTER_ID:
         return ""
     return str(int(number))
@@ -168,18 +199,22 @@ def crosstab_headers(country_row: list[Any], cluster_row: list[Any]) -> list[str
 
 
 def materialize_crosstab_table(table: TableBlock) -> TableBlock:
-    if is_crosstab_headers(table.headers) and not (
-        table.rows and is_cluster_id_row(table.rows[0][1])
-    ):
+    first_country_row = table.header_rows[0] if table.header_rows else None
+    first_data_is_cluster = bool(
+        table.rows and is_cluster_id_row(table.rows[0][1], first_country_row)
+    )
+    if is_crosstab_headers(table.headers) and not first_data_is_cluster:
         return table
     cluster_row: list[Any] | None = None
     data_rows = list(table.rows)
     country_row: list[Any]
-    if table.rows and is_cluster_id_row(table.rows[0][1]):
+    if first_data_is_cluster:
         cluster_row = list(table.rows[0][1])
         data_rows = list(table.rows[1:])
-        country_row = table.header_rows[0] if table.header_rows else list(table.headers)
-    elif len(table.header_rows) >= 2 and is_cluster_id_row(table.header_rows[1]):
+        country_row = first_country_row if first_country_row else list(table.headers)
+    elif len(table.header_rows) >= 2 and is_cluster_id_row(
+        table.header_rows[1], table.header_rows[0]
+    ):
         country_row = table.header_rows[0]
         cluster_row = table.header_rows[1]
     else:
@@ -324,7 +359,7 @@ def unpivot_crosstab_records(
                     "country": country,
                     "cluster": cluster,
                     "metric": metric,
-                    "value": float(raw.replace(",", "")),
+                    "value": to_number(raw),
                 }
             )
     return rows
@@ -461,7 +496,7 @@ def measures_all_zero(measures: list[tuple[str, str]]) -> bool:
     for _header, raw in measures:
         if not is_number(raw):
             return False
-        if float(raw.replace(",", "")) != 0:
+        if to_number(raw) != 0:
             return False
     return True
 
@@ -520,7 +555,7 @@ def format_measure(raw: str, *, as_percent: bool) -> str:
         return ""
     if not as_percent or not is_number(raw):
         return raw
-    number = float(raw.replace(",", ""))
+    number = to_number(raw)
     if 0 <= number <= 1:
         return f"{number * 100:.1f}%"
     return raw

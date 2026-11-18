@@ -52,7 +52,7 @@ flowchart LR
 |------|----------|------|
 | `doc_corpus.json` | 始终 | `source_type: "excel"` + `chunks[]`，供 flatten/embed |
 | `table_rows.jsonl.gz` | 存在 SQL 行长表时 | DuckDB / RAG 结构化表数据 |
-| `question_catalog.json` | 有 survey 行长表时 | 问题目录（选项 / 国家 / cluster） |
+| `question_catalog.json` | 有 SQL 行长表时（survey 或 generic） | survey：问题目录（选项 / 国家 / cluster）；generic：sheet 级列目录（列名 / SQL 列名 / 行数） |
 | `table_meta.json` | 有行长表时 | `table_kind`、`schema_text`、`extra_tables` |
 | `generic_rows.jsonl.gz` 等 | 同一工作簿 **同时** 有 survey 交叉表 + generic 表时 | 第二张逻辑表（见下文合并逻辑） |
 

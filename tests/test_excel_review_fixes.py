@@ -12,13 +12,17 @@ from fastapi import HTTPException, UploadFile
 
 from src.excel.cells import is_number
 from src.excel.ir import TableBlock, tables_from_grid
-from src.excel.layout import classify_table, emit_table, table_to_chunks
+from src.excel.layout import emit_table
 from src.excel.survey import (
     crosstab_records,
     materialize_crosstab_table,
     unpivot_crosstab_records,
 )
-from src.excel_ingest import _write_jsonl_gz, excel_to_chunks, parse_tabular_input
+from src.excel_ingest import (
+    _write_jsonl_gz,
+    parse_excel_workbook_result,
+    parse_tabular_input,
+)
 from src.office import convert_office_to_pdf
 
 
@@ -58,7 +62,7 @@ def _labeled_crosstab_grid(stub_labels: list[str]) -> list[list[object]]:
 def test_crosstab_labeled_stub_headers_keep_alignment(stub_labels: list[str]) -> None:
     tables = tables_from_grid("Crosstabulation Counts & %", _labeled_crosstab_grid(stub_labels))
     assert len(tables) == 1
-    assert classify_table(tables[0].headers, tables[0].rows) == "crosstab"
+    assert emit_table(tables[0], "labeled.xlsx", "knowledge").kind == "crosstab"
     ready = materialize_crosstab_table(tables[0])
     assert ready.headers[:3] == ["question", "option", "metric"]
     assert ready.headers[3] == stub_labels[3]
@@ -122,7 +126,7 @@ def test_two_column_kv_rows_stay_data() -> None:
     assert tables[0].headers == ["Field", "Value"]
     assert [r[0] for r in tables[0].rows] == [2, 3, 4, 5]
     assert tables[0].rows[0][1] == ["Company", "Bosch"]
-    assert classify_table(tables[0].headers, tables[0].rows) == "kv_form"
+    assert emit_table(tables[0], "profile.xlsx", "knowledge").kind == "kv_form"
 
 
 def test_two_column_kv_workbook_chunks_keep_all_rows(tmp_path: Path) -> None:
@@ -138,7 +142,7 @@ def test_two_column_kv_workbook_chunks_keep_all_rows(tmp_path: Path) -> None:
             ["Founded", 1886],
         ],
     )
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     kv_texts = [c["text"] for c in chunks if c["metadata"].get("chunk_type") == "excel_kv"]
     assert len(kv_texts) == 4
     assert any("Company: Bosch" in t for t in kv_texts)
@@ -338,7 +342,7 @@ def test_reparse_survey_only_clears_generic_extra_sidecars(tmp_path: Path) -> No
 def test_single_cell_notes_block_emits_chunk() -> None:
     tables = tables_from_grid("Notes", [["Only note text"]])
     assert len(tables) == 1
-    chunks = table_to_chunks(tables[0], "notes.xlsx")
+    chunks = emit_table(tables[0], "notes.xlsx", "knowledge").chunks
     assert len(chunks) == 1
     assert "Only note text" in chunks[0]["text"]
     assert chunks[0]["metadata"]["chunk_type"] == "excel_notes"
@@ -347,7 +351,7 @@ def test_single_cell_notes_block_emits_chunk() -> None:
 def test_notes_workbook_single_cell(tmp_path: Path) -> None:
     path = tmp_path / "notes.xlsx"
     _write_grid_xlsx(path, "Notes", [["Only note text"]])
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     assert len(chunks) == 1
     assert "Only note text" in chunks[0]["text"]
 
@@ -368,7 +372,7 @@ def test_multiple_generic_blocks_same_sheet_have_unique_schema_ids(tmp_path: Pat
             ["US", 20],
         ],
     )
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     schema_ids = [c["id"] for c in chunks if c["metadata"].get("chunk_type") == "excel_schema"]
     assert schema_ids == ["schema_Sales_1", "schema_Sales_4"]
     all_ids = [c["id"] for c in chunks]
@@ -382,7 +386,7 @@ def test_multiple_notes_blocks_same_sheet_have_unique_ids(tmp_path: Path) -> Non
         "Notes",
         [["First note"], [None], ["Second note"]],
     )
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     note_ids = [c["id"] for c in chunks if c["metadata"].get("chunk_type") == "excel_notes"]
     assert note_ids == ["Notes_notes_1", "Notes_notes_3"]
 

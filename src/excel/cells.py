@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any
+
+_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$")
 
 
 def cell_str(value: Any) -> str:
@@ -10,12 +13,30 @@ def cell_str(value: Any) -> str:
     return str(value).strip()
 
 
+def number_text(value: str) -> str:
+    """Normalize a numeric string: strip only well-formed thousands commas.
+
+    European decimals like "1,23" keep their comma and fail float(), so they
+    stay text. Underscores are never treated as digit separators.
+    """
+    text = value.strip()
+    if _THOUSANDS.match(text):
+        text = text.replace(",", "")
+    return text
+
+
 def is_number(value: str) -> bool:
+    if "_" in value:
+        return False
     try:
-        number = float(value.replace(",", ""))
+        number = float(number_text(value))
     except ValueError:
         return False
     return math.isfinite(number)
+
+
+def to_number(value: str) -> float:
+    return float(number_text(value))
 
 
 def filled_count(row: list[Any]) -> int:

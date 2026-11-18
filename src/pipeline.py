@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import json
+import re
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -24,6 +25,13 @@ from .table_sidecar import (
 BATCH = 16
 
 ProgressCb = Callable[[int, int], Any]
+
+
+def default_document_id(input_path: Path, filename: str | None = None) -> str:
+    """Derive a per-file document id so different files never reset each other."""
+    stem = Path(filename or input_path.name).stem
+    slug = re.sub(r"[^a-z0-9_-]+", "-", stem.lower()).strip("-_")
+    return slug or f"doc-{uuid.uuid4().hex[:12]}"
 
 
 def ensure_output_subdir(name: str) -> Path:
@@ -159,19 +167,9 @@ async def upload_bundle(
 
     manifest = json.loads((bundle_dir / "import.manifest.json").read_text(encoding="utf-8"))
     chunks = read_jsonl_gz(bundle_dir / "chunks.embedded.jsonl.gz")
+    if not chunks:
+        raise RuntimeError("bundle has no embedded chunks to upload")
     import_path = resolve_knowledge_import_path(api)
-    payload = {
-        "manifest": manifest,
-        "chunks": [
-            {
-                "id": c.get("id"),
-                "text": c.get("text"),
-                "embedding": c.get("embedding"),
-                "metadata": c.get("metadata") or {},
-            }
-            for c in chunks
-        ],
-    }
 
     use_http = mode == "http" or (
         mode == "auto" and dir_size(bundle_dir) < s.upload_rsync_min_bytes
@@ -181,40 +179,82 @@ async def upload_bundle(
             "rsync mode not implemented in Python CLI yet; use --mode http or smaller bundles"
         )
 
-    from urllib.parse import quote
-
-    url = f"{api}{import_path}?groupId={quote(org)}"
-    last_err: Exception | None = None
     table = load_bundle_table(bundle_dir)
     if manifest.get("has_sql_table") and not table:
         raise RuntimeError("manifest has_sql_table but table_rows.jsonl.gz is missing")
-    if table:
-        payload["table"] = table
+
+    batch_size = max(1, int(s.upload_batch_size or 500))
+    batches = [chunks[i : i + batch_size] for i in range(0, len(chunks), batch_size)]
+    total_batches = len(batches)
+    results: list[Any] = []
     async with httpx.AsyncClient(timeout=300.0) as client:
-        for attempt in range(s.upload_http_retries + 1):
-            try:
-                resp = await client.post(
-                    url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-survey-import-secret": secret,
-                    },
-                    json=payload,
-                )
-                if resp.is_success:
-                    try:
-                        body = resp.json()
-                    except Exception:  # noqa: BLE001
-                        body = {"ok": True}
-                    return {
-                        "mode": "http",
-                        "result": body,
+        for batch_index, batch in enumerate(batches):
+            batch_manifest = {
+                **manifest,
+                "batch_index": batch_index,
+                "total_batches": total_batches,
+                # Only the first batch resets the document; later ones append.
+                "reset_document": batch_index == 0,
+            }
+            payload: dict[str, Any] = {
+                "manifest": batch_manifest,
+                "chunks": [
+                    {
+                        "id": c.get("id"),
+                        "text": c.get("text"),
+                        "embedding": c.get("embedding"),
+                        "metadata": c.get("metadata") or {},
                     }
-                last_err = RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
-            except Exception as exc:  # noqa: BLE001
-                last_err = exc
-            if attempt < s.upload_http_retries:
-                await asyncio.sleep(1 << attempt)
+                    for c in batch
+                ],
+            }
+            if table and batch_index == total_batches - 1:
+                payload["table"] = table
+            results.append(await _post_import_batch(client, api, import_path, org, secret, payload))
+    return {
+        "mode": "http",
+        "result": results[-1],
+        "batches": total_batches,
+        "results": results,
+    }
+
+
+async def _post_import_batch(
+    client: httpx.AsyncClient,
+    api: str,
+    import_path: str,
+    org: str,
+    secret: str,
+    payload: dict[str, Any],
+) -> Any:
+    from urllib.parse import quote
+
+    s = get_settings()
+    url = f"{api}{import_path}?groupId={quote(org)}"
+    last_err: Exception | None = None
+    for attempt in range(s.upload_http_retries + 1):
+        try:
+            resp = await client.post(
+                url,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-survey-import-secret": secret,
+                },
+                json=payload,
+            )
+            if resp.is_success:
+                try:
+                    return resp.json()
+                except Exception:  # noqa: BLE001
+                    return {"ok": True}
+            if 400 <= resp.status_code < 500:
+                # Client errors will not heal on retry; fail immediately.
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
+            last_err = RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
+        except httpx.HTTPError as exc:
+            last_err = exc
+        if attempt < s.upload_http_retries:
+            await asyncio.sleep(1 << attempt)
     raise last_err or RuntimeError("upload failed")
 
 

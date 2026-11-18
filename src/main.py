@@ -10,7 +10,12 @@ from .config import get_settings
 from .excel_ingest import parse_tabular_input
 from .image_ingest import ingest_image_document
 from .orchestrate import parse_document
-from .pipeline import ensure_output_subdir, export_knowledge_bundle, upload_bundle
+from .pipeline import (
+    default_document_id,
+    ensure_output_subdir,
+    export_knowledge_bundle,
+    upload_bundle,
+)
 from .api import create_app
 from .routing import file_kind
 
@@ -31,7 +36,7 @@ def main() -> None:
     export = sub.add_parser("export", help="Export knowledge bundle (flatten + embed)")
     export.add_argument("--corpus", type=Path, required=True)
     export.add_argument("--output-dir", type=Path, required=True)
-    export.add_argument("--document-id", default="local-doc")
+    export.add_argument("--document-id", default=None)
     export.add_argument("--filename", default=None)
     export.add_argument("--org", default=None)
 
@@ -66,7 +71,7 @@ def main() -> None:
             export_knowledge_bundle(
                 args.corpus,
                 args.output_dir,
-                args.document_id,
+                args.document_id or default_document_id(args.corpus, args.filename),
                 args.filename,
                 args.org,
                 None,

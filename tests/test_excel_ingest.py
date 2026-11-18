@@ -4,15 +4,13 @@ from pathlib import Path
 import pytest
 
 from src.excel.ir import TableBlock, tables_from_grid
-from src.excel.layout import classify_table, emit_table, table_to_chunks
+from src.excel.layout import emit_table
 from src.excel.survey import (
     materialize_crosstab_table,
     repeating_int_cycle,
     skip_duplicate_crosstab_sheet,
 )
 from src.excel_ingest import (
-    excel_to_chunks,
-    parse_excel_workbook,
     parse_excel_workbook_result,
     parse_tabular_input,
 )
@@ -39,32 +37,52 @@ def test_skip_title_row_keeps_real_headers() -> None:
     assert len(tables) == 1
     assert tables[0].headers == ["Region", "Product", "Units"]
     assert tables[0].rows[0][0] == 3
-    assert classify_table(tables[0].headers, tables[0].rows) == "data_table"
+    assert emit_table(tables[0], "sales.xlsx", "knowledge").kind == "data_table"
 
 
 def test_two_column_records_stay_data_table() -> None:
-    headers = ["persona", "score"]
-    rows = [(2, ["Anna", 9]), (3, ["Bob", 7])]
-    assert classify_table(headers, rows) == "data_table"
+    table = TableBlock(
+        sheet="",
+        headers=["persona", "score"],
+        rows=[(2, ["Anna", 9]), (3, ["Bob", 7])],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(table, "people.xlsx", "knowledge").kind == "data_table"
 
 
 def test_classify_kv_form() -> None:
-    headers = ["Field", "Value"]
-    rows = [(2, ["Company", "Bosch"]), (3, ["Year", "2024"])]
-    assert classify_table(headers, rows) == "kv_form"
+    table = TableBlock(
+        sheet="",
+        headers=["Field", "Value"],
+        rows=[(2, ["Company", "Bosch"]), (3, ["Year", "2024"])],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(table, "profile.xlsx", "knowledge").kind == "kv_form"
 
 
 def test_classify_codebook_and_matrix() -> None:
-    codebook_headers = ["variable", "code", "value_label"]
-    codebook_rows = [(2, ["age", 1, "18-24"]), (3, ["age", 2, "25-34"])]
-    assert classify_table(codebook_headers, codebook_rows) == "codebook"
+    codebook = TableBlock(
+        sheet="",
+        headers=["variable", "code", "value_label"],
+        rows=[(2, ["age", 1, "18-24"]), (3, ["age", 2, "25-34"])],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(codebook, "codes.xlsx", "knowledge").kind == "codebook"
 
-    matrix_headers = ["Question", "Strongly disagree", "Disagree", "Agree"]
-    matrix_rows = [
-        (2, ["The product is reliable enough for daily use in winter.", "1", "", ""]),
-        (3, ["I would recommend this system to a neighbour after one season.", "", "1", ""]),
-    ]
-    assert classify_table(matrix_headers, matrix_rows) == "matrix_questionnaire"
+    matrix = TableBlock(
+        sheet="",
+        headers=["Question", "Strongly disagree", "Disagree", "Agree"],
+        rows=[
+            (2, ["The product is reliable enough for daily use in winter.", "1", "", ""]),
+            (3, ["I would recommend this system to a neighbour after one season.", "", "1", ""]),
+        ],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(matrix, "q.xlsx", "knowledge").kind == "matrix_questionnaire"
 
 
 def test_xlsx_roundtrip_named_headers(tmp_path: Path) -> None:
@@ -82,7 +100,7 @@ def test_xlsx_roundtrip_named_headers(tmp_path: Path) -> None:
     sheet["B3"] = 9
     wb.save(path)
 
-    chunks = excel_to_chunks(path, track="survey")
+    chunks = parse_excel_workbook_result(path, track="survey")["chunks"]
     assert chunks
     text = chunks[0]["text"]
     assert "persona: Anna" in text
@@ -114,7 +132,7 @@ def _crosstab_counts_grid() -> list[list[object]]:
 def test_crosstab_headers_use_country_and_cluster() -> None:
     tables = tables_from_grid("Crosstabulation Counts & %", _crosstab_counts_grid())
     assert len(tables) == 1
-    assert classify_table(tables[0].headers, tables[0].rows) == "crosstab"
+    assert emit_table(tables[0], "crosstab.xlsx", "knowledge").kind == "crosstab"
     assert " cluster " not in " ".join(tables[0].headers)
     headers = materialize_crosstab_table(tables[0]).headers
     assert headers[:4] == ["question", "option", "metric", "Overall"]
@@ -129,9 +147,14 @@ def test_repeating_int_cycle_finds_shortest_period() -> None:
     assert repeating_int_cycle([1, 2, 3, 4, 1, 2, 3, 4]) == [1, 2, 3, 4]
     assert repeating_int_cycle([1, 2, 3, 1, 2, 3]) == [1, 2, 3]
     assert repeating_int_cycle([1, 2, 3, 4, 5, 1, 2, 3, 4, 5]) == [1, 2, 3, 4, 5]
+    # A trailing partial cycle is tolerated (M4).
+    assert repeating_int_cycle([1, 2, 3, 4, 1, 2, 3]) == [1, 2, 3, 4]
+    # Single consecutive runs need explicit single-country context (H7).
     assert repeating_int_cycle([1, 2, 3, 4]) is None
+    assert repeating_int_cycle([1, 2, 3, 4], allow_single=True) == [1, 2, 3, 4]
     assert repeating_int_cycle([1, 1, 1, 1, 1, 1]) is None
     assert repeating_int_cycle([10, 20, 30, 40, 50, 60, 70, 80]) is None
+    assert repeating_int_cycle([10, 20, 30, 40], allow_single=True) is None
 
 
 def test_three_cluster_crosstab_is_inferred() -> None:
@@ -142,7 +165,7 @@ def test_three_cluster_crosstab_is_inferred() -> None:
         [None, None, "Column Percentage", 0.1, 0.2, 0.15, 0.1, 0.2, 0.3, 0.05, 0.15, 0.25],
     ]
     tables = tables_from_grid("Crosstabulation Counts & %", grid)
-    assert classify_table(tables[0].headers, tables[0].rows) == "crosstab"
+    assert emit_table(tables[0], "three.xlsx", "knowledge").kind == "crosstab"
     headers = materialize_crosstab_table(tables[0]).headers
     assert "USA cluster 1" in headers
     assert "USA cluster 3" in headers
@@ -163,7 +186,7 @@ def test_crosstab_chunks_pair_value_and_percent_and_skip_junk() -> None:
     tables = tables_from_grid("Crosstabulation Counts & %", _crosstab_counts_grid())
     table = tables[0]
     table.kind = "crosstab"
-    chunks = table_to_chunks(table, "crosstab.xlsx")
+    chunks = emit_table(table, "crosstab.xlsx", "knowledge").chunks
     assert len(chunks) == 1
     text = chunks[0]["text"]
     assert "Question: What age group do you fall under?" in text
@@ -231,7 +254,7 @@ def test_heatmap_sheets_are_skipped(tmp_path: Path) -> None:
     counts["J4"] = 40
     wb.save(path)
 
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     assert chunks
     assert all(c["metadata"]["excel_sheet"] != "Crosstabulation % Heat Map" for c in chunks)
     text = chunks[0]["text"]
@@ -262,7 +285,8 @@ def test_crosstab_unpivot_and_catalog_sidecars(tmp_path: Path) -> None:
     path = tmp_path / "crosstab.xlsx"
     _write_crosstab_xlsx(path)
 
-    chunks, long_rows, catalog = parse_excel_workbook(path)
+    parsed = parse_excel_workbook_result(path)
+    chunks, long_rows, catalog = parsed["chunks"], parsed["sql_rows"], parsed["catalog"]
     assert any(c["metadata"].get("chunk_type") == "excel_catalog" for c in chunks)
     assert all(row["sheet"] != "Crosstabulation % Heat Map" for row in long_rows)
 
@@ -308,11 +332,22 @@ def test_crosstab_unpivot_and_catalog_sidecars(tmp_path: Path) -> None:
 
 
 def test_classify_chinese_codebook_and_question() -> None:
-    assert classify_table(["变量", "代码", "标签"], [(2, ["age", 1, "18-24"])]) == "codebook"
-    assert classify_table(
-        ["问题", "非常不同意", "同意"],
-        [(2, ["冬天这套系统每天用都够可靠。", "1", ""])],
-    ) == "matrix_questionnaire"
+    codebook = TableBlock(
+        sheet="",
+        headers=["变量", "代码", "标签"],
+        rows=[(2, ["age", 1, "18-24"])],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(codebook, "codes.xlsx", "knowledge").kind == "codebook"
+    matrix = TableBlock(
+        sheet="",
+        headers=["问题", "非常不同意", "同意"],
+        rows=[(2, ["冬天这套系统每天用都够可靠。", "1", ""])],
+        start_row=0,
+        end_row=0,
+    )
+    assert emit_table(matrix, "q.xlsx", "knowledge").kind == "matrix_questionnaire"
 
 
 def test_kv_form_chunks_use_key_value() -> None:
@@ -324,7 +359,7 @@ def test_kv_form_chunks_use_key_value() -> None:
         end_row=3,
         kind="kv_form",
     )
-    chunks = table_to_chunks(table, "profile.xlsx")
+    chunks = emit_table(table, "profile.xlsx", "knowledge").chunks
     assert chunks[0]["metadata"]["chunk_type"] == "excel_kv"
     assert chunks[0]["metadata"]["table_kind"] == "generic"
     assert "Company: Bosch" in chunks[0]["text"]
@@ -357,10 +392,10 @@ def test_generic_table_writes_inferred_sidecar(tmp_path: Path) -> None:
     assert all(c["metadata"].get("excel_sheet") != "Sales" or c["metadata"].get("table_kind") != "survey" for c in chunks)
     assert (dest.parent / "table_rows.jsonl.gz").is_file()
 
-    _chunks, sql_rows, catalog = parse_excel_workbook(path)
-    assert sql_rows
-    assert sql_rows[0]["Region"] == "EU"
-    assert catalog[0]["sheet"] == "Sales"
+    parsed = parse_excel_workbook_result(path)
+    assert parsed["sql_rows"]
+    assert parsed["sql_rows"][0]["Region"] == "EU"
+    assert parsed["catalog"][0]["sheet"] == "Sales"
 
 
 def test_heatmap_name_on_ordinary_table_is_kept(tmp_path: Path) -> None:
@@ -376,7 +411,7 @@ def test_heatmap_name_on_ordinary_table_is_kept(tmp_path: Path) -> None:
     sheet["A2"] = "EU"
     sheet["B2"] = 3
     wb.save(path)
-    chunks = excel_to_chunks(path)
+    chunks = parse_excel_workbook_result(path)["chunks"]
     assert chunks
     assert any(c["metadata"].get("excel_sheet") == "Q1 Heat Map" for c in chunks)
     assert any("Region: EU" in c["text"] for c in chunks)

@@ -101,12 +101,15 @@ def test_ingest_skips_checkpointed_pages(tmp_path: Path, monkeypatch):
     pages_dir.mkdir(parents=True)
     _write_png(pages_dir / "page_001.png")
     _write_png(pages_dir / "page_002.png")
+    pdf = tmp_path / "deck.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    from src.image_ingest import _source_fingerprint
+
     _save_vision_checkpoint(
         work,
         [{"page_number": 1, "title": "Cover", "description": "cached cover"}],
+        _source_fingerprint(pdf),
     )
-    pdf = tmp_path / "deck.pdf"
-    pdf.write_bytes(b"%PDF-1.4\n")
     vision_calls: list[int] = []
 
     async def fake_describe(pages):
@@ -134,10 +137,12 @@ def test_ingest_describes_pending_pages_concurrently(tmp_path: Path, monkeypatch
     work = tmp_path / "parse"
     pages_dir = work / "pages"
     pages_dir.mkdir(parents=True)
-    for n in range(1, 5):
-        _write_png(pages_dir / f"page_{n:03d}.png")
     pdf = tmp_path / "deck.pdf"
     pdf.write_bytes(b"%PDF-1.4\n")
+
+    def fake_render(pdf_path, out_dir, scale=None):
+        return [_write_png(out_dir / f"page_{n:03d}.png") for n in range(1, 5)]
+
     inflight = 0
     max_inflight = 0
 
@@ -154,11 +159,12 @@ def test_ingest_describes_pending_pages_concurrently(tmp_path: Path, monkeypatch
 
     monkeypatch.setattr("src.image_ingest.extract_pptx_slide_titles", lambda path: {})
     monkeypatch.setattr("src.image_ingest.convert_office_to_pdf", lambda path, dest: pdf)
+    monkeypatch.setattr("src.image_ingest.render_pdf_pages", fake_render)
     monkeypatch.setattr("src.image_ingest.rag_describe_pages", fake_describe)
     monkeypatch.setattr("src.image_ingest.synthesize_deck", fake_synth)
     monkeypatch.setattr(
         "src.image_ingest.get_settings",
-        lambda: type("S", (), {"vision_concurrency": 4})(),
+        lambda: type("S", (), {"vision_concurrency": 4, "vision_page_scale": 2.0})(),
     )
 
     asyncio.run(ingest_image_document(pdf, work))
@@ -171,10 +177,11 @@ def test_ingest_keeps_going_when_one_page_is_not_retryable(tmp_path: Path, monke
     work = tmp_path / "parse"
     pages_dir = work / "pages"
     pages_dir.mkdir(parents=True)
-    for n in range(1, 4):
-        _write_png(pages_dir / f"page_{n:03d}.png")
     pdf = tmp_path / "deck.pdf"
     pdf.write_bytes(b"%PDF-1.4\n")
+
+    def fake_render(pdf_path, out_dir, scale=None):
+        return [_write_png(out_dir / f"page_{n:03d}.png") for n in range(1, 4)]
 
     async def fake_describe(pages):
         number = int(pages[0]["page_number"])
@@ -187,11 +194,12 @@ def test_ingest_keeps_going_when_one_page_is_not_retryable(tmp_path: Path, monke
 
     monkeypatch.setattr("src.image_ingest.extract_pptx_slide_titles", lambda path: {})
     monkeypatch.setattr("src.image_ingest.convert_office_to_pdf", lambda path, dest: pdf)
+    monkeypatch.setattr("src.image_ingest.render_pdf_pages", fake_render)
     monkeypatch.setattr("src.image_ingest.rag_describe_pages", fake_describe)
     monkeypatch.setattr("src.image_ingest.synthesize_deck", fake_synth)
     monkeypatch.setattr(
         "src.image_ingest.get_settings",
-        lambda: type("S", (), {"vision_concurrency": 3})(),
+        lambda: type("S", (), {"vision_concurrency": 3, "vision_page_scale": 2.0})(),
     )
 
     asyncio.run(ingest_image_document(pdf, work))

@@ -11,7 +11,12 @@ from .config import get_settings
 from .excel_ingest import parse_tabular_input
 from .office import check_soffice
 from .orchestrate import check_mineru, parse_document
-from .pipeline import ensure_output_subdir, export_knowledge_bundle, upload_bundle
+from .pipeline import (
+    default_document_id,
+    ensure_output_subdir,
+    export_knowledge_bundle,
+    upload_bundle,
+)
 from .rag import rag_ready
 from .routing import file_kind
 
@@ -70,6 +75,29 @@ class JobStore:
         self._jobs: dict[str, Job] = {}
         self._lock = asyncio.Lock()
         self._limit = asyncio.Semaphore(2)
+        self._tasks: set[asyncio.Task] = set()
+
+    def _spawn(self, coro: Any, job: Job) -> None:
+        # Keep a strong reference so the task is not garbage-collected mid-run,
+        # and surface unexpected failures in the job state / logs.
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+
+        def _finished(t: asyncio.Task) -> None:
+            self._tasks.discard(t)
+            if t.cancelled():
+                job.state = "failed"
+                job.error = "cancelled"
+                job.log("task cancelled")
+                return
+            exc = t.exception()
+            if exc is not None:
+                job.state = "failed"
+                job.error = str(exc)
+                job.log(f"task failed: {exc}")
+                print(f"==> job {job.id} task failed: {exc}")
+
+        task.add_done_callback(_finished)
 
     async def get(self, job_id: str) -> Job | None:
         async with self._lock:
@@ -105,7 +133,7 @@ class JobStore:
     ) -> Job:
         job = Job.new("pipeline")
         self.upsert_sync(job)
-        asyncio.create_task(
+        self._spawn(
             self._run_pipeline_task(
                 job.id,
                 input_path,
@@ -116,7 +144,8 @@ class JobStore:
                 org_id,
                 document_id,
                 filename,
-            )
+            ),
+            job,
         )
         return job
 
@@ -128,7 +157,7 @@ class JobStore:
     ) -> Job:
         job = Job.new("upload")
         self.upsert_sync(job)
-        asyncio.create_task(self._run_upload_task(job.id, bundle_dir, mode, org_id))
+        self._spawn(self._run_upload_task(job.id, bundle_dir, mode, org_id), job)
         return job
 
     async def _run_upload_task(
@@ -253,7 +282,7 @@ async def run_pipeline(
             parse_document, input_path, work / "parse", skip_mineru
         )
     await store.mutate(job_id, lambda j: j.set_progress("embed", embed_start, "export + embed"))
-    doc_id = document_id or "local-doc"
+    doc_id = document_id or default_document_id(input_path, filename)
     export_dir = work / "bundle"
 
     async def on_progress(done: int, total: int) -> None:

@@ -86,11 +86,27 @@ def _vision_checkpoint_path(work: Path) -> Path:
     return work / "pages_vision.json"
 
 
-def _load_vision_checkpoint(work: Path) -> dict[int, dict[str, Any]]:
+def _source_fingerprint(path: Path) -> dict[str, Any]:
+    stat = path.stat()
+    return {
+        "name": path.name,
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+
+
+def _load_vision_checkpoint(
+    work: Path,
+    source: dict[str, Any] | None = None,
+) -> dict[int, dict[str, Any]]:
     path = _vision_checkpoint_path(work)
     if not path.is_file():
         return {}
     raw = json.loads(path.read_text(encoding="utf-8"))
+    if source is not None and isinstance(raw, dict):
+        # Never reuse PNG descriptions produced from a different source file.
+        if raw.get("source") != source:
+            return {}
     pages = raw.get("pages") if isinstance(raw, dict) else raw
     out: dict[int, dict[str, Any]] = {}
     if not isinstance(pages, list):
@@ -107,9 +123,16 @@ def _load_vision_checkpoint(work: Path) -> dict[int, dict[str, Any]]:
     return out
 
 
-def _save_vision_checkpoint(work: Path, pages: list[dict[str, Any]]) -> None:
+def _save_vision_checkpoint(
+    work: Path,
+    pages: list[dict[str, Any]],
+    source: dict[str, Any] | None = None,
+) -> None:
+    payload: dict[str, Any] = {"pages": pages}
+    if source is not None:
+        payload["source"] = source
     _vision_checkpoint_path(work).write_text(
-        json.dumps({"pages": pages}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -280,12 +303,16 @@ async def ingest_image_document(
     input_path = input_path.expanduser().resolve()
     native_titles = extract_pptx_slide_titles(input_path)
     pdf_path = convert_office_to_pdf(input_path, work / "office")
+    source = _source_fingerprint(input_path)
     page_dir = work / "pages"
+    cached = _load_vision_checkpoint(work, source)
     pngs = sorted(page_dir.glob("page_*.png"))
-    if not pngs:
+    stale_checkpoint = _vision_checkpoint_path(work).is_file() and not cached
+    if stale_checkpoint or not pngs:
+        # A checkpoint from another source invalidates the cached PNGs too.
+        for stale in pngs:
+            stale.unlink(missing_ok=True)
         pngs = render_pdf_pages(pdf_path, page_dir)
-
-    cached = _load_vision_checkpoint(work)
     pages_by_number: dict[int, dict[str, Any]] = {}
     pending: list[tuple[int, Path]] = []
     total = len(pngs)
@@ -308,7 +335,7 @@ async def ingest_image_document(
         return [pages_by_number[n] for n in sorted(pages_by_number)]
 
     async def _flush(done: int) -> None:
-        _save_vision_checkpoint(work, _ordered_pages())
+        _save_vision_checkpoint(work, _ordered_pages(), source)
         if on_progress is not None:
             maybe = on_progress("vision", done, total)
             if hasattr(maybe, "__await__"):
