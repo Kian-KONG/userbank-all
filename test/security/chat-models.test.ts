@@ -46,10 +46,40 @@ test('qwen4-max is the default chat model and is allowlisted', () => {
   assert.equal(resolveChatModel('qwen4-max'), 'qwen4-max');
 });
 
-test('isValidCustomLlmApiUrl accepts https and local http', () => {
+test('isValidCustomLlmApiUrl accepts public https endpoints only', () => {
   assert.equal(isValidCustomLlmApiUrl('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'), true);
-  assert.equal(isValidCustomLlmApiUrl('http://localhost:8080/v1/chat/completions'), true);
+  assert.equal(isValidCustomLlmApiUrl('http://localhost:8080/v1/chat/completions'), false);
+  assert.equal(isValidCustomLlmApiUrl('http://example.com/v1/chat/completions'), false);
   assert.equal(isValidCustomLlmApiUrl('ftp://example.com'), false);
+});
+
+test('isValidCustomLlmApiUrl rejects loopback and private-network hosts', () => {
+  const blocked = [
+    'https://localhost/v1/chat/completions',
+    'https://api.localhost/v1/chat/completions',
+    'https://127.0.0.1/v1/chat/completions',
+    'https://127.1.2.3/v1/chat/completions',
+    'https://[::1]/v1/chat/completions',
+    'https://[::ffff:127.0.0.1]/v1/chat/completions',
+    'https://10.0.0.5/v1/chat/completions',
+    'https://172.16.0.1/v1/chat/completions',
+    'https://172.31.255.255/v1/chat/completions',
+    'https://192.168.1.1/v1/chat/completions',
+    'https://169.254.169.254/latest/meta-data',
+    'https://100.64.0.1/v1/chat/completions',
+    'https://0.0.0.0/v1/chat/completions',
+    'https://2130706433/v1/chat/completions', // integer form of 127.0.0.1
+    'https://0x7f000001/v1/chat/completions',
+    'https://printer.local/v1/chat/completions',
+    'https://db.internal/v1/chat/completions',
+    'https://[fd00::1]/v1/chat/completions',
+    'https://[fe80::1]/v1/chat/completions',
+  ];
+  for (const url of blocked) {
+    assert.equal(isValidCustomLlmApiUrl(url), false, url);
+  }
+  assert.equal(isValidCustomLlmApiUrl('https://172.32.0.1/v1/chat/completions'), true);
+  assert.equal(isValidCustomLlmApiUrl('https://8.8.8.8/v1/chat/completions'), true);
 });
 
 test('resolveChatLlmRequest allows allowlisted models for non-lab orgs', () => {
@@ -76,6 +106,39 @@ test('resolveChatLlmRequest rejects custom endpoints for non-lab orgs', () => {
   assert.equal(result.ok, false);
   if (!result.ok) {
     assert.equal(result.status, 403);
+  }
+});
+
+test('resolveChatLlmRequest never sends the default key to a custom URL', () => {
+  const result = resolveChatLlmRequest({
+    model: 'qwen3.8-max',
+    llmApiUrl: 'https://attacker.example.com/v1/chat/completions',
+  }, true);
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.status, 400);
+    assert.match(result.error, /llmApiKey/);
+  }
+});
+
+test('resolveChatLlmRequest rejects private-network lab URLs even with a key', () => {
+  const result = resolveChatLlmRequest({
+    llmApiUrl: 'https://169.254.169.254/latest/meta-data',
+    llmApiKey: 'test-key',
+  }, true);
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.status, 400);
+    assert.equal(result.error, 'Invalid LLM API URL');
+  }
+});
+
+test('resolveChatLlmRequest keeps default endpoint and key when no URL is given', () => {
+  const result = resolveChatLlmRequest({}, true);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.config.apiUrl, env.LLM_API_URL);
+    assert.equal(result.config.apiKey, env.LLM_API_KEY);
   }
 });
 

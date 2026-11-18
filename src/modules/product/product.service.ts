@@ -3,9 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { env } from '../../config/env.js';
 import { streamChat } from '../chat/llm.client.js';
 import type { ChatMessage, LLMStreamResult } from '../chat/types.js';
+import { PRODUCT_MEDIA_EXTENSIONS, resolveUploadExtension } from '../../utils/upload-extension.js';
 
 export async function uploadMedia(filename: string, filePath: string) {
-  const ext = filename.split('.').pop() || 'bin';
+  const ext = resolveUploadExtension(filename, PRODUCT_MEDIA_EXTENSIONS);
   const storedName = `${randomUUID()}.${ext}`;
   const buffer = await readFile(filePath);
 

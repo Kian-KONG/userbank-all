@@ -4,6 +4,7 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import os from 'node:os';
 import { uploadMedia, analyzeProduct } from './product.service.js';
+import { PRODUCT_MEDIA_EXTENSIONS, resolveUploadExtension } from '../../utils/upload-extension.js';
 import { resolvePersonaRuntime, type PersonaRuntime } from '../persona/persona-runtime.js';
 import { createConversation, getConversation, saveMessage, updateConversationPersona } from '../chat/context.js';
 import { normalizeMessages, writeSSE } from '../chat/helpers.js';
@@ -72,7 +73,12 @@ export async function productRoutes(app: FastifyInstance) {
     const data = await request.file();
     if (!data) return reply.status(400).send({ error: 'No file uploaded' });
 
-    const ext = data.filename.split('.').pop() || 'bin';
+    let ext: string;
+    try {
+      ext = resolveUploadExtension(data.filename, PRODUCT_MEDIA_EXTENSIONS);
+    } catch (err) {
+      return reply.status(400).send({ error: err instanceof Error ? err.message : 'Invalid file type' });
+    }
     const tmpFile = join(os.tmpdir(), `${randomUUID()}.${ext}`);
     const buffer = await data.toBuffer();
     await writeFile(tmpFile, buffer);

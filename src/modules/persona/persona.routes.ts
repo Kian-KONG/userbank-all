@@ -19,6 +19,7 @@ import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
 import { getConversation } from '../chat/context.js';
 import { requireOrgId, canReadPersonaResource, canWritePersonaResource, canAccessConversation } from '../auth/guards.js';
+import { PERSONA_DOCUMENT_EXTENSIONS, resolveUploadExtension } from '../../utils/upload-extension.js';
 
 const personaBodySchema = {
   type: 'object',
@@ -255,7 +256,12 @@ export async function personaRoutes(app: FastifyInstance) {
     const data = await request.file();
     if (!data) return reply.status(400).send({ error: 'No file uploaded' });
 
-    const ext = data.filename.split('.').pop() || 'bin';
+    let ext: string;
+    try {
+      ext = resolveUploadExtension(data.filename, PERSONA_DOCUMENT_EXTENSIONS);
+    } catch (err) {
+      return reply.status(400).send({ error: err instanceof Error ? err.message : 'Invalid file type' });
+    }
     const tmpFile = join(os.tmpdir(), `persona-${randomUUID()}.${ext}`);
     const buffer = await data.toBuffer();
     await writeFile(tmpFile, buffer);
