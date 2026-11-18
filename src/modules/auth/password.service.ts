@@ -67,7 +67,7 @@ export async function changeOwnPassword(input: {
       body: {
         currentPassword,
         newPassword,
-        revokeOtherSessions: false,
+        revokeOtherSessions: true,
       },
     });
   } catch (error) {
@@ -125,4 +125,17 @@ export async function resetOrgMemberPassword(input: {
   if (!updated.rowCount) {
     throw new PasswordChangeError('That user does not have a password login.', 404);
   }
+
+  // An admin reset must invalidate the target's existing sessions, matching
+  // the self-service reset flow (revokeSessionsOnPasswordReset).
+  await revokeUserSessions(input.targetUserId);
+}
+
+/** Delete every better-auth session for a user (table `session`, column `userId`). */
+export async function revokeUserSessions(userId: string): Promise<number> {
+  const deleted = await pool.query(
+    `DELETE FROM session WHERE "userId" = $1`,
+    [userId],
+  );
+  return deleted.rowCount ?? 0;
 }
