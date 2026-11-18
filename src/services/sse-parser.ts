@@ -92,18 +92,13 @@ export async function parseChatSSE(
   let buffer = '';
 
   const processEvent = (eventText: string) => {
-    const lines = eventText.split('\n');
+    // SSE allows LF, CRLF and bare CR line endings.
+    const lines = eventText.split(/\r\n|\r|\n/);
     let eventType = '';
+    const dataLines: string[] = [];
 
-    for (const line of lines) {
-      if (line.startsWith('event: ')) {
-        eventType = line.slice(7).trim();
-        continue;
-      }
-      if (!line.startsWith('data: ')) continue;
-
-      const raw = line.slice(6);
-      if (raw === '[DONE]') continue;
+    const handleData = (raw: string) => {
+      if (raw === '[DONE]') return;
 
       try {
         const parsed = JSON.parse(raw);
@@ -201,6 +196,34 @@ export async function parseChatSSE(
       } catch {
         // skip unparseable data
       }
+    };
+
+    for (const line of lines) {
+      if (line.startsWith('event:')) {
+        // Default events are unnamed per the SSE spec; treat "message" the
+        // same way so explicit `event: message` chunk streams keep working.
+        const name = line.slice(6).trim();
+        eventType = name === 'message' ? '' : name;
+        continue;
+      }
+      if (line.startsWith('data:')) {
+        // The single optional space after the colon is not required by SSE.
+        let value = line.slice(5);
+        if (value.startsWith(' ')) value = value.slice(1);
+        dataLines.push(value);
+      }
+    }
+
+    if (dataLines.length === 0) return;
+    // Per the SSE spec, multiple data lines join with newlines. Try the joined
+    // payload first (pretty-printed JSON), then each line on its own so a
+    // stream of independent JSON objects keeps working.
+    const joined = dataLines.join('\n');
+    try {
+      JSON.parse(joined);
+      handleData(joined);
+    } catch {
+      for (const dataLine of dataLines) handleData(dataLine);
     }
   };
 
@@ -212,15 +235,18 @@ export async function parseChatSSE(
 
     buffer += value;
 
-    const parts = buffer.split('\n\n');
+    // Event boundaries are blank lines, with LF, CRLF or CR line endings.
+    const parts = buffer.split(/\r\n\r\n|\n\n|\r\r/);
     buffer = parts.pop() || '';
 
     for (const part of parts) {
+      if (signal?.aborted) break;
       if (part.trim()) processEvent(part);
     }
   }
 
-  if (buffer.trim()) processEvent(buffer);
+  // After an abort the trailing buffer is stale: do not process it.
+  if (!signal?.aborted && buffer.trim()) processEvent(buffer);
 
   if (errorMessage) {
     // Server-side LLM failures are not retriable: the message was already processed.

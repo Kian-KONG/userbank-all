@@ -77,3 +77,94 @@ test('parseChatSSE skips unparseable data lines', async () => {
   const result = await parseChatSSE(sseResponse(body));
   assert.equal(result.answer, 'ok');
 });
+
+test('parseChatSSE handles CRLF line endings and event boundaries', async () => {
+  const body = [
+    'event: meta\r\ndata: {"conversationId":"c1","personaId":"p1"}\r\n\r\n',
+    'data: {"chunk":"Hel"}\r\n\r\n',
+    'data: {"chunk":"lo"}\r\n\r\n',
+  ].join('');
+  const result = await parseChatSSE(sseResponse(body));
+  assert.equal(result.answer, 'Hello');
+  assert.equal(result.conversationId, 'c1');
+});
+
+test('parseChatSSE handles bare CR line endings and event boundaries', async () => {
+  const body = 'data: {"chunk":"A"}\r\rdata: {"chunk":"B"}\r\r';
+  const result = await parseChatSSE(sseResponse(body));
+  assert.equal(result.answer, 'AB');
+});
+
+test('parseChatSSE accepts data fields without a space after the colon', async () => {
+  const body = 'data:{"chunk":"tight"}\n\ndata: {"chunk":" loose"}\n\n';
+  const result = await parseChatSSE(sseResponse(body));
+  assert.equal(result.answer, 'tight loose');
+});
+
+test('parseChatSSE joins multi-line data payloads per the SSE spec', async () => {
+  const body = 'data: {"chunk":\ndata: "joined"}\n\n';
+  const result = await parseChatSSE(sseResponse(body));
+  assert.equal(result.answer, 'joined');
+});
+
+test('parseChatSSE still handles multiple independent JSON data lines in one event', async () => {
+  const body = 'data: {"chunk":"one"}\ndata: {"chunk":"two"}\n\n';
+  const result = await parseChatSSE(sseResponse(body));
+  assert.equal(result.answer, 'onetwo');
+});
+
+test('parseChatSSE forwards the conversation id from the first meta event', async () => {
+  const metas: Array<{ conversationId?: string; title?: string }> = [];
+  const body = 'event: meta\ndata: {"conversationId":"c9","title":"Draft"}\n\n';
+  await parseChatSSE(sseResponse(body), undefined, undefined, (meta) => metas.push(meta));
+  assert.equal(metas.length, 1);
+  assert.equal(metas[0].conversationId, 'c9');
+  assert.equal(metas[0].title, 'Draft');
+});
+
+test('parseChatSSE stops processing buffered events after an abort', async () => {
+  const controller = new AbortController();
+  const chunks: string[] = [];
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(streamController) {
+      // One network chunk containing a complete event plus a trailing one.
+      streamController.enqueue(encoder.encode(
+        'data: {"chunk":"first"}\n\ndata: {"chunk":"second"}\n\n',
+      ));
+      streamController.close();
+    },
+  });
+  await parseChatSSE(
+    new Response(stream),
+    (chunk) => {
+      chunks.push(chunk);
+      controller.abort();
+    },
+    controller.signal,
+  );
+  assert.deepEqual(chunks, ['first']);
+});
+
+test('parseChatSSE ignores the trailing buffer after an abort', async () => {
+  const controller = new AbortController();
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(streamController) {
+      streamController.enqueue(encoder.encode('data: {"chunk":"first"}\n\n'));
+      // Trailing event without a terminating blank line.
+      streamController.enqueue(encoder.encode('data: {"chunk":"tail"}'));
+      streamController.close();
+    },
+  });
+  const chunks: string[] = [];
+  await parseChatSSE(
+    new Response(stream),
+    (chunk) => {
+      chunks.push(chunk);
+      controller.abort();
+    },
+    controller.signal,
+  );
+  assert.deepEqual(chunks, ['first']);
+});
