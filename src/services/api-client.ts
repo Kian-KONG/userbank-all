@@ -1,8 +1,9 @@
 import { API_ENDPOINTS, getApiBaseUrl } from '@/constants';
 import { fetchWithAuth } from '@/features/auth/fetch-with-auth';
-import type { ChatRequest, ChatResponse, Conversation, ConversationMessage } from '../types/chat';
+import type { ChatRequest, ChatResponse, Conversation, ConversationMessage, SharedConversation } from '../types/chat';
 import type { Persona, CreatePersonaRequest, UpdatePersonaRequest, PersonaDocument } from '../types/persona';
-import { createHttpError } from '@/lib/errors';
+import { createError, createHttpError } from '@/lib/errors';
+import { parseSharedConversation } from '@/lib/shared-conversation';
 import { mapPersona, mapConversation } from './adapters';
 import { parseChatSSE, type SSEChunkHandler, type SSEMetaHandler, type SSEToolHandler } from './sse-parser';
 
@@ -203,10 +204,14 @@ class ApiClient {
     await this.ensureOk(res, 'Failed to remove the share link.');
   }
 
-  async getSharedConversation(shareId: string): Promise<any> {
-    const res = await fetch(this.url(`/shared/${shareId}`));
+  async getSharedConversation(shareId: string): Promise<SharedConversation> {
+    const res = await fetch(this.url(`/shared/${encodeURIComponent(shareId)}`));
     await this.ensureOk(res, 'Failed to load the shared conversation.');
-    return res.json();
+    const parsed = parseSharedConversation(await res.json());
+    if (!parsed) {
+      throw createError('The shared conversation payload is invalid.', { code: 'server' });
+    }
+    return parsed;
   }
 
   // ─── Contact ───────────────────────────────────────────────────

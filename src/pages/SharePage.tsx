@@ -4,26 +4,31 @@ import { useTranslation } from 'react-i18next';
 import { AppLogo } from '@/components/AppLogo';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { APP_NAME } from '@/constants';
+import { getErrorMessage } from '@/lib/errors';
 import { apiClient } from '@/services/api-client';
-
-interface SharedData {
-  title: string;
-  personaName?: string;
-  messages: { role: string; content: string; createdAt: string }[];
-  createdAt: string;
-}
+import type { SharedConversation } from '@/types/chat';
 
 export function SharePage() {
   const { t } = useTranslation();
   const { shareId } = useParams<{ shareId: string }>();
-  const [data, setData] = useState<SharedData | null>(null);
+  const [data, setData] = useState<SharedConversation | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!shareId) return;
+    // Reset on shareId change so a stale conversation never flashes while the
+    // new one loads, and ignore responses from superseded requests.
+    let cancelled = false;
+    setData(null);
+    setError('');
+    setLoading(true);
+    if (!shareId) {
+      setLoading(false);
+      return;
+    }
     apiClient.getSharedConversation(shareId)
       .then(d => {
+        if (cancelled) return;
         setData(d);
         document.title = d.title || APP_NAME;
         setMeta('og:title', d.title || APP_NAME);
@@ -34,10 +39,16 @@ export function SharePage() {
             : t('share.ogDescription', { count: d.messages.length }),
         );
       })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch(e => {
+        if (cancelled) return;
+        setError(getErrorMessage(e, 'Failed to load the shared conversation.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
+      cancelled = true;
       document.title = APP_NAME;
       setMeta('og:title', APP_NAME);
       setMeta('og:description', t('share.ogDefault'));
@@ -86,7 +97,7 @@ export function SharePage() {
               </span>
             )}
             <span className="text-xs text-muted-foreground">
-              {new Date(data.createdAt).toLocaleDateString()}
+              {data.createdAt ? new Date(data.createdAt).toLocaleDateString() : ''}
             </span>
           </div>
         </div>

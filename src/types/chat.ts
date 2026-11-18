@@ -107,3 +107,18 @@ export interface ChatMessage {
   toolTraces?: ToolTrace[];
   timestamp: number;
 }
+
+// === Shared conversation (public share page) ===
+
+export interface SharedConversationMessage {
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface SharedConversation {
+  title: string;
+  personaName?: string;
+  messages: SharedConversationMessage[];
+  createdAt: string;
+}
