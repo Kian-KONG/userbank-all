@@ -5,7 +5,7 @@ export const personas = pgTable('personas', {
   name: text('name').notNull(),
   systemPrompt: text('system_prompt').notNull().default(''),
   description: text('description').default(''),
-  model: text('model').default('gemini-3.5-flash'),
+  model: text('model').default('qwen4-max'),
   temperature: doublePrecision('temperature').default(0.7),
   avatar: text('avatar'),
   traits: jsonb('traits').$type<{ identity?: string; age?: number; gender?: 'male' | 'female' | 'unisex'; location?: string; expertise?: string[]; preferences?: string[]; goals?: string[]; style?: string }>().default({}),

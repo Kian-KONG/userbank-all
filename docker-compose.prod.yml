@@ -186,7 +186,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
-      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen4-max}
       TABLES_DIR: ${TABLES_DIR:-/data/tables}
     volumes:
       - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro

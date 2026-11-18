@@ -61,7 +61,7 @@ RAG_INTERNAL_SECRET=<same-as-rag-container>
 # RAG_QUERY_REWRITE_ENABLED=true
 # RAG_MULTI_QUERY_ENABLED=false
 # LLM_SQL_MODEL=qwen3.8-max
-# QWEN_VISION_MODEL=qwen3.8-max
+# QWEN_VISION_MODEL=qwen4-max
 ```
 
 Deploy:

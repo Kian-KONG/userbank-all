@@ -40,6 +40,12 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel('glm-5.3-flash'), expectedDefault);
 });
 
+test('qwen4-max is the default chat model and is allowlisted', () => {
+  assert.equal(DEFAULT_CHAT_MODEL, 'qwen4-max');
+  assert.equal(isValidChatModel('qwen4-max'), true);
+  assert.equal(resolveChatModel('qwen4-max'), 'qwen4-max');
+});
+
 test('isValidCustomLlmApiUrl accepts https and local http', () => {
   assert.equal(isValidCustomLlmApiUrl('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'), true);
   assert.equal(isValidCustomLlmApiUrl('http://localhost:8080/v1/chat/completions'), true);
