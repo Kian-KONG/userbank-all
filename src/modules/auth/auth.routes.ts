@@ -1,11 +1,21 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { env } from '../../config/env.js';
 import { auth } from './better-auth.js';
 
-function requestUrl(request: FastifyRequest): string {
-  const host = request.headers['x-forwarded-host'] ?? request.headers.host ?? 'localhost';
-  const protoHeader = request.headers['x-forwarded-proto'];
-  const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0] : 'http';
-  return new URL(request.url, `${proto}://${host}`).toString();
+/**
+ * Build the auth request URL from a fixed, operator-configured origin.
+ * Never trust x-forwarded-host / host headers: better-auth derives callback
+ * and redirect URLs from this origin, so a spoofed header could point them
+ * at an attacker-controlled host.
+ */
+export function authBaseUrl(): string {
+  const configured = env.BETTER_AUTH_URL.trim() || env.APP_PUBLIC_URL.trim();
+  const base = configured || 'http://localhost:3000';
+  return base.replace(/\/$/, '');
+}
+
+export function requestUrl(request: FastifyRequest): string {
+  return new URL(request.url, authBaseUrl()).toString();
 }
 
 function toWebHeaders(request: FastifyRequest): Headers {
