@@ -84,6 +84,7 @@ export function streamChat(
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let cleanup = false;
   let collectedUsage: LLMStreamResult['usage'] = null;
+  let includeStreamUsage = true;
 
   function finalize() {
     if (cleanup) return;
@@ -108,20 +109,35 @@ export function streamChat(
           }, LLM_FIRST_TOKEN_TIMEOUT_MS);
 
           try {
-            const response = await fetch(apiUrl, {
+            const requestBody = (includeUsage: boolean) => JSON.stringify({
+              model,
+              messages,
+              stream: true,
+              ...(includeUsage ? { stream_options: { include_usage: true } } : {}),
+              ...(options?.temperature != null ? { temperature: options.temperature } : {}),
+            });
+            const requestInit = (includeUsage: boolean): RequestInit => ({
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${apiKey}`,
               },
-              body: JSON.stringify({
-                model,
-                messages,
-                stream: true,
-                ...(options?.temperature != null ? { temperature: options.temperature } : {}),
-              }),
+              body: requestBody(includeUsage),
               signal: combined,
             });
+
+            let response = await fetch(apiUrl, requestInit(includeStreamUsage));
+            if (!response.ok && response.status === 400 && includeStreamUsage) {
+              const text = await response.text();
+              if (/stream_options/i.test(text)) {
+                // Upstream rejects stream_options (non-OpenAI-compatible gateway);
+                // retry once without it. Usage stays null in that case.
+                includeStreamUsage = false;
+                response = await fetch(apiUrl, requestInit(false));
+              } else {
+                throw new Error(`LLM API error: ${response.status} ${text}`);
+              }
+            }
 
             if (!response.ok) {
               const text = await response.text();
@@ -156,7 +172,7 @@ export function streamChat(
                 try {
                   const parsed = JSON.parse(jsonStr) as LLMChunk;
                   if (parsed.usage) {
-                    (collectedUsage as LLMStreamResult['usage'] | null) = parsed.usage;
+                    collectedUsage = parsed.usage;
                   }
                   const content = parsed.choices?.[0]?.delta?.content;
                   if (content) {
@@ -173,7 +189,7 @@ export function streamChat(
             controller.close();
             return;
           } catch (err) {
-            try { reader?.cancel(); } catch { /* ignore */ }
+            try { reader?.cancel().catch(() => {}); } catch { /* ignore */ }
             reader = null;
             if (
               !emitted
@@ -208,6 +224,8 @@ export function streamChat(
       attemptAbort?.abort(new Error('Stream aborted'));
       finalize();
     },
-    usage: collectedUsage,
+    // Getter: usage arrives in the final SSE chunk, so a construction-time
+    // snapshot would always be null.
+    get usage() { return collectedUsage; },
   };
 }

@@ -307,7 +307,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
   };
 }
 
-function wrapStreamWithMemory(
+export function wrapStreamWithMemory(
   llmResult: LLMStreamResult,
   conversationId: string,
   userQuestion: string,
@@ -317,10 +317,11 @@ function wrapStreamWithMemory(
 ): LLMStreamResult {
   let fullResponse = '';
   const originalStream = llmResult.stream;
+  let reader: ReadableStreamDefaultReader<string> | null = null;
 
   const persistentStream = new ReadableStream<string>({
     async start(controller) {
-      const reader = originalStream.getReader();
+      reader = originalStream.getReader();
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -344,11 +345,22 @@ function wrapStreamWithMemory(
       }
     },
     cancel() {
-      try { originalStream.cancel(); } catch { /* ignore lock errors */ }
+      // start() holds the reader lock, so originalStream.cancel() would reject
+      // (unhandled) and never abort the upstream fetch. Cancel via the reader
+      // and abort the LLM request explicitly; abort() is idempotent.
+      llmResult.abort();
+      reader?.cancel().catch(() => {});
     },
   });
 
-  return { stream: persistentStream, abort: () => { llmResult.abort(); persistentStream.cancel().catch(() => {}); }, usage: llmResult.usage };
+  return {
+    stream: persistentStream,
+    abort: () => {
+      llmResult.abort();
+      persistentStream.cancel().catch(() => {});
+    },
+    get usage() { return llmResult.usage; },
+  };
 }
 
 function isSurveyChunk(chunk: RagChunk): boolean {

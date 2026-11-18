@@ -216,7 +216,8 @@ async function handleChat(
           abort: result.abort,
           citations: result.citations,
           evidence: result.evidence,
-          usage: result.usage as Record<string, unknown> | null,
+          // Read after the stream finishes; usage arrives in the final SSE chunk.
+          getUsage: () => result.usage,
         };
       },
       onDone: async (results) => {

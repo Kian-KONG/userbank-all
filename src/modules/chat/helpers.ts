@@ -49,6 +49,12 @@ export interface GroupPersonaResult {
   fullText: string;
 }
 
+export type ChatUsage = {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+} | null;
+
 export interface GroupSSEOptions {
   reply: FastifyReply;
   personaIds: string[];
@@ -62,7 +68,8 @@ export interface GroupSSEOptions {
     abort: () => void;
     citations: unknown[];
     evidence?: string;
-    usage: Record<string, unknown> | null;
+    /** Read after the stream finishes; usage arrives in the final SSE chunk. */
+    getUsage?: () => ChatUsage;
   }>;
   meta?: Record<string, unknown>;
   onDone?: (results: GroupPersonaResult[]) => Promise<Record<string, unknown>>;
@@ -110,7 +117,7 @@ export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
         raw.write(`event: ${event}\ndata: ${JSON.stringify({ personaId, ...data })}\n\n`);
       };
 
-      const { stream, abort, citations, usage, evidence } = await generateForPersona(
+      const { stream, abort, citations, getUsage, evidence } = await generateForPersona(
         personaId,
         index,
         personaIds.length,
@@ -137,11 +144,13 @@ export async function writeGroupSSE(options: GroupSSEOptions): Promise<void> {
         }
       } finally {
         reader?.cancel().catch(() => {});
-        if (!destroyed) abort();
+        // Always abort (idempotent): on disconnect this stops the upstream LLM fetch.
+        abort();
       }
 
       if (destroyed) break;
 
+      const usage = getUsage?.() ?? null;
       results.push({ personaId, citations, evidence, usage, fullText });
       raw.write(`event: persona_done\ndata: ${JSON.stringify({
         personaId,
@@ -233,9 +242,8 @@ export async function writeSSE(options: SSEOptions): Promise<void> {
   } finally {
     raw.removeListener('close', onClose);
     reader?.cancel().catch(() => {});
-    if (!destroyed) {
-      abort();
-    }
+    // Always abort (idempotent): on disconnect this stops the upstream LLM fetch.
+    abort();
     if (!destroyed) {
       try { raw.end(); } catch { /* already closed */ }
     }
