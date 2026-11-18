@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   isDocumentDeleted,
   canViewKnowledgeAuditEvents,
@@ -20,7 +21,7 @@ import {
 } from './indexer/oss-storage.js';
 import { logtoMiddleware } from '../auth/logto.js';
 import type { LogtoUser } from '../auth/logto.js';
-import { requireOrgId, hasGroupAccess } from '../auth/guards.js';
+import { requireOrgId, hasGroupAccess, hasGroupAccessForUser } from '../auth/guards.js';
 import { env } from '../../config/env.js';
 import {
   isKnowledgeWriter,
@@ -42,7 +43,7 @@ const knowledgeUploadDisabled = {
   code: 'knowledge_upload_disabled',
 };
 
-function hasSurveyImportSecret(request: { headers: Record<string, unknown> }): boolean {
+export function hasSurveyImportSecret(request: { headers: Record<string, unknown> }): boolean {
   const expected = env.SURVEY_IMPORT_SECRET.trim();
   if (!expected) return false;
   const provided = String(
@@ -50,7 +51,33 @@ function hasSurveyImportSecret(request: { headers: Record<string, unknown> }): b
       ?? request.headers['X-Survey-Import-Secret']
       ?? '',
   ).trim();
-  return provided.length > 0 && provided === expected;
+  return provided.length > 0 && timingSafeEqual(
+    createHash('sha256').update(provided).digest(),
+    createHash('sha256').update(expected).digest(),
+  );
+}
+
+/**
+ * Resolve the import target group. Signed-in writers may only import into
+ * their own org (super-org accessMode='all' may target any group); the SSH
+ * secret path keeps arbitrary groupId by design. Returns an error message
+ * when the caller is not allowed to target the requested group.
+ */
+export function resolveImportGroupId(
+  user: LogtoUser | undefined,
+  queryGroupId: string | undefined,
+): { groupId: string } | { error: string } {
+  const requested = queryGroupId?.trim();
+  if (!user) {
+    if (!requested) return { error: 'groupId is required' };
+    return { groupId: requested };
+  }
+  const groupId = requested || user.orgId;
+  if (!groupId) return { error: 'groupId is required' };
+  if (!hasGroupAccessForUser(user, groupId)) {
+    return { error: 'Not authorized to import into this group' };
+  }
+  return { groupId };
 }
 
 interface ImportKnowledgeVectorsBody {
@@ -275,7 +302,9 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
       ],
     },
     async (request, reply) => {
-      if (!hasSurveyImportSecret(request as { headers: Record<string, unknown> })) {
+      const viaSecret = hasSurveyImportSecret(request as { headers: Record<string, unknown> });
+      let authUser: LogtoUser | undefined;
+      if (!viaSecret) {
         const { user } = request as { user?: LogtoUser };
         if (!user) {
           return reply.status(401).send({ error: 'Unauthorized' });
@@ -286,12 +315,18 @@ export async function knowledgeDocumentRoutes(app: FastifyInstance) {
         if (!manage.canManageOrgKnowledge) {
           return reply.status(403).send({ error: 'Only knowledge writers can import vectors' });
         }
+        authUser = user;
       }
 
-      const groupId = (request.query as { groupId?: string }).groupId;
-      if (!groupId) {
-        return reply.status(400).send({ error: 'groupId is required' });
+      const target = resolveImportGroupId(
+        authUser,
+        (request.query as { groupId?: string }).groupId,
+      );
+      if ('error' in target) {
+        const status = target.error === 'groupId is required' ? 400 : 403;
+        return reply.status(status).send({ error: target.error });
       }
+      const groupId = target.groupId;
 
       const body = request.body as ImportKnowledgeVectorsBody;
       if (!body?.manifest || !Array.isArray(body.chunks)) {

@@ -1,5 +1,5 @@
 import { writeFile, mkdir, readFile, unlink, readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { existsSync } from 'node:fs';
 
 /** Strip optional vision-desc format marker from stored page text (legacy blobs). */
@@ -13,11 +13,45 @@ const DOC_DESC_PATH_RE = /^([^/]+)\/chunks\/page_(\d+)\.desc\.txt$/;
 
 const LOCAL_BASE = join(process.cwd(), 'data', 'knowledge');
 
+/**
+ * Storage path segments must be plain identifiers (org ids, UUIDs, local doc
+ * ids). Reject anything that could escape LOCAL_BASE when joined (`..`, `/`,
+ * `\`, null bytes, empty). Defense in depth: localWrite/localRead also verify
+ * the resolved path stays inside LOCAL_BASE.
+ */
+const SAFE_STORAGE_SEGMENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export function assertSafeStorageSegment(value: string, label: string): string {
+  if (
+    !value
+    || value === '.'
+    || value === '..'
+    || !SAFE_STORAGE_SEGMENT_RE.test(value)
+    || value.includes('..')
+  ) {
+    throw new Error(`Unsafe ${label} for knowledge storage: ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+/** Resolve a storage key and verify it stays inside LOCAL_BASE. */
+function resolveLocalPath(key: string): string {
+  const base = resolve(LOCAL_BASE);
+  const p = resolve(base, key);
+  if (p !== base && !p.startsWith(base + sep)) {
+    throw new Error(`Knowledge storage key escapes storage root: ${JSON.stringify(key)}`);
+  }
+  return p;
+}
+
 function prefixKey(groupId: string, documentId: string): string {
+  assertSafeStorageSegment(groupId, 'groupId');
+  assertSafeStorageSegment(documentId, 'documentId');
   return `knowledge/${groupId}/${documentId}`;
 }
 
 function groupPrefixKey(groupId: string): string {
+  assertSafeStorageSegment(groupId, 'groupId');
   return `knowledge/${groupId}`;
 }
 
@@ -47,7 +81,7 @@ export function resolveChunkTextOssKey(
 }
 
 async function localWrite(key: string, content: Buffer | string): Promise<void> {
-  const p = join(LOCAL_BASE, key);
+  const p = resolveLocalPath(key);
   await mkdir(join(p, '..'), { recursive: true });
   await writeFile(p, content);
 }
@@ -71,13 +105,17 @@ export async function checkKnowledgeStorage(): Promise<'local'> {
 }
 
 async function localRead(key: string): Promise<Buffer> {
-  const p = join(LOCAL_BASE, key);
+  const p = resolveLocalPath(key);
   if (!existsSync(p)) throw new Error(`File not found: ${p}`);
   return readFile(p);
 }
 
 async function localDeletePrefix(prefix: string): Promise<void> {
-  const dir = join(LOCAL_BASE, prefix);
+  const dir = resolveLocalPath(prefix);
+  // Never allow deleting the storage root itself.
+  if (dir === resolve(LOCAL_BASE)) {
+    throw new Error('Refusing to delete knowledge storage root');
+  }
   if (existsSync(dir)) {
     await rm(dir, { recursive: true, force: true });
   }
@@ -124,7 +162,7 @@ export async function hasChunkText(
   suffix = 'txt',
 ): Promise<boolean> {
   const key = chunkKey(groupId, documentId, pageNumber, suffix);
-  return existsSync(join(LOCAL_BASE, key));
+  return existsSync(resolveLocalPath(key));
 }
 
 export async function getChunkText(
@@ -269,7 +307,7 @@ export function hasPageImage(
   documentId: string,
   pageNumber: number,
 ): boolean {
-  return existsSync(join(LOCAL_BASE, imageKey(groupId, documentId, pageNumber)));
+  return existsSync(resolveLocalPath(imageKey(groupId, documentId, pageNumber)));
 }
 
 export async function deleteDocumentFiles(

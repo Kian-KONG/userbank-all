@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { env } from '../../config/env.js';
-import { uploadChunkText } from './indexer/oss-storage.js';
+import { assertSafeStorageSegment, uploadChunkText } from './indexer/oss-storage.js';
 import { ragDeleteDocument, ragDeleteTable, ragIndexBatch, ragIngestTable } from '../rag/rag.client.js';
 
 export interface PreembeddedKnowledgeChunkInput {
@@ -53,12 +53,22 @@ async function ensureKnowledgeDocument(
   manifest: ImportKnowledgeVectorsManifest,
   reset: boolean,
 ): Promise<{ documentId: string; pageOffset: number }> {
-  const documentId = manifest.document_id?.trim() || randomUUID();
+  const documentId = assertSafeStorageSegment(
+    manifest.document_id?.trim() || randomUUID(),
+    'document_id',
+  );
   const now = new Date().toISOString();
 
   if (reset) {
-    await pool.query(`DELETE FROM knowledge_chunks WHERE document_id = $1`, [documentId]);
-    await pool.query(`DELETE FROM knowledge_documents WHERE id = $1`, [documentId]);
+    // Scope deletes to this org so a foreign document_id can never wipe
+    // another tenant's chunks/documents.
+    await pool.query(
+      `DELETE FROM knowledge_chunks
+       WHERE document_id = $1
+         AND document_id IN (SELECT id FROM knowledge_documents WHERE group_id = $2)`,
+      [documentId, orgId],
+    );
+    await pool.query(`DELETE FROM knowledge_documents WHERE id = $1 AND group_id = $2`, [documentId, orgId]);
     if (env.RAG_SERVICE_URL.trim()) {
       await ragDeleteDocument(orgId, documentId).catch(() => undefined);
       await ragDeleteTable(orgId, documentId).catch(() => undefined);
@@ -72,11 +82,15 @@ async function ensureKnowledgeDocument(
     return { documentId, pageOffset: 0 };
   }
 
-  const existing = await pool.query<{ page_count: number | null }>(
-    `SELECT page_count FROM knowledge_documents WHERE id = $1`,
+  const existing = await pool.query<{ page_count: number | null; group_id: string | null }>(
+    `SELECT page_count, group_id FROM knowledge_documents WHERE id = $1`,
     [documentId],
   );
-  if (existing.rows.length === 0) {
+  const existingDoc = existing.rows[0];
+  if (existingDoc && existingDoc.group_id !== orgId) {
+    throw new Error(`document_id ${documentId} belongs to another organization`);
+  }
+  if (!existingDoc) {
     await pool.query(
       `INSERT INTO knowledge_documents (
          id, filename, source_type, status, page_count, size, group_id, created_at
@@ -88,7 +102,7 @@ async function ensureKnowledgeDocument(
 
   return {
     documentId,
-    pageOffset: existing.rows[0]?.page_count ?? 0,
+    pageOffset: existingDoc.page_count ?? 0,
   };
 }
 
@@ -106,6 +120,7 @@ export async function importPreembeddedKnowledgeChunks(
   tableRows: number;
 }> {
   validateImportManifest(manifest);
+  assertSafeStorageSegment(orgId, 'groupId');
 
   if (chunks.length === 0) {
     throw new Error('chunks must not be empty');
@@ -147,6 +162,16 @@ export async function importPreembeddedKnowledgeChunks(
     const chunk = chunks[i];
     const chunkId = chunk.id?.trim() || `${documentId}:${pageNumber}`;
     const textOssKey = await uploadChunkText(orgId, documentId, pageNumber, chunk.text);
+
+    // ON CONFLICT (id) must not overwrite chunks owned by another document.
+    const conflict = await pool.query<{ document_id: string }>(
+      `SELECT document_id FROM knowledge_chunks WHERE id = $1`,
+      [chunkId],
+    );
+    const conflictDoc = conflict.rows[0];
+    if (conflictDoc && conflictDoc.document_id !== documentId) {
+      throw new Error(`Chunk id ${chunkId} already belongs to another document`);
+    }
 
     await pool.query(
       `INSERT INTO knowledge_chunks (

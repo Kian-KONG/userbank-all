@@ -26,7 +26,8 @@ export async function buildApp() {
     bodyLimit: MULTIPART_MAX_BYTES,
   });
 
-  const corsOrigin = env.CORS_ORIGIN === '*'
+  const corsWildcard = env.CORS_ORIGIN.trim() === '*';
+  const corsOrigin = corsWildcard
     ? true
     : env.CORS_ORIGIN.split(',').map(s => s.trim());
 
@@ -34,7 +35,9 @@ export async function buildApp() {
     origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-    credentials: true,
+    // Reflecting arbitrary origins with credentials lets any website make
+    // cookie-authenticated calls. Wildcard mode stays open but credential-less.
+    credentials: !corsWildcard,
   });
 
   await app.register(multipart, {

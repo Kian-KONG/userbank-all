@@ -208,7 +208,8 @@ if (parsed.data.BETTER_AUTH_SECRET.length < 32) {
 }
 
 if (parsed.data.NODE_ENV === 'production' && parsed.data.BETTER_AUTH_SECRET === 'userbank-local-dev-secret-change-me!!') {
-  console.warn('[auth] BETTER_AUTH_SECRET is still the local default — set a unique secret in production');
+  console.error('Invalid environment: BETTER_AUTH_SECRET is still the local default — set a unique secret in production');
+  process.exit(1);
 }
 
 if (parsed.data.DEV_AUTH_ENABLED && !parsed.data.AUTH_BOOTSTRAP_PASSWORD.trim()) {
