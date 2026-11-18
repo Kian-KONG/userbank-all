@@ -5,6 +5,9 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
+// Vite injects import.meta.env; provide a minimal stand-in under plain Node.
+globalThis.__opencodeTestImportMetaEnv ??= {};
+
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 export async function resolve(specifier, context, nextResolve) {
@@ -35,4 +38,26 @@ export async function resolve(specifier, context, nextResolve) {
     }
     throw error;
   }
+}
+
+export async function load(url, context, nextLoad) {
+  const result = await nextLoad(url, context);
+  if (
+    result.format === 'module-typescript'
+    && result.source != null
+  ) {
+    const text = typeof result.source === 'string'
+      ? result.source
+      : Buffer.from(result.source).toString('utf8');
+    if (text.includes('import.meta.env')) {
+      return {
+        ...result,
+        source: text.replaceAll(
+          'import.meta.env',
+          '(globalThis.__opencodeTestImportMetaEnv ?? {})',
+        ),
+      };
+    }
+  }
+  return result;
 }

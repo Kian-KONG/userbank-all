@@ -66,12 +66,14 @@ export const api = createApi({
     deleteConversation: builder.mutation<void, string>({
       queryFn: (id) => run(() => apiClient.deleteConversation(id)),
       async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        // Snapshot the org before awaiting: an org switch mid-flight must not
+        // patch the new org's cache with the old org's result.
+        const orgId = orgIdFromState(getState());
         try {
           await queryFulfilled;
         } catch {
           return;
         }
-        const orgId = orgIdFromState(getState());
         dispatch(api.util.updateQueryData('listConversations', orgId, (draft) => {
           const index = draft.findIndex((item) => item.id === id);
           if (index >= 0) draft.splice(index, 1);
@@ -88,9 +90,10 @@ export const api = createApi({
     createPersona: builder.mutation<Persona, CreatePersonaRequest>({
       queryFn: (request) => run(() => personaClient.create(request)),
       async onQueryStarted(_request, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const persona = await queryFulfilled.then((result) => result.data);
-          dispatch(api.util.updateQueryData('listPersonas', orgIdFromState(getState()), (draft) => {
+          dispatch(api.util.updateQueryData('listPersonas', orgId, (draft) => {
             draft.push(persona);
           }));
         } catch {
@@ -102,9 +105,10 @@ export const api = createApi({
     updatePersona: builder.mutation<Persona, { id: string; request: UpdatePersonaRequest }>({
       queryFn: ({ id, request }) => run(() => personaClient.update(id, request)),
       async onQueryStarted(_arg, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const persona = await queryFulfilled.then((result) => result.data);
-          dispatch(api.util.updateQueryData('listPersonas', orgIdFromState(getState()), (draft) => {
+          dispatch(api.util.updateQueryData('listPersonas', orgId, (draft) => {
             const index = draft.findIndex((item) => item.id === persona.id);
             if (index >= 0) draft[index] = persona;
           }));
@@ -117,12 +121,13 @@ export const api = createApi({
     deletePersona: builder.mutation<void, string>({
       queryFn: (id) => run(() => personaClient.delete(id)),
       async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           await queryFulfilled;
         } catch {
           return;
         }
-        dispatch(api.util.updateQueryData('listPersonas', orgIdFromState(getState()), (draft) => {
+        dispatch(api.util.updateQueryData('listPersonas', orgId, (draft) => {
           const index = draft.findIndex((item) => item.id === id);
           if (index >= 0) draft.splice(index, 1);
         }));
@@ -139,9 +144,10 @@ export const api = createApi({
     uploadPersonaAvatar: builder.mutation<{ avatar: string; url?: string }, { personaId: string; file: File }>({
       queryFn: ({ personaId, file }) => run(() => personaClient.uploadAvatar(personaId, file)),
       async onQueryStarted({ personaId }, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const result = await queryFulfilled.then((value) => value.data);
-          dispatch(api.util.updateQueryData('listPersonas', orgIdFromState(getState()), (draft) => {
+          dispatch(api.util.updateQueryData('listPersonas', orgId, (draft) => {
             const item = draft.find((persona) => persona.id === personaId);
             if (item) item.avatar = result.avatar;
           }));
@@ -163,11 +169,12 @@ export const api = createApi({
       queryFn: ({ personaId, file, onProgress }) =>
         run(() => apiClient.uploadPersonaDocument(personaId, file, onProgress)),
       async onQueryStarted({ personaId }, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const document = await queryFulfilled.then((result) => result.data);
           dispatch(api.util.updateQueryData(
             'listPersonaDocuments',
-            { orgId: orgIdFromState(getState()), personaId },
+            { orgId, personaId },
             (draft) => {
               draft.push(document);
             },
@@ -181,6 +188,7 @@ export const api = createApi({
     deletePersonaDocument: builder.mutation<void, { personaId: string; docId: string }>({
       queryFn: ({ personaId, docId }) => run(() => apiClient.deletePersonaDocument(personaId, docId)),
       async onQueryStarted({ personaId, docId }, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           await queryFulfilled;
         } catch {
@@ -188,7 +196,7 @@ export const api = createApi({
         }
         dispatch(api.util.updateQueryData(
           'listPersonaDocuments',
-          { orgId: orgIdFromState(getState()), personaId },
+          { orgId, personaId },
           (draft) => {
             const index = draft.findIndex((item) => item.id === docId);
             if (index >= 0) draft.splice(index, 1);
@@ -210,9 +218,10 @@ export const api = createApi({
     createProductProject: builder.mutation<ProductProject, CreateProjectRequest>({
       queryFn: (input) => run(() => productProjectClient.create(input)),
       async onQueryStarted(_input, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const project = await queryFulfilled.then((result) => result.data);
-          syncProductProject(dispatch, getState, project);
+          syncProductProject(dispatch, orgId, project);
         } catch {
           // Keep product caches unchanged when create fails.
         }
@@ -225,9 +234,10 @@ export const api = createApi({
     >({
       queryFn: ({ id, input }) => run(() => productProjectClient.update(id, input)),
       async onQueryStarted(_arg, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const project = await queryFulfilled.then((result) => result.data);
-          syncProductProject(dispatch, getState, project);
+          syncProductProject(dispatch, orgId, project);
         } catch {
           // Keep product caches unchanged when update fails.
         }
@@ -237,12 +247,12 @@ export const api = createApi({
     deleteProductProject: builder.mutation<void, string>({
       queryFn: (id) => run(() => productProjectClient.remove(id)),
       async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           await queryFulfilled;
         } catch {
           return;
         }
-        const orgId = orgIdFromState(getState());
         dispatch(api.util.updateQueryData('listProductProjects', orgId, (draft) => {
           const index = draft.findIndex((item) => item.id === id);
           if (index >= 0) draft.splice(index, 1);
@@ -254,12 +264,12 @@ export const api = createApi({
     runProductProjectTest: builder.mutation<TestResponse, { id: string; personaIds?: string[] }>({
       queryFn: ({ id, personaIds }) => run(() => productProjectClient.test(id, personaIds)),
       async onQueryStarted({ id, personaIds }, { dispatch, getState, queryFulfilled }) {
+        const orgId = orgIdFromState(getState());
         try {
           const result = await queryFulfilled.then((value) => value.data);
-          const orgId = orgIdFromState(getState());
           const current = api.endpoints.getProductProject.select({ orgId, id })(getState() as never).data;
           if (!current) return;
-          syncProductProject(dispatch, getState, {
+          syncProductProject(dispatch, orgId, {
             ...current,
             personaIds: personaIds ?? current.personaIds,
             evaluation: result.evaluation,
@@ -312,10 +322,9 @@ export const api = createApi({
 
 function syncProductProject(
   dispatch: (action: unknown) => unknown,
-  getState: () => unknown,
+  orgId: string,
   project: ProductProject,
 ) {
-  const orgId = orgIdFromState(getState());
   dispatch(api.util.upsertQueryData('getProductProject', { orgId, id: project.id }, project));
   dispatch(api.util.updateQueryData('listProductProjects', orgId, (draft) => {
     const index = draft.findIndex((item) => item.id === project.id);
