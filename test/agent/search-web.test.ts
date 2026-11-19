@@ -2,6 +2,53 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { searchWebWithBackends, type SearchBackend } from '../../src/modules/agent/search-web.js';
 
+test('searchWebWithBackends prefers DeepSeek over Tavily when both are enabled', async () => {
+  const backends: SearchBackend[] = [
+    {
+      name: 'deepseek',
+      enabled: () => true,
+      search: async () => [{
+        title: 'DeepSeek result',
+        url: 'https://example.com/deepseek',
+        snippet: 'from deepseek',
+      }],
+    },
+    {
+      name: 'tavily',
+      enabled: () => true,
+      search: async () => {
+        throw new Error('tavily should not be called');
+      },
+    },
+  ];
+  const result = await searchWebWithBackends('deepseek v4', 5, backends);
+  assert.equal(result.engine, 'deepseek');
+  assert.equal(result.hits[0]?.url, 'https://example.com/deepseek');
+});
+
+test('searchWebWithBackends falls back to Tavily when DeepSeek errors', async () => {
+  const backends: SearchBackend[] = [
+    {
+      name: 'deepseek',
+      enabled: () => true,
+      search: async () => {
+        throw new Error('DeepSeek search failed (429): QPS limit');
+      },
+    },
+    {
+      name: 'tavily',
+      enabled: () => true,
+      search: async () => [{
+        title: 'DeepSeek V4 release notes',
+        url: 'https://example.com/tavily',
+        snippet: 'DeepSeek V4 release notes from tavily',
+      }],
+    },
+  ];
+  const result = await searchWebWithBackends('DeepSeek V4 release', 5, backends);
+  assert.equal(result.engine, 'tavily');
+});
+
 test('searchWebWithBackends uses Exa when Tavily throws quota error', async () => {
   const backends: SearchBackend[] = [
     {

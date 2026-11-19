@@ -1,5 +1,12 @@
 import { isDdgHtmlConfigured, searchDdgHtml } from './ddg-html.client.js';
-import { isExaConfigured, isTavilyConfigured, searchExa, searchTavily } from './paid-search.client.js';
+import {
+  isDeepSeekConfigured,
+  isExaConfigured,
+  isTavilyConfigured,
+  searchDeepSeek,
+  searchExa,
+  searchTavily,
+} from './paid-search.client.js';
 import { filterRelevantHits } from './search-relevance.js';
 import type { SearxngHit } from './searxng.client.js';
 
@@ -10,11 +17,12 @@ export interface SearchBackend {
 }
 
 export function isWebSearchConfigured(): boolean {
-  return isTavilyConfigured() || isExaConfigured() || isDdgHtmlConfigured();
+  return isDeepSeekConfigured() || isTavilyConfigured() || isExaConfigured() || isDdgHtmlConfigured();
 }
 
 export function defaultSearchBackends(): SearchBackend[] {
   return [
+    { name: 'deepseek', enabled: isDeepSeekConfigured, search: searchDeepSeek },
     { name: 'tavily', enabled: isTavilyConfigured, search: searchTavily },
     { name: 'exa', enabled: isExaConfigured, search: searchExa },
     { name: 'ddg', enabled: isDdgHtmlConfigured, search: searchDdgHtml },

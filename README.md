@@ -135,9 +135,10 @@ Internet → Cloudflare → cloudflared (HK, userbank-edge-hk)
 
 See `../userbank-edge-hk/README.md` for WireGuard templates and `./scripts/up.sh`.
 
-Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses Tavily, then Exa (both via HK CONNECT `10.66.0.1:3128`), then DDG HTML:
+Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses DeepSeek Search (CN-hosted, direct), then Tavily, then Exa (both via HK CONNECT `10.66.0.1:3128`), then DDG HTML:
 
 ```bash
+DEEPSEEK_API_KEY=...
 TAVILY_API_KEY=...
 EXA_API_KEY=...
 SEARCH_HTTPS_PROXY=http://10.66.0.1:3128

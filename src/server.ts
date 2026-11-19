@@ -35,6 +35,7 @@ function logStartupBanner(): void {
   console.info(`[startup] agent_tools=${env.AGENT_TOOLS_ENABLED ? 'enabled' : 'disabled'}`);
   console.info(
     `[startup] web_search=${[
+      env.DEEPSEEK_API_KEY.trim() ? 'deepseek' : null,
       env.TAVILY_API_KEY.trim() ? 'tavily' : null,
       env.EXA_API_KEY.trim() ? 'exa' : null,
       env.DDG_HTML_URL.trim() ? 'ddg' : null,

@@ -27,6 +27,7 @@ function loadSecretFromFile(key: string): void {
   'BOSCH_AIGC_API_KEY',
   'EXA_API_KEY',
   'TAVILY_API_KEY',
+  'DEEPSEEK_API_KEY',
   'OSS_ACCESS_KEY_SECRET',
   'OSS_SECURITY_TOKEN',
   'RAG_INTERNAL_SECRET',
@@ -151,7 +152,10 @@ const envSchema = z.object({
   EXA_HTTPS_PROXY: z.string().default(''),
   TAVILY_API_KEY: z.string().default(''),
   TAVILY_API_URL: z.string().default('https://api.tavily.com/search'),
-  /** HK CONNECT proxy for Tavily + Exa. */
+  /** DeepSeek in-house Search API — default first-choice chat web_search backend. */
+  DEEPSEEK_API_KEY: z.string().default(''),
+  DEEPSEEK_SEARCH_API_URL: z.string().default('https://api.deepseek.com/v1/tools/search'),
+  /** HK CONNECT proxy for Tavily + Exa. DeepSeek is CN-hosted and goes direct. */
   SEARCH_HTTPS_PROXY: z.string().default('http://10.66.0.1:3128'),
   /** Unused by chat; HK SearXNG (Bing) may still be running. */
   SEARXNG_URL: z.string().default('http://10.66.0.1:8888'),

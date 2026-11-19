@@ -1,4 +1,5 @@
 import { ProxyAgent, fetch as undiciFetch } from 'undici';
+// DeepSeek is CN-hosted: always direct, never through the HK search proxy.
 import { env } from '../../config/env.js';
 import type { SearxngHit } from './searxng.client.js';
 
@@ -33,6 +34,51 @@ export function isTavilyConfigured(): boolean {
 
 export function isExaConfigured(): boolean {
   return Boolean(env.EXA_API_KEY.trim());
+}
+
+export function isDeepSeekConfigured(): boolean {
+  return Boolean(env.DEEPSEEK_API_KEY.trim());
+}
+
+export function mapDeepSeekResults(payload: unknown, limit: number): SearxngHit[] {
+  const cap = Math.min(Math.max(limit, 1), 10);
+  const rows = (payload as { results?: unknown } | null)?.results;
+  if (!Array.isArray(rows)) return [];
+  const hits: SearxngHit[] = [];
+  for (const row of rows) {
+    const item = row as { title?: unknown; url?: unknown; summary?: unknown; snippet?: unknown };
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    if (!url) continue;
+    // `summary` is the model-oriented long summary; `snippet` is the short UI blurb.
+    const summary = typeof item.summary === 'string' ? item.summary.trim() : '';
+    const snippet = typeof item.snippet === 'string' ? item.snippet.trim() : '';
+    hits.push({
+      title: (typeof item.title === 'string' && item.title.trim()) ? item.title.trim() : url,
+      url,
+      snippet: (summary || snippet).slice(0, 400),
+    });
+    if (hits.length >= cap) break;
+  }
+  return hits;
+}
+
+export async function searchDeepSeek(query: string, limit: number): Promise<SearxngHit[]> {
+  if (!isDeepSeekConfigured()) return [];
+  const cap = Math.min(Math.max(limit, 1), 10);
+  const res = await undiciFetch(env.DEEPSEEK_SEARCH_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${env.DEEPSEEK_API_KEY.trim()}`,
+    },
+    body: JSON.stringify({ query: query.slice(0, 128), count: cap }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw errorWithBody('DeepSeek search', res.status, text);
+  }
+  return mapDeepSeekResults(await res.json(), cap);
 }
 
 export async function searchTavily(query: string, limit: number): Promise<SearxngHit[]> {

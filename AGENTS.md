@@ -43,4 +43,4 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - PostgreSQL is required to boot; Redis is not used.
 - Embedding + LLM share `BOSCH_AIGC_API_KEY` (optional per-client overrides).
 - Empty `RAG_SERVICE_URL` means chat is LLM-only.
-- Chat web_search is Tavily, then Exa, then HK DDG (`SEARCH_HTTPS_PROXY=http://10.66.0.1:3128`). Put `TAVILY_API_KEY` / `EXA_API_KEY` in `.env.test` (UAT) or `.env.prod` (Hangzhou). Do not set global `HTTP_PROXY`. Do not use Bing.
+- Chat web_search is DeepSeek (direct, CN-hosted), then Tavily, then Exa, then HK DDG (`SEARCH_HTTPS_PROXY=http://10.66.0.1:3128` applies to Tavily/Exa only). Put `DEEPSEEK_API_KEY` / `TAVILY_API_KEY` / `EXA_API_KEY` in `.env.test` (UAT) or `.env.prod` (Hangzhou). Do not set global `HTTP_PROXY`. Do not use Bing.
