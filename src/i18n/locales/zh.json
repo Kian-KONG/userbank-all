@@ -177,6 +177,13 @@
     "ai": "AI",
     "tokens": "Token",
     "sources": "来源",
+    "sourcesPanel": {
+      "count_other": "{{count}} 条来源",
+      "excerpts_other": "{{count}} 段摘录",
+      "knowledge": "知识库",
+      "backToPersona": "返回用户信息",
+      "hint": "在侧边栏查看来源"
+    },
     "openSource": "打开原文",
     "sourceEmpty": "这条来源没有可预览的内容。",
     "sourceScore": "相关度 {{score}}",

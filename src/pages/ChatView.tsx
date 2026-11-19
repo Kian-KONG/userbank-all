@@ -4,11 +4,17 @@ import { ChatLayout } from '@/features/chat/components/ChatLayout';
 import { GroupPanel } from '@/features/chat/components/GroupPanel';
 import { PersonaPanel } from '@/features/chat/components/PersonaPanel';
 import { PersonaPanelPlaceholder } from '@/features/chat/components/PersonaPanelPlaceholder';
+import { SourcePreviewPanel } from '@/features/chat/components/SourcePreviewPanel';
 import { ConversationList } from '@/features/chat/components/ConversationList';
 import { useChatSessionController } from '@/features/chat/hooks/useChatSessionController';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { selectSourcePreview } from '@/features/chat/model/chat-selectors';
+import { closeSourcePreview, selectSourcePreview as setSourceActiveKey } from '@/features/chat/model/chat-slice';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 
 export function ChatView() {
+  const dispatch = useAppDispatch();
+  const sourcePreview = useAppSelector(selectSourcePreview);
   const {
     personas,
     conversations,
@@ -69,7 +75,15 @@ export function ChatView() {
           />
         }
         personaPanel={
-          isGroupMode ? (
+          sourcePreview ? (
+            <SourcePreviewPanel
+              citations={sourcePreview.citations}
+              activeKey={sourcePreview.activeKey}
+              evidence={sourcePreview.evidence}
+              onSelect={(key) => dispatch(setSourceActiveKey(key))}
+              onClose={() => dispatch(closeSourcePreview())}
+            />
+          ) : isGroupMode ? (
             <GroupPanel personas={activePersonas} activeConversationId={activeConversationId} />
           ) : activePersona ? (
             <PersonaPanel persona={activePersona} activeConversationId={activeConversationId} />

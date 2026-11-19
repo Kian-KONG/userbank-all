@@ -18,6 +18,7 @@ export const selectPrimaryPersonaId = (root: RootState) => root.chat.selectedPer
 export const selectMessageUi = (root: RootState) => root.chat.messageUi;
 export const selectStreamDurations = (root: RootState) => root.chat.streamDurations;
 export const selectHasChatMessages = (root: RootState) => root.chat.messages.length > 0;
+export const selectSourcePreview = (root: RootState) => root.chat.sourcePreview;
 
 function lastTrimmedContent(
   messages: RootState['chat']['messages'],

@@ -177,6 +177,15 @@
     "ai": "AI",
     "tokens": "Tokens",
     "sources": "Sources",
+    "sourcesPanel": {
+      "count_one": "{{count}} source",
+      "count_other": "{{count}} sources",
+      "excerpts_one": "{{count}} excerpt",
+      "excerpts_other": "{{count}} excerpts",
+      "knowledge": "Knowledge base",
+      "backToPersona": "Back to persona",
+      "hint": "View sources in the side panel"
+    },
     "openSource": "Open source",
     "sourceEmpty": "This source has no preview content.",
     "sourceScore": "Relevance {{score}}",

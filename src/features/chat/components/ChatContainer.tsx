@@ -11,19 +11,21 @@ import {
   selectDraftConversation,
   selectInterviewStyle,
   selectSelectedPersonaIds,
+  selectSourcePreview,
   selectStreamingMessageIds,
 } from '@/features/chat/model/chat-selectors';
+import { closeSourcePreview, openSourcePreview } from '@/features/chat/model/chat-slice';
 import { sendMessage } from '@/features/chat/model/chat-thunks';
 import { copyToClipboard } from '@/lib/copy';
 import { ChatMessage } from './ChatMessage';
 import { AssistPromptMenu } from './AssistPromptMenu';
 import { ChatInput } from './ChatInput';
-import { SourcePreviewPanel, sourceGroupKey } from './SourcePreviewPanel';
+import { sourceGroupKey } from '../lib/chat-citations';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { ErrorMessage } from '@/components/ErrorMessage';
 import { CHAT_INSET_CLASS, PageTitle } from '@/components/PageChrome';
 import { cn } from '@/lib/utils';
-import type { Citation, Conversation } from '@/types/chat';
+import type { Citation, Conversation, RagEvidence } from '@/types/chat';
 import type { Persona } from '@/types/persona';
 
 interface Props {
@@ -65,10 +67,7 @@ export function ChatContainer({
   const copiedTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [uiError, setUiError] = useState<string | null>(null);
-  const [sourcePreview, setSourcePreview] = useState<{
-    citations: Citation[];
-    activeKey: string;
-  } | null>(null);
+  const sourcePreview = useAppSelector(selectSourcePreview);
 
   const personaMap = useMemo(() => {
     const map = new Map<string, Persona>();
@@ -131,18 +130,17 @@ export function ChatContainer({
   }, [loadingConversation, messages.length]);
 
   useEffect(() => {
-    setSourcePreview(null);
-  }, [activeConversationId, conversationId]);
+    dispatch(closeSourcePreview());
+  }, [dispatch, activeConversationId, conversationId]);
 
-  const openSources = (citations: Citation[], citation?: Citation) => {
+  const openSources = (citations: Citation[], citation?: Citation, evidence?: RagEvidence) => {
     if (citations.length === 0) return;
     const activeKey = sourceGroupKey(citation ?? citations[0]);
-    setSourcePreview((prev) => {
-      if (prev && prev.citations === citations && prev.activeKey === activeKey) {
-        return null;
-      }
-      return { citations, activeKey };
-    });
+    if (sourcePreview && sourcePreview.citations === citations && sourcePreview.activeKey === activeKey) {
+      dispatch(closeSourcePreview());
+      return;
+    }
+    dispatch(openSourcePreview({ citations, activeKey, evidence }));
   };
 
   const handleSend = (content: string) => {
@@ -287,16 +285,6 @@ export function ChatContainer({
         placeholder={canChat ? undefined : t('chat.selectPersonaToChat')}
       />
       </div>
-      {sourcePreview && (
-        <SourcePreviewPanel
-          citations={sourcePreview.citations}
-          activeKey={sourcePreview.activeKey}
-          onSelect={(key) =>
-            setSourcePreview((prev) => (prev ? { ...prev, activeKey: key } : prev))
-          }
-          onClose={() => setSourcePreview(null)}
-        />
-      )}
     </div>
   );
 }

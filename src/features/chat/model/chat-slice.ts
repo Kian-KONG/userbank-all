@@ -8,6 +8,13 @@ export interface DraftConversation {
   style: InterviewStyle;
 }
 
+/** Sources panel shown in the right sidebar, replacing the persona info. */
+export interface SourcePreviewState {
+  citations: Citation[];
+  activeKey: string;
+  evidence?: RagEvidence;
+}
+
 export interface ChatState {
   messages: ChatMessage[];
   status: ChatStatus;
@@ -22,6 +29,7 @@ export interface ChatState {
   streamStartedAt: number | null;
   messageUi: Record<string, MessageUiState>;
   streamDurations: Record<string, number>;
+  sourcePreview: SourcePreviewState | null;
 }
 
 export const initialChatState: ChatState = {
@@ -38,6 +46,7 @@ export const initialChatState: ChatState = {
   streamStartedAt: null,
   messageUi: {},
   streamDurations: {},
+  sourcePreview: null,
 };
 
 function citationKey(citation: Citation): string {
@@ -68,6 +77,7 @@ const clearedSession = {
   streamStartedAt: null as number | null,
   messageUi: {} as Record<string, MessageUiState>,
   streamDurations: {} as Record<string, number>,
+  sourcePreview: null as SourcePreviewState | null,
 };
 
 function clearStreamingUi(state: ChatState) {
@@ -153,6 +163,7 @@ export const chatSlice = createSlice({
       clearStreamingUi(state);
       state.messageUi = {};
       state.streamDurations = {};
+      state.sourcePreview = null;
       if (action.payload.personaIds && action.payload.personaIds.length > 0) {
         state.selectedPersonaIds = action.payload.personaIds;
       }
@@ -324,6 +335,15 @@ export const chatSlice = createSlice({
       if (!ui || ui.phase !== 'compressing') return;
       state.messageUi[action.payload] = { phase: 'active', bubblePush: 'done' };
     },
+    openSourcePreview: (state, action: PayloadAction<SourcePreviewState>) => {
+      state.sourcePreview = action.payload;
+    },
+    selectSourcePreview: (state, action: PayloadAction<string>) => {
+      if (state.sourcePreview) state.sourcePreview.activeKey = action.payload;
+    },
+    closeSourcePreview: (state) => {
+      state.sourcePreview = null;
+    },
   },
 });
 
@@ -346,6 +366,9 @@ export const {
   chatStreamSucceeded,
   chatStreamFailed,
   messagePushSettled,
+  openSourcePreview,
+  selectSourcePreview,
+  closeSourcePreview,
 } = chatSlice.actions;
 
 export const chatReducer = chatSlice.reducer;

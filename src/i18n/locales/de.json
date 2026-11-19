@@ -177,6 +177,15 @@
     "ai": "KI",
     "tokens": "Tokens",
     "sources": "Quellen",
+    "sourcesPanel": {
+      "count_one": "{{count}} Quelle",
+      "count_other": "{{count}} Quellen",
+      "excerpts_one": "{{count}} Auszug",
+      "excerpts_other": "{{count}} Auszüge",
+      "knowledge": "Wissensbasis",
+      "backToPersona": "Zurück zur Persona",
+      "hint": "Quellen im Seitenpanel ansehen"
+    },
     "openSource": "Quelle öffnen",
     "sourceEmpty": "Diese Quelle hat keine Vorschau.",
     "sourceScore": "Relevanz {{score}}",

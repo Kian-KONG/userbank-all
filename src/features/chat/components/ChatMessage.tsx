@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ChatMessage as ChatMessageType, Citation } from '@/types/chat';
+import type { ChatMessage as ChatMessageType, Citation, RagEvidence } from '@/types/chat';
 import type { InterviewStyle } from '@/lib/interview-style';
 import type { Persona } from '@/types/persona';
 import { useAppDispatch } from '@/app/hooks';
@@ -20,7 +20,7 @@ interface Props {
   audience?: InterviewStyle;
   isStreaming?: boolean;
   showSpeakerName?: boolean;
-  onOpenSources?: (citations: Citation[], citation?: Citation) => void;
+  onOpenSources?: (citations: Citation[], citation?: Citation, evidence?: RagEvidence) => void;
 }
 
 /** 不超过聊天主区域 80%（且上限 640px）；AI 行需为头像留出空间 */
@@ -99,7 +99,7 @@ function ChatMessageComponent({
         <CitationsList
           citations={message.citations ?? []}
           evidence={message.evidence}
-          onOpen={(citation) => onOpenSources?.(presentation.knowledge, citation)}
+          onOpen={(citation) => onOpenSources?.(presentation.knowledge, citation, message.evidence)}
         />
       )}
       {message.usage && message.usage.total_tokens > 0 && (
