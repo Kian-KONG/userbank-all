@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, ExternalLink, Globe, Quote, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Globe, X } from 'lucide-react';
 import type { Citation, RagEvidence } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { safeHttpUrl } from '@/lib/safe-url';
@@ -17,8 +17,8 @@ interface Props {
 }
 
 const EVIDENCE_STYLE: Record<RagEvidence, string> = {
-  grounded: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  low_evidence: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  grounded: 'border-transparent bg-emerald-500/12 text-emerald-700 dark:text-emerald-400',
+  low_evidence: 'border-transparent bg-amber-500/12 text-amber-700 dark:text-amber-400',
   abstain: 'bg-muted text-muted-foreground',
 };
 
@@ -28,6 +28,10 @@ function relevancePercent(score: number | undefined): number | null {
   return Math.round(Math.min(1, Math.max(0, normalized)) * 100);
 }
 
+/**
+ * Sources panel, styled after shadcn's default Cards/Tabs: white surfaces,
+ * 6px radii, hairline borders, muted secondary text, subtle hover states.
+ */
 export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const groups = groupCitations(citations);
@@ -48,21 +52,22 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
   const activeHost = citationHost(active.url);
 
   return (
-    <div className="flex h-full flex-col bg-sidebar">
-      <header className="flex shrink-0 items-center gap-2.5 px-5 pb-3 pt-4">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-icon">
-          <BookOpen className="h-4 w-4 text-muted-foreground" />
-        </div>
+    <div className="flex h-full flex-col bg-background">
+      {/* Header — shadcn PanelHeader: title + muted description + ghost icon button */}
+      <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-bold leading-tight">{t('chat.sources')}</h2>
-          <p className="text-[11px] leading-tight text-muted-foreground">
+          <h2 className="flex items-center gap-2 text-sm font-semibold leading-none tracking-tight">
+            <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+            {t('chat.sources')}
+          </h2>
+          <p className="mt-1.5 text-xs text-muted-foreground">
             {t('chat.sourcesPanel.count', { count: groups.length })}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-hover hover:text-foreground"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t('chat.sourcesPanel.backToPersona')}
           title={t('chat.sourcesPanel.backToPersona')}
         >
@@ -71,10 +76,10 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
       </header>
 
       {evidence ? (
-        <div className="shrink-0 px-5 pb-3">
+        <div className="shrink-0 border-b px-4 py-2.5">
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium',
+              'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium',
               EVIDENCE_STYLE[evidence],
             )}
           >
@@ -84,9 +89,9 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-none px-4 pb-5">
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-none">
         {groups.length > 1 && (
-          <nav className="mb-3 flex flex-col gap-1" aria-label={t('chat.sources')}>
+          <nav className="flex flex-col gap-0.5 border-b p-2" aria-label={t('chat.sources')}>
             {groups.map((group, index) => {
               const isActive = group.key === active.key;
               const web = isWebCitation(group.items[0]);
@@ -97,18 +102,16 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
                   type="button"
                   onClick={() => onSelect(group.key)}
                   className={cn(
-                    'group flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors',
-                    isActive
-                      ? 'border-border bg-background shadow-sm'
-                      : 'border-transparent hover:bg-sidebar-hover',
+                    'group flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/60',
                   )}
                 >
                   <span
                     className={cn(
-                      'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold tabular-nums',
+                      'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-[10px] font-semibold tabular-nums',
                       isActive
                         ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground group-hover:text-foreground',
+                        : 'bg-muted text-muted-foreground',
                     )}
                   >
                     {index + 1}
@@ -117,13 +120,13 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
                     <span
                       className={cn(
                         'block truncate text-xs leading-snug',
-                        isActive ? 'font-semibold text-foreground' : 'font-medium text-foreground/80',
+                        isActive ? 'font-medium text-accent-foreground' : 'font-normal text-foreground',
                       )}
                     >
                       {group.title}
                     </span>
-                    <span className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                      {web ? <Globe className="h-2.5 w-2.5 shrink-0" /> : <BookOpen className="h-2.5 w-2.5 shrink-0" />}
+                    <span className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      {web ? <Globe className="h-3 w-3 shrink-0" /> : <BookOpen className="h-3 w-3 shrink-0" />}
                       <span className="truncate">{host ?? t('chat.sourcesPanel.knowledge')}</span>
                     </span>
                   </span>
@@ -133,70 +136,76 @@ export function SourcePreviewPanel({ citations, activeKey, evidence, onSelect, o
           </nav>
         )}
 
-        <article className="rounded-[12px] border border-border bg-background p-4 shadow-sm">
-          <div className="flex items-start gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-muted">
-              {activeIsWeb ? (
-                <Globe className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <BookOpen className="h-4 w-4 text-muted-foreground" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-semibold leading-snug text-foreground">{active.title}</h3>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {activeHost ?? t('chat.sourcesPanel.knowledge')}
-                {active.items.length > 1 && (
-                  <span className="tabular-nums"> · {t('chat.sourcesPanel.excerpts', { count: active.items.length })}</span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          {activeHref ? (
-            <a
-              href={activeHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground no-underline transition-colors hover:bg-muted"
-            >
-              {t('chat.openSource')}
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          ) : active.url ? (
-            <span className="mt-2 block break-all text-xs text-muted-foreground">{active.url}</span>
-          ) : null}
-
-          <div className="mt-4 flex flex-col gap-3">
-            {active.items.map((item, i) => {
-              const percent = relevancePercent(item.score);
-              return (
-                <figure
-                  key={item.id || `${active.key}-${i}`}
-                  className="rounded-[10px] bg-muted/50 p-3"
-                >
-                  <Quote className="mb-1.5 h-3.5 w-3.5 text-muted-foreground/60" />
-                  <blockquote className="whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/85">
-                    {item.snippet || t('chat.sourceEmpty')}
-                  </blockquote>
-                  {percent != null && (
-                    <figcaption className="mt-2.5 flex items-center gap-2">
-                      <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                        <span
-                          className="block h-full rounded-full bg-primary/70"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </span>
-                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-                        {t('chat.sourceScore', { score: (item.score ?? 0).toFixed(2) })}
-                      </span>
-                    </figcaption>
+        <div className="p-3">
+          {/* Active source — shadcn Card */}
+          <div className="rounded-md border bg-card text-card-foreground shadow-sm">
+            <div className="flex flex-col space-y-1.5 p-4">
+              <div className="flex items-start gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted">
+                  {activeIsWeb ? (
+                    <Globe className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <BookOpen className="h-4 w-4 text-muted-foreground" />
                   )}
-                </figure>
-              );
-            })}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold leading-tight tracking-tight text-foreground">
+                    {active.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {activeHost ?? t('chat.sourcesPanel.knowledge')}
+                    {active.items.length > 1 && (
+                      <span className="tabular-nums"> · {t('chat.sourcesPanel.excerpts', { count: active.items.length })}</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {activeHref ? (
+                <a
+                  href={activeHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex h-7 w-fit items-center gap-1.5 rounded-md border bg-background px-2.5 text-xs font-medium text-foreground no-underline shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  {t('chat.openSource')}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : active.url ? (
+                <span className="mt-1 block break-all text-xs text-muted-foreground">{active.url}</span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-2 border-t p-4 pt-3">
+              {active.items.map((item, i) => {
+                const percent = relevancePercent(item.score);
+                return (
+                  <figure
+                    key={item.id || `${active.key}-${i}`}
+                    className="rounded-md border bg-muted/40 p-3"
+                  >
+                    <blockquote className="whitespace-pre-wrap text-xs leading-relaxed text-foreground/90">
+                      {item.snippet || t('chat.sourceEmpty')}
+                    </blockquote>
+                    {percent != null && (
+                      <figcaption className="mt-2.5 flex items-center gap-2">
+                        <span className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                          <span
+                            className="block h-full rounded-full bg-primary/80"
+                            style={{ width: `${percent}%` }}
+                          />
+                        </span>
+                        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                          {t('chat.sourceScore', { score: (item.score ?? 0).toFixed(2) })}
+                        </span>
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              })}
+            </div>
           </div>
-        </article>
+        </div>
       </div>
     </div>
   );

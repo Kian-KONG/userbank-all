@@ -9,29 +9,29 @@
     --color-bg-sidebar-icon: #eeeeee;
     --color-nav-active: #e4e4e4;
     --color-nav-hover: #e9e9e9;
-    --color-bg-active: #e9f7ff;
-    --color-bg-hover: rgba(233, 247, 255, 0.5);
-    --color-bg-highlight: #c8ecff;
-    --color-bg-avatar: #d3e2e5;
-    --color-bg-message-user: #419e98;
+    --color-bg-active: #eef2ff;
+    --color-bg-hover: rgba(238, 242, 255, 0.5);
+    --color-bg-highlight: #c7d2fe;
+    --color-bg-avatar: #e0e7ff;
+    --color-bg-message-user: #4f46e5;
     --color-bg-message-ai: #eeeeee;
     --color-bg-input: #f9f9f9;
-    --color-bg-button: #419e98;
-    --color-bg-tag: #def2f1;
+    --color-bg-button: #4f46e5;
+    --color-bg-tag: #eef2ff;
 
     --color-text-primary: #000000;
     --color-text-secondary: #9a9da0;
     --color-text-muted: #b1b1b1;
     --color-text-tag: #43464a;
-    --color-text-link: #007bc0;
+    --color-text-link: #4f46e5;
     --color-text-on-dark: #ffffff;
 
-    --color-brand-primary: #419e98;
-    --color-brand-secondary: #0096e8;
+    --color-brand-primary: #4f46e5;
+    --color-brand-secondary: #818cf8;
     --color-brand-accent1: #e552da;
-    --color-brand-accent2: #37a264;
+    --color-brand-accent2: #a5b4fc;
     --color-brand-accent3: #e0ae5e;
-    --color-brand-dark: #003253;
+    --color-brand-dark: #312e81;
     --color-icon: #020303;
 
     /* Typography */
@@ -85,28 +85,28 @@
     /* shadcn semantic mapping (HSL components for Tailwind hsl(var(...))) */
     --background: 0 0% 100%;
     --foreground: 0 0% 0%;
-    --card: 0 0% 98%;
+    --card: 0 0% 100%;
     --card-foreground: 0 0% 0%;
-    --popover: 0 0% 98%;
+    --popover: 0 0% 100%;
     --popover-foreground: 0 0% 0%;
-    --primary: 176 42% 44%;
+    --primary: 243 75% 59%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 98%;
-    --secondary-foreground: 0 0% 0%;
-    --muted: 0 0% 93%;
-    --muted-foreground: 210 3% 61%;
-    --accent: 200 100% 95%;
-    --accent-foreground: 0 0% 0%;
-    --destructive: 354 100% 44%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 45%;
+    --accent: 226 100% 97%;
+    --accent-foreground: 245 58% 51%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --success: 145 49% 43%;
     --warning: 38 65% 62%;
-    --border: 0 0% 80%;
-    --input: 0 0% 98%;
-    --ring: 176 42% 44%;
-    --brand: 176 42% 44%;
+    --border: 0 0% 90%;
+    --input: 0 0% 96%;
+    --ring: 243 75% 59%;
+    --brand: 243 75% 59%;
     --brand-foreground: 0 0% 100%;
-    --radius: 5px;
+    --radius: 6px;
 
     --font-sans: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
   }
@@ -117,31 +117,31 @@
     --color-bg-primary: #121212;
     --color-bg-sidebar: #1a1a1a;
     --color-bg-sidebar-icon: #2a2a2a;
-    --color-nav-active: #333333;
-    --color-nav-hover: #2d2d2d;
-    --color-bg-active: #1a3040;
-    --color-bg-hover: rgba(26, 48, 64, 0.5);
-    --color-bg-highlight: #1d4a5e;
-    --color-bg-avatar: #2a3d42;
-    --color-bg-message-user: #2d7a76;
+    --color-nav-active: #27272a;
+    --color-nav-hover: #232326;
+    --color-bg-active: #1e1b4b;
+    --color-bg-hover: rgba(49, 46, 129, 0.4);
+    --color-bg-highlight: #3730a3;
+    --color-bg-avatar: #312e81;
+    --color-bg-message-user: #4f46e5;
     --color-bg-message-ai: #2a2a2a;
     --color-bg-input: #1e1e1e;
-    --color-bg-button: #2d7a76;
-    --color-bg-tag: #1a3535;
+    --color-bg-button: #4f46e5;
+    --color-bg-tag: #1e1b4b;
 
     --color-text-primary: #f0f0f0;
     --color-text-secondary: #9a9da0;
     --color-text-muted: #6b6b6b;
     --color-text-tag: #c0c3c6;
-    --color-text-link: #4db8f0;
+    --color-text-link: #a5b4fc;
     --color-text-on-dark: #ffffff;
 
-    --color-brand-primary: #2d7a76;
-    --color-brand-secondary: #0096e8;
+    --color-brand-primary: #6366f1;
+    --color-brand-secondary: #818cf8;
     --color-brand-accent1: #e552da;
-    --color-brand-accent2: #37a264;
+    --color-brand-accent2: #a5b4fc;
     --color-brand-accent3: #e0ae5e;
-    --color-brand-dark: #001a2b;
+    --color-brand-dark: #1e1b4b;
     --color-icon: #f0f0f0;
 
     /* Borders */
@@ -149,29 +149,29 @@
     --border-avatar: 2.33333px solid #2a2a2a;
 
     /* shadcn semantic mapping */
-    --background: 0 0% 7%;
-    --foreground: 0 0% 94%;
-    --card: 0 0% 10%;
-    --card-foreground: 0 0% 94%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 0 0% 94%;
-    --primary: 176 42% 34%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 94%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 210 3% 65%;
-    --accent: 200 50% 15%;
-    --accent-foreground: 0 0% 94%;
-    --destructive: 354 100% 44%;
-    --destructive-foreground: 0 0% 100%;
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 12%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 239 84% 67%;
+    --primary-foreground: 240 10% 4%;
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 243 47% 20%;
+    --accent-foreground: 234 89% 74%;
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 98%;
     --success: 145 49% 35%;
     --warning: 38 65% 50%;
-    --border: 0 0% 20%;
-    --input: 0 0% 12%;
-    --ring: 176 42% 34%;
-    --brand: 176 42% 34%;
-    --brand-foreground: 0 0% 100%;
+    --border: 240 4% 20%;
+    --input: 240 4% 16%;
+    --ring: 239 84% 67%;
+    --brand: 239 84% 67%;
+    --brand-foreground: 240 10% 4%;
   }
 }
 

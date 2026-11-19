@@ -48,7 +48,7 @@ function ProductIcon({ name }: { name: string }) {
 
 const EVALUATION_TAG_COLORS = {
   drafted: '#43464a',
-  evaluated: '#419e98',
+  evaluated: '#4f46e5',
 } as const;
 
 function evaluationTagStyle(status: ProductProject['status']): CSSProperties {
