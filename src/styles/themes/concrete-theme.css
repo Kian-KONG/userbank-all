@@ -6,33 +6,33 @@
     /* Colors */
     --color-bg-primary: #ffffff;
     --color-bg-sidebar: #fafafa;
-    --color-bg-sidebar-icon: #eeeeee;
-    --color-nav-active: #e4e4e4;
-    --color-nav-hover: #e9e9e9;
-    --color-bg-active: #eef2ff;
-    --color-bg-hover: rgba(238, 242, 255, 0.5);
-    --color-bg-highlight: #c7d2fe;
-    --color-bg-avatar: #e0e7ff;
-    --color-bg-message-user: #4f46e5;
-    --color-bg-message-ai: #eeeeee;
-    --color-bg-input: #f9f9f9;
-    --color-bg-button: #4f46e5;
-    --color-bg-tag: #eef2ff;
+    --color-bg-sidebar-icon: #f4f4f5;
+    --color-nav-active: #e4e4e7;
+    --color-nav-hover: #ececee;
+    --color-bg-active: #f4f4f5;
+    --color-bg-hover: rgba(24, 24, 27, 0.05);
+    --color-bg-highlight: #e4e4e7;
+    --color-bg-avatar: #e4e4e7;
+    --color-bg-message-user: #27272a;
+    --color-bg-message-ai: #f4f4f5;
+    --color-bg-input: #fafafa;
+    --color-bg-button: #27272a;
+    --color-bg-tag: #f4f4f5;
 
-    --color-text-primary: #000000;
-    --color-text-secondary: #9a9da0;
-    --color-text-muted: #b1b1b1;
-    --color-text-tag: #43464a;
-    --color-text-link: #4f46e5;
+    --color-text-primary: #09090b;
+    --color-text-secondary: #71717a;
+    --color-text-muted: #a1a1aa;
+    --color-text-tag: #3f3f46;
+    --color-text-link: #18181b;
     --color-text-on-dark: #ffffff;
 
-    --color-brand-primary: #4f46e5;
-    --color-brand-secondary: #818cf8;
-    --color-brand-accent1: #e552da;
-    --color-brand-accent2: #a5b4fc;
-    --color-brand-accent3: #e0ae5e;
-    --color-brand-dark: #312e81;
-    --color-icon: #020303;
+    --color-brand-primary: #27272a;
+    --color-brand-secondary: #52525b;
+    --color-brand-accent1: #71717a;
+    --color-brand-accent2: #a1a1aa;
+    --color-brand-accent3: #d4d4d8;
+    --color-brand-dark: #18181b;
+    --color-icon: #09090b;
 
     /* Typography */
     --font-family-base: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
@@ -84,28 +84,28 @@
 
     /* shadcn semantic mapping (HSL components for Tailwind hsl(var(...))) */
     --background: 0 0% 100%;
-    --foreground: 0 0% 0%;
+    --foreground: 240 10% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 0%;
+    --card-foreground: 240 10% 4%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 0%;
-    --primary: 243 75% 59%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 96%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96%;
-    --muted-foreground: 0 0% 45%;
-    --accent: 226 100% 97%;
-    --accent-foreground: 245 58% 51%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 240 6% 10%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
     --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive-foreground: 0 0% 98%;
     --success: 145 49% 43%;
     --warning: 38 65% 62%;
-    --border: 0 0% 90%;
-    --input: 0 0% 96%;
-    --ring: 243 75% 59%;
-    --brand: 243 75% 59%;
-    --brand-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 240 6% 10%;
+    --brand: 240 6% 10%;
+    --brand-foreground: 0 0% 98%;
     --radius: 6px;
 
     --font-sans: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
@@ -114,35 +114,35 @@
   :root.dark,
   [data-theme='concrete'].dark {
     /* Colors */
-    --color-bg-primary: #121212;
-    --color-bg-sidebar: #1a1a1a;
-    --color-bg-sidebar-icon: #2a2a2a;
+    --color-bg-primary: #09090b;
+    --color-bg-sidebar: #111113;
+    --color-bg-sidebar-icon: #27272a;
     --color-nav-active: #27272a;
-    --color-nav-hover: #232326;
-    --color-bg-active: #1e1b4b;
-    --color-bg-hover: rgba(49, 46, 129, 0.4);
-    --color-bg-highlight: #3730a3;
-    --color-bg-avatar: #312e81;
-    --color-bg-message-user: #4f46e5;
-    --color-bg-message-ai: #2a2a2a;
-    --color-bg-input: #1e1e1e;
-    --color-bg-button: #4f46e5;
-    --color-bg-tag: #1e1b4b;
+    --color-nav-hover: #1f1f22;
+    --color-bg-active: #27272a;
+    --color-bg-hover: rgba(250, 250, 250, 0.06);
+    --color-bg-highlight: #3f3f46;
+    --color-bg-avatar: #3f3f46;
+    --color-bg-message-user: #e4e4e7;
+    --color-bg-message-ai: #27272a;
+    --color-bg-input: #1c1c1f;
+    --color-bg-button: #f4f4f5;
+    --color-bg-tag: #27272a;
 
-    --color-text-primary: #f0f0f0;
-    --color-text-secondary: #9a9da0;
-    --color-text-muted: #6b6b6b;
-    --color-text-tag: #c0c3c6;
-    --color-text-link: #a5b4fc;
-    --color-text-on-dark: #ffffff;
+    --color-text-primary: #fafafa;
+    --color-text-secondary: #a1a1aa;
+    --color-text-muted: #71717a;
+    --color-text-tag: #d4d4d8;
+    --color-text-link: #fafafa;
+    --color-text-on-dark: #09090b;
 
-    --color-brand-primary: #6366f1;
-    --color-brand-secondary: #818cf8;
-    --color-brand-accent1: #e552da;
-    --color-brand-accent2: #a5b4fc;
-    --color-brand-accent3: #e0ae5e;
-    --color-brand-dark: #1e1b4b;
-    --color-icon: #f0f0f0;
+    --color-brand-primary: #e4e4e7;
+    --color-brand-secondary: #a1a1aa;
+    --color-brand-accent1: #71717a;
+    --color-brand-accent2: #52525b;
+    --color-brand-accent3: #3f3f46;
+    --color-brand-dark: #18181b;
+    --color-icon: #fafafa;
 
     /* Borders */
     --border-light: 1px solid rgba(255, 255, 255, 0.12);
@@ -155,23 +155,23 @@
     --card-foreground: 0 0% 98%;
     --popover: 240 6% 12%;
     --popover-foreground: 0 0% 98%;
-    --primary: 239 84% 67%;
-    --primary-foreground: 240 10% 4%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 6% 10%;
     --secondary: 240 4% 16%;
     --secondary-foreground: 0 0% 98%;
     --muted: 240 4% 16%;
     --muted-foreground: 240 5% 65%;
-    --accent: 243 47% 20%;
-    --accent-foreground: 234 89% 74%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 62% 52%;
     --destructive-foreground: 0 0% 98%;
     --success: 145 49% 35%;
     --warning: 38 65% 50%;
     --border: 240 4% 20%;
     --input: 240 4% 16%;
-    --ring: 239 84% 67%;
-    --brand: 239 84% 67%;
-    --brand-foreground: 240 10% 4%;
+    --ring: 240 5% 84%;
+    --brand: 0 0% 98%;
+    --brand-foreground: 240 6% 10%;
   }
 }
 
