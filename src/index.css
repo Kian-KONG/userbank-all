@@ -162,7 +162,11 @@
 }
 
 .chat-drawer-panel {
-  @apply fixed inset-y-0 z-50 flex flex-col bg-sidebar border-border shadow-lg lg:static lg:shadow-none lg:z-auto;
+  /* No display here: visibility is controlled by `hidden` / `flex` / `lg:flex`
+     utilities on the element. A display:flex baked into this class would
+     override `.hidden` (utilities layer comes earlier) and keep the drawer
+     permanently open on small screens. */
+  @apply fixed inset-y-0 z-50 flex-col bg-sidebar border-border shadow-lg lg:static lg:shadow-none lg:z-auto;
 }
 
 /* ─── Thinking wait label ──────────────────────────────────────── */
