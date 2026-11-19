@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gatherToolContext } from '../../src/modules/agent/loop.js';
+import { buildForcedSearchQuery, gatherToolContext } from '../../src/modules/agent/loop.js';
 import type { AgentTool, ToolDecision } from '../../src/modules/agent/types.js';
 import type { LLMMessage } from '../../src/modules/chat/types.js';
 
@@ -182,4 +182,63 @@ test('gatherToolContext does not force-search maybe questions when the model ski
   });
 
   assert.equal(calls, 0);
+});
+
+test('buildForcedSearchQuery resolves persona pronouns and drops praise clauses', () => {
+  const query = buildForcedSearchQuery('APEC 你的发言很好啊，你是如何准备发言稿的？', '雷军');
+  assert.ok(query.includes('雷军'));
+  assert.ok(query.includes('APEC'));
+  assert.ok(query.includes('发言稿'));
+  assert.ok(!query.includes('很好'));
+  assert.ok(!query.includes('你'));
+});
+
+test('buildForcedSearchQuery prepends the persona name when absent', () => {
+  assert.equal(buildForcedSearchQuery('APEC 演讲', '雷军'), '雷军 APEC 演讲');
+});
+
+test('buildForcedSearchQuery keeps the raw question without a persona', () => {
+  assert.equal(buildForcedSearchQuery('  skynomad 澎程汽车  ', undefined), 'skynomad 澎程汽车');
+});
+
+test('gatherToolContext force-search uses the persona-rewritten query', async () => {
+  let query = '';
+  const tool: AgentTool = {
+    name: 'web_search',
+    description: 'Search the web',
+    async execute(args) {
+      query = String(args.query);
+      return { ok: true, summary: 'ok', detail: 'hit', citations: [] };
+    },
+  };
+
+  await gatherToolContext({
+    question: 'APEC 你的发言很好啊，你是如何准备发言稿的？',
+    groupId: 'org-1',
+    tools: [tool],
+    knowledgeMissed: true,
+    personaName: '雷军',
+    decide: async () => ({ action: 'final' }),
+  });
+
+  assert.ok(query.includes('雷军'), `query was: ${query}`);
+  assert.ok(query.includes('APEC'));
+  assert.ok(!query.includes('很好'));
+});
+
+test('gatherToolContext tells the decide LLM who the persona is', async () => {
+  let systemPrompt = '';
+  await gatherToolContext({
+    question: '你在APEC讲了什么',
+    groupId: 'org-1',
+    tools: [searchTool],
+    personaName: '雷军',
+    decide: async (messages: LLMMessage[]) => {
+      systemPrompt = messages[0]?.content ?? '';
+      return { action: 'final' };
+    },
+  });
+
+  assert.ok(systemPrompt.includes('雷军'));
+  assert.match(systemPrompt, /you\/your/i);
 });

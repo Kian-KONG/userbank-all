@@ -62,16 +62,26 @@ export function mapDeepSeekResults(payload: unknown, limit: number): SearxngHit[
   return hits;
 }
 
-export async function searchDeepSeek(query: string, limit: number): Promise<SearxngHit[]> {
+export async function searchDeepSeek(
+  query: string,
+  limit: number,
+  options?: { oriQuestion?: string },
+): Promise<SearxngHit[]> {
   if (!isDeepSeekConfigured()) return [];
   const cap = Math.min(Math.max(limit, 1), 10);
+  const ori = options?.oriQuestion?.trim().slice(0, 128);
   const res = await undiciFetch(env.DEEPSEEK_SEARCH_API_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${env.DEEPSEEK_API_KEY.trim()}`,
     },
-    body: JSON.stringify({ query: query.slice(0, 128), count: cap }),
+    body: JSON.stringify({
+      query: query.slice(0, 128),
+      count: cap,
+      // ori_question improves query understanding for rewritten searches.
+      ...(ori && ori !== query.slice(0, 128) ? { ori_question: ori } : {}),
+    }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {

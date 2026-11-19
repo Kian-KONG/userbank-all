@@ -9,7 +9,7 @@ function argQuery(args: Record<string, unknown>): string {
 const webSearchTool: AgentTool = {
   name: 'web_search',
   description: 'Search the public internet for current facts, news, or product information. Args: {"query": "search string"}',
-  async execute(args) {
+  async execute(args, ctx) {
     const query = argQuery(args);
     if (!query) {
       return {
@@ -24,18 +24,18 @@ const webSearchTool: AgentTool = {
       return {
         ok: false,
         summary: 'Web search is not configured',
-        detail: 'No Tavily, Exa, or DDG search endpoint is set.',
+        detail: 'No DeepSeek, Tavily, Exa, or DDG search endpoint is set.',
         citations: [],
       };
     }
 
     try {
-      const { engine, hits: results } = await searchWeb(query, 8);
+      const { engine, hits: results } = await searchWeb(query, 8, { oriQuestion: ctx.question });
       if (results.length === 0) {
         return {
           ok: false,
           summary: 'Web search skipped',
-          detail: 'No relevant web hits from Tavily, Exa, or DuckDuckGo.',
+          detail: 'No relevant web hits from DeepSeek, Tavily, Exa, or DuckDuckGo.',
           citations: [],
         } satisfies ToolExecuteResult;
       }

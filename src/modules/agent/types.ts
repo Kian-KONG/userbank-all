@@ -3,6 +3,8 @@ import type { ChatCitation } from '../chat/context.js';
 export interface ToolContext {
   groupId: string;
   question: string;
+  /** Display name of the persona answering; lets tools resolve "you/your". */
+  personaName?: string;
 }
 
 export interface ToolExecuteResult {

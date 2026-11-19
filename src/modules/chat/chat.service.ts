@@ -236,6 +236,7 @@ export async function answer(options: ChatOptions): Promise<AnswerResult> {
         tools: webTools,
         knowledgeMissed,
         webSearchIntent: searchIntent,
+        personaName: personaName ?? Object.values(personaNames ?? {})[0],
       });
       toolNotes = gathered.notes;
       if (gathered.citations.length > 0) {

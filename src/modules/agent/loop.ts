@@ -8,6 +8,45 @@ import { isWebSearchConfigured } from './search-web.js';
 import type { AgentTool, ToolContext, ToolDecision, ToolEvent } from './types.js';
 import { webSearchIntent, type WebSearchIntent } from './web-search-intent.js';
 
+/**
+ * Build a search-engine-friendly query for the forced fallback search.
+ * The raw question often contains pleasantries and second-person pronouns
+ * ("APEC 你的发言很好啊，你是如何准备发言稿的？") which search engines cannot
+ * resolve. With a persona name we substitute the pronouns, drop filler
+ * clauses, and make sure the persona name leads the query.
+ */
+export function buildForcedSearchQuery(question: string, personaName?: string): string {
+  const trimmed = question.trim();
+  const name = personaName?.trim();
+  if (!name) return trimmed;
+
+  let text = trimmed
+    .replace(/您/g, '你')
+    .replace(/你们/g, name)
+    .replace(/你的/g, `${name}的`)
+    .replace(/你/g, name);
+
+  // Drop purely conversational clauses (praise/filler) between separators.
+  const FILLER_RE = /很好|不错|太棒|厉害|精彩|真棒|哈哈|呵呵|请问|麻烦|能不能|可以吗/;
+  const clauses = text
+    .split(/[，,。！!？?；;、\n]+/)
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+  const kept = clauses.filter((clause) => !FILLER_RE.test(clause));
+  if (kept.length > 0) text = kept.join(' ');
+
+  if (!text.includes(name)) text = `${name} ${text}`;
+  // Re-attach leading Latin acronyms/brands (e.g. "APEC") from dropped clauses.
+  const droppedLead = clauses
+    .filter((clause) => !kept.includes(clause))
+    .map((clause) => clause.match(/^[A-Za-z][A-Za-z0-9._-]*/)?.[0])
+    .filter((token): token is string => Boolean(token));
+  for (const token of droppedLead) {
+    if (!text.includes(token)) text = `${token} ${text}`;
+  }
+  return text.replace(/\s+/g, ' ').trim().slice(0, 128);
+}
+
 export interface GatherToolContextOptions {
   question: string;
   groupId: string;
@@ -21,6 +60,8 @@ export interface GatherToolContextOptions {
   knowledgeMissed?: boolean;
   /** Precomputed search intent; defaults to webSearchIntent(question). */
   webSearchIntent?: WebSearchIntent;
+  /** Display name of the persona answering, so "you/your" resolves in search queries. */
+  personaName?: string;
 }
 
 export interface GatherToolContextResult {
@@ -75,6 +116,7 @@ function buildDecidePrompt(
   tools: AgentTool[],
   knowledgeMissed: boolean,
   intent: WebSearchIntent,
+  personaName?: string,
 ): string {
   const catalog = tools.map((tool) => `- ${tool.name}: ${tool.description}`).join('\n');
   const examples = tools.map((tool) => {
@@ -106,13 +148,20 @@ function buildDecidePrompt(
         'Use web_search only for current public facts, news, or product information that is not in the retrieved context.',
         'If you are ready to answer as the persona, return {"action":"final"}.',
       ].join('\n');
+  const persona = personaName?.trim()
+    ? [
+        `The user is talking to the persona "${personaName.trim()}".`,
+        `In the question, "you/your" (你/您/你的) refers to ${personaName.trim()}.`,
+        `When calling web_search, write a standalone search query: include "${personaName.trim()}" when the question is about this persona's actions, speeches, or history, and drop greetings or praise.`,
+      ].join('\n')
+    : '';
   return `You can optionally call tools before answering. Reply with JSON only, one of:
 ${examples.join('\n')}
 {"action":"final"}
 
 Available tools:
 ${catalog}
-
+${persona ? `\n${persona}\n` : ''}
 ${miss}
 Do not call the same tool with the same query twice.`;
 }
@@ -144,7 +193,8 @@ export async function gatherToolContext(
   }
 
   const toolByName = new Map(tools.map((tool) => [tool.name, tool]));
-  const ctx: ToolContext = { groupId: options.groupId, question: options.question };
+  const personaName = options.personaName?.trim() || undefined;
+  const ctx: ToolContext = { groupId: options.groupId, question: options.question, personaName };
   const notes: string[] = [];
   const citations: ChatCitation[] = [];
   const seen = new Set<string>();
@@ -153,7 +203,7 @@ export async function gatherToolContext(
   const knowledgeMissed = Boolean(options.knowledgeMissed);
   const intent = options.webSearchIntent ?? webSearchIntent(options.question);
   const messages: LLMMessage[] = [
-    { role: 'system', content: buildDecidePrompt(tools, knowledgeMissed, intent) },
+    { role: 'system', content: buildDecidePrompt(tools, knowledgeMissed, intent, personaName) },
     {
       role: 'user',
       content: knowledgeMissed
@@ -233,7 +283,7 @@ export async function gatherToolContext(
       intent,
     })
   ) {
-    const args = { query: options.question.trim() };
+    const args = { query: buildForcedSearchQuery(options.question, personaName) };
     options.onEvent?.({ type: 'start', name: webTool.name, args });
     const result = await webTool.execute(args, ctx);
     options.onEvent?.({

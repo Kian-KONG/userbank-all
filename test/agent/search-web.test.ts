@@ -90,3 +90,22 @@ test('searchWebWithBackends skips empty Tavily and uses DDG', async () => {
   assert.equal(result.engine, 'ddg');
   assert.equal(result.hits.length, 1);
 });
+
+test('searchWebWithBackends forwards oriQuestion to backends', async () => {
+  let received: string | undefined;
+  const backends: SearchBackend[] = [
+    {
+      name: 'deepseek',
+      enabled: () => true,
+      search: async (_query, _limit, options) => {
+        received = options?.oriQuestion;
+        return [{ title: '雷军 APEC', url: 'https://example.com/apec', snippet: '雷军 APEC 演讲' }];
+      },
+    },
+  ];
+  const result = await searchWebWithBackends('雷军 APEC 演讲', 5, backends, {
+    oriQuestion: 'APEC 你的发言很好啊，你是如何准备发言稿的？',
+  });
+  assert.equal(result.engine, 'deepseek');
+  assert.equal(received, 'APEC 你的发言很好啊，你是如何准备发言稿的？');
+});
