@@ -1,0 +1,88 @@
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthGuard, AuthRuntime } from '@/components/AuthGuard';
+import { BrandLoader } from '@/components/BrandLoader';
+import { ROUTES } from '@/constants';
+import { ErrorBoundary } from './components/ErrorBoundary';
+
+const Layout = lazy(async () => ({ default: (await import('./components/Layout')).Layout }));
+const PersonaSectionLayout = lazy(async () => ({ default: (await import('./components/PersonaSectionLayout')).PersonaSectionLayout }));
+const PersonaLandingPage = lazy(async () => ({ default: (await import('./pages/PersonaLandingPage')).PersonaLandingPage }));
+const ChatView = lazy(async () => ({ default: (await import('./pages/ChatView')).ChatView }));
+const PersonaEditPage = lazy(async () => ({ default: (await import('./pages/PersonaEditPage')).PersonaEditPage }));
+const ProductListPage = lazy(async () => ({ default: (await import('./pages/ProductListPage')).ProductListPage }));
+const ProductFormPage = lazy(async () => ({ default: (await import('./pages/ProductFormPage')).ProductFormPage }));
+const ProductTestPage = lazy(async () => ({ default: (await import('./pages/ProductTestPage')).ProductTestPage }));
+const KnowledgeLayout = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLayout')).KnowledgeLayout }));
+const KnowledgeLibraryPage = lazy(async () => ({ default: (await import('./pages/knowledge/KnowledgeLibraryPage')).KnowledgeLibraryPage }));
+const SharePage = lazy(async () => ({ default: (await import('./pages/SharePage')).SharePage }));
+const SettingsPage = lazy(async () => ({ default: (await import('./pages/SettingsPage')).SettingsPage }));
+const SettingsChatModelPage = lazy(async () => ({ default: (await import('./pages/SettingsChatModelPage')).SettingsChatModelPage }));
+const UserPage = lazy(async () => ({ default: (await import('./pages/UserPage')).UserPage }));
+const ChatModelLabPage = lazy(async () => ({ default: (await import('./pages/ChatModelLabPage')).ChatModelLabPage }));
+const ChatModelLabRouteGuard = lazy(async () => ({ default: (await import('./components/ChatModelLabRouteGuard')).ChatModelLabRouteGuard }));
+const ResetPasswordPage = lazy(async () => ({ default: (await import('./pages/ResetPasswordPage')).ResetPasswordPage }));
+
+function RouteFallback() {
+  return (
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,hsl(var(--primary)_/_0.14),transparent_58%)]"
+      />
+      <BrandLoader />
+    </div>
+  );
+}
+
+function HomeRedirect() {
+  const location = useLocation();
+  return <Navigate to={`${ROUTES.PERSONA}${location.search}${location.hash}`} replace />;
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthRuntime>
+        <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route element={<AuthGuard />}>
+            <Route element={<Layout />}>
+              <Route path="/persona" element={<PersonaSectionLayout />}>
+                <Route index element={<PersonaLandingPage />} />
+                <Route path="chat" element={<ChatView />} />
+                <Route path="chat/:convId" element={<ChatView />} />
+                <Route path="management/new" element={<PersonaEditPage />} />
+                <Route path="management/:id" element={<PersonaEditPage />} />
+              </Route>
+              <Route path={ROUTES.USER} element={<UserPage />} />
+              <Route
+                path={ROUTES.CHAT_MODEL_LAB}
+                element={(
+                  <ChatModelLabRouteGuard>
+                    <ChatModelLabPage />
+                  </ChatModelLabRouteGuard>
+                )}
+              />
+              <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+              <Route path={ROUTES.SETTINGS_CHAT_MODEL} element={<SettingsChatModelPage />} />
+              <Route path={ROUTES.KNOWLEDGE} element={<KnowledgeLayout />}>
+                <Route index element={<KnowledgeLibraryPage />} />
+              </Route>
+              <Route path={ROUTES.IDEA} element={<ProductListPage />} />
+              <Route path={ROUTES.IDEA_NEW} element={<ProductFormPage />} />
+              <Route path={`${ROUTES.IDEA}/test/:id`} element={<ProductTestPage />} />
+            </Route>
+          </Route>
+          <Route path="/share/:shareId" element={<SharePage />} />
+          <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="*" element={<HomeRedirect />} />
+        </Routes>
+        </Suspense>
+        </AuthRuntime>
+      </BrowserRouter>
+    </ErrorBoundary>
+  );
+}

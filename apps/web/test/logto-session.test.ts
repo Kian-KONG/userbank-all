@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  hasOidcCallbackParams,
+  hasPersistedLogtoIdToken,
+  isLogtoCallbackLocation,
+  logtoItemKey,
+} from '../src/features/auth/logto-session.ts';
+
+function memoryStorage(initial: Record<string, string> = {}): Pick<Storage, 'getItem'> {
+  const data = { ...initial };
+  return {
+    getItem(key: string) {
+      return data[key] ?? null;
+    },
+  };
+}
+
+test('logtoItemKey matches @logto/browser storage layout', () => {
+  assert.equal(logtoItemKey('app-1', 'idToken'), 'logto:app-1:idToken');
+});
+
+test('hasPersistedLogtoIdToken only looks at idToken', () => {
+  const appId = 'app-1';
+  assert.equal(hasPersistedLogtoIdToken(appId, memoryStorage()), false);
+  assert.equal(
+    hasPersistedLogtoIdToken(appId, memoryStorage({ [logtoItemKey(appId, 'idToken')]: 'jwt' })),
+    true,
+  );
+});
+
+test('isLogtoCallbackLocation only accepts /callback or / with code+state', () => {
+  assert.equal(isLogtoCallbackLocation('/callback', ''), true);
+  assert.equal(isLogtoCallbackLocation('/callback', '?code=abc&state=xyz'), true);
+  assert.equal(isLogtoCallbackLocation('/', '?code=abc&state=xyz'), true);
+  assert.equal(isLogtoCallbackLocation('/persona', '?code=abc&state=xyz'), false);
+  assert.equal(isLogtoCallbackLocation('/', '?code=abc'), false);
+  assert.equal(isLogtoCallbackLocation('/', ''), false);
+});
+
+test('hasOidcCallbackParams requires both code and state', () => {
+  assert.equal(hasOidcCallbackParams('?code=abc&state=xyz'), true);
+  assert.equal(hasOidcCallbackParams('code=abc&state=xyz'), true);
+  assert.equal(hasOidcCallbackParams('?code=abc'), false);
+  assert.equal(hasOidcCallbackParams(''), false);
+});

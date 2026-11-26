@@ -1,0 +1,101 @@
+import { Bot, ChevronRight, Mail, User, type LucideIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { CenteredPage } from '@/components/PageChrome';
+import { ROUTES } from '@/constants';
+import { useCanAccessChatModelLab } from '@/features/auth/hooks/useOrgFeatures';
+import { OrganizationSwitcher } from '@/features/user/components/OrganizationSwitcher';
+import { UserAvatarEditor } from '@/features/user/components/UserAvatarEditor';
+import { useAppSelector } from '@/app/hooks';
+import { selectProfile } from '@/features/auth/model/auth-selectors';
+
+function UserSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {title}
+      </h2>
+      <div className="overflow-hidden rounded-[10px] bg-background divide-y divide-border">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function InfoRow({
+  icon: Icon,
+  title,
+  value,
+}: {
+  icon: LucideIcon;
+  title: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
+        <Icon className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+export function UserPage() {
+  const { t } = useTranslation();
+  const profile = useAppSelector(selectProfile);
+  const canAccessChatModelLab = useCanAccessChatModelLab();
+
+  const displayName =
+    profile?.name ?? profile?.username ?? profile?.email ?? t('user.anonymous');
+
+  return (
+    <CenteredPage>
+      <div className="mb-8 flex items-start gap-4">
+        <UserAvatarEditor />
+        <div className="min-w-0 pt-2">
+          <h1 className="truncate text-[1.25rem] font-bold">{displayName}</h1>
+          <p className="mt-1 truncate text-sm text-muted-foreground">
+            {profile?.email ?? t('user.subtitle')}
+          </p>
+        </div>
+      </div>
+
+      <UserSection title={t('user.sections.profile')}>
+        {profile?.username && (
+          <InfoRow icon={User} title={t('user.username')} value={profile.username} />
+        )}
+        <InfoRow
+          icon={Mail}
+          title={t('user.email')}
+          value={profile?.email ?? t('user.unavailable')}
+        />
+      </UserSection>
+
+      <UserSection title={t('user.sections.organization')}>
+        <OrganizationSwitcher />
+      </UserSection>
+
+      {canAccessChatModelLab && (
+        <UserSection title={t('user.sections.tools')}>
+          <Link
+            to={ROUTES.CHAT_MODEL_LAB}
+            className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent/50"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-icon">
+              <Bot className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-foreground">{t('chatModelLab.title')}</p>
+              <p className="text-xs text-muted-foreground">{t('chatModelLab.linkDesc')}</p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </UserSection>
+      )}
+    </CenteredPage>
+  );
+}

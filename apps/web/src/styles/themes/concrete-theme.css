@@ -1,0 +1,188 @@
+/* Concrete theme — default active design tokens */
+
+@layer base {
+  :root,
+  [data-theme='concrete'] {
+    /* Colors */
+    --color-bg-primary: #ffffff;
+    --color-bg-sidebar: #fafafa;
+    --color-bg-sidebar-icon: #f4f4f5;
+    --color-nav-active: #e4e4e7;
+    --color-nav-hover: #ececee;
+    --color-bg-active: #f4f4f5;
+    --color-bg-hover: rgba(24, 24, 27, 0.05);
+    --color-bg-highlight: #e4e4e7;
+    --color-bg-avatar: #e4e4e7;
+    --color-bg-message-user: #27272a;
+    --color-bg-message-ai: #f4f4f5;
+    --color-bg-input: #fafafa;
+    --color-bg-button: #27272a;
+    --color-bg-tag: #f4f4f5;
+
+    --color-text-primary: #09090b;
+    --color-text-secondary: #71717a;
+    --color-text-muted: #a1a1aa;
+    --color-text-tag: #3f3f46;
+    --color-text-link: #18181b;
+    --color-text-on-dark: #ffffff;
+
+    --color-brand-primary: #27272a;
+    --color-brand-secondary: #52525b;
+    --color-brand-accent1: #71717a;
+    --color-brand-accent2: #a1a1aa;
+    --color-brand-accent3: #d4d4d8;
+    --color-brand-dark: #18181b;
+    --color-icon: #09090b;
+
+    /* Typography */
+    --font-family-base: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+    --font-family-secondary: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+
+    --font-size-xs: 10px;
+    --font-size-sm: 12px;
+    --font-size-base: 14px;
+    --font-size-md: 16px;
+    --font-size-lg: 20px;
+
+    --line-height-xs: 12px;
+    --line-height-sm: 14px;
+    --line-height-md: 19px;
+    --line-height-lg: 22px;
+    --line-height-xl: 24px;
+
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    /* Spacing */
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 12px;
+    --spacing-lg: 16px;
+    --spacing-xl: 20px;
+
+    --padding-xs: 8px;
+    --padding-sm: 8px 16px;
+    --padding-md: 14px 16px;
+    --padding-button: 5px 12px;
+
+    --gap-xs: 8px;
+    --gap-sm: 10px;
+    --gap-md: 20px;
+
+    /* Radius */
+    --radius-sm: 5px;
+    --radius-md: 10px;
+    --radius-lg: 20px;
+    --radius-pill: 400px;
+    --radius-circle: 50%;
+
+    /* Borders */
+    --border-light: 1px solid rgba(0, 0, 0, 0.2);
+    --border-avatar: 2.33333px solid #ffffff;
+
+    /* shadcn semantic mapping (HSL components for Tailwind hsl(var(...))) */
+    --background: 0 0% 100%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 240 6% 10%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 46%;
+    --accent: 240 5% 96%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 145 49% 43%;
+    --warning: 38 65% 62%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 240 6% 10%;
+    --brand: 240 6% 10%;
+    --brand-foreground: 0 0% 98%;
+    --radius: 6px;
+
+    --font-sans: boschsans, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  }
+
+  :root.dark,
+  [data-theme='concrete'].dark {
+    /* Colors */
+    --color-bg-primary: #09090b;
+    --color-bg-sidebar: #111113;
+    --color-bg-sidebar-icon: #27272a;
+    --color-nav-active: #27272a;
+    --color-nav-hover: #1f1f22;
+    --color-bg-active: #27272a;
+    --color-bg-hover: rgba(250, 250, 250, 0.06);
+    --color-bg-highlight: #3f3f46;
+    --color-bg-avatar: #3f3f46;
+    --color-bg-message-user: #e4e4e7;
+    --color-bg-message-ai: #27272a;
+    --color-bg-input: #1c1c1f;
+    --color-bg-button: #f4f4f5;
+    --color-bg-tag: #27272a;
+
+    --color-text-primary: #fafafa;
+    --color-text-secondary: #a1a1aa;
+    --color-text-muted: #71717a;
+    --color-text-tag: #d4d4d8;
+    --color-text-link: #fafafa;
+    --color-text-on-dark: #09090b;
+
+    --color-brand-primary: #e4e4e7;
+    --color-brand-secondary: #a1a1aa;
+    --color-brand-accent1: #71717a;
+    --color-brand-accent2: #52525b;
+    --color-brand-accent3: #3f3f46;
+    --color-brand-dark: #18181b;
+    --color-icon: #fafafa;
+
+    /* Borders */
+    --border-light: 1px solid rgba(255, 255, 255, 0.12);
+    --border-avatar: 2.33333px solid #2a2a2a;
+
+    /* shadcn semantic mapping */
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 12%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 6% 10%;
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62% 52%;
+    --destructive-foreground: 0 0% 98%;
+    --success: 145 49% 35%;
+    --warning: 38 65% 50%;
+    --border: 240 4% 20%;
+    --input: 240 4% 16%;
+    --ring: 240 5% 84%;
+    --brand: 0 0% 98%;
+    --brand-foreground: 240 6% 10%;
+  }
+}
+
+/* Concrete brand strip — teal gradient bar */
+:root .bg-brand-strip,
+[data-theme='concrete'] .bg-brand-strip {
+  background: linear-gradient(
+    90deg,
+    var(--color-brand-dark) 0%,
+    var(--color-brand-primary) 35%,
+    var(--color-brand-secondary) 70%,
+    var(--color-brand-accent2) 100%
+  );
+}

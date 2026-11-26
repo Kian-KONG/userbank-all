@@ -1,0 +1,63 @@
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: normal;
+  font-weight: 400;
+  src: url('./fonts/boschsans_regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: italic;
+  font-weight: 400;
+  src: url('./fonts/boschsans_regularItalic.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: normal;
+  font-weight: 500;
+  src: url('./fonts/boschsans_medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: italic;
+  font-weight: 500;
+  src: url('./fonts/boschsans_mediumItalic.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: normal;
+  font-weight: 700;
+  src: url('./fonts/boschsans_bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: italic;
+  font-weight: 700;
+  src: url('./fonts/boschsans_boldItalic.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: normal;
+  font-weight: 900;
+  src: url('./fonts/boschsans_black.woff2') format('woff2');
+}
+
+@font-face {
+  font-display: swap;
+  font-family: boschsans;
+  font-style: italic;
+  font-weight: 900;
+  src: url('./fonts/boschsans_blackItalic.woff2') format('woff2');
+}
