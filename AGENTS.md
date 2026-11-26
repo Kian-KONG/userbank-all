@@ -1,6 +1,6 @@
 # AGENTS
 
-This monorepo contains the User Bank API, web application, RAG service, and local ingest tool. The components are independently built and deployed from one Git history.
+This monorepo contains the User Bank API, web application, RAG service, local ingest tool, and Hong Kong edge deployment. The components are independently built and deployed from one Git history.
 
 ## Start here
 
@@ -15,6 +15,7 @@ This monorepo contains the User Bank API, web application, RAG service, and loca
 - `apps/web`: React and Vite frontend. Read `apps/web/README.md` and inspect its package scripts.
 - `services/rag`: Python retrieval service. Read `services/rag/README.md` and preserve the embedding and reranking contracts that production data depends on.
 - `tools/ingest`: Python and React local ingest tooling. Read `tools/ingest/README.md`.
+- `apps/edge-hk`: Hong Kong edge host. Read `apps/edge-hk/README.md` and `.env.example` before changing tunnel, WireGuard, search egress, or cutover behavior.
 
 ## Monorepo conventions
 
@@ -26,4 +27,4 @@ This monorepo contains the User Bank API, web application, RAG service, and loca
 
 ## Verification
 
-Verify the affected component and any cross-component path it changes. For the baseline migration, run the API, web, and Python checks described in [README.md](README.md).
+Verify the affected component and any cross-component path it changes. For the baseline migration, run the API, web, Python, edge-shell, and Compose checks described in [README.md](README.md).

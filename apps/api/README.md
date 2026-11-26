@@ -133,7 +133,7 @@ Internet → Cloudflare → cloudflared (HK, userbank-edge-hk)
     www.userbank.tech   → web:80 + /api → app:3000
 ```
 
-See `../userbank-edge-hk/README.md` for WireGuard templates and `./scripts/up.sh`.
+See `../../apps/edge-hk/README.md` for WireGuard templates and `scripts/up.sh`.
 
 Bosch LLM, OSS, and SMTP stay on Hangzhou public egress. Chat **web_search** uses DeepSeek Search (CN-hosted, direct), then Tavily, then Exa (both via HK CONNECT `10.66.0.1:3128`), then DDG HTML:
 

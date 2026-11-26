@@ -5,10 +5,10 @@
 # Stops colocated cloudflared on this host for UserBank + EffortTracking.
 # Does NOT rebuild or restart app/nginx stacks.
 #
-# Usage (from userbank-edge-hk checkout on HZ):
+# Usage (from the monorepo apps/edge-hk directory on HZ):
 #   make cutover-hz
 #   DRY_RUN=1 make cutover-hz
-#   USERBANK_DIR=/path/to/userbank-api EFFORT_DIR=/path/to/EffortTracking make cutover-hz
+#   USERBANK_DIR=/path/to/userbank/apps/api EFFORT_DIR=/path/to/EffortTracking make cutover-hz
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,8 +22,8 @@ fi
 
 DRY_RUN="${DRY_RUN:-0}"
 ORIGIN_WG_IP="${ORIGIN_WG_IP:-10.66.0.2}"
-USERBANK_DIR="${USERBANK_DIR:-${USERBANK_API_DIR:-../userbank-api}}"
-EFFORT_DIR="${EFFORT_DIR:-${EFFORTTRACKING_DIR:-../EffortTracking}}"
+USERBANK_DIR="${USERBANK_DIR:-${USERBANK_API_DIR:-$ROOT/../api}}"
+EFFORT_DIR="${EFFORT_DIR:-${EFFORTTRACKING_DIR:-$ROOT/../../../EffortTracking}}"
 USERBANK_ENV="${USERBANK_ENV:-.env.prod}"
 USERBANK_COMPOSE="${USERBANK_COMPOSE:-docker-compose.prod.yml}"
 EFFORT_ENV="${EFFORT_ENV:-.env}"
@@ -67,7 +67,7 @@ cutover_userbank() {
   local dir="$1"
   if [[ -z "$dir" || ! -d "$dir" ]]; then
     echo "SKIP UserBank: directory not found (${USERBANK_DIR})" >&2
-    echo "  Set USERBANK_DIR=/abs/path/to/userbank-api" >&2
+    echo "  Set USERBANK_DIR=/abs/path/to/userbank/apps/api" >&2
     return 1
   fi
   local envf="${dir}/${USERBANK_ENV}"

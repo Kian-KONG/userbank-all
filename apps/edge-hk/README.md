@@ -43,7 +43,7 @@ Keys and apply are **separate**. `make apply-*` **never** regenerates keys. `mak
 ```bash
 # both hosts
 sudo apt update && sudo apt install -y wireguard
-# clone / pull this repo on BOTH machines
+# clone / pull the monorepo on BOTH machines, then enter apps/edge-hk
 
 # --- generate once per host (prints PublicKey + public IP / Endpoint) ---
 # on HK:
@@ -94,7 +94,7 @@ UL does not peer with HZ. Production tunnels stay on `10.66.0.2`.
 
 ```bash
 make env
-# CF_TUNNEL_TOKEN_USERBANK=…   # from HZ userbank-api .env.prod
+# CF_TUNNEL_TOKEN_USERBANK=…   # from HZ monorepo apps/api/.env.prod
 # CF_TUNNEL_TOKEN_EFFORT=…     # from HZ EffortTracking .env
 # ORIGIN_WG_IP=10.66.0.2
 make up
@@ -127,9 +127,9 @@ Keep two tunnels. Change Service URLs only:
 ### 4) Cutover on HZ (stop colocated cloudflared)
 
 ```bash
-# on HZ, in this repo — does NOT rebuild API
+# on HZ, in apps/edge-hk — does NOT rebuild API
 make cutover-hz
-# or: USERBANK_DIR=/opt/userbank-api EFFORT_DIR=/opt/EffortTracking make cutover-hz
+# or: USERBANK_DIR=/opt/userbank/apps/api EFFORT_DIR=/opt/EffortTracking make cutover-hz
 # dry-run: DRY_RUN=1 make cutover-hz
 ```
 

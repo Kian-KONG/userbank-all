@@ -1,6 +1,6 @@
 # Userbank
 
-`userbank` is the monorepo for the User Bank API, web application, retrieval service, and local ingest tool. Each component keeps its own dependencies, lockfile, tests, and build process.
+`userbank` is the monorepo for the User Bank API, web application, retrieval service, local ingest tool, and Hong Kong edge deployment. Each component keeps its own dependencies, lockfile, tests, and build process.
 
 ## Repository layout
 
@@ -10,8 +10,7 @@
 | `apps/web` | User Bank browser UI | React, TypeScript, Vite |
 | `services/rag` | Embedding, retrieval, reranking, indexing, and vision service backed by Qdrant | Python, FastAPI |
 | `tools/ingest` | Local document ingest console | Python, FastAPI, React |
-
-`userbank-edge-hk` remains a separate repository.
+| `apps/edge-hk` | Hong Kong edge host for Cloudflare Tunnel, WireGuard, search egress, and HZ cutover | Docker Compose, Bash |
 
 ## Development branch
 
@@ -80,6 +79,22 @@ Tests:
 make rag-test
 ```
 
+### Hong Kong edge
+
+```bash
+cd apps/edge-hk
+make env
+# Edit .env, then run on the HK host:
+make up
+```
+
+No secret tokens are included in the repository. WireGuard setup and cutover commands remain in the [edge-hk runbook](apps/edge-hk/README.md). Local checks:
+
+```bash
+find scripts -type f -name '*.sh' -exec bash -n {} \;
+docker compose --env-file .env config --quiet
+```
+
 ### Local ingest
 
 ```bash
@@ -109,6 +124,6 @@ Commit `.env*.example` files. Do not commit `.env`, `.env.prod`, `.env.test`, cr
 
 ## Migration status
 
-The API, web, RAG, and local ingest histories were imported from their original repositories with `git subtree`. The original repositories remain unchanged and can be used as the rollback source until the monorepo deployment has been verified in UAT.
+The API, web, RAG, local ingest, and Hong Kong edge histories were imported from their original repositories with `git subtree`. The original repositories remain unchanged and can be used as the rollback source until the monorepo deployment has been verified in UAT.
 
 Multimodal PDF parsing, model changes, and HC re-embedding remain follow-up work after this baseline migration.

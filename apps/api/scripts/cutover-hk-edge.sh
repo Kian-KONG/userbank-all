@@ -2,11 +2,11 @@
 # Pure edge cutover: stop colocated Cloudflare Tunnel on this ECS.
 # Does NOT rebuild app/web. After this, traffic should enter via HK userbank-edge-hk.
 #
-# Usage (on mainland ECS, in userbank-api checkout):
+# Usage (on mainland ECS, in the monorepo apps/api directory):
 #   bash scripts/cutover-hk-edge.sh
 #   DRY_RUN=1 bash scripts/cutover-hk-edge.sh
 #
-# Then on HK: clone userbank-edge-hk → WireGuard → ./scripts/up.sh
+# Then on HK: enter monorepo apps/edge-hk → WireGuard → ./scripts/up.sh
 # And in Cloudflare Zero Trust, point Public Hostnames at WG origin URLs.
 set -euo pipefail
 
@@ -88,7 +88,7 @@ Manual Cloudflare Zero Trust steps:
   3) Keep efforttracking.online on :8090 (EffortTracking cutover script)
 
 Hong Kong edge:
-  git clone …/userbank-edge-hk && cd userbank-edge-hk
+  cd userbank/apps/edge-hk
   cp .env.example .env
   # CF_TUNNEL_TOKEN_USERBANK=<this app's token>  (Effort uses CF_TUNNEL_TOKEN_EFFORT)
   # ORIGIN_WG_IP=${ORIGIN_WG_IP}
