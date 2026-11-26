@@ -1,0 +1,60 @@
+from src.core.config import Settings
+from src.services.api_reranker import ApiRerankerError, rerank_via_api
+
+
+def _document_text(doc: str | dict) -> str:
+    if isinstance(doc, str):
+        return doc
+    if isinstance(doc, dict):
+        for key in ("text", "content", "document"):
+            value = doc.get(key)
+            if isinstance(value, str):
+                return value
+    raise ValueError("Unsupported document entry for rerank")
+
+
+class RerankerError(RuntimeError):
+    def __init__(self, status_code: int, detail: str):
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(detail)
+
+
+class RerankerService:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
+    async def rerank(
+        self,
+        query: str,
+        documents: list[str | dict],
+        model: str | None = None,
+        top_n: int | None = None,
+    ) -> list[dict]:
+        del model  # Bosch model id comes from settings.reranker_model
+        texts = [_document_text(doc) for doc in documents]
+        if not texts:
+            return []
+
+        try:
+            scores = await rerank_via_api(self._settings, query, texts, top_n)
+        except ApiRerankerError as exc:
+            raise RerankerError(502, str(exc)) from exc
+
+        results = [
+            {"index": i, "relevance_score": score}
+            for i, score in enumerate(scores)
+        ]
+        results.sort(key=lambda item: item["relevance_score"], reverse=True)
+        if top_n is not None and top_n > 0:
+            return results[:top_n]
+        return results
+
+    async def probe(self) -> None:
+        results = await self.rerank(
+            "health check",
+            ["document one", "document two"],
+            top_n=2,
+        )
+        if not results:
+            raise RuntimeError("Rerank probe returned no results")

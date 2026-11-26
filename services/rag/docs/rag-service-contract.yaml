@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info:
+  title: userbank-rag
+  version: "1.0.0"
+servers:
+  - url: http://127.0.0.1:8760
+paths:
+  /health:
+    get:
+      summary: Liveness
+  /health/ready:
+    get:
+      summary: Readiness (qdrant, embedding, reranker)
+  /api/v1/embeddings:
+    post:
+      summary: Embed texts
+      parameters:
+        - in: header
+          name: X-RAG-Secret
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texts]
+              properties:
+                texts: { type: array, items: { type: string } }
+                input_type: { type: string, enum: [document, query] }
+                model: { type: string }
+  /api/v1/index/batch:
+    post:
+      summary: Batch index chunks (optional precomputed vectors)
+  /api/v1/index/chunk:
+    post:
+      summary: Index one chunk
+  /api/v1/index/{group_id}/{document_id}:
+    delete:
+      summary: Delete document points
+  /api/v1/search:
+    post:
+      summary: Hybrid search
+  /api/v1/retrieve:
+    post:
+      summary: Retrieve chunks + citations
+  /api/v1/rerank:
+    post:
+      summary: Cloud rerank proxy
+  /api/v1/vision/describe-pages:
+    post:
+      summary: Describe page images via cloud vision LLM
+  /api/v1/tables/ingest:
+    post:
+      summary: Store spreadsheet rows as DuckDB parquet (survey and/or generic)
+  /api/v1/tables/query:
+    post:
+      summary: Generate and run a read-only DuckDB query against stored tables
+  /api/v1/tables/{group_id}/{document_id}:
+    delete:
+      summary: Delete stored spreadsheet tables for a document
