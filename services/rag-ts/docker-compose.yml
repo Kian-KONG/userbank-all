@@ -1,0 +1,77 @@
+name: userbank-rag-ts
+
+services:
+  qdrant:
+    image: ${QDRANT_IMAGE_REF:-docker.io/qdrant/qdrant:v1.13.2}
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_HTTP_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_IMAGE_REF: ${NODE_IMAGE_REF:-docker.io/library/node:24.11.1-bookworm-slim}
+        GIT_SHA: ${GIT_SHA:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    image: ${RAG_IMAGE_REF:-userbank-rag-ts:local}
+    restart: unless-stopped
+    ports:
+      - "${RAG_PORT:-8760}:8760"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8760
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_TIMEOUT: ${QDRANT_TIMEOUT:-30}
+      QDRANT_COLLECTION_PREFIX: ${QDRANT_COLLECTION_PREFIX:-knowledge_v2}
+      VECTOR_DIMENSION: ${VECTOR_DIMENSION:-1024}
+      BOSCH_AIGC_API_KEY: ${BOSCH_AIGC_API_KEY:-}
+      EMBEDDING_API_URL: ${EMBEDDING_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v2/embeddings}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-qwen3.7-text-embedding}
+      QWEN3_EMBED_INSTRUCTION: ${QWEN3_EMBED_INSTRUCTION:-Given a web search query, retrieve relevant passages that answer the query}
+      EMBED_MAX_BATCH_SIZE: ${EMBED_MAX_BATCH_SIZE:-16}
+      EMBED_N_CTX: ${EMBED_N_CTX:-8192}
+      RERANKER_API_URL: ${RERANKER_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/rerank}
+      RERANKER_API_KEY: ${RERANKER_API_KEY:-${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}}
+      RERANKER_MODEL: ${RERANKER_MODEL:-qwen3.7-rerank}
+      LLM_API_URL: ${LLM_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions}
+      LLM_API_KEY: ${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}
+      LLM_MODEL: ${LLM_MODEL:-gemini-4-argon}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-gemini-4-argon}
+      VISION_MODEL: ${VISION_MODEL:-gemini-4-argon}
+      VISION_REQUEST_TIMEOUT_MS: ${VISION_REQUEST_TIMEOUT_MS:-300000}
+      TABLES_DIR: /app/data/tables
+      TABLE_QUERY_TIMEOUT_MS: ${TABLE_QUERY_TIMEOUT_MS:-15000}
+      TABLE_QUERY_LIMIT: ${TABLE_QUERY_LIMIT:-50}
+      SEARCH_TOP_K: ${SEARCH_TOP_K:-10}
+      SEARCH_RERANK_ENABLED: ${SEARCH_RERANK_ENABLED:-true}
+      SEARCH_RERANK_TOP_K: ${SEARCH_RERANK_TOP_K:-5}
+      SEARCH_SCORE_THRESHOLD: ${SEARCH_SCORE_THRESHOLD:-0.3}
+      SEARCH_RERANK_SCORE_THRESHOLD: ${SEARCH_RERANK_SCORE_THRESHOLD:-0.3}
+    volumes:
+      - rag_tables:/app/data/tables
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8760/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  qdrant_data:
+  rag_tables:
