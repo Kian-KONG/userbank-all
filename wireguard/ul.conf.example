@@ -1,0 +1,20 @@
+# Ulanqab (UL) test host — WG address 10.66.0.3.
+# Peers only with Hong Kong edge (10.66.0.1). Does not peer with HZ.
+#
+#   make ul
+#   make apply-ul PEER_PUBLIC_KEY=<hk.pub> ENDPOINT=<hk-public-ip>
+#
+# On HK (do NOT re-run apply-hk — that would wipe the HZ peer):
+#   make add-peer NAME=ul PEER_PUBLIC_KEY=<ul.pub> ALLOWED_IPS=10.66.0.3/32
+
+[Interface]
+Address = 10.66.0.3/24
+ListenPort = 51820
+PrivateKey = <UL_PRIVATE_KEY>
+
+[Peer]
+# Hong Kong edge (cloudflared)
+PublicKey = <HK_PUBLIC_KEY>
+Endpoint = <HK_PUBLIC_IP>:51820
+AllowedIPs = 10.66.0.1/32
+PersistentKeepalive = 25

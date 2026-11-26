@@ -1,0 +1,45 @@
+# ESA (China) terminates TLS, then HTTP to this host :80 → WireGuard → UL nginx.
+# server_name must match Host. Do not proxy www/auth/admin here (those stay on CF tunnel).
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ""      "";
+}
+
+map $http_x_forwarded_proto $esa_proto {
+  default $http_x_forwarded_proto;
+  ""      https;
+}
+
+upstream ul_test {
+  server 10.66.0.3:80;
+  keepalive 32;
+}
+
+server {
+  listen 80 default_server;
+  server_name _;
+  return 404;
+}
+
+server {
+  listen 80;
+  server_name test.userbank.tech auth-test.userbank.tech admin-test.userbank.tech;
+
+  client_max_body_size 100m;
+
+  location / {
+    proxy_pass http://ul_test;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $esa_proto;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_connect_timeout 10s;
+    proxy_send_timeout 120s;
+    proxy_read_timeout 120s;
+  }
+}
