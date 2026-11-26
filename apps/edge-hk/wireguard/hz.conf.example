@@ -1,0 +1,17 @@
+# Hangzhou (HZ) ECS — UserBank + EffortTracking on THIS same host.
+# WG address 10.66.0.2 — peers only with Hong Kong edge (10.66.0.1).
+#
+#   make hz
+#   make apply-hz PEER_PUBLIC_KEY=<hk.pub> ENDPOINT=<hk-public-ip>
+
+[Interface]
+Address = 10.66.0.2/24
+ListenPort = 51820
+PrivateKey = <HZ_PRIVATE_KEY>
+
+[Peer]
+# Hong Kong edge (cloudflared)
+PublicKey = <HK_PUBLIC_KEY>
+Endpoint = <HK_PUBLIC_IP>:51820
+AllowedIPs = 10.66.0.1/32
+PersistentKeepalive = 25

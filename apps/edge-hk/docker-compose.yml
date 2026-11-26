@@ -1,0 +1,108 @@
+# Hong Kong edge — two Cloudflare Tunnel connectors (UB + ET use different tokens).
+# WireGuard on the host (wg-quick). Host networking so both can reach ORIGIN_WG_IP.
+# Separate --metrics ports avoid bind conflicts on shared host network.
+#
+# ddg-html: DuckDuckGo HTML JSON on 10.66.0.1:8889 (last-resort chat search). WG bind only.
+# tinyproxy: CONNECT for api.tavily.com + api.exa.ai on 10.66.0.1:3128.
+# searxng: leftover Bing JSON on 10.66.0.1:8888 — chat no longer uses it.
+# Bind is the WG address (not 0.0.0.0). Start after `make wg-up`.
+#
+# Do not `compose down` (bounces Cloudflare tunnels). Add/replace one service with:
+#   docker-compose up -d --no-deps --build tinyproxy
+#
+# No Compose profiles (older docker-compose lacks --profile).
+
+version: "3.8"
+
+services:
+  # Chat Tavily/Exa egress for HZ/UL APIs. Host net so Listen 10.66.0.1:3128 works.
+  tinyproxy:
+    build: ./tinyproxy
+    image: ${TINYPROXY_IMAGE_REF:-userbank/search-proxy:local}
+    restart: unless-stopped
+    network_mode: host
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  # Last-resort chat web_search. Bind WireGuard only — do not publish 0.0.0.0.
+  ddg-html:
+    build: ./ddg-html
+    image: ${DDG_HTML_IMAGE_REF:-userbank/ddg-html:local}
+    restart: unless-stopped
+    ports:
+      - "10.66.0.1:8889:8889"
+    environment:
+      DDG_LISTEN_HOST: "0.0.0.0"
+      DDG_LISTEN_PORT: "8889"
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  # Unused by chat (Bing). Keep running so a compose recreate is not required.
+  searxng:
+    image: ${SEARXNG_IMAGE_REF:-docker.io/searxng/searxng:latest}
+    restart: unless-stopped
+    ports:
+      - "10.66.0.1:8888:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    tmpfs:
+      - /dev/shm:mode=1777
+    environment:
+      SEARXNG_BASE_URL: ${SEARXNG_BASE_URL:-http://10.66.0.1:8888/}
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-change-me-on-hk}
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - DAC_OVERRIDE
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "1"
+
+  tunnel-userbank:
+    image: ${CLOUDFLARED_IMAGE_REF:-cloudflare/cloudflared:2026.7.3}
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN_USERBANK:?set CF_TUNNEL_TOKEN_USERBANK in .env}
+      # QUIC/UDP to some CF PoPs (e.g. AMS) is flaky from CN; HTTP/2 over TCP is more stable.
+      TUNNEL_TRANSPORT_PROTOCOL: http2
+    command:
+      - tunnel
+      - --protocol
+      - http2
+      - --metrics
+      - ${USERBANK_TUNNEL_METRICS:-127.0.0.1:20241}
+      - run
+
+  # ESA origin for test/auth-test/admin-test. Host net so nginx can reach 10.66.0.3.
+  nginx-esa:
+    image: ${NGINX_IMAGE_REF:-nginx:1.27.5-alpine}
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx/esa-origin.conf:/etc/nginx/conf.d/default.conf:ro
+
+  tunnel-effort:
+    image: ${CLOUDFLARED_IMAGE_REF:-cloudflare/cloudflared:2026.7.3}
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN_EFFORT:-}
+    command:
+      - tunnel
+      - --metrics
+      - ${EFFORT_TUNNEL_METRICS:-127.0.0.1:20242}
+      - run

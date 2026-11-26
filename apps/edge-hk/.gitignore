@@ -1,0 +1,9 @@
+.env
+*.conf
+!*.conf.example
+!nginx/*.conf.example
+wireguard/generated/
+searxng/*
+!searxng/settings.yml
+!tinyproxy/*.conf
+.DS_Store

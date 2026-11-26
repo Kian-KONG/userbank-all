@@ -1,0 +1,21 @@
+# Hong Kong WireGuard peer (edge host).
+# Hangzhou (HZ) ECS runs both UserBank and EffortTracking.
+#
+#   HK   10.66.0.1
+#   HZ   10.66.0.2  (:80 UserBank, :8090 Effort)
+#   UL   10.66.0.3  (Ulanqab test — add with: make add-peer NAME=ul …)
+#
+#   make hk
+#   make apply-hk PEER_PUBLIC_KEY=<hz.pub> ENDPOINT=<hz-public-ip>
+
+[Interface]
+Address = 10.66.0.1/24
+ListenPort = 51820
+PrivateKey = <HK_PRIVATE_KEY>
+
+[Peer]
+# Hangzhou ECS (UserBank + EffortTracking on the same host)
+PublicKey = <HZ_PUBLIC_KEY>
+Endpoint = <HZ_PUBLIC_IP>:51820
+AllowedIPs = 10.66.0.2/32
+PersistentKeepalive = 25

@@ -1,0 +1,23 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - bing
+
+server:
+  secret_key: "change-me-on-hk"
+  limiter: false
+  image_proxy: false
+  port: 8080
+  bind_address: "0.0.0.0"
+  public_instance: false
+
+search:
+  safe_search: 0
+  default_lang: "auto"
+  formats:
+    - html
+    - json
+
+engines:
+  - name: bing
+    disabled: false
