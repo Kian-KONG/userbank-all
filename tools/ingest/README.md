@@ -10,9 +10,10 @@ Embed quant is fixed to the same **Q8_0** GGUF as production (`Qwen3-Embedding-0
 
 ```bash
 cp .env.example .env
-# Start rag first (sibling repo):
-#   cd ../userbank-rag && make rag-up && make rag-run
+# Start rag first from the monorepo:
+#   cd ../../services/rag && make rag-up && make rag-run
 
+cd ../../tools/ingest
 make install
 make serve
 # web (optional)
@@ -30,5 +31,5 @@ cd web && npm install && npm run dev   # http://127.0.0.1:5174
 ## Notes
 
 - Frontend in `web/` talks to the FastAPI control plane on `:8780`.
-- Requires running `userbank-rag` for embeddings and PPT vision (`qwen3.8-max`).
+- Requires the running `services/rag` service for embeddings and PPT vision (`qwen3.8-max`).
 - PDF reports / Word go through MinerU (Word is converted to PDF first). Slide-shaped PDFs and PPT/PPTM go through LibreOffice (if needed) → local pypdfium2 PNGs → rag vision. Excel is always table IR, never PDF/MinerU — see [docs/excel-ingest.md](docs/excel-ingest.md).

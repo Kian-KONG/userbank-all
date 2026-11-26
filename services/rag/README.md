@@ -2,20 +2,20 @@
 
 Runtime RAG sidecar for UserBank (embed, hybrid retrieve, index, vision, rerank).
 
-## Role vs siblings
+## Repository roles
 
 | Repo | Role |
 |------|------|
-| **userbank-rag** (this) | Always-on ML/retrieval service → Qdrant |
-| **userbank-api** | Business API; HTTP client to this service |
-| **userbank-local** | Laptop-only MinerU/DeepRead ingest; calls this service for `/embeddings` when building upload bundles |
-| **userbank-web** | Product UI |
+| **services/rag** (this) | Always-on ML/retrieval service → Qdrant |
+| **apps/api** | Business API; HTTP client to this service |
+| **tools/ingest** | Laptop-only MinerU/DeepRead ingest; calls this service for `/embeddings` when building upload bundles |
+| **apps/web** | Product UI |
 
-Do **not** delete this repo because “few feature changes remain.” Production chat and knowledge search depend on it.
+Do **not** remove this service because “few feature changes remain.” Production chat and knowledge search depend on it.
 
 ## Embedding (locked: Q8_0)
 
-**Same file everywhere** — production RAG and laptop ingest (`userbank-local` → this service):
+**Same file everywhere** — production RAG and laptop ingest (`tools/ingest` → `services/rag`):
 
 **Backend:** `llama-cpp-python` + official GGUF  
 `Qwen3-Embedding-0.6B-Q8_0.gguf` (~639 MB). Dimension 1024.
@@ -52,4 +52,4 @@ Download: `./scripts/download-embed-model.sh modelscope`
 - `POST /api/v1/tables/ingest` · `POST /api/v1/tables/query` · `DELETE /api/v1/tables/{group_id}/{document_id}`
 - `GET /health/ready`
 
-Contract (api repo): `docs/rag-service-contract.yaml`.
+Contract: `services/rag/docs/rag-service-contract.yaml`.

@@ -286,8 +286,8 @@ if [[ "$BUILD_FROM_SOURCE" == "1" ]]; then
     fi
   fi
 
-  if [[ ! -d "${WEB_SOURCE_DIR:-../userbank-web}" ]]; then
-    echo "web source directory not found: ${WEB_SOURCE_DIR:-../userbank-web}" >&2
+  if [[ ! -d "${WEB_SOURCE_DIR:-../../apps/web}" ]]; then
+    echo "web source directory not found: ${WEB_SOURCE_DIR:-../../apps/web}" >&2
     echo "Set WEB_SOURCE_DIR or use BUILD_FROM_SOURCE=0 with prebuilt WEB_IMAGE_REF." >&2
     exit 1
   fi

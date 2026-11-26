@@ -104,7 +104,7 @@ export ENV_FILE
 [[ -n "$_SHELL_REBUILD_IMAGES" ]] && REBUILD_IMAGES="$_SHELL_REBUILD_IMAGES"
 : "${DEPLOY_PROFILE:=full}"
 : "${NGINX_HTTP_PORT:=80}"
-: "${WEB_SOURCE_DIR:=${PROJECT_DIR}/../userbank-web}"
+: "${WEB_SOURCE_DIR:=${PROJECT_DIR}/../../apps/web}"
 
 if docker ps --format '{{.Names}}' | grep -qE '^userbank-prod-'; then
   echo "Refusing to deploy: userbank-prod containers are running on this host." >&2

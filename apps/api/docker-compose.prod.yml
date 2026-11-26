@@ -156,7 +156,7 @@ services:
   userbank-rag:
     profiles: ["rag"]
     build:
-      context: ../userbank-rag
+      context: ../../services/rag
       dockerfile: Dockerfile
       args:
         PYTHON_IMAGE_REF: ${PYTHON_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/python:3.11-slim}

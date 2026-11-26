@@ -14,7 +14,7 @@ services:
 
   web:
     build:
-      context: ${WEB_SOURCE_DIR:-../userbank-web}
+      context: ${WEB_SOURCE_DIR:-../../apps/web}
       dockerfile: Dockerfile
       args:
         VITE_API_BASE_URL: /api

@@ -1,0 +1,35 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.prod.example
+!.env.test.example
+*.pem
+*.key
+
+# Node.js
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Generated data and models
+models/
+output/
+data/
+minio_data/
+*.gguf
+*.safetensors
+
+# Local logs and OS metadata
+*.log
+.DS_Store

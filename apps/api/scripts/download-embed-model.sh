@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Download Qwen3-Embedding GGUF for userbank-rag (Python llama-cpp).
-# Prefers sibling userbank-rag script when present.
+# Download Qwen3-Embedding GGUF for services/rag (Python llama-cpp).
+# Prefers the service script in this monorepo.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RAG_SCRIPT="${ROOT}/../userbank-rag/scripts/download-embed-model.sh"
+RAG_SCRIPT="${ROOT}/../../services/rag/scripts/download-embed-model.sh"
 
 if [[ -x "$RAG_SCRIPT" ]] || [[ -f "$RAG_SCRIPT" ]]; then
   exec bash "$RAG_SCRIPT" "$@"
 fi
 
-# Fallback when userbank-rag is not checked out next to this repo.
+# Fallback when the monorepo RAG service is unavailable.
 MODEL_ID="Qwen/Qwen3-Embedding-0.6B-GGUF"
 FILENAME="${EMBED_GGUF_FILE:-Qwen3-Embedding-0.6B-Q8_0.gguf}"
 LOCAL_DIR="${EMBED_MODEL_DIR:-$HOME/models}"

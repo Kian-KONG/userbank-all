@@ -21,4 +21,4 @@ Routing is by suffix first (Excel is always table IR; PPT* is always vision). `.
 
 Progress: React polls `GET /jobs/:id` (`phase`: parse|vision|embed|upload, `progress` 0–100).
 
-Env: copy `.env.example`. PPT needs LibreOffice (`soffice`) + local `pypdfium2` (via `make install`) + running `userbank-rag` vision. PDF/DOCX need sibling `../MinerU`. Embed always uses rag. Control plane is Python FastAPI (`make serve`); UI remains React in `web/`.
+Env: copy `.env.example`. PPT needs LibreOffice (`soffice`) + local `pypdfium2` (via `make install`) + running `services/rag` vision. PDF/DOCX need the separately installed MinerU checkout. Embed always uses rag. Control plane is Python FastAPI (`make serve`); UI remains React in `web/`.

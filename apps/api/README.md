@@ -1,13 +1,13 @@
 # RAG Backend
 
-Fastify + PostgreSQL API for User Bank: auth, persona, and LLM chat streaming. Optional remote RAG via `RAG_SERVICE_URL` (userbank-rag). Data lives in local Postgres — no Redis/BullMQ required.
+Fastify + PostgreSQL API for User Bank: auth, persona, and LLM chat streaming. Optional remote RAG via `RAG_SERVICE_URL` (`services/rag`). Data lives in local Postgres — no Redis/BullMQ required.
 
 ## Tech Stack
 
 - **Runtime:** Node.js 24, TypeScript, ESM
 - **Web:** Fastify + plugins (multipart, cors, rate-limit)
 - **Database:** PostgreSQL via Drizzle ORM
-- **AI:** Bosch AIGC for embedding + LLM; optional userbank-rag for retrieve
+- **AI:** Bosch AIGC for embedding + LLM; optional `services/rag` for retrieve
 
 ## Prerequisites
 
@@ -46,7 +46,7 @@ If you are upgrading from an older deployment with legacy rows missing `group_id
 
 For mirror/source configuration in different regions (cn/aliyun/global), see [docs/SOURCE-MIRRORS.md](docs/SOURCE-MIRRORS.md).
 
-Optional RAG sidecar (Qdrant + userbank-rag): see [docs/rag-local-setup.md](docs/rag-local-setup.md).
+Optional RAG sidecar (Qdrant + `services/rag`): see [docs/rag-local-setup.md](docs/rag-local-setup.md).
 
 ## Development
 
@@ -82,7 +82,7 @@ Notes:
 - Default deploy is a **rolling update** (`ROLLING_UPDATE=1`): recreates `app2` → `app` → nginx → `web` while postgres/logto stay up. No new secrets required in `.env.prod`.
 - Escape hatch (full downtime recreate): `ROLLING_UPDATE=0 DEPLOY_CLEAN=1 bash scripts/deploy-single-host.sh`
 - Profile `full` starts `postgres`, `postgres-logto`, `logto`, `app`, `app2`, `web`, and `nginx` from `docker-compose.prod.yml` (plain Postgres, no Redis).
-- **Production edge (recommended):** run Cloudflare Tunnel on the Hong Kong host via sibling repo `userbank-edge-hk` (WireGuard → this host's `nginx:80`). Set `ENABLE_TUNNEL=0` in `.env.prod`.
+- **Production edge (recommended):** run Cloudflare Tunnel on the Hong Kong host via the separate `userbank-edge-hk` repository (WireGuard → this host's `nginx:80`). Set `ENABLE_TUNNEL=0` in `.env.prod`.
 - Pure cutover (no app rebuild): `bash scripts/cutover-hk-edge.sh` or `npm run cutover:hk-edge` — stops colocated tunnel and prints CF / HK checklist.
 - Legacy same-host tunnel: when `ENABLE_TUNNEL=auto` and `CF_TUNNEL_TOKEN` is set, profile `tunnel` starts on this host (`Cloudflare Tunnel → nginx:80`). Prefer HK edge instead if mainland→CF is unstable.
 - It stops the previous stack (`DEPLOY_CLEAN=1`), rebuilds app/web from source, and recreates containers (`FORCE_RECREATE=1`).
@@ -239,7 +239,7 @@ src/
 ├── modules/
 │   ├── knowledge/           # Document list/read/soft-delete
 │   ├── chat/                # Persona context + LLM streaming
-│   ├── rag/                 # Optional userbank-rag client
+│   ├── rag/                 # Optional services/rag client
 │   └── health/              # Health check
 ├── app.ts                   # Fastify app setup
 └── server.ts                # Entry point
@@ -267,4 +267,4 @@ POST /knowledge/import-vectors?groupId=<org>
 Header: x-survey-import-secret: <SURVEY_IMPORT_SECRET>
 ```
 
-Python `userbank-rag` (llama-cpp + GGUF) lives in the sibling repo; build context is `../userbank-rag`.
+Python `userbank-rag` (llama-cpp + GGUF) lives at `services/rag` in this monorepo; build context is `../../services/rag`.

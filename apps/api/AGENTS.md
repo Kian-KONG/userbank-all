@@ -8,7 +8,7 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - Read [API.md](API.md) for endpoint contracts and SSE response behavior.
 - Read [.env.example](.env.example) (local), [.env.prod.example](.env.prod.example) (production), and [.env.test.example](.env.test.example) (UAT) before changing configuration.
 - Check [package.json](package.json) for the authoritative runtime version and scripts.
-- Use [docker-compose.infra.yml](docker-compose.infra.yml) for local infra (Postgres + Logto). [docker-compose.yml](docker-compose.yml) also builds a sibling web app.
+- Use [docker-compose.infra.yml](docker-compose.infra.yml) for local infra (Postgres + Logto). [docker-compose.yml](docker-compose.yml) also builds `apps/web` from this monorepo.
 
 ## Commands
 
@@ -25,7 +25,7 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - [src/config/env.ts](src/config/env.ts): single source of truth for environment parsing and validation.
 - [src/plugins/db.ts](src/plugins/db.ts), [src/plugins/httpClient.ts](src/plugins/httpClient.ts): shared infrastructure primitives.
 - [src/modules/chat](src/modules/chat), [src/modules/persona](src/modules/persona), [src/modules/knowledge](src/modules/knowledge), [src/modules/product](src/modules/product): HTTP-facing feature modules.
-- [src/modules/rag/rag.client.ts](src/modules/rag/rag.client.ts): optional userbank-rag retrieve client (`RAG_SERVICE_URL`).
+- [src/modules/rag/rag.client.ts](src/modules/rag/rag.client.ts): optional `services/rag` retrieve client (`RAG_SERVICE_URL`).
 - [src/modules/skills](src/modules/skills): startup-loaded skill registry extensions.
 
 ## Repo Conventions
@@ -34,7 +34,7 @@ This repository is a Node 24 / TypeScript / ESM API for User Bank (auth, persona
 - Keep route files thin. Put non-trivial behavior in services, helpers, or clients.
 - Add new environment variables in [src/config/env.ts](src/config/env.ts) and document them in the matching `.env*.example` files.
 - Reuse the existing DB and HTTP client plugins instead of introducing parallel clients.
-- Knowledge HTTP upload is disabled by default (`KNOWLEDGE_UPLOAD_ENABLED=false`); indexing belongs in userbank-rag.
+- Knowledge HTTP upload is disabled by default (`KNOWLEDGE_UPLOAD_ENABLED=false`); indexing belongs in `services/rag`.
 - If you add a new skill module under [src/modules/skills](src/modules/skills), register it via the side-effect imports in [src/server.ts](src/server.ts).
 
 ## Environment Pitfalls

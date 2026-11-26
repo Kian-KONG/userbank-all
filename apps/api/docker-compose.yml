@@ -94,7 +94,7 @@ services:
 
   rag:
     build:
-      context: ../userbank-rag
+      context: ../../services/rag
     profiles: ["rag"]
     ports:
       - "8760:8760"
@@ -123,7 +123,7 @@ services:
 
   web:
     build:
-      context: ../userbank-web
+      context: ../../apps/web
       args:
         - VITE_API_BASE_URL=/api
         - BASE_REGISTRY=${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}

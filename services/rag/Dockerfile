@@ -6,7 +6,7 @@
 #     --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
 #     .
 #
-# Or via userbank-api compose (context: ../userbank-rag).
+# Or via apps/api Compose (context: ../../services/rag).
 
 ARG PYTHON_IMAGE_REF=docker.io/library/python:3.11-slim
 FROM ${PYTHON_IMAGE_REF}
