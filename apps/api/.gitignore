@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+minio_data/
+.env
+.env.local
+.env.prod
+.env.test
+models/
+docker-compose.edge.yml
+k8s/base/secrets.yaml
+*.log
+.DS_Store

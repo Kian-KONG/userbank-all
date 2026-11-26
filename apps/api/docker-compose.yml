@@ -1,0 +1,142 @@
+name: userbank-dev
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: rag_backend
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-logto:
+    image: ${POSTGRES_LOGTO_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  logto:
+    image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+      - "3001:3001"
+    environment:
+      ENDPOINT: http://localhost:8080/logto
+      ADMIN_ENDPOINT: http://localhost:8080/admin
+      DB_URL: postgresql://postgres:postgres@postgres-logto:5432/logto
+      CORS_ALLOW_ORIGINS: http://localhost:5173,http://localhost:8080
+    depends_on:
+      postgres-logto:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      args:
+        - NODE_IMAGE_REF=${NODE_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/node:24.11.1-bookworm-slim}
+        - APT_MIRROR=${APT_MIRROR:-mirrors.aliyun.com}
+        - HTTP_PROXY=${HTTP_PROXY:-}
+        - HTTPS_PROXY=${HTTPS_PROXY:-}
+        - NO_PROXY=${NO_PROXY:-}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/rag_backend
+      CORS_ORIGIN: "*"
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-userbank-local-dev-secret-change-me!!}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:8080}
+      AUTH_BOOTSTRAP_EMAIL: ${AUTH_BOOTSTRAP_EMAIL:-dev@localhost}
+      AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-dev-password-change-me}
+      AUTH_BOOTSTRAP_ORG_ID: ${AUTH_BOOTSTRAP_ORG_ID:-local-dev-eb}
+      AUTH_BOOTSTRAP_USER_ID: ${AUTH_BOOTSTRAP_USER_ID:-dev-local-user}
+      KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
+      RAG_SERVICE_URL: ${RAG_SERVICE_URL:-http://rag:8760}
+      SURVEY_IMPORT_SECRET: ${SURVEY_IMPORT_SECRET:-}
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - api
+
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    profiles: ["rag"]
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  rag:
+    build:
+      context: ../userbank-rag
+    profiles: ["rag"]
+    ports:
+      - "8760:8760"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8760
+      QDRANT_URL: http://qdrant:6333
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B-Q8_0.gguf}
+      EMBED_N_THREADS: ${EMBED_N_THREADS:-10}
+      RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
+      SEARCH_SCORE_THRESHOLD: ${SEARCH_SCORE_THRESHOLD:-0.3}
+      SEARCH_RERANK_SCORE_THRESHOLD: ${SEARCH_RERANK_SCORE_THRESHOLD:-0.3}
+      RERANKER_API_URL: ${RERANKER_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/rerank}
+      RERANKER_API_KEY: ${RERANKER_API_KEY:-}
+      RERANKER_MODEL: ${RERANKER_MODEL:-qwen3-rerank}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen4-max}
+    volumes:
+      - ${EMBED_MODEL_HOST_PATH:-../models}:/models:ro
+    depends_on:
+      - qdrant
+
+  web:
+    build:
+      context: ../userbank-web
+      args:
+        - VITE_API_BASE_URL=/api
+        - BASE_REGISTRY=${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}
+        - HTTP_PROXY=${HTTP_PROXY:-}
+        - HTTPS_PROXY=${HTTPS_PROXY:-}
+        - NO_PROXY=${NO_PROXY:-}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - app
+      - logto
+
+volumes:
+  postgres_data:
+  postgres_logto_data:

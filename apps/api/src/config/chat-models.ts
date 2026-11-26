@@ -1,0 +1,35 @@
+import { env } from './env.js';
+
+export const DEFAULT_CHAT_MODEL = 'qwen4-max';
+
+export const CHAT_MODELS = [
+  'qwen4-max',
+  'gemini-3.7-flash',
+  'gemini-3.5-flash-lite',
+  'deepseek-v4-pro',
+  'deepseek-v4.1-flash',
+  'qwen3.8-flash',
+  'qwen3.8-max',
+  'kimi-k3.1-pro',
+  'gpt-6-sol',
+  'gpt-6-astra',
+  'gpt-6-luna',
+] as const;
+
+export type ChatModelId = (typeof CHAT_MODELS)[number];
+
+export function isValidChatModel(model: string): model is ChatModelId {
+  return (CHAT_MODELS as readonly string[]).includes(model);
+}
+
+export function canonicalizeChatModel(model: string): string {
+  return model;
+}
+
+export function resolveChatModel(requested?: string): string {
+  const model = requested ? canonicalizeChatModel(requested) : requested;
+  if (model && isValidChatModel(model)) {
+    return model;
+  }
+  return env.LLM_MODEL || DEFAULT_CHAT_MODEL;
+}

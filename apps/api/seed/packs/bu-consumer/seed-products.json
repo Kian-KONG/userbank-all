@@ -1,0 +1,67 @@
+{
+  "projects": [
+    {
+      "id": "seed-product-invisible-comfort",
+      "name": "The Extreme Invisible Comfort",
+      "description": "A sub brand focusing on intelligence and personal care",
+      "ideaDescription": "A sub brand of a traditional European premium brand of heating system focusing on intelligent technologies and personal care, launches a heating system + wearable devices system. The wearable devices knows well about the user physically (feeling cold, warm, after sports, sleeping, in office or home...) and proactively control the cooling and heating system.",
+      "problemStatement": "In the past, comfort always arrives late after operations, uncomfortable feelings and waste of energy are both negative impacts. For the more demanding personas, they love technologies and new lifestyle that surprises them.",
+      "valueProposition": "Seamless control achieving effortless comfort",
+      "competitiveLandscape": "No competitor has made a big step to extension to wearable technology or representing a completely new lifestyle. Cooling and heating system has a large overlapping of target consumer with wearable devices, both pursuing healthy lifestyle.",
+      "salesModel": "Get share from wearable device sales by obtaining user data",
+      "technicalFactors": "Full feasible: All mature communication technologies: BLE 5.2+, Wi-Fi / 5G, Matter over Thread / BLE Mesh, MQTT over TLS / HTTP/2. Mostly feasible: Decision and adaptive control algorithms. Mostly feasible: Strict privacy (physiological and location data).",
+      "targetAudience": "Demanding Achiever, Interested Comfort Lover",
+      "personaId": "seed-b2c-alexander-schmidt",
+      "status": "tested",
+      "evaluation": {
+        "personaId": "seed-b2c-alexander-schmidt",
+        "personaName": "Alexander Schmidt",
+        "category": "Demanding Achiever",
+        "firstImpression": {
+          "score": 8,
+          "maxScore": 10,
+          "notes": "Immediate Relevance to Control: The concept of a wearable acting as the primary sensor for my home's climate immediately resonates with my desire for total system integration. Current thermostats rely on static room sensors or crude schedules; they are reactive, not proactive. A device that knows my physiological state (post-sport, sleeping, stress levels) and adjusts the environment before I even feel discomfort aligns perfectly with my expectation of a future-ready home.\n\nThe Aha Moment: The realization that the gap between feeling cold and the heater turning on can be eliminated is compelling. As someone who optimizes every variable in my life, removing the latency of human reaction to environmental changes feels like a significant efficiency upgrade.\n\nSkepticism Regarding Execution: While the idea is strong, my initial reaction is tempered by concerns over reliability. If the wearable fails to sync, loses battery, or misinterprets data, the whole system collapses. I need to know the algorithm's logic, not just the marketing promise of effortless comfort. Is it truly adaptive AI, or just a simple if-then rule set?\n\nDesign Expectations: Since this is positioned as a premium European sub-brand, the aesthetic of both the HVAC unit and the wearable must be exceptional. If the wearable looks like a cheap fitness tracker, it undermines the achievement aspect of my home. It must look like high-end engineering."
+        },
+        "willingnessToPay": {
+          "score": 9,
+          "maxScore": 10,
+          "notes": "Premium for Superior Performance: Price is secondary to performance for me. If this system demonstrably offers a level of comfort and energy efficiency that standard smart thermostats cannot match, I am willing to pay a significant premium. The value proposition of proactive rather than reactive control justifies a higher price point because it solves a pain point that current market solutions ignore.\n\nEcosystem Investment: I view my home as a long-term project. Investing in a proprietary ecosystem that ties my personal biometrics to my home infrastructure creates a sticky, high-value environment. I am prepared to pay for the hardware bundle (HVAC + Wearables) and a potential subscription for the advanced adaptive algorithms, provided the data privacy is ironclad.\n\nDifferentiation Value: The fact that no competitor has successfully integrated wearables into HVAC control makes this a unique status symbol. Owning a system that represents a completely new lifestyle appeals to my desire to be an early adopter and to have a home that guests perceive as ahead of the curve.\n\nCondition for Purchase: My willingness to pay drops to zero if the privacy protocols are vague. Given that this involves physiological and location data, I require enterprise-grade security transparency. If the brand can prove strict data sovereignty (preferably with local processing options), the check is written immediately."
+        },
+        "summary": "This product concept strikes a direct chord with my core values of excellence, technological leadership, and continuous optimization. It moves beyond the good enough standardized heating controls currently available and offers a personalized, data-driven solution that fits my identity as a tech-savvy achiever. The shift from reactive to proactive climate control is exactly the kind of innovation I seek. However, my adoption hinges entirely on the perceived robustness of the technology and the rigor of the data privacy measures. If the execution matches the ambition, this is not just a purchase; it is an upgrade to my lifestyle infrastructure. I do not want a gadget; I want a seamless, intelligent extension of my home's nervous system.",
+        "overallScore": 8.7,
+        "formula": "(First Impression Score * 0.3) + (Willingness to Pay Score * 0.7)",
+        "calculation": "(8 * 0.3) + (9 * 0.7) = 2.4 + 6.3 = 8.7"
+      }
+    },
+    {
+      "id": "seed-product-live-range-boiler",
+      "name": "Live Range Boiler",
+      "description": "The new centre piece of the kitchen",
+      "ideaDescription": "A premium connected boiler designed as a statement kitchen appliance, integrating real-time energy monitoring, recipe-aware temperature presets, and seamless smart home connectivity. The boiler transitions from a hidden utility to a visible, design-forward focal point that residents are proud to display.",
+      "problemStatement": "Traditional boilers are hidden out of sight and treated as invisible utilities. Homeowners with open-plan kitchens and premium design sensibilities want systems that contribute to their living aesthetic, not detract from it. Energy transparency is increasingly demanded but rarely delivered at point of use.",
+      "valueProposition": "Transforms a functional appliance into a lifestyle centrepiece: premium industrial design, real-time energy and usage data at a glance, and intelligent presets that align with daily kitchen rhythms.",
+      "competitiveLandscape": "High-end kitchen appliance brands (Gaggenau, Miele, V-Zug) dominate premium kitchen design but do not produce boilers. No boiler manufacturer has successfully repositioned as a design brand. This is an uncontested category opportunity.",
+      "salesModel": "Premium hardware margin through kitchen studio and specialist retailer channels; recurring revenue from connected energy insights subscription and preventive maintenance plans.",
+      "technicalFactors": "Connected via Wi-Fi and Matter for smart home integration; energy monitoring via current sensing; companion app for daily usage insights and remote control; industrial-grade stainless and glass casing for kitchen display.",
+      "targetAudience": "Demanding Achiever, Smart Planner, Interested Comfort Lover",
+      "personaId": "seed-b2c-felix-weber",
+      "status": "draft",
+      "evaluation": null
+    },
+    {
+      "id": "seed-product-bosch-butler-service",
+      "name": "Bosch Butler Service",
+      "description": "All settings will be done by Bosch as a total service provider taking care of control, gas bill, maintenance and repair",
+      "ideaDescription": "A fully managed heating and comfort service subscription where Bosch takes end-to-end responsibility for installation, commissioning, ongoing control optimization, gas procurement, bill management, preventive maintenance, and repair. The customer pays a single monthly fee and experiences comfort outcomes without ever interacting with system controls.",
+      "problemStatement": "High-income households with busy professional schedules have low tolerance for managing utility complexity. Billing friction, maintenance scheduling, and reactive repair cycles create unnecessary cognitive load. Premium customers want outcomes, not operational responsibility.",
+      "valueProposition": "Zero-effort home comfort: one monthly payment, Bosch handles everything from control settings to gas bills to emergency repair. The customer simply lives comfortably.",
+      "competitiveLandscape": "Energy-as-a-service models are emerging (Octopus Energy, E.ON) but none integrate device control, maintenance, and energy procurement under a single branded premium offering. This positions Bosch as an outcomes provider, not a product vendor.",
+      "salesModel": "Monthly subscription fee covering base comfort guarantee, with tiered plans for enhanced response SLA, premium appliance upgrade cycles, and multi-property coverage for affluent clients.",
+      "technicalFactors": "Remote access and control via Bosch cloud platform; predictive maintenance via IoT sensor telemetry; automated energy procurement via utility API integration; AI-optimized scheduling to minimize gas cost while maintaining comfort targets.",
+      "targetAudience": "Demanding Achiever, Interested Comfort Lover",
+      "personaId": "seed-b2c-nadine-huber",
+      "status": "draft",
+      "evaluation": null
+    }
+  ]
+}

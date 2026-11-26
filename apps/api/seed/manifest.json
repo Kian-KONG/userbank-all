@@ -1,0 +1,71 @@
+{
+  "defaultPack": "empty",
+  "orgProfileTemplates": {
+    "eb-trial": {
+      "pack": "eb",
+      "chatModelLab": false,
+      "fileUpload": false,
+      "label": "EB Trial"
+    },
+    "eb-test": {
+      "pack": "eb",
+      "chatModelLab": false,
+      "fileUpload": true,
+      "label": "EB Test"
+    },
+    "local-dev-default": {
+      "pack": "default",
+      "chatModelLab": false,
+      "fileUpload": true,
+      "label": "Local Dev (default pack)"
+    },
+    "local-dev-eb": {
+      "pack": "eb",
+      "chatModelLab": false,
+      "fileUpload": true,
+      "label": "Local Dev (eb pack)"
+    },
+    "hc-emea": {
+      "pack": "hc-emea",
+      "chatModelLab": false,
+      "fileUpload": false,
+      "knowledgeWriters": [],
+      "label": "HC EMEA"
+    },
+    "hc-apac": {
+      "pack": "hc-apac",
+      "chatModelLab": false,
+      "fileUpload": false,
+      "knowledgeWriters": [],
+      "label": "HC APAC"
+    }
+  },
+  "orgProfiles": {
+    "local-dev": { "profile": "local-dev-default" },
+    "36301gqrzxt4": { "pack": "default", "label": "Demo" },
+    "99lc4kxpv7e0": { "pack": "default", "label": "Production default" },
+    "local-dev-eb": { "profile": "local-dev-eb" },
+    "pqwpdg7esb4c": { "profile": "eb-trial" },
+    "h1qqr3lc7om7": { "profile": "eb-test" },
+    "mxe62zlw1chn": { "profile": "hc-emea" },
+    "zaofo1ku2q5w": { "profile": "hc-apac" },
+    "fc1mfa903ayh": { "profile": "hc-apac" },
+    "irik0fgyz836": { "pack": "bmc-uxr-cn", "label": "BMC UXR-CN" }
+  },
+  "orgPacks": {
+    "local-dev": "default",
+    "36301gqrzxt4": "default",
+    "99lc4kxpv7e0": "default",
+    "local-dev-eb": "eb",
+    "pqwpdg7esb4c": "eb",
+    "h1qqr3lc7om7": "eb",
+    "mxe62zlw1chn": "hc-emea",
+    "zaofo1ku2q5w": "hc-apac",
+    "fc1mfa903ayh": "hc-apac",
+    "irik0fgyz836": "bmc-uxr-cn"
+  },
+  "chatModelTestOrgs": [],
+  "chatModelLabUsers": [],
+  "passwordAdmins": ["prian6in9pnr", "8kwovp00wuwu"],
+  "knowledgeWriterUsers": ["prian6in9pnr", "8kwovp00wuwu"]
+}

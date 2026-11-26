@@ -1,0 +1,201 @@
+{
+  "groups": [
+    {
+      "id": "b2b-hvac-delivery-panel",
+      "personaIds": [
+        "seed-b2b-dealer-john",
+        "seed-b2b-installer-paul",
+        "seed-b2b-designer-liu"
+      ],
+      "styleId": "interview_b2b",
+      "conversations": [
+        {
+          "id": "installer-training-rollout",
+          "messages": [
+            {
+              "role": "user",
+              "content": "We are rolling out a new installer certification program next quarter. From your side of the channel, what would make that training actually stick in daily operations?"
+            },
+            {
+              "role": "assistant",
+              "content": "Certification only matters if it protects my margin and reduces callbacks. I need the manufacturer to tie rebate tiers to completed training — not a one-time badge. If certified installers get priority stock allocation and a dedicated support line, my team will show up. Without channel incentives, training becomes a Saturday obligation nobody remembers by Monday.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "For me on site, training sticks when I can rehearse the commissioning sequence on real hardware, not just slides. A checklist I can pull up on my phone during vacuum hold and startup would help. If the course covers troubleshooting when the outdoor unit throws a fault code at handover, I will use it every week.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "From a design perspective, training should cover how installers handle visible elements — grille alignment, line-hide routing, outdoor unit placement relative to sight lines. When installers understand why a terrace view matters to my Munich clients, they stop treating aesthetics as an afterthought. That alignment prevents expensive rework during final styling.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "How should we structure the rollout so dealers, installers, and design partners are not working from three different playbooks?"
+            },
+            {
+              "role": "assistant",
+              "content": "One playbook, one price list, one escalation path. I have seen manufacturers launch training per audience and then contradict themselves on warranty policy. Give me a single partner portal where training completion, stock status, and rebate rules live together. If my installer and my designer contact see different answers, I absorb the conflict cost.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "I need the same startup and fault-code guide my dealer references when quoting jobs. Last month I got one procedure from the manual and a different one from the hotline — that is how mistakes happen. A shared digital playbook with short videos for each commissioning step would keep us aligned without me calling three people.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "Include a handover section that defines what 'installation complete' means for premium projects — cover plates fitted, outdoor unit screened, no visible cable runs. Designers and installers often use different definitions, and I am left explaining gaps to clients. A shared checklist with photos of acceptable finish would save everyone embarrassment at final walkthrough.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "What would cause you to skip or deprioritize a manufacturer-led training program entirely?"
+            },
+            {
+              "role": "assistant",
+              "content": "If it is marketing dressed as education, or if attendance costs me a selling day with no compensation. I also skip programs that push direct-to-consumer leads while asking dealers to fund installer upskilling. Stable channel policy comes first — train my team when you commit to protecting dealer margin, not when you need a press release.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "I will skip it if the session is classroom-only with no hands-on commissioning practice. Abstract theory does not help when I am alone on a roof in November. I also need fast tech support after training — if I call the hotline and get the same long hold times, the course feels like a checkbox, not a safety net.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "I deprioritize training that ignores client-facing outcomes — noise levels, visible hardware, integration with interior palettes. If the curriculum only talks about COP and refrigerant charge, it does not help me defend specifications to architects. I need content that connects technical steps to the experience my clients are paying for.",
+              "personaId": "seed-b2b-designer-liu"
+            }
+          ]
+        },
+        {
+          "id": "winter-lead-time-planning",
+          "messages": [
+            {
+              "role": "user",
+              "content": "Winter demand is spiking and lead times are stretching. How should we plan inventory and scheduling so nobody in the delivery chain gets blindsided?"
+            },
+            {
+              "role": "assistant",
+              "content": "I need twelve-week forward visibility on SKU availability and a locked allocation for certified dealers. Surprise backorders in October destroy my Q4 margin — I pre-sell jobs I cannot fulfill and eat cancellation costs. Publish realistic lead times by region and honor them; if you slip, compensate channel partners instead of quietly extending ETAs.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "Long lead times hurt most when a unit arrives and I have already promised the customer a commissioning date. I need dealers to confirm serial numbers and delivery windows before we book crane access and electrical inspection. A shared job tracker showing inbound stock would stop me from scheduling three installs on the same week with one heat pump on the truck.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "For premium renovations, delayed hardware shifts entire interior timelines — plaster, flooring, and custom millwork all depend on knowing when indoor units can be set. I need dealers to flag lead-time risk before I lock grille specifications with the joiner. Silent slippage forces ugly interim solutions that clients remember at handover.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "When lead times slip mid-project, who should own the customer conversation and what information do you need upstream?"
+            },
+            {
+              "role": "assistant",
+              "content": "The dealer owns the commercial relationship — I sold the job and I carry the margin risk. But I need the manufacturer to give me a root-cause ETA, not 'two to four weeks.' If supply failed because of component shortage, say so; I can swap SKUs if you give me equivalent options that preserve my rebate tier. Vague updates force me to discount or lose the deal.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "Tell me immediately if commissioning will move — I can reshuffle smaller service jobs, but I cannot rebook the vacuum pump crew twice. I need confirmed arrival dates and whether firmware or accessories ship separately. Finding out on site that the buffer tank is still in transit turns a one-day install into a return visit I do not get paid extra for.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "I need the dealer to loop me in before telling the client anything about delays. I may need to reorder custom grilles or reschedule the photographer for the portfolio shoot. Give me revised milestones in writing — 'delayed indefinitely' is not a plan. Clients accept honest timing if the aesthetic story stays coherent.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "What stocking or ordering practices would you change now if you knew another harsh winter was coming?"
+            },
+            {
+              "role": "assistant",
+              "content": "I would pre-position core SKUs in my warehouse by September, even if it ties up cash — stockouts cost more than carrying cost. I also want manufacturer consignment or flexible return on seasonal buffers so smaller dealers are not gambling alone. And freeze promotional pricing through January so I am not discounting units I waited twelve weeks to receive.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "I would keep a commissioning kit ready — gauges, adapters, common sensors — so I am not waiting on small parts when the main unit lands. Dealers should bundle frequently missing accessories on the pick list. One missing cable gland has delayed my handover more than a late outdoor unit because nobody tracked the detail.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "I would spec products with shorter lead-time variants for winter starts — slim indoor units and standard grille finishes that are actually in stock. Custom RAL matches are beautiful but lethal in a cold snap. I would also build a four-week buffer into client timelines upfront instead of promising aggressive completion dates that collapse when supply hiccups.",
+              "personaId": "seed-b2b-designer-liu"
+            }
+          ]
+        },
+        {
+          "id": "premium-project-handover-alignment",
+          "messages": [
+            {
+              "role": "user",
+              "content": "On high-end residential projects, handover is where things often fall apart. What does a successful handover look like from each of your roles?"
+            },
+            {
+              "role": "assistant",
+              "content": "For me, successful handover means zero margin leakage — no unpaid callbacks, no missing rebate documentation, and a signed acceptance that limits open-ended warranty claims. I deliver a single owner packet: invoice, warranty registration, maintenance schedule, and direct dealer support contact. If the manufacturer muddies ownership, I am the one who gets the angry call.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "Successful handover is when the system runs quietly through a full heating cycle and the customer sees stable room temperatures on day one. I walk them through the app, show filter access, and leave a laminated quick-start card. I stay on site until commissioning tests pass — leaving before the buffer tank reaches setpoint is how I get a Sunday fault call.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "Handover succeeds when the client experiences the space as finished, not as a construction site with HVAC evidence. Grilles sit flush, outdoor units are screened or recessed, and there is no visible trunking in the living areas. I attend the final walkthrough to confirm the installation matches the design intent — one misaligned slot diffuser can undermine a six-month design process.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "Where do miscommunications between dealer, installer, and designer most often surface at handover?"
+            },
+            {
+              "role": "assistant",
+              "content": "Scope gaps — who supplies and installs line hides, electrical upgrades, or condensate routing. I quote a package price and assume the installer covered aesthetic details the designer specified separately. When those are missing, the client expects me to fund remediation. Clear BOM ownership before deposit would eliminate half my handover disputes.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "Design drawings often show ideal placements that do not match structural reality on site. I move an indoor unit and nobody tells the designer until handover. Then I am blamed for a visible unit that was the only viable mount. A pre-install coordination call with photos from the ceiling cavity would save me from installing something we all know will fail the walkthrough.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "Dealers sometimes promise whisper-quiet operation that installers cannot guarantee without additional acoustic treatment. Clients hear the outdoor unit from the master terrace and look at me, not the dealer. We need aligned performance claims — if a unit has a visible profile, do not sell it as invisible. I would rather change the spec early than apologize at champagne handover.",
+              "personaId": "seed-b2b-designer-liu"
+            },
+            {
+              "role": "user",
+              "content": "What single change would most improve premium handovers across the whole delivery chain?"
+            },
+            {
+              "role": "assistant",
+              "content": "A joint sign-off checklist before the client walkthrough — dealer confirms commercial terms, installer confirms test logs, designer confirms visible finish. One shared document with photos and signatures. Right now each of us marks our own homework complete and the client finds the gaps. That unified gate would protect margin and reputation simultaneously.",
+              "personaId": "seed-b2b-dealer-john"
+            },
+            {
+              "role": "assistant",
+              "content": "A manufacturer-backed handover protocol with mandatory startup report upload. If I submit flow temperatures, fault history, and photos, the dealer and designer see the same data before the client meeting. Tech support could flag incomplete commissioning early. I would trust that more than verbal assurances that everything went fine.",
+              "personaId": "seed-b2b-installer-paul"
+            },
+            {
+              "role": "assistant",
+              "content": "Early integration of finish samples — grille texture, outdoor screen material, control panel placement — into the dealer quote so nothing is improvised on site. Premium clients remember details, not COP charts. When aesthetics are specified upfront and tracked like technical specs, handover becomes a confirmation of intent instead of a negotiation over compromises.",
+              "personaId": "seed-b2b-designer-liu"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

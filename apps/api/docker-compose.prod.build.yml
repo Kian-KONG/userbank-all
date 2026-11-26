@@ -1,0 +1,28 @@
+# Merged with docker-compose.prod.yml — do not set a separate project `name` here
+# or Docker creates a second volume set (userbank-prod-build_*).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NODE_IMAGE_REF: ${NODE_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/node:24.11.1-bookworm-slim}
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        GIT_SHA: ${APP_GIT_SHA:-${GIT_SHA:-unknown}}
+        BUILD_TIME: ${APP_BUILD_TIME:-${BUILD_TIME:-unknown}}
+    image: ${APP_IMAGE_REF:-userbank/api:local}
+
+  web:
+    build:
+      context: ${WEB_SOURCE_DIR:-../userbank-web}
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_LOGTO_ENDPOINT: ${VITE_LOGTO_ENDPOINT:-https://auth.userbank.tech}
+        VITE_LOGTO_REDIRECT: ${VITE_LOGTO_REDIRECT:-https://www.userbank.tech/callback}
+        VITE_LOGTO_POST_LOGOUT_REDIRECT: ${VITE_LOGTO_POST_LOGOUT_REDIRECT:-https://www.userbank.tech}
+        VITE_LOGTO_APP_ID: ${LOGTO_APP_ID:-logto-app-id}
+        VITE_LOGTO_RESOURCE: ${LOGTO_AUDIENCE:-https://www.userbank.tech/api}
+        VITE_LOGTO_ORGANIZATION_ID: ${VITE_LOGTO_ORGANIZATION_ID:-}
+        BASE_REGISTRY: ${WEB_BASE_REGISTRY:-${DOCKER_MIRROR:-docker.io}}
+    image: ${WEB_IMAGE_REF:-userbank/web:local}

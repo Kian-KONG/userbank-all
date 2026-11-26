@@ -1,0 +1,261 @@
+# ====================================================================
+# Production Docker Compose — User Bank
+# ====================================================================
+# Profiles:
+#   full  - single-host stack (postgres, logto, app, app2, web, nginx)
+#   cloud - app + app2 + web + nginx only, for managed DB/Logto
+#   rag   - qdrant + userbank-rag sidecar (optional; pair with full/cloud)
+#
+# Usage:
+#   Single host: docker compose -f docker-compose.prod.yml --profile full up -d
+#   + RAG:       docker compose -f docker-compose.prod.yml --profile full --profile rag up -d
+#   Cloud deps:  docker compose -f docker-compose.prod.yml --profile cloud up -d
+# ====================================================================
+
+name: userbank-prod
+
+x-app: &app-base
+  profiles: ["full", "cloud"]
+  image: ${APP_IMAGE_REF:-userbank/api:local}
+  pull_policy: ${APP_PULL_POLICY:-missing}
+  restart: unless-stopped
+  env_file: ${ENV_FILE:-.env.prod}
+  environment:
+    NODE_ENV: production
+    PORT: 3000
+    HOST: 0.0.0.0
+
+    DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/rag_backend}
+    DATABASE_SSL: ${DATABASE_SSL:-false}
+    DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+
+    # JWKS/revoke use in-cluster Logto; JWT iss stays LOGTO_ISSUER (public).
+    LOGTO_ENDPOINT: ${LOGTO_INTERNAL_ENDPOINT:-http://logto:3001}
+    LOGTO_MANAGEMENT_ENDPOINT: ${LOGTO_MANAGEMENT_ENDPOINT:-http://logto:3001}
+    LOGTO_MANAGEMENT_RESOURCE: ${LOGTO_MANAGEMENT_RESOURCE:-https://default.logto.app/api}
+    LOGTO_M2M_APP_ID: ${LOGTO_M2M_APP_ID:-}
+    LOGTO_M2M_APP_SECRET: ${LOGTO_M2M_APP_SECRET:-}
+    LOGTO_M2M_APP_SECRET_FILE: ${LOGTO_M2M_APP_SECRET_FILE:-}
+    LOGTO_PASSWORD_ADMIN_USER_IDS: ${LOGTO_PASSWORD_ADMIN_USER_IDS:-}
+    LOGTO_ISSUER: ${LOGTO_ISSUER:-http://localhost/logto/oidc}
+    LOGTO_AUDIENCE: ${LOGTO_AUDIENCE:-}
+    LOGTO_JWKS_TIMEOUT_MS: ${LOGTO_JWKS_TIMEOUT_MS:-10000}
+
+    CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+    BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://www.userbank.tech}
+    AUTH_SIGNUP_ENABLED: ${AUTH_SIGNUP_ENABLED:-false}
+    AUTH_EMAIL_DOMAIN_ALLOWLIST: ${AUTH_EMAIL_DOMAIN_ALLOWLIST:-bosch.com,de.bosch.com,cn.bosch.com,bosch-hcgroup.com}
+    AUTH_EMAIL_ALLOWLIST: ${AUTH_EMAIL_ALLOWLIST:-}
+    AUTH_EMAIL_ORG_MAP: ${AUTH_EMAIL_ORG_MAP:-}
+    AUTH_BOOTSTRAP_EMAIL: ${AUTH_BOOTSTRAP_EMAIL:-}
+    AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-}
+    AUTH_BOOTSTRAP_ORG_ID: ${AUTH_BOOTSTRAP_ORG_ID:-}
+    AUTH_BOOTSTRAP_USER_ID: ${AUTH_BOOTSTRAP_USER_ID:-}
+
+    AVATAR_STORAGE: ${AVATAR_STORAGE:-local}
+    KNOWLEDGE_UPLOAD_ENABLED: ${KNOWLEDGE_UPLOAD_ENABLED:-false}
+    RAG_SERVICE_URL: ${RAG_SERVICE_URL:-}
+    RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+    RAG_INTERNAL_SECRET_FILE: ${RAG_INTERNAL_SECRET_FILE:-}
+
+    BOSCH_AIGC_API_KEY_FILE: ${BOSCH_AIGC_API_KEY_FILE:-}
+    LLM_API_KEY_FILE: ${LLM_API_KEY_FILE:-}
+    AGENT_TOOLS_ENABLED: ${AGENT_TOOLS_ENABLED:-true}
+    SEARXNG_URL: ${SEARXNG_URL:-http://10.66.0.1:8888}
+    DDG_HTML_URL: ${DDG_HTML_URL:-http://10.66.0.1:8889}
+    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    DEEPSEEK_API_KEY_FILE: ${DEEPSEEK_API_KEY_FILE:-}
+    TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+    TAVILY_API_KEY_FILE: ${TAVILY_API_KEY_FILE:-}
+    EXA_API_KEY: ${EXA_API_KEY:-}
+    EXA_API_KEY_FILE: ${EXA_API_KEY_FILE:-}
+    SEARCH_HTTPS_PROXY: ${SEARCH_HTTPS_PROXY:-http://10.66.0.1:3128}
+    OSS_ACCESS_KEY_SECRET_FILE: ${OSS_ACCESS_KEY_SECRET_FILE:-}
+    OSS_SECURITY_TOKEN: ${OSS_SECURITY_TOKEN:-}
+    OSS_SECURITY_TOKEN_FILE: ${OSS_SECURITY_TOKEN_FILE:-}
+    SMTP_PASSWORD_FILE: ${SMTP_PASSWORD_FILE:-}
+  volumes:
+    - ./data:/app/data
+    - ./seed:/app/seed:ro
+  healthcheck:
+    test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+  depends_on:
+    postgres:
+      condition: service_healthy
+      required: false
+    logto:
+      condition: service_started
+      required: false
+
+services:
+  postgres:
+    profiles: ["full"]
+    image: ${POSTGRES_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rag_backend
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag_backend"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-logto:
+    profiles: ["full"]
+    image: ${POSTGRES_LOGTO_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/postgres:17.5-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: logto
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - postgres_logto_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d logto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  logto:
+    profiles: ["full"]
+    image: ${LOGTO_IMAGE_REF:-ghcr.io/logto-io/logto:1.29.0}
+    restart: unless-stopped
+    environment:
+      ENDPOINT: ${LOGTO_PUBLIC_ENDPOINT:-${LOGTO_ENDPOINT:-http://localhost/logto}}
+      ADMIN_ENDPOINT: ${LOGTO_ADMIN_ENDPOINT:-http://localhost/admin}
+      DB_URL: postgresql://postgres:${DB_PASSWORD:?DB_PASSWORD is required}@postgres-logto:5432/logto
+      CORS_ALLOW_ORIGINS: ${CORS_ORIGIN:-http://localhost}
+      TRUST_PROXY_HEADER: "1"
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+    depends_on:
+      postgres-logto:
+        condition: service_healthy
+
+  qdrant:
+    profiles: ["rag"]
+    image: ${QDRANT_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/qdrant/qdrant:v1.13.2}
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  userbank-rag:
+    profiles: ["rag"]
+    build:
+      context: ../userbank-rag
+      dockerfile: Dockerfile
+      args:
+        PYTHON_IMAGE_REF: ${PYTHON_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/python:3.11-slim}
+        APT_MIRROR: ${APT_MIRROR:-mirrors.aliyun.com}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
+        PIP_TRUSTED_HOST: "${PIP_TRUSTED_HOST:-pypi.tuna.tsinghua.edu.cn mirrors.aliyun.com mirrors.cloud.tencent.com}"
+    image: ${RAG_IMAGE_REF:-userbank/rag:local}
+    pull_policy: ${RAG_PULL_POLICY:-missing}
+    restart: unless-stopped
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      HOST: 0.0.0.0
+      PORT: 8760
+      VECTOR_DIMENSION: ${VECTOR_STORE_DIMENSION:-1024}
+      EMBED_MODEL_PATH: ${EMBED_MODEL_PATH:-/models/Qwen3-Embedding-0.6B-Q8_0.gguf}
+      EMBED_N_THREADS: ${EMBED_N_THREADS:-10}
+      EMBED_N_CTX: ${EMBED_N_CTX:-8192}
+      EMBED_MAX_BATCH_SIZE: ${EMBED_MAX_BATCH_SIZE:-16}
+      RERANKER_MODEL_PATH: ${RERANKER_MODEL_PATH:-/models/Qwen3-Reranker-0.6B.Q8_0.gguf}
+      SEARCH_SCORE_THRESHOLD: ${SEARCH_SCORE_THRESHOLD:-0.3}
+      SEARCH_RERANK_SCORE_THRESHOLD: ${SEARCH_RERANK_SCORE_THRESHOLD:-0.3}
+      RERANKER_N_THREADS: ${RERANKER_N_THREADS:-10}
+      RERANKER_API_URL: ${RERANKER_API_URL:-https://aigc.bosch.com.cn/llmservice/api/v1/rerank}
+      RERANKER_API_KEY: ${RERANKER_API_KEY:-}
+      RERANKER_MODEL: ${RERANKER_MODEL:-qwen3-rerank}
+      RAG_INTERNAL_SECRET: ${RAG_INTERNAL_SECRET:-}
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      LLM_API_URL: ${LLM_API_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-${BOSCH_AIGC_API_KEY:-}}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_SQL_MODEL: ${LLM_SQL_MODEL:-qwen3.8-max}
+      QWEN_VISION_MODEL: ${QWEN_VISION_MODEL:-qwen4-max}
+      TABLES_DIR: ${TABLES_DIR:-/data/tables}
+    volumes:
+      - ${EMBED_MODEL_HOST_PATH:-./models}:/models:ro
+      - rag_tables:${TABLES_DIR:-/data/tables}
+    depends_on:
+      qdrant:
+        condition: service_healthy
+
+  app:
+    <<: *app-base
+
+  app2:
+    <<: *app-base
+
+  web:
+    profiles: ["full", "cloud"]
+    image: ${WEB_IMAGE_REF:-userbank/web:local}
+    pull_policy: ${WEB_PULL_POLICY:-missing}
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+
+  nginx:
+    profiles: ["full", "cloud"]
+    image: ${NGINX_IMAGE_REF:-${DOCKER_MIRROR:-docker.io}/library/nginx:1.27.5-alpine}
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      default:
+        aliases:
+          - auth.userbank.tech
+          - admin.userbank.tech
+    depends_on:
+      web:
+        condition: service_started
+      app:
+        condition: service_healthy
+      logto:
+        condition: service_started
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  tunnel:
+    profiles: ["tunnel"]
+    # Explicit tag (not :latest) — registry-mirrors often serve stale latest digests.
+    image: ${CLOUDFLARED_IMAGE_REF:-docker.io/cloudflare/cloudflared:2026.7.3}
+    environment:
+      TUNNEL_TOKEN: ${CF_TUNNEL_TOKEN}
+      # Aliyun/CN often blocks or flaky UDP QUIC:7844 → force TCP http2
+      TUNNEL_TRANSPORT_PROTOCOL: ${TUNNEL_TRANSPORT_PROTOCOL:-http2}
+    command: tunnel --protocol ${TUNNEL_TRANSPORT_PROTOCOL:-http2} run
+    restart: unless-stopped
+    depends_on:
+      nginx:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  postgres_logto_data:
+  qdrant_data:
+  rag_tables:
