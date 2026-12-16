@@ -56,6 +56,13 @@ const envSchema = z.object({
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
   LLM_MODEL: z.string().default('gemini-4-neon'),
+  /**
+   * Bosch AIGC buffers Gemini responses: the first content byte can arrive
+   * only after the full answer is generated. Keep this well above a normal
+   * first-token interval or long answers abort before any text arrives.
+   */
+  LLM_FIRST_TOKEN_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
+  LLM_STREAM_TIMEOUT_MS: z.coerce.number().int().positive().default(240_000),
   /** Bosch image SKU for auto-generated persona portraits. Qwen is ~4s vs Gemini ~26s. */
   IMAGE_GEN_MODEL: z.string().default('qwen-image-3.0'),
   /** Empty = derive `/images/generations` from LLM_API_URL. */

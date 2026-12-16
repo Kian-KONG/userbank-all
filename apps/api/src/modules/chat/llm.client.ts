@@ -1,8 +1,8 @@
 import { env } from '../../config/env.js';
 import type { ChatMessage, LLMMessage, LLMResponse, LLMJsonOptions, LLMStreamResult } from './types.js';
 
-const LLM_STREAM_TIMEOUT_MS = 120_000;
-const LLM_FIRST_TOKEN_TIMEOUT_MS = 40_000;
+const LLM_STREAM_TIMEOUT_MS = env.LLM_STREAM_TIMEOUT_MS;
+const LLM_FIRST_TOKEN_TIMEOUT_MS = env.LLM_FIRST_TOKEN_TIMEOUT_MS;
 const LLM_STREAM_ATTEMPTS = 2;
 
 interface LLMChunk {
