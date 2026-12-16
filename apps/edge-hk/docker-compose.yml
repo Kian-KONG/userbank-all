@@ -89,7 +89,7 @@ services:
 
   # ESA origin for test/auth-test/admin-test. Host net so nginx can reach 10.66.0.3.
   nginx-esa:
-    image: ${NGINX_IMAGE_REF:-nginx:1.27.5-alpine}
+    image: ${NGINX_IMAGE_REF:-nginx:1.30.7-alpine}
     restart: unless-stopped
     network_mode: host
     volumes:
