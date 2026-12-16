@@ -16,7 +16,7 @@ const ACTION_BTN =
   'flex h-10 items-center gap-2 rounded-[5px] border border-border bg-background px-4 text-xs font-medium hover:bg-sidebar-hover transition-colors';
 
 const DROPDOWN_PANEL =
-  'absolute left-0 top-[calc(100%+6px)] z-30 min-w-[240px] rounded-[10px] border border-border bg-background py-1.5 shadow-lg';
+  'absolute left-0 top-[calc(100%+6px)] z-30 min-w-[240px] overflow-hidden rounded-[10px] border border-border bg-background shadow-lg';
 
 const DROPDOWN_ITEM =
   'flex h-10 w-full items-center gap-2.5 px-3 text-left text-xs font-medium transition-colors hover:bg-sidebar-nav-hover disabled:cursor-not-allowed disabled:opacity-50';
