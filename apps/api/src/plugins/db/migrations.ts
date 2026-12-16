@@ -73,6 +73,7 @@ function getMigrationStatements(): string[] {
     `ALTER TABLE personas ADD COLUMN IF NOT EXISTS news_enabled BOOLEAN NOT NULL DEFAULT false`,
     `ALTER TABLE personas ALTER COLUMN model SET DEFAULT 'qwen4-max'`,
     `ALTER TABLE personas ALTER COLUMN model SET DEFAULT 'gemini-4-neon'`,
+    `ALTER TABLE personas ALTER COLUMN model SET DEFAULT 'gemini-4-hydrogen'`,
     `CREATE TABLE IF NOT EXISTS conversations (
       id TEXT PRIMARY KEY,
       title TEXT DEFAULT '',

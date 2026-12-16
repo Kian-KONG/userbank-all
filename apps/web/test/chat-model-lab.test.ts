@@ -118,5 +118,5 @@ test('logout clears lab configs (both storages) and composer choices', () => {
   assert.equal(local.getItem('chatModelLabByOrg'), null);
   assert.equal(local.getItem('chatModelByOrg'), null);
   assert.equal(local.getItem('chatComposerModelByOrg'), null);
-  assert.equal(readComposerChatModel('org-1'), 'gemini-4-neon');
+  assert.equal(readComposerChatModel('org-1'), 'gemini-4-hydrogen');
 });

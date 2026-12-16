@@ -55,7 +55,7 @@ const envSchema = z.object({
   // Bosch AIGC: LLM uses BOSCH_AIGC_API_KEY unless LLM_API_KEY overrides it.
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
-  LLM_MODEL: z.string().default('gemini-4-neon'),
+  LLM_MODEL: z.string().default('gemini-4-hydrogen'),
   /**
    * Bosch AIGC buffers Gemini responses: the first content byte can arrive
    * only after the full answer is generated. Keep this well above a normal

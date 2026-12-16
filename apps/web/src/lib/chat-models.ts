@@ -1,6 +1,7 @@
-export const DEFAULT_CHAT_MODEL = 'gemini-4-neon';
+export const DEFAULT_CHAT_MODEL = 'gemini-4-hydrogen';
 
 export const CHAT_MODELS = [
+  'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
@@ -17,6 +18,7 @@ export const CHAT_MODELS = [
 export type ChatModelId = (typeof CHAT_MODELS)[number];
 
 export const CHAT_MODEL_LABELS: Record<ChatModelId, string> = {
+  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
   'gemini-4-neon': 'Gemini 4 Neon',
   'gemini-3.7-flash': 'Gemini 3.7 Flash',
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
