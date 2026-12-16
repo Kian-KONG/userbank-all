@@ -15,7 +15,7 @@ export function CreatePersonaCard({ onClick }: Props) {
       onClick={onClick}
       aria-label={t('persona.pool.new')}
       className={cn(
-        'flex h-[328px] w-[264px] shrink-0 flex-col items-center justify-center rounded-[10px] bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex h-[328px] w-[264px] shrink-0 flex-col items-center justify-center rounded-[10px] border border-border bg-muted text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
       <Plus className="h-10 w-10" strokeWidth={1.5} />
