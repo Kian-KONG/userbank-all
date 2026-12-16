@@ -40,10 +40,10 @@ test('resolveChatModel falls back to env default when missing or invalid', () =>
   assert.equal(resolveChatModel('glm-5.3-flash'), expectedDefault);
 });
 
-test('qwen4-max is the default chat model and is allowlisted', () => {
-  assert.equal(DEFAULT_CHAT_MODEL, 'qwen4-max');
-  assert.equal(isValidChatModel('qwen4-max'), true);
-  assert.equal(resolveChatModel('qwen4-max'), 'qwen4-max');
+test('gemini-4-neon is the default chat model and is allowlisted', () => {
+  assert.equal(DEFAULT_CHAT_MODEL, 'gemini-4-neon');
+  assert.equal(isValidChatModel('gemini-4-neon'), true);
+  assert.equal(resolveChatModel('gemini-4-neon'), 'gemini-4-neon');
 });
 
 test('isValidCustomLlmApiUrl accepts public https endpoints only', () => {

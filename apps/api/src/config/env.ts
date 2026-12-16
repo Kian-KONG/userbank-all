@@ -55,7 +55,7 @@ const envSchema = z.object({
   // Bosch AIGC: LLM uses BOSCH_AIGC_API_KEY unless LLM_API_KEY overrides it.
   LLM_API_URL: z.string().default('https://aigc.bosch.com.cn/llmservice/api/v1/chat/completions'),
   LLM_API_KEY: z.string().default(boschAigcKeys.llm ?? ''),
-  LLM_MODEL: z.string().default('qwen4-max'),
+  LLM_MODEL: z.string().default('gemini-4-neon'),
   /** Bosch image SKU for auto-generated persona portraits. Qwen is ~4s vs Gemini ~26s. */
   IMAGE_GEN_MODEL: z.string().default('qwen-image-3.0'),
   /** Empty = derive `/images/generations` from LLM_API_URL. */

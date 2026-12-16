@@ -1,8 +1,9 @@
 import { env } from './env.js';
 
-export const DEFAULT_CHAT_MODEL = 'qwen4-max';
+export const DEFAULT_CHAT_MODEL = 'gemini-4-neon';
 
 export const CHAT_MODELS = [
+  'gemini-4-neon',
   'qwen4-max',
   'gemini-3.7-flash',
   'gemini-3.5-flash-lite',
