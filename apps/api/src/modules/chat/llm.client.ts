@@ -3,6 +3,8 @@ import type { ChatMessage, LLMMessage, LLMResponse, LLMJsonOptions, LLMStreamRes
 
 const LLM_STREAM_TIMEOUT_MS = env.LLM_STREAM_TIMEOUT_MS;
 const LLM_FIRST_TOKEN_TIMEOUT_MS = env.LLM_FIRST_TOKEN_TIMEOUT_MS;
+const LLM_STREAM_TIMEOUT_S = LLM_STREAM_TIMEOUT_MS / 1000;
+const LLM_FIRST_TOKEN_TIMEOUT_S = LLM_FIRST_TOKEN_TIMEOUT_MS / 1000;
 const LLM_STREAM_ATTEMPTS = 2;
 
 interface LLMChunk {
@@ -95,7 +97,7 @@ export function streamChat(
   const stream = new ReadableStream<string>({
     async start(controller) {
       const overallTimer = setTimeout(() => {
-        abortController.abort(new Error('LLM request timeout after 120s'));
+        abortController.abort(new Error(`LLM request timeout after ${LLM_STREAM_TIMEOUT_S}s`));
       }, LLM_STREAM_TIMEOUT_MS);
 
       let emitted = false;
@@ -105,7 +107,7 @@ export function streamChat(
           attemptAbort = new AbortController();
           const combined = AbortSignal.any([abortController.signal, attemptAbort.signal]);
           const firstTokenTimer = setTimeout(() => {
-            attemptAbort?.abort(new Error('LLM first token timeout after 40s'));
+            attemptAbort?.abort(new Error(`LLM first token timeout after ${LLM_FIRST_TOKEN_TIMEOUT_S}s`));
           }, LLM_FIRST_TOKEN_TIMEOUT_MS);
 
           try {

@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/lib/utils';
+import { PERSONA_CARD_CLASS } from '@/features/persona/lib/persona-card-class';
 
 interface Props {
   onClick: () => void;
@@ -14,9 +14,7 @@ export function CreatePersonaCard({ onClick }: Props) {
       type="button"
       onClick={onClick}
       aria-label={t('persona.pool.new')}
-      className={cn(
-        'flex h-[328px] w-[264px] shrink-0 flex-col items-center justify-center rounded-[10px] border border-border bg-muted text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-      )}
+      className={`${PERSONA_CARD_CLASS} items-center justify-center text-foreground/70 hover:text-foreground`}
     >
       <Plus className="h-10 w-10" strokeWidth={1.5} />
     </button>

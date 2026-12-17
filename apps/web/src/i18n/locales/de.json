@@ -160,7 +160,8 @@
       "uncategorized": "Nicht kategorisiert",
       "unknownSegment": "B2B/B2C",
       "noConversations": "Keine Chats",
-      "conversationCount": "{{count}} Chats"
+      "conversationCount_one": "{{count}} Chat",
+      "conversationCount_other": "{{count}} Chats"
     },
     "quickActions": {
       "startChat": "Start New Chat / Group Chat",

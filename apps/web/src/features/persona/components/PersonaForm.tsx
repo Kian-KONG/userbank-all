@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Input, fieldSurfaceClass } from '@/components/ui/input';
 import { getErrorMessage } from '@/lib/errors';
-import { CHAT_MODELS, chatModelLabel } from '@/lib/chat-models';
+import { CHAT_MODELS, DEFAULT_CHAT_MODEL, chatModelLabel } from '@/lib/chat-models';
 import { cn } from '@/lib/utils';
 import { INTERVIEW_THEME, segmentToInterviewStyle } from '@/lib/interview-style';
 import type { Persona, PersonaTraits, CreatePersonaRequest, UpdatePersonaRequest } from '@/types/persona';
@@ -56,7 +56,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
   const [traitValues, setTraitValues] = useState<TraitValues>(initTraitValues(editing));
   const [latentAxes, setLatentAxes] = useState<Record<string, string> | undefined>(editing?.traits?.latentAxes);
   const [avatarUrl, setAvatarUrl] = useState(editing?.avatar ?? '');
-  const [model, setModel] = useState(editing?.model ?? 'deepseek-v4-pro');
+  const [model, setModel] = useState(editing?.model ?? DEFAULT_CHAT_MODEL);
   const [temperature, setTemperature] = useState(editing?.temperature?.toString() ?? '0.7');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -105,7 +105,7 @@ export function PersonaForm({ editing, onSave, onUpdate, onCancel, children, sho
     setTraitValues(initTraitValues(editing));
     setLatentAxes(editing?.traits?.latentAxes);
     setAvatarUrl(editing?.avatar ?? '');
-    setModel(editing?.model ?? 'deepseek-v4-pro');
+    setModel(editing?.model ?? DEFAULT_CHAT_MODEL);
     setTemperature(editing?.temperature?.toString() ?? '0.7');
     setFormError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps

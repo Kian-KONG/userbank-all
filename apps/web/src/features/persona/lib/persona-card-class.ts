@@ -1,0 +1,2 @@
+export const PERSONA_CARD_CLASS =
+  'flex h-[328px] w-[264px] shrink-0 flex-col rounded-[10px] border border-border bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
